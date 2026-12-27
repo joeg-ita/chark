@@ -1,0 +1,66 @@
+# Post-quantum readiness
+
+`chark pqc` turns the inventory of the cryptography into a plan: what a quantum computer breaks, until when it is allowed, what replaces it, and which upgrade offers the replacement.
+
+```sh
+chark pqc shop.war --profile nist-ir8547,cnsa2
+chark report SCAN_ID -f pqc --profile bsi-tr-02102      # other rules, same scan
+```
+
+The plan is also in the `html` format. In CycloneDX the verdicts are properties of the assets.
+
+## Profiles
+
+| Profile | Dates for quantum-vulnerable algorithms |
+|---|---|
+| `nist-ir8547` (default) | Deprecated after 2030, disallowed after 2035, whatever the size of the key. |
+| `eu-pqc-roadmap` (default) | Medium risk: 2035. Key establishment is deprecated after 2030, the date for data confidential for ten years or more. |
+| `eu-pqc-high-risk` | 2030. |
+| `bsi-tr-02102` | 2031 to establish keys, 2035 for signatures, 2029 for DSA. |
+| `cnsa2` | New acquisitions from 2027, everything by 2031. Only the largest parameters. |
+
+!!! warning "A reading, not legal advice"
+    The profiles are chark's reading of the documents, each with its source and the day it was checked. `cnsa2` was checked on extracts and secondary sources, because the document of the NSA could not be downloaded. There is no ANSSI profile for the same reason.
+
+## Verdicts
+
+| `QUANTUM` | Meaning |
+|---|---|
+| `vulnerable` | A quantum computer breaks it: RSA, DH, elliptic curves. |
+| `weak` | It is not to be used today either: MD5, SHA-1, DES. |
+| `hybrid` | A classical and a post-quantum algorithm together. |
+| `resistant` | Post-quantum, or symmetric with enough bits. |
+| `unknown` | It is chosen at run time or negotiated. It does not mean safe. |
+
+## A profile of your own
+
+The rules are data. A server can add its own, or replace one, and choose the default ones:
+
+```yaml title="chark-server.yml"
+plugins:
+  pqc:
+    profiles: [nist-ir8547, acme]
+    profile_files: [/etc/chark/acme.yaml]
+```
+
+```yaml title="/etc/chark/acme.yaml"
+id: acme
+title: ACME cryptographic policy
+source: https://intranet.example.com/crypto
+edition: "1"
+checked: 2026-12-27
+replace: {key-establishment: ML-KEM-768, signature: ML-DSA-65, cipher: AES-256, hash: SHA-256}
+rules:
+  - match: {families: [DSA]}
+    status: disallowed
+  - match: {vulnerable: true}
+    phases: [{after: 2029-12-31, status: disallowed}]
+```
+
+The [built-in profiles](https://github.com/joeg-ita/chark/tree/master/internal/pqc/profiles) show every kind of rule.
+
+## Reading it well
+
+- An RSA or EC key can sign or establish keys: if the code does not say which, the nearest date counts.
+- What is only linked in a Go binary is apart, because nothing shows that it runs.
+- With TLS 1.3 and SSH the key exchange is negotiated: without a configuration that names the groups, the plan says that it is not known.

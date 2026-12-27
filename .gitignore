@@ -3,3 +3,5 @@
 *.test
 *.out
 /chark.yml
+/docs/site/
+/docs/.venv/

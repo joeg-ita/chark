@@ -1,5 +1,5 @@
 // chark-plugin-composer is an example of a plugin in a program of its own: it finds the PHP
-// packages in composer.lock. See the README of chark, "External plugins".
+// packages in composer.lock. See docs/content/plugins/esterni.md.
 package main
 
 import (

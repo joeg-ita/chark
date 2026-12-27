@@ -1,0 +1,77 @@
+# Avvio rapido
+
+Da zero al primo report, su una sola macchina.
+
+## Requisiti
+
+- Go 1.27 o successivo, per compilare chark.
+- PostgreSQL 16 o successivo. Con Docker o Podman, `make db-up` ne avvia uno pensato solo per i test.
+
+Per eseguire tutto in container, vedi [Installazione](operazioni/installazione.md).
+
+## Compilare
+
+```sh
+git clone https://github.com/joeg-ita/chark.git && cd chark
+make build      # bin/chark (client) e bin/chark-server
+```
+
+## Avviare il server
+
+1. **Indica il database.** L'URL può contenere una password, quindi non è ammesso nel file di configurazione:
+
+    ```sh
+    export CHARK_DATABASE_URL=postgres://chark:...@localhost/chark
+    bin/chark-server config init          # scrive un chark-server.yml commentato: imposta data_dir
+    ```
+
+2. **Crea il primo amministratore.** Non ci sono credenziali predefinite; il comando chiede la password:
+
+    ```sh
+    bin/chark-server admin create alice
+    ```
+
+3. **Carica i dati sulle vulnerabilità.** La prima volta scarica circa 600 MB. Senza questo passo le scansioni dicono che le vulnerabilità non sono state verificate:
+
+    ```sh
+    bin/chark-server vulndb update
+    ```
+
+4. **Avvialo**, su `http://127.0.0.1:8080`:
+
+    ```sh
+    bin/chark-server serve
+    ```
+
+## Prima scansione
+
+Da un altro terminale:
+
+```sh
+export CHARK_SERVER=http://127.0.0.1:8080
+bin/chark login -u alice
+bin/chark project create shop
+export CHARK_PROJECT=shop
+
+bin/chark scan shop.war                                             # tabella su stdout
+bin/chark scan ./my-repo -f cyclonedx-json=bom.json -f html=report.html
+bin/chark scan https://github.com/joeg-ita/chark --ref master       # clonato dal server
+```
+
+La fine della tabella riassume cosa è stato trovato, e cosa non è stato verificato:
+
+```text
+cryptography: 3 algorithms (46 more offered by libraries, use not seen), 3 protocols, 1 certificates (0 expired), 0 private keys
+post-quantum: 2 of these must be migrated (chark report -f pqc has the plan)
+34 vulnerabilities: 4 critical, 12 high, 18 medium
+4 components in shop.war · 7078 files, 4 archives, 0 skipped · 0.4s
+```
+
+La scansione resta sul server: `chark scans list` la ritrova, e `chark report SCAN_ID -f FORMATO` scrive ogni altro formato senza scansionare di nuovo.
+
+## Passi successivi
+
+- Metterlo nella pipeline: [Scansione nella pipeline](tutorial/ci.md).
+- Le idee alla base: [Panoramica](concetti/panoramica.md) e [Modello dei dati](concetti/modello.md).
+- Tutti i comandi: [CLI](guida/cli.md), [`chark-server`](operazioni/server.md) e [API HTTP](guida/api.md).
+- Per più di una macchina: [Installazione](operazioni/installazione.md) e [Modello di sicurezza](operazioni/sicurezza.md).

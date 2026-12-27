@@ -1,0 +1,60 @@
+# Running the server
+
+## Health and metrics
+
+| Address | Says |
+|---|---|
+| `/healthz` | The process is alive. |
+| `/readyz` | It can work: the database answers. |
+| `/metrics` | Prometheus metrics, on the separate address `metrics_listen`. |
+
+```yaml title="chark-server.yml"
+metrics_listen: 127.0.0.1:9090        # without authentication: keep it on an internal network
+```
+
+| Metric | What to watch |
+|---|---|
+| `chark_scans_queued`, `chark_scans_running` | A queue that does not empty: more `scan.workers`, or another server. |
+| `chark_scans_total`, `chark_scan_duration_seconds` | Failed scans, and longer ones than usual. |
+| `chark_scans_expired_total` | Scans deleted by the retention. |
+| `chark_http_requests_total`, `chark_http_request_duration_seconds` | Errors and slowness of the API. |
+| `chark_database_up` | `0`: the database does not answer. |
+| `chark_build_info`, `chark_goroutines`, `chark_memory_bytes` | Version and state of the process. |
+
+The labels never have names of projects, users or targets.
+
+## Disk and memory
+
+- `uploads.max_total` limits only the uploads that wait. Each worker can also use `scan.max_total_bytes` for an upload, or about twice `git.max_size` for a clone.
+- The artifact is deleted at the end of the scan. The graphs stay in PostgreSQL: limit them with [`--retention-days`](../guida/progetti.md).
+- With the queue full, a new scan gets `429` with `Retry-After`.
+
+## Several servers
+
+They need the same database, the same `data_dir` (a shared filesystem) and the same `secrets_key_file`. Any of them can receive a request or run a scan.
+
+## Backup
+
+| What | Why |
+|---|---|
+| The database, with `pg_dump` | Projects, users, scans, audit and vulnerability data. |
+| `secrets_key_file`, somewhere else | Without it the git tokens in the backup cannot be read. With it, whoever has the backup can. |
+| `chark-server.yml` and its files | Configuration, profiles, secret of the OIDC client. |
+
+`data_dir` has only work in progress.
+
+## Stop and upgrade
+
+With `SIGTERM` the server stops accepting requests and gives the scans in progress 20 seconds; the others go back to the queue.
+
+The schema of the database is updated when the new version starts, or before with `chark-server migrate`. A server refuses a database newer than itself, so **take a backup first**: to go back you have to restore it.
+
+## When something goes wrong
+
+| Problem | What to do |
+|---|---|
+| Nobody can log in | `chark-server admin reset-password USER`, on the machine of the server. |
+| No administrator left | `chark-server admin create USER`. |
+| A scan does not find vulnerabilities | `chark-server vulndb status`: are the data of that ecosystem there? |
+| A clone is refused | The host has a private address: add it to `git.private_hosts`. With an internal authority, set `SSL_CERT_FILE`. |
+| A key has leaked | `chark key revoke KEY_ID`, then `chark audit -p PROJECT`. |

@@ -147,7 +147,11 @@ func TestProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for deadline := time.Now().Add(10 * time.Second); !strings.Contains(log.String(), "not from slog"); time.Sleep(5 * time.Millisecond) {
+	// The two outputs of the plugin are read apart: one can arrive before the other.
+	arrived := func(l string) bool {
+		return strings.Contains(l, "not from slog") && strings.Contains(l, "msg=started") && strings.Contains(l, "environment=|")
+	}
+	for deadline := time.Now().Add(10 * time.Second); !arrived(log.String()); time.Sleep(5 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatalf("log: %s", log.String())
 		}

@@ -4,7 +4,7 @@ Guida per Claude Code (claude.ai/code) quando lavora su questo repository.
 
 # Progetto chark
 
-chark è un server API Go (`chark-server`), interrogato da una CLI (`chark`), che scansiona una codebase o un artefatto compilato (jar, war, ear, wheel, binari Go, archivi) e produce SBOM, CBOM, vulnerabilità, VEX e readiness post-quantum da un unico grafo. Analisi di mercato in [docs/analisi-mercato.md](docs/analisi-mercato.md), architettura e roadmap in [docs/architettura.md](docs/architettura.md), server API, progetti, credenziali e ruoli in [docs/server.md](docs/server.md). L'architettura a plugin riprende quella di [manent](https://github.com/manent-deployer/manent).
+chark è un server API Go (`chark-server`), interrogato da una CLI (`chark`), che scansiona una codebase o un artefatto compilato (jar, war, ear, wheel, binari Go, archivi) e produce SBOM, CBOM, vulnerabilità, VEX e readiness post-quantum da un unico grafo. La documentazione è il sito in `docs/` (<https://joeg-ita.github.io/chark/>); le regole per scriverla sono in [docs/README.md](docs/README.md). Analisi di mercato, specifica del server e roadmap originali restano nella storia di git (`git show 3332793:docs/architettura.md`). L'architettura a plugin riprende quella di [manent](https://github.com/manent-deployer/manent).
 
 **Stato**: tutte le fasi della roadmap (S0–S6, M0–M5) sono completate. Aggiornare questo file a ogni fase conclusa.
 
@@ -13,7 +13,8 @@ chark è un server API Go (`chark-server`), interrogato da una CLI (`chark`), ch
 - Go >= 1.27, modulo `github.com/joeg-ita/chark`, licenza Apache 2.0.
 - Righe di comando: `github.com/jessevdk/go-flags` (`internal/cli`, `internal/servercli`); configurazione YAML in `internal/config`: `chark-server.yml` (server, motore, plugin) e `chark.yml` (client). Chiavi sconosciute = errore.
 - Binario statico: niente cgo (`CGO_ENABLED=0`). Le dipendenze nuove devono essere in Go puro.
-- Codice, commenti, messaggi e README in inglese; `docs/` e questo file in italiano.
+- Codice, commenti, messaggi e README in inglese; questo file e `docs/README.md` in italiano; le pagine di `docs/content` in entrambe le lingue (`pagina.md` inglese, `pagina.it.md` italiano).
+- Chi cambia un comando, una rotta, la configurazione o un comportamento descritto aggiorna le pagine nelle due lingue nello stesso task: i test `TestDocs…` controllano comandi, rotte e configurazione, `make docs` link e ancore. Un push su `master` pubblica il sito (`.github/workflows/docs.yml`).
 
 ## Architettura
 
@@ -73,7 +74,7 @@ Flusso: `cli` → API → `jobs` → `app.Activate` (plugin da default, `chark-s
 
 ## Vincoli del server
 
-Dettagli in [docs/server.md](docs/server.md). In sintesi:
+Dettagli in `docs/content/operazioni/sicurezza.it.md`. In sintesi:
 
 - Autorizzazione negata di default, decisa solo in `authz.Can`; ogni rotta dichiara il permesso ed è nella matrice di test.
 - Persistenza su PostgreSQL (`pgx`), testata su un database reale, mai saltando i test se manca.

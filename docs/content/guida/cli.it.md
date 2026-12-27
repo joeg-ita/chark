@@ -1,0 +1,131 @@
+# CLI: `chark`
+
+```sh
+chark [OPZIONI] COMANDO
+```
+
+`chark COMANDO --help` elenca le opzioni di un comando.
+
+## Opzioni globali { #global }
+
+| Opzione | Ambiente | Significato |
+|---|---|---|
+| `--server URL` | `CHARK_SERVER` | Indirizzo del server. |
+| `-p`, `--project SLUG` | `CHARK_PROJECT` | Progetto. Non serve con una API key, o se sei membro di uno solo. |
+|  | `CHARK_API_KEY` | API key, al posto della sessione di `chark login`. Nessuna opzione la accetta. |
+| `-c`, `--config FILE` | `CHARK_CONFIG` | File di configurazione: vedi [Configurazione](../operazioni/configurazione.md#client). |
+| `--json` |  | Scrive liste e oggetti in JSON, per gli script. |
+| `-v`, `-q`, `--log-format text\|json` |  | Più log, solo errori, formato del log su stderr. |
+
+## Codici di uscita { #exit-codes }
+
+| Codice | Significato |
+|---|---|
+| `0` | Successo. |
+| `1` | `--fail-on` o una policy dice di no. |
+| `2` | Errore, o qualcosa che non si è potuto verificare. |
+
+## Scansionare { #scan }
+
+| Comando | Cosa fa |
+|---|---|
+| `chark scan [PATH\|URL]` | Scansiona e scrive i report; di default `table`. |
+| `chark sbom [PATH\|URL]` | Lo stesso, di default `cyclonedx-json`. |
+| `chark cbom [PATH\|URL]` | Lo stesso, di default `cbom-json`. |
+| `chark pqc [PATH\|URL]` | Lo stesso, di default `pqc`. |
+| `chark report SCAN_ID` | Scrive i report di una scansione passata. |
+| `chark diff OLD NEW` | Cosa è cambiato tra due scansioni. [`--fail-on`](confronto.md) guarda solo le novità, e accetta anche `crypto`. |
+| `chark scans list` | Le scansioni, dalla più recente. `-t` solo quelle di un target, `-n` quante (50). |
+| `chark scans show ID` | Stato e dati di una scansione. |
+| `chark scans cancel ID` | La annulla. |
+| `chark scans delete ID` | La elimina, con i suoi report. |
+
+Opzioni di `scan`, `sbom`, `cbom` e `pqc`. Quelle con ● valgono anche per `report`:
+
+| Opzione |  | Significato |
+|---|---|---|
+| `-f`, `--format FORMAT[=FILE]` | ● | [Formato](report.md), ripetibile. Senza `=FILE` scrive su stdout. |
+| `-o`, `--output DIR` | ● | Directory dei file relativi. |
+| `--fail-on LEVEL` | ● | `critical`, `high`, `medium`, `low`, `unknown` o `kev`: vedi [Vulnerabilità](vulnerabilita.md). |
+| `--policy` | ● | Applica le [policy](policy.md) del progetto. |
+| `--profile ID` | ● | [Profili](post-quantum.md) post-quantum, ripetibile o separati da virgole. |
+| `-t`, `--target SLUG` |  | Target del progetto (`CHARK_TARGET`). Senza percorso, ne scansiona il repository. |
+| `--ref REF` |  | Branch, tag o commit di un repository. |
+| `--as-of DATE` |  | Vulnerabilità [note allora](vulnerabilita.md#as-of). |
+| `--exclude GLOB` |  | Percorsi da non scansionare, ripetibile. |
+| `--max-depth N`, `--timeout DURATION` |  | Limiti più bassi di quelli del server. |
+| `--no-wait` |  | Scrive l'ID della scansione e non attende. |
+
+Ctrl-C durante l'attesa annulla la scansione.
+
+## Sessione { #session }
+
+| Comando | Cosa fa |
+|---|---|
+| `chark login` | Apre il browser sull'[identity provider](../integrazioni/oidc.md); `--no-browser` scrive l'indirizzo. |
+| `chark login -u USER` | Accede con una password. |
+| `chark logout` | Chiude la sessione. |
+| `chark whoami` | Chi sei per il server, con i tuoi ruoli. |
+| `chark password` | Cambia la tua password. |
+
+## Progetti { #projects }
+
+[Progetti, ruoli e chiavi](progetti.md) spiega chi può fare cosa.
+
+| Comando | Cosa fa |
+|---|---|
+| `chark project list` | I progetti che puoi vedere. |
+| `chark project show SLUG` | Dati e impostazioni. |
+| `chark project create SLUG` | Lo crea. `--name`, `--admin UTENTE` per il primo `project-admin`. |
+| `chark project update SLUG` | `--name`, `--exclude`, `--disable-plugin`, `--max-depth`, `--retention-days`. |
+| `chark project archive SLUG` | Lo rende di sola lettura. |
+| `chark project unarchive SLUG` | Lo rende di nuovo modificabile. |
+| `chark project delete SLUG --yes` | Lo elimina con tutto il contenuto. |
+| `chark target list` | I target, con l'ultima scansione. |
+| `chark target show SLUG` | Un target. |
+| `chark target create SLUG` | `--name`, `--repo URL`, `--ref REF`. |
+| `chark target update SLUG` | Le stesse opzioni; un valore vuoto toglie il repository o il ref. |
+| `chark target delete SLUG` | Lo elimina con le sue scansioni. |
+| `chark member list` | I membri. |
+| `chark member set USER ROLE` | `project-admin`, `scanner`, `viewer`. |
+| `chark member remove USER` | Toglie un membro. |
+| `chark key list` | Le API key, senza il valore. |
+| `chark key create NAME` | `--role scanner\|viewer`, `--ttl DURATA`. Su stdout va solo la chiave. |
+| `chark key rotate KEY_ID` | La sostituisce; `--grace` è per quanto funziona ancora la vecchia (24h). |
+| `chark key revoke KEY_ID` | La revoca subito. |
+| `chark git-credential list` | Gli host che hanno un token. |
+| `chark git-credential set HOST` | Legge il token dal terminale o da stdin; `-u` per lo username. |
+| `chark git-credential remove HOST` | Lo toglie. |
+
+## Policy e documenti VEX { #policies }
+
+| Comando | Cosa fa |
+|---|---|
+| `chark policy list` | Le policy del progetto. |
+| `chark policy show NAME` | Ne scrive una. |
+| `chark policy set NAME FILE` | La aggiunge o la sostituisce. |
+| `chark policy remove NAME` | La toglie. |
+| `chark policy check SCAN_ID` | Applica le policy a una scansione; `--file` ne prova una senza salvarla. |
+| `chark vex list` | I documenti VEX del progetto. |
+| `chark vex show NAME` | Ne scrive uno. |
+| `chark vex set NAME FILE` | Lo aggiunge o lo sostituisce; `-` è stdin. |
+| `chark vex remove NAME` | Lo toglie. |
+
+## Server e client { #server }
+
+| Comando | Cosa fa |
+|---|---|
+| `chark user list` | Gli utenti. |
+| `chark user create USER` | `--role` per un ruolo amministrativo, `--oidc` per chi entra con il provider. |
+| `chark user disable USER` | Disabilita un utente e ne chiude le sessioni. |
+| `chark user enable USER` | Riabilita un utente. |
+| `chark user reset-password USER` | Imposta una password nuova. |
+| `chark user set-oidc USER` | Da ora l'utente entra con il provider, senza password. |
+| `chark user set-role USER ROLE` | `system-admin`, `user-admin`, `auditor`, `none`. |
+| `chark audit` | Eventi di audit, dai più recenti. `-n` quanti (50), `-p` solo quelli di un progetto. |
+| `chark plugin list` | I plugin del server. |
+| `chark config init [FILE]` | Scrive un `chark.yml` commentato. |
+| `chark config validate` | Controlla la configurazione. |
+| `chark version` | Scrive la versione. |
+
+I comandi del server sono in [`chark-server`](../operazioni/server.md).

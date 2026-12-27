@@ -1,0 +1,207 @@
+# chark documentation site: make docs (build into docs/site) or make docs-serve.
+site_name: chark
+site_description: SBOM, CBOM, vulnerabilities and post-quantum readiness of the artifact you ship
+site_url: https://joeg-ita.github.io/chark/
+repo_url: https://github.com/joeg-ita/chark
+repo_name: joeg-ita/chark
+edit_uri: edit/master/docs/content/
+copyright: 'Project by Giuseppe Gambino (<a href="https://github.com/joeg-ita">joeg-ita</a>) · Distributed under the license in the repository''s LICENSE file'
+
+docs_dir: content
+site_dir: site
+strict: true
+validation:
+  links:
+    anchors: warn
+    unrecognized_links: warn
+
+theme:
+  name: material
+  language: en
+  logo: assets/logo.svg
+  favicon: assets/favicon.svg
+  font:
+    text: Inter
+    code: JetBrains Mono
+  icon:
+    repo: fontawesome/brands/github
+  # Dark by default; colors are in stylesheets/extra.css.
+  palette:
+    - scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Light theme
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Dark theme
+  features:
+    - navigation.tracking
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.indexes
+    - search.highlight
+    - search.suggest
+    - search.share
+    - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+    - toc.follow
+
+extra_css:
+  - stylesheets/extra.css
+
+extra:
+  generator: false
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/joeg-ita/chark
+
+plugins:
+  - search:
+      lang: [en, it]
+  # English by default (page.md, at the root); Italian in page.it.md, served under /it/.
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: false
+      reconfigure_material: true
+      reconfigure_search: true
+      languages:
+        - locale: en
+          default: true
+          name: English
+          build: true
+        - locale: it
+          name: Italiano
+          build: true
+          site_description: SBOM, CBOM, vulnerabilità e readiness post-quantum dell'artefatto che rilasci
+          copyright: 'Progetto di Giuseppe Gambino (<a href="https://github.com/joeg-ita">joeg-ita</a>) · Distribuito con la licenza indicata nel file LICENSE del repository'
+          theme:
+            palette:
+              - scheme: slate
+                primary: custom
+                accent: custom
+                toggle:
+                  icon: material/weather-sunny
+                  name: Tema chiaro
+              - scheme: default
+                primary: custom
+                accent: custom
+                toggle:
+                  icon: material/weather-night
+                  name: Tema scuro
+          nav_translations:
+            Get started: Inizia
+            Quick start: Avvio rapido
+            1. Scan in the pipeline: 1. Scansione nella pipeline
+            2. Triage of the vulnerabilities: 2. Triage delle vulnerabilità
+            3. Post-quantum migration: 3. Migrazione post-quantum
+            Concepts: Concetti
+            Overview: Panoramica
+            Architecture: Architettura
+            Data model: Modello dei dati
+            Glossary: Glossario
+            Guides: Guide
+            Scanning: Scansionare
+            What can be scanned: Cosa si può scansionare
+            Reports: Report
+            Comparing scans: Confrontare le scansioni
+            Security: Sicurezza
+            Vulnerabilities: Vulnerabilità
+            Reachability and VEX: Reachability e VEX
+            Cryptography: Crittografia
+            Post-quantum readiness: Readiness post-quantum
+            Projects, roles and keys: Progetti, ruoli e chiavi
+            Policies in Rego: Policy in Rego
+            Integrations: Integrazioni
+            OIDC identity providers: Identity provider OIDC
+            Plugins: Plugin
+            Built-in plugins: Plugin incorporati
+            Writing a plugin: Scrivere un plugin
+            External plugins: Plugin esterni
+            Operations: Operazioni
+            Installation: Installazione
+            Vulnerability database: Database delle vulnerabilità
+            Running the server: Esercizio del server
+            Security model: Modello di sicurezza
+            Reference: Riferimento
+            HTTP API: API HTTP
+            Configuration: Configurazione
+            Development: Sviluppo
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - def_list
+  - toc:
+      permalink: "#"
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - Home: index.md
+  - Get started:
+      - Quick start: avvio-rapido.md
+      - 1. Scan in the pipeline: tutorial/ci.md
+      - 2. Triage of the vulnerabilities: tutorial/triage.md
+      - 3. Post-quantum migration: tutorial/pqc.md
+  - Concepts:
+      - Overview: concetti/panoramica.md
+      - Architecture: concetti/architettura.md
+      - Data model: concetti/modello.md
+      - Glossary: concetti/glossario.md
+  - Guides:
+      - Scanning:
+          - What can be scanned: guida/scansioni.md
+          - Reports: guida/report.md
+          - Comparing scans: guida/confronto.md
+      - Security:
+          - Vulnerabilities: guida/vulnerabilita.md
+          - Reachability and VEX: guida/vex.md
+          - Cryptography: guida/crittografia.md
+          - Post-quantum readiness: guida/post-quantum.md
+      - Governance:
+          - Projects, roles and keys: guida/progetti.md
+          - Policies in Rego: guida/policy.md
+  - Integrations:
+      - GitHub Actions: integrazioni/github-actions.md
+      - GitLab CI: integrazioni/gitlab-ci.md
+      - OIDC identity providers: integrazioni/oidc.md
+  - Plugins:
+      - Built-in plugins: plugins/index.md
+      - Writing a plugin: plugins/scrivere.md
+      - External plugins: plugins/esterni.md
+  - Operations:
+      - Installation: operazioni/installazione.md
+      - Vulnerability database: operazioni/vulndb.md
+      - Running the server: operazioni/esercizio.md
+      - Security model: operazioni/sicurezza.md
+  - Reference:
+      - CLI (chark): guida/cli.md
+      - chark-server: operazioni/server.md
+      - HTTP API: guida/api.md
+      - Configuration: operazioni/configurazione.md
+  - Development: sviluppo.md

@@ -1,0 +1,46 @@
+# Vulnerabilities
+
+The scans compare the components with a copy of the public databases, kept in the database of the server. How to load and update it is in [Vulnerability database](../operazioni/vulndb.md).
+
+## Sources
+
+| Source | What it gives |
+|---|---|
+| **OSV** (GitHub, Go, PyPA advisories) | Which versions are affected, for Maven, Go, PyPI and npm. Only these decide whether a component is affected. |
+| **CISA KEV** | What is used in real attacks. |
+| **EPSS** | The probability of an attack in the next 30 days. |
+| **NVD** | Severity, CVSS and CWE when no advisory gives them, which is common for Go. The reports say so. |
+| **EUVD** | The European identifiers, as aliases. |
+
+Advisories about the same vulnerability are merged, with the CVE as ID. The severity is the highest that a source declares, or that of the CVSS score.
+
+## As a gate
+
+```sh
+chark scan shop.war --fail-on high     # high or critical
+chark scan shop.war --fail-on kev      # known to be exploited
+```
+
+| Threshold | Exits with 1 for |
+|---|---|
+| `critical`, `high`, `medium`, `low` | That severity or a higher one. |
+| `unknown` | Any vulnerability, also without a severity. |
+| `kev` | Those in the CISA catalog, whatever their severity. |
+
+These do not count: development dependencies, and what an [assessment](vex.md) says is not affected. If the server has no data for an ecosystem of the artifact the exit code is `2`. For richer rules, use the [policies](policy.md).
+
+## What we knew that day { #as-of }
+
+```sh
+chark scan shop.war --as-of 2026-12-31
+```
+
+It compares with what this server knew at the end of that day, and is useful to answer an audit, or to understand why a release had passed. A time in RFC 3339 works too.
+
+The history starts at the first update of a server with this feature. EPSS scores have none, so they are left out.
+
+## Limits
+
+- A component without an exact version cannot be compared: the reports say how many there are.
+- The match is on the package. Whether the vulnerable code is there is known only for [Go binaries](vex.md#go).
+- A result is as old as its scan: to use newer data, scan again.

@@ -32,7 +32,7 @@ func evaluate(t *testing.T, s *model.Scan, rego string) []string {
 
 // The policy that the documentation shows.
 func TestExample(t *testing.T) {
-	b, err := os.ReadFile("../../docs/examples/policies/release.rego")
+	b, err := os.ReadFile("../../examples/policies/release.rego")
 	if err != nil {
 		t.Fatal(err)
 	}

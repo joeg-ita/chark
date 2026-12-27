@@ -1,0 +1,41 @@
+# Documentazione di chark
+
+Sorgenti del sito <https://joeg-ita.github.io/chark/>, generato con [MkDocs](https://www.mkdocs.org/) e il tema [Material](https://squidfunk.github.io/mkdocs-material/). Struttura e tema riprendono quelli di [manent](https://github.com/manent-deployer/manent).
+
+```
+docs/
+├── mkdocs.yml        # configurazione del sito e menu di navigazione
+├── requirements.txt  # versioni di MkDocs, del tema e del plugin i18n
+├── content/          # pagine in Markdown: pagina.md (inglese) e pagina.it.md (italiano)
+└── site/             # sito generato (non versionato)
+```
+
+## Generare il sito
+
+```sh
+python3 -m venv docs/.venv
+docs/.venv/bin/pip install -r docs/requirements.txt
+PATH="$PWD/docs/.venv/bin:$PATH" make docs        # genera docs/site
+PATH="$PWD/docs/.venv/bin:$PATH" make docs-serve  # anteprima su http://127.0.0.1:8000/chark/ (DOCS_ADDR per cambiare)
+```
+
+La build è `--strict`: un link interno rotto, un'ancora inesistente o una pagina fuori dal menu la fanno fallire.
+
+## Pubblicare
+
+`.github/workflows/docs.yml` genera il sito a ogni push e lo pubblica su GitHub Pages quando il branch è `master`. Va abilitato una volta sola: *Settings → Pages → Source: GitHub Actions*.
+
+## Lingue
+
+- L'inglese è alla radice, l'italiano sotto `/it/`. Ogni pagina ha le due versioni nella stessa directory, con lo stesso nome.
+- Il menu (`nav`) è in inglese; le voci in italiano sono in `nav_translations` di `mkdocs.yml`.
+- I link tra pagine sono uguali nelle due lingue e puntano al file `.md` senza lingua.
+- Un titolo a cui punta un link con ancora ha un id esplicito, uguale nelle due lingue: `## Limits { #limits }`.
+- L'output dei comandi resta quello reale del programma, in inglese.
+
+## Scrivere
+
+- Una pagina nuova va aggiunta a `nav` e scritta in entrambe le lingue.
+- Una guida dice come si fa una cosa; l'elenco completo di comandi, rotte e chiavi sta solo nel riferimento.
+- Un esempio si prova prima di scriverlo.
+- `guida/cli`, `guida/api` e `operazioni/configurazione` sono verificate dai test Go (`TestDocs…`): devono contenere ogni comando, ogni rotta e la configurazione di `config init` parola per parola.

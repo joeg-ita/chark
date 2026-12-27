@@ -126,7 +126,7 @@ type Cataloger interface {
 	Catalog(ctx context.Context, in Input) (*model.Partial, error)
 }
 
-// CryptoDetector finds cryptographic assets (milestone M3).
+// CryptoDetector finds cryptographic assets.
 type CryptoDetector interface {
 	Plugin
 	Match(f FileInfo) bool

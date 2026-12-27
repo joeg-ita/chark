@@ -1,0 +1,44 @@
+# Security model
+
+chark opens files that nobody has checked and holds the credentials of the pipelines. These are its defences, and what they do not cover.
+
+## Credentials
+
+| Credential | How it is kept |
+|---|---|
+| Passwords | argon2id, at least 12 characters. Limited attempts: 10 for a user and 50 for an address every 15 minutes. |
+| API keys | 256 random bits, of which only the hash is in the database. One project, no administrative role, always with an expiry. |
+| Sessions | Random token, saved as a hash, 12 hours. A new password or a disabled user ends them. |
+| Git tokens | Encrypted with AES-256-GCM and a key outside the database. The API never returns them. They are sent only to their host. |
+
+No secret is ever in the logs, in the errors or in the audit, and no command accepts one as an option.
+
+## The artifact is hostile
+
+- Limits on nesting, on the size of the files and on the total bytes stop zip bombs. A `tar` with paths that go out of the directory is refused.
+- chark reads the files, it never runs them. No build tool is called.
+- Each scan has its own temporary directory, deleted at the end.
+
+## The network
+
+- The API does not accept paths of the server, and only one kind of URL: an `https` git repository.
+- Clones connect only to public addresses. The check is on the IP at the moment of the connection, so it also covers redirects and DNS rebinding.
+- `git.allowed_hosts` limits the hosts; `git.enabled: false` turns the clones off.
+- TLS 1.3 uses the hybrid key exchange X25519MLKEM768.
+
+## The configuration in the repository
+
+A `chark.yml` in the directory to scan can come from whoever wrote that code. So `CHARK_API_KEY` is not sent to a server named only there: give the address with `CHARK_SERVER` or `--server`. The client follows no redirects, for the same reason.
+
+## Permissions
+
+Every route declares who can use it, and a test compares all of them with every role. Who cannot see a project gets `404`, as if it did not exist. Every change is saved together with its event in the audit log, which the database does not let anyone change.
+
+## What it does not cover
+
+- **External plugins are not isolated**: they have the permissions of the server.
+- **Whoever administers the database** can read the results of the scans, and remove the protections of the audit log.
+- **The policies** are written by the project administrators: they have a time limit, but they use the CPU of the server.
+- **`/metrics` has no authentication.**
+
+To report a vulnerability in chark, use a [private report](https://github.com/joeg-ita/chark/security) on GitHub if it is available, and do not open a public issue with the details.

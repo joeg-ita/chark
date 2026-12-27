@@ -1,0 +1,125 @@
+# API HTTP
+
+Il client usa solo questa API: tutto ciò che fa, può farlo anche uno script. Il server la descrive in OpenAPI 3.1, sempre aggiornata, su `/api/v1/openapi.json`.
+
+```sh
+curl -H "Authorization: Bearer $CHARK_API_KEY" https://chark.example.com/api/v1/me
+```
+
+## Scansionare con curl { #curl }
+
+```sh
+API=https://chark.example.com/api/v1/projects/shop
+AUTH="Authorization: Bearer $CHARK_API_KEY"
+
+# un repository git
+curl -H "$AUTH" -H 'Content-Type: application/json' $API/scans \
+  -d '{"git": {"url": "https://github.com/acme/api", "ref": "main"}, "target": "api"}'
+
+# un file: la parte "request" viene prima
+curl -H "$AUTH" $API/scans \
+  -F 'request={"name": "shop.war", "kind": "file", "target": "shop"};type=application/json' \
+  -F artifact=@shop.war
+
+# poi, finché lo stato non è "succeeded"
+curl -H "$AUTH" $API/scans/SCAN_ID
+curl -H "$AUTH" $API/scans/SCAN_ID/reports/cyclonedx-json -o bom.json
+```
+
+Una directory si invia come `tar.gz`, con `"kind": "directory"`.
+
+## Convenzioni { #conventions }
+
+- **Autenticazione**: `Authorization: Bearer`, con una API key o il token di una sessione.
+- **Errori**: `application/problem+json` (RFC 9457), con un `code` stabile per i programmi e il `requestId` da cercare nel log.
+- **Liste**: `limit` e `cursor`; la risposta contiene il cursore della pagina successiva.
+- **I campi sconosciuti** nelle richieste sono rifiutati con `400`.
+- **Ciò che non puoi vedere non esiste**: `404`, non `403`.
+- Un cambio incompatibile avrà un altro prefisso, `/api/v2`.
+
+## Rotte { #routes }
+
+I percorsi vengono dopo `/api/v1`. Il ruolo è il minimo che può usare la rotta: `system-admin` può usarle tutte, `auditor` quelle di lettura. `…` è `/projects/{project}`.
+
+### Scansioni
+
+| Metodo | Percorso | Cosa fa | Ruolo |
+|---|---|---|---|
+| `GET` | `…/scans` | Le scansioni, dalla più recente; `?target=`. | `viewer` |
+| `POST` | `…/scans` | Ne avvia una: `202`, con `Location`. | `scanner` |
+| `GET` | `…/scans/{scan}` | Stato e riepilogo. | `viewer` |
+| `POST` | `…/scans/{scan}/cancel` | La annulla. | `scanner` per le proprie |
+| `DELETE` | `…/scans/{scan}` | La elimina. | `project-admin` |
+| `GET` | `…/scans/{scan}/reports/{format}` | Un report; `?profile=` per i profili post-quantum. | `viewer` |
+| `GET` | `…/scans/{scan}/diff/{base}` | Cosa è cambiato dalla scansione `base`. | `viewer` |
+| `GET` | `…/scans/{scan}/policy` | Applica le policy del progetto. | `viewer` |
+| `POST` | `…/scans/{scan}/policy` | Prova una policy senza salvarla. | `project-admin` |
+
+### Progetti
+
+| Metodo | Percorso | Cosa fa | Ruolo |
+|---|---|---|---|
+| `GET` | `/projects` | Quelli che puoi vedere. | autenticato |
+| `POST` | `/projects` | Ne crea uno. | `system-admin` |
+| `GET` | `/projects/{project}` | Dati e impostazioni. | `viewer` |
+| `PATCH` | `/projects/{project}` | Cambia nome e impostazioni. | `project-admin` |
+| `DELETE` | `/projects/{project}` | Lo elimina con tutto il contenuto. | `system-admin` |
+| `POST` | `…/archive` | Lo rende di sola lettura. | `system-admin` |
+| `POST` | `…/unarchive` | Lo rende di nuovo modificabile. | `system-admin` |
+| `GET` | `…/targets` | Repository e artefatti. | `viewer` |
+| `POST` | `…/targets` | Ne aggiunge uno. | `project-admin` |
+| `GET` | `…/targets/{target}` | Un target e la sua ultima scansione. | `viewer` |
+| `PATCH` | `…/targets/{target}` | Cambia nome o repository. | `project-admin` |
+| `DELETE` | `…/targets/{target}` | Lo elimina con le sue scansioni. | `project-admin` |
+| `GET` | `…/policies` | Le policy, con il testo. | `viewer` |
+| `PUT` | `…/policies/{name}` | Ne aggiunge o sostituisce una. | `project-admin` |
+| `DELETE` | `…/policies/{name}` | Ne toglie una. | `project-admin` |
+| `GET` | `…/vex` | I documenti VEX. | `viewer` |
+| `GET` | `…/vex/{name}` | Uno, in OpenVEX. | `viewer` |
+| `PUT` | `…/vex/{name}` | Ne aggiunge o sostituisce uno. | `project-admin` |
+| `DELETE` | `…/vex/{name}` | Ne toglie uno. | `project-admin` |
+
+### Accesso a un progetto
+
+| Metodo | Percorso | Cosa fa | Ruolo |
+|---|---|---|---|
+| `GET` | `…/members` | I membri. | `project-admin`, `auditor` |
+| `PUT` | `…/members/{user}` | Ne aggiunge uno o cambia il ruolo. | `project-admin` |
+| `DELETE` | `…/members/{user}` | Ne toglie uno. | `project-admin` |
+| `GET` | `…/keys` | Le API key, senza il valore. | `project-admin`, `auditor` |
+| `POST` | `…/keys` | Ne emette una: il valore è solo in questa risposta. | `project-admin` |
+| `POST` | `…/keys/{key}/rotate` | La sostituisce. | `project-admin` |
+| `DELETE` | `…/keys/{key}` | La revoca. | `project-admin` |
+| `GET` | `…/git-credentials` | Gli host git con un token. | `project-admin`, `auditor` |
+| `PUT` | `…/git-credentials/{host}` | Imposta il token. | `project-admin` |
+| `DELETE` | `…/git-credentials/{host}` | Lo toglie. | `project-admin` |
+
+### Utenti e audit
+
+| Metodo | Percorso | Cosa fa | Ruolo |
+|---|---|---|---|
+| `GET` | `/users` | Gli utenti. | `user-admin`, `auditor` |
+| `POST` | `/users` | Ne crea uno. | `user-admin` |
+| `GET` | `/users/{user}` | Un utente. | `user-admin`, `auditor` |
+| `PATCH` | `/users/{user}` | Abilita o disabilita. | `user-admin` |
+| `PUT` | `/users/{user}/password` | Reimposta la password. | `user-admin` |
+| `PUT` | `/users/{user}/oidc` | Accesso solo con l'identity provider. | `user-admin` |
+| `PUT` | `/users/{user}/role` | Dà un ruolo amministrativo. | `system-admin` |
+| `DELETE` | `/users/{user}/role` | Lo toglie. | `system-admin` |
+| `GET` | `/audit` | Gli eventi, dai più recenti; `?project=`. | `auditor` |
+
+### Sessione e server
+
+| Metodo | Percorso | Cosa fa | Ruolo |
+|---|---|---|---|
+| `POST` | `/auth/login` | Apre una sessione con una password. | chiunque |
+| `GET` | `/auth/oidc` | Come accedere con il provider. | chiunque |
+| `POST` | `/auth/oidc` | Apre una sessione con un codice del provider. | chiunque |
+| `POST` | `/auth/logout` | Chiude la sessione. | utente, non una chiave |
+| `PUT` | `/auth/password` | Cambia la propria password. | utente, non una chiave |
+| `GET` | `/me` | Identità, ruoli e progetti. | autenticato |
+| `GET` | `/plugins` | Plugin e formati del server. | autenticato |
+| `GET` | `/version` | Versione del server. | chiunque |
+| `GET` | `/openapi.json` | Il documento OpenAPI. | chiunque |
+
+Senza prefisso ci sono `GET /healthz` e `GET /readyz`, aperte a chiunque.

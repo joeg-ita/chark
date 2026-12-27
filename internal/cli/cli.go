@@ -60,8 +60,8 @@ func (c *CLI) Run(ctx context.Context, args []string) int {
 	p := flags.NewNamedParser("chark", flags.HelpFlag|flags.PassDoubleDash)
 	p.ShortDescription = "SBOM, CBOM, vulnerabilities and post-quantum readiness of code and artifacts"
 	p.LongDescription = "chark sends a codebase, an artifact (jar, war, ear, wheel, Go binary, archive) or the URL " +
-		"of a git repository to a chark server, which scans it and produces standard reports: CycloneDX and SPDX SBOMs, vulnerabilities, SARIF, and from the next milestones " +
-		"CBOMs, VEX and post-quantum readiness."
+		"of a git repository to a chark server, which scans it and produces standard reports: SBOMs, CBOMs, vulnerabilities, " +
+		"VEX and post-quantum readiness, in CycloneDX, SPDX, SARIF, OpenVEX and HTML."
 	if _, err := p.AddGroup("Global options", "", &c.global); err != nil {
 		panic(err)
 	}

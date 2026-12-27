@@ -1,0 +1,43 @@
+{
+ "schema_version": "1.9.0",
+ "id": "GHSA-hm7p-r324-hhf3",
+ "modified": "2025-03-06T22:04:44.653822Z",
+ "published": "2023-03-03T06:30:17Z",
+ "aliases": [
+  "CVE-2023-27560"
+ ],
+ "summary": "phpseclib Infinite Loop vulnerability",
+ "severity": [
+  {
+   "type": "CVSS_V3",
+   "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+  }
+ ],
+ "affected": [
+  {
+   "package": {
+    "name": "phpseclib/phpseclib",
+    "ecosystem": "Packagist"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "3.0.0"
+      },
+      {
+       "fixed": "3.0.19"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "database_specific": {
+  "severity": "HIGH",
+  "cwe_ids": [
+   "CWE-835"
+  ]
+ }
+}

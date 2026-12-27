@@ -2,7 +2,7 @@
 
 **SBOM, CBOM, vulnerabilities and post-quantum readiness of the artifact you actually ship.**
 
-chark is a scanner, written in Go, for codebases and built artifacts: jar, war, ear and fat jars nested at any depth, Python wheels, Go binaries, tarballs and zips. It builds one graph of components, crypto assets and vulnerabilities, and writes standard reports from it: CycloneDX 1.7 (SBOM and CBOM), SPDX 2.3, SARIF 2.1.0, OpenVEX, a post-quantum migration plan and an HTML report.
+chark is a scanner, written in Go, for codebases and built artifacts: jar, war, ear and fat jars nested at any depth, Python wheels, Go and Rust binaries, tarballs and zips. It covers Java, JavaScript, TypeScript, Python, C#, C/C++, PHP, Go, Rust and Ruby ([what is read](docs/content/guida/scansioni.md#ecosystems)). It builds one graph of components, crypto assets and vulnerabilities, and writes standard reports from it: CycloneDX 1.7 (SBOM and CBOM), SPDX 2.3, SARIF 2.1.0, OpenVEX, a post-quantum migration plan and an HTML report.
 
 It is made of an API server, `chark-server`, that runs the scans and manages projects, users and credentials, and of a small client, `chark`.
 

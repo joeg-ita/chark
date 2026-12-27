@@ -57,7 +57,8 @@ func TestMatch(t *testing.T) {
 		"pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1", "pkg:maven/org.apache.logging.log4j/log4j-core@2.17.1", "pkg:maven/org.springframework/spring-beans@5.3.17",
 		"pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1?type=jar",
 		"pkg:golang/golang.org/x/net@v0.10.0", "pkg:golang/stdlib@1.20.0", "pkg:golang/github.com/Masterminds/goutils@v1.1.0",
-		"pkg:pypi/django@3.2.0", "pkg:npm/lodash@4.17.15", "pkg:maven/log4j-core@2.14.1", "pkg:pypi/django", "pkg:deb/debian/openssl@1", "pkg:golang/golang.org/x/net@devel")
+		"pkg:pypi/django@3.2.0", "pkg:npm/lodash@4.17.15", "pkg:maven/log4j-core@2.14.1", "pkg:pypi/django", "pkg:conan/openssl@1.1.1", "pkg:golang/golang.org/x/net@devel",
+		"pkg:nuget/Newtonsoft.Json@12.0.3", "pkg:nuget/Newtonsoft.Json@13.0.1", "pkg:composer/phpseclib/phpseclib@v3.0.18", "pkg:cargo/rustls@0.22.3", "pkg:cargo/rustls@0.22.4", "pkg:gem/rexml@3.2.6?platform=java")
 	got := match(t, st, time.Now(), s)
 
 	log4j := got["CVE-2021-44228"]
@@ -87,15 +88,22 @@ func TestMatch(t *testing.T) {
 			t.Errorf("%s not found", id)
 		}
 	}
+	for id, want := range map[string]model.Affected{"CVE-2024-21907": {Component: "c13", Fixed: []string{"13.0.1"}}, "CVE-2023-27560": {Component: "c15", Fixed: []string{"3.0.19"}},
+		"CVE-2024-32650": {Component: "c16", Fixed: []string{"0.22.4"}}, "CVE-2024-35176": {Component: "c18", Fixed: []string{"3.2.7"}}} {
+		if v := got[id]; v == nil || len(v.Affects) != 1 || v.Affects[0].Component != want.Component || !slices.Equal(v.Affects[0].Fixed, want.Fixed) {
+			t.Errorf("%s: %+v", id, v)
+		}
+	}
 	// The CVE of the vulnerability has a European identifier too.
 	if !slices.Contains(log4j.Aliases, "EUVD-2021-34768") || log4j.SeveritySource != "" {
 		t.Errorf("EUVD: %+v", log4j)
 	}
 	text := fmt.Sprint(s.Metadata.Warnings)
-	if !strings.Contains(text, "2 components were not checked") || !strings.Contains(text, "devel: this version cannot be compared") || strings.Contains(text, "no vulnerability data") {
+	if !strings.Contains(text, "2 components were not checked") || !strings.Contains(text, "devel: this version cannot be compared") || strings.Contains(text, "no vulnerability data") ||
+		!strings.Contains(text, "no source of vulnerabilities covers the ecosystem conan") {
 		t.Errorf("warnings: %s", text)
 	}
-	if db := s.Metadata.VulnDB; len(db.Feeds) != 8 || len(db.Unchecked) != 0 {
+	if db := s.Metadata.VulnDB; len(db.Feeds) != 12 || !slices.Equal(db.Unchecked, []string{"conan"}) {
 		t.Errorf("metadata: %+v", db)
 	}
 
@@ -197,7 +205,7 @@ func TestUpdate(t *testing.T) {
 		t.Errorf("files left: %v", left)
 	}
 	first := feeds(t, st)
-	if len(first) != 7+time.Now().UTC().Year()-2002+1 || first["nvd-2021"].Records != 1 || first["euvd"].Records != 1 || first["maven"].Records == 0 || !first["maven"].UpdatedAt.Equal(vulntest.Date) || first["kev"].Records != 2 || first["kev"].UpdatedAt.Day() != 19 || first["epss"].Records != 2 {
+	if len(first) != len(vulndb.Ecosystems)+3+time.Now().UTC().Year()-2002+1 || first["nvd-2021"].Records != 1 || first["euvd"].Records != 1 || first["maven"].Records == 0 || !first["maven"].UpdatedAt.Equal(vulntest.Date) || first["kev"].Records != 2 || first["kev"].UpdatedAt.Day() != 19 || first["epss"].Records != 2 {
 		t.Errorf("feeds: %+v", first)
 	}
 

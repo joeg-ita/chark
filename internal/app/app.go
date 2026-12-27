@@ -14,10 +14,15 @@ import (
 	"github.com/joeg-ita/chark/pkg/plugin"
 	"github.com/joeg-ita/chark/plugins/analyze/goreach"
 	"github.com/joeg-ita/chark/plugins/analyze/pqc"
+	"github.com/joeg-ita/chark/plugins/catalog/cpp"
+	"github.com/joeg-ita/chark/plugins/catalog/dotnet"
 	"github.com/joeg-ita/chark/plugins/catalog/golang"
 	"github.com/joeg-ita/chark/plugins/catalog/java"
 	"github.com/joeg-ita/chark/plugins/catalog/npm"
+	"github.com/joeg-ita/chark/plugins/catalog/php"
 	"github.com/joeg-ita/chark/plugins/catalog/python"
+	"github.com/joeg-ita/chark/plugins/catalog/ruby"
+	"github.com/joeg-ita/chark/plugins/catalog/rust"
 	"github.com/joeg-ita/chark/plugins/crypto/cryptoconfig"
 	"github.com/joeg-ita/chark/plugins/crypto/gosymbols"
 	"github.com/joeg-ita/chark/plugins/crypto/javabytecode"
@@ -45,7 +50,12 @@ var builtin = []struct {
 	{java.Name, java.Factory, plugin.Info{Description: "jar/war/ear (nested and shaded), pom.xml, gradle.lockfile", DefaultEnabled: true}},
 	{golang.Name, golang.Factory, plugin.Info{Description: "Go binaries (buildinfo) and go.mod", DefaultEnabled: true}},
 	{python.Name, python.Factory, plugin.Info{Description: "dist-info/egg-info, wheels, requirements, poetry/uv/Pipfile locks", DefaultEnabled: true}},
-	{npm.Name, npm.Factory, plugin.Info{Description: "package-lock.json, npm-shrinkwrap.json", DefaultEnabled: true}},
+	{npm.Name, npm.Factory, plugin.Info{Description: "package-lock.json, npm-shrinkwrap.json, yarn.lock, pnpm-lock.yaml", DefaultEnabled: true}},
+	{dotnet.Name, dotnet.Factory, plugin.Info{Description: ".deps.json, packages.lock.json, packages.config, projects, .nuspec", DefaultEnabled: true}},
+	{rust.Name, rust.Factory, plugin.Info{Description: "Cargo.lock and Rust binaries", DefaultEnabled: true}},
+	{php.Name, php.Factory, plugin.Info{Description: "composer.lock and installed.json", DefaultEnabled: true}},
+	{ruby.Name, ruby.Factory, plugin.Info{Description: "Gemfile.lock, installed gems and .gem files", DefaultEnabled: true}},
+	{cpp.Name, cpp.Factory, plugin.Info{Description: "C and C++: Conan and vcpkg", DefaultEnabled: true}},
 	{javabytecode.Name, javabytecode.Factory, plugin.Info{Description: "cryptography used by compiled Java classes", DefaultEnabled: true}},
 	{gosymbols.Name, gosymbols.Factory, plugin.Info{Description: "cryptography linked in Go binaries", DefaultEnabled: true}},
 	{material.Name, material.Factory, plugin.Info{Description: "certificates, keys and keystores (PEM, DER, SSH, PKCS #12, JKS)", DefaultEnabled: true}},

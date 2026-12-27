@@ -24,6 +24,16 @@ func Compare(ecosystem, a, b string) (int, error) {
 			}
 		}
 		return semver.Compare(x, y), nil
+	case "cargo":
+		return compareCargo(a, b)
+	case "nuget":
+		return compareNuGet(a, b)
+	case "composer":
+		return compareComposer(a, b)
+	case "gem":
+		return compareGem(a, b)
+	case "conan", "vcpkg":
+		return compareNative(a, b)
 	}
 	return 0, fmt.Errorf("versions of the ecosystem %q cannot be compared", ecosystem)
 }

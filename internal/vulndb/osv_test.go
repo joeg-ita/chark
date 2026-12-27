@@ -51,6 +51,11 @@ func TestParseOSV(t *testing.T) {
 	if got := parse(t, "npm", `{"id":"MAL-1","affected":[{"package":{"ecosystem":"npm","name":"x"},"versions":["1.0.0"]}]}`); got["x"].Severity != model.SeverityCritical {
 		t.Errorf("malicious package: %v", got)
 	}
+	for kind, want := range map[string]int{`"unmaintained"`: 0, `"notice"`: 0, `"unsound"`: 1, `null`: 1, `{"x":1}`: 1} {
+		if got := parse(t, "cargo", `{"id":"RUSTSEC-1","affected":[{"package":{"ecosystem":"crates.io","name":"x"},"versions":["1.0.0"],"database_specific":{"informational":`+kind+`}}]}`); len(got) != want {
+			t.Errorf("informational %s: %v", kind, got)
+		}
+	}
 	for _, doc := range []string{"nope", "{}"} {
 		if _, err := parseOSV("npm", []byte(doc)); err == nil {
 			t.Errorf("%q accepted", doc)

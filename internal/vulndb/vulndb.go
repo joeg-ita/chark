@@ -20,7 +20,10 @@ const (
 )
 
 // Ecosystems are those of model.Component with their name in OSV.
-var Ecosystems = map[string]string{"maven": "Maven", "golang": "Go", "pypi": "PyPI", "npm": "npm"}
+var Ecosystems = map[string]string{
+	"maven": "Maven", "golang": "Go", "pypi": "PyPI", "npm": "npm",
+	"nuget": "NuGet", "composer": "Packagist", "cargo": "crates.io", "gem": "RubyGems",
+}
 
 // Feed is the state of a source of data. That of an ecosystem has its name.
 type Feed struct {

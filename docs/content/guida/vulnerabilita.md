@@ -6,7 +6,7 @@ The scans compare the components with a copy of the public databases, kept in th
 
 | Source | What it gives |
 |---|---|
-| **OSV** (GitHub, Go, PyPA advisories) | Which versions are affected, for Maven, Go, PyPI and npm. Only these decide whether a component is affected. |
+| **OSV** (GitHub, Go, PyPA, RustSec advisories) | Which versions are affected, for Maven, Go, PyPI, npm, NuGet, Packagist, crates.io and RubyGems. Only these decide whether a component is affected. |
 | **CISA KEV** | What is used in real attacks. |
 | **EPSS** | The probability of an attack in the next 30 days. |
 | **NVD** | Severity, CVSS and CWE when no advisory gives them, which is common for Go. The reports say so. |
@@ -41,6 +41,8 @@ The history starts at the first update of a server with this feature. EPSS score
 
 ## Limits
 
+- The packages of Conan and vcpkg (C and C++) are in no public database: they are reported as [not checked](scansioni.md#ecosystems).
+- The RustSec notices about abandoned crates are left out: they are not vulnerabilities.
 - A component without an exact version cannot be compared: the reports say how many there are.
 - The match is on the package. Whether the vulnerable code is there is known only for [Go binaries](vex.md#go).
 - A result is as old as its scan: to use newer data, scan again.

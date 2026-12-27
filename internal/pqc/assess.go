@@ -402,6 +402,7 @@ func (as *assessor) advise(st *model.PQCStep) {
 // platforms offer the algorithms without a library.
 var platforms = map[string]string{
 	"maven": "JDK 24 has ML-KEM and ML-DSA (JEP 496 and 497); JDK 27 enables X25519MLKEM768 in TLS 1.3 (JEP 527)",
+	"nuget": ".NET 10 has ML-KEM, ML-DSA and SLH-DSA, with OpenSSL 3.5 on Linux or a Windows that has them",
 }
 
 // enablers says what offers the new algorithms to a component: the libraries of the same

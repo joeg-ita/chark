@@ -105,6 +105,135 @@ libraries:
   - ecosystem: npm
     packages: [argon2]
     provides: [{algorithms: [Argon2]}]
+  - ecosystem: nuget
+    packages: [BouncyCastle.Cryptography, Portable.BouncyCastle, BouncyCastle.NetCore, BouncyCastle]
+    provides:
+      - algorithms: [AES, 3DES, DES, RC2, RC4, Blowfish, Twofish, Serpent, CAMELLIA, ARIA, SEED, SM4, IDEA, CAST5, ChaCha20, Salsa20,
+          MD2, MD4, MD5, SHA-1, SHA-2, SHA-3, RIPEMD-160, Whirlpool, SM3, HMAC, HKDF, PBKDF2, bcrypt, scrypt,
+          RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP, DSA, DH, ECDSA, ECDH, ElGamal, SM2]
+      - {since: "2.5.0", algorithms: [Argon2, ML-KEM-512, ML-KEM-768, ML-KEM-1024, ML-DSA-44, ML-DSA-65, ML-DSA-87, SLH-DSA]}
+  - ecosystem: nuget
+    packages: [BCrypt.Net-Next]
+    provides: [{algorithms: [bcrypt]}]
+  - ecosystem: nuget
+    packages: [Konscious.Security.Cryptography.Argon2]
+    provides: [{algorithms: [Argon2]}]
+  - ecosystem: nuget
+    packages: [NSec.Cryptography]
+    provides: [{algorithms: [AES-GCM, ChaCha20-Poly1305, X25519, Ed25519, BLAKE2b, SHA-2, HMAC, HKDF, Argon2]}]
+  - ecosystem: composer
+    packages: [phpseclib/phpseclib]
+    provides:
+      - algorithms: [AES, 3DES, DES, RC2, RC4, Blowfish, Twofish, MD5, SHA-1, SHA-2, HMAC, PBKDF2, RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP]
+      - {since: "3.0.0", algorithms: [DSA, DH, ECDSA, ECDH, Ed25519, X25519, ChaCha20-Poly1305, Salsa20]}
+  - ecosystem: composer
+    packages: [paragonie/sodium_compat]
+    provides: [{algorithms: [XSalsa20-Poly1305, XChaCha20-Poly1305, ChaCha20-Poly1305, X25519, Ed25519, BLAKE2b]}]
+  - ecosystem: composer
+    packages: [defuse/php-encryption]
+    provides: [{algorithms: [AES-CTR, HMAC, HKDF, PBKDF2]}]
+  - ecosystem: cargo
+    packages: [ring]
+    provides: [{algorithms: [AES-GCM, ChaCha20-Poly1305, SHA-1, SHA-2, HMAC, HKDF, PBKDF2, RSASSA-PKCS1, RSASSA-PSS, ECDSA, ECDH, Ed25519, X25519]}]
+  - ecosystem: cargo
+    packages: [aws-lc-rs]
+    provides:
+      - algorithms: [AES-GCM, ChaCha20-Poly1305, SHA-1, SHA-2, HMAC, HKDF, PBKDF2, RSASSA-PKCS1, RSASSA-PSS, ECDSA, ECDH, Ed25519, X25519]
+      - {since: "1.13.0", algorithms: [ML-KEM-512, ML-KEM-768, ML-KEM-1024]}
+  - ecosystem: cargo
+    packages: [rsa]
+    provides: [{algorithms: [RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP]}]
+  - ecosystem: cargo
+    packages: [aes-gcm]
+    provides: [{algorithms: [AES-GCM]}]
+  - ecosystem: cargo
+    packages: [chacha20poly1305]
+    provides: [{algorithms: [ChaCha20-Poly1305, XChaCha20-Poly1305]}]
+  - ecosystem: cargo
+    packages: [ed25519-dalek]
+    provides: [{algorithms: [Ed25519]}]
+  - ecosystem: cargo
+    packages: [x25519-dalek]
+    provides: [{algorithms: [X25519]}]
+  - ecosystem: cargo
+    packages: [p256, p384, k256]
+    provides: [{algorithms: [ECDSA, ECDH]}]
+  - ecosystem: cargo
+    packages: [md-5]
+    provides: [{algorithms: [MD5]}]
+  - ecosystem: cargo
+    packages: [sha1]
+    provides: [{algorithms: [SHA-1]}]
+  - ecosystem: cargo
+    packages: [sha2]
+    provides: [{algorithms: [SHA-2]}]
+  - ecosystem: cargo
+    packages: [argon2]
+    provides: [{algorithms: [Argon2]}]
+  - ecosystem: cargo
+    packages: [bcrypt]
+    provides: [{algorithms: [bcrypt]}]
+  - ecosystem: cargo
+    packages: [ml-kem]
+    provides: [{algorithms: [ML-KEM-512, ML-KEM-768, ML-KEM-1024]}]
+  - ecosystem: cargo
+    packages: [ml-dsa]
+    provides: [{algorithms: [ML-DSA-44, ML-DSA-65, ML-DSA-87]}]
+  - ecosystem: cargo
+    packages: [slh-dsa]
+    provides: [{algorithms: [SLH-DSA]}]
+  - ecosystem: gem
+    packages: [rbnacl]
+    provides: [{algorithms: [XSalsa20-Poly1305, XChaCha20-Poly1305, ChaCha20-Poly1305, X25519, Ed25519, BLAKE2b, Argon2, scrypt]}]
+  - ecosystem: gem
+    packages: [bcrypt]
+    provides: [{algorithms: [bcrypt]}]
+  - ecosystem: gem
+    packages: [ed25519]
+    provides: [{algorithms: [Ed25519]}]
+  - ecosystem: gem
+    packages: [argon2]
+    provides: [{algorithms: [Argon2]}]
+  - ecosystem: conan
+    packages: [openssl]
+    provides:
+      - algorithms: [AES, 3DES, DES, RC2, RC4, Blowfish, CAST5, IDEA, CAMELLIA, SEED, MD4, MD5, SHA-1, SHA-2, RIPEMD-160, HMAC, PBKDF2,
+          RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP, DSA, DH, ECDSA, ECDH]
+      - {since: "1.1.0", algorithms: [ChaCha20-Poly1305, HKDF, scrypt, X25519]}
+      - {since: "1.1.1", algorithms: [ARIA, SHA-3, Ed25519, X448, Ed448]}
+      - {since: "3.5.0", algorithms: [ML-KEM-512, ML-KEM-768, ML-KEM-1024, ML-DSA-44, ML-DSA-65, ML-DSA-87, SLH-DSA]}
+  - ecosystem: conan
+    packages: [mbedtls]
+    provides: [{algorithms: [AES, CAMELLIA, MD5, SHA-1, SHA-2, HMAC, PBKDF2, RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP, ECDSA, ECDH]}]
+  - ecosystem: conan
+    packages: [libsodium]
+    provides: [{algorithms: [XSalsa20-Poly1305, XChaCha20-Poly1305, ChaCha20-Poly1305, X25519, Ed25519, BLAKE2b, Argon2, scrypt]}]
+  - ecosystem: conan
+    packages: [botan]
+    provides:
+      - algorithms: [AES, 3DES, DES, Blowfish, Twofish, Serpent, CAMELLIA, ChaCha20-Poly1305, MD5, SHA-1, SHA-2, SHA-3, HMAC, HKDF, PBKDF2,
+          RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP, DSA, DH, ECDSA, ECDH, Ed25519, X25519]
+      - {since: "3.6.0", algorithms: [ML-KEM-512, ML-KEM-768, ML-KEM-1024, ML-DSA-44, ML-DSA-65, ML-DSA-87, SLH-DSA]}
+  - ecosystem: vcpkg
+    packages: [openssl]
+    provides:
+      - algorithms: [AES, 3DES, DES, RC2, RC4, Blowfish, CAST5, IDEA, CAMELLIA, SEED, MD4, MD5, SHA-1, SHA-2, RIPEMD-160, HMAC, PBKDF2,
+          RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP, DSA, DH, ECDSA, ECDH]
+      - {since: "1.1.0", algorithms: [ChaCha20-Poly1305, HKDF, scrypt, X25519]}
+      - {since: "1.1.1", algorithms: [ARIA, SHA-3, Ed25519, X448, Ed448]}
+      - {since: "3.5.0", algorithms: [ML-KEM-512, ML-KEM-768, ML-KEM-1024, ML-DSA-44, ML-DSA-65, ML-DSA-87, SLH-DSA]}
+  - ecosystem: vcpkg
+    packages: [mbedtls]
+    provides: [{algorithms: [AES, CAMELLIA, MD5, SHA-1, SHA-2, HMAC, PBKDF2, RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP, ECDSA, ECDH]}]
+  - ecosystem: vcpkg
+    packages: [libsodium]
+    provides: [{algorithms: [XSalsa20-Poly1305, XChaCha20-Poly1305, ChaCha20-Poly1305, X25519, Ed25519, BLAKE2b, Argon2, scrypt]}]
+  - ecosystem: vcpkg
+    packages: [botan]
+    provides:
+      - algorithms: [AES, 3DES, DES, Blowfish, Twofish, Serpent, CAMELLIA, ChaCha20-Poly1305, MD5, SHA-1, SHA-2, SHA-3, HMAC, HKDF, PBKDF2,
+          RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP, DSA, DH, ECDSA, ECDH, Ed25519, X25519]
+      - {since: "3.6.0", algorithms: [ML-KEM-512, ML-KEM-768, ML-KEM-1024, ML-DSA-44, ML-DSA-65, ML-DSA-87, SLH-DSA]}
 
 # Java packages of those libraries: what they call inside is how they work, not a use of
 # cryptography by the application. Copies under another package are recognized too.

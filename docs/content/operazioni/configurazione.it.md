@@ -60,7 +60,7 @@ git:
 # Public databases of vulnerabilities, copied in the database. The scans never use the network.
 vulndb:
   update_every: 0s          # e.g. 24h; 0s = only with chark-server vulndb update
-  ecosystems: [maven, golang, pypi, npm]
+  ecosystems: [maven, golang, pypi, npm, nuget, composer, cargo, gem]
   # The addresses can be those of a mirror; "" turns a source off.
   osv_url: https://osv-vulnerabilities.storage.googleapis.com
   kev_url: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json

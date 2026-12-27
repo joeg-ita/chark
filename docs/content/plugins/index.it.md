@@ -5,7 +5,7 @@ Ogni ecosistema, detector e formato è un plugin. `chark plugin list` mostra que
 | Plugin | Tipo | Cosa fa |
 |---|---|---|
 | `dir`, `file` | source | Aprono una directory o un file. |
-| `java`, `go`, `python`, `npm` | cataloger | Trovano i [componenti](../guida/scansioni.md#ecosystems). |
+| `java`, `go`, `python`, `npm`, `dotnet`, `cpp`, `php`, `rust`, `ruby` | cataloger | Trovano i [componenti](../guida/scansioni.md#ecosystems). |
 | `java-crypto`, `go-crypto`, `key-material`, `crypto-config` | crypto detector | Trovano la [crittografia](../guida/crittografia.md). |
 | `crypto-libraries` | analyzer | Aggiunge gli algoritmi offerti dalle librerie note. |
 | `go-reachability` | cataloger, analyzer | Cerca le [funzioni vulnerabili](../guida/vex.md#go) nei binari Go. |
@@ -23,7 +23,7 @@ Vanno sotto `plugins.<nome>` in `chark-server.yml`. Una chiave sconosciuta è un
 | `java.include_test_scope` | `true` | Elenca anche le dipendenze di test di `pom.xml`, con scope `excluded`. |
 | `java.central_lookup` | `false` | Li cerca per SHA-1 su Maven Central. **Usa la rete.** |
 | `java.central_url` | Maven Central | Indirizzo di un mirror. |
-| `npm.include_dev` | `true` | Elenca anche le devDependencies, con scope `excluded`. |
+| `npm.include_dev`, `php.include_dev` | `true` | Elenca anche le dipendenze di sviluppo, con scope `excluded`. |
 | `python.include_unpinned` | `true` | Elenca anche i requisiti senza versione esatta. |
 | `key-material.keystore_passwords` | | Password da provare sui keystore. |
 | `pqc.profiles` | `[nist-ir8547, eu-pqc-roadmap]` | Profili applicati se la scansione non ne indica. |

@@ -63,7 +63,7 @@ chark scan shop.war -f cyclonedx-json=bom.json -f sarif=chark.sarif --policy
 
     ---
 
-    Archives nested at any depth, shaded and relocated jars, Go binaries, wheels and lock files. Every component says where it is, how it was identified and with what confidence.
+    Archives nested at any depth, shaded and relocated jars, Go and Rust binaries, wheels and lock files of the ten most used languages. Every component says where it is, how it was identified and with what confidence.
 
     [:octicons-arrow-right-24: What can be scanned](guida/scansioni.md)
 

@@ -117,7 +117,7 @@ type Warning struct {
 type Component struct {
 	ID         string            `json:"id"`
 	Type       string            `json:"type"`
-	Ecosystem  string            `json:"ecosystem,omitempty"` // maven, golang, pypi, npm
+	Ecosystem  string            `json:"ecosystem,omitempty"` // type of the purl: maven, golang, pypi, npm, nuget, composer, cargo, gem, conan, vcpkg
 	Group      string            `json:"group,omitempty"`
 	Name       string            `json:"name"`
 	Version    string            `json:"version,omitempty"`

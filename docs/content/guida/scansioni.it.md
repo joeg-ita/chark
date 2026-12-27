@@ -13,12 +13,25 @@ Un argomento con `://` è un URL git, ogni altro è un percorso locale.
 
 | Ecosistema | Cosa viene letto |
 |---|---|
-| **Java** | jar, war, ear, sar, hpi/jpi e aar annidati a ogni livello; jar shaded nei fat jar; `MANIFEST.MF`; `pom.xml` con proprietà e dependencyManagement; `gradle.lockfile`. |
+| **Java, Kotlin, Scala** | jar, war, ear, sar, hpi/jpi e aar annidati a ogni livello; jar shaded nei fat jar; `MANIFEST.MF`; `pom.xml` con proprietà e dependencyManagement; `gradle.lockfile`. |
 | **Go** | Informazioni di build dei binari (ELF, PE, Mach-O): moduli, sostituzioni, versione della standard library; `go.mod`. |
 | **Python** | `METADATA` e `PKG-INFO`, anche dentro i wheel; `requirements*.txt`, `poetry.lock`, `uv.lock`, `Pipfile.lock`. |
-| **npm** | `package-lock.json` v1–v3, `npm-shrinkwrap.json`. |
+| **JavaScript, TypeScript** | `package-lock.json` v1–v3, `npm-shrinkwrap.json`, `yarn.lock` (Yarn 1 e successivi), `pnpm-lock.yaml`. |
+| **C#, .NET** | `*.deps.json` delle applicazioni pubblicate, `packages.lock.json`, `project.assets.json`, `packages.config`, `.nuspec` nei pacchetti; `.csproj`, `.fsproj` e `.vbproj` con `Directory.Packages.props`. |
+| **C, C++** | Conan: `conan.lock`, `conanfile.txt`. vcpkg: `vcpkg.json`, elenco dei pacchetti installati. |
+| **PHP** | `composer.lock`, `vendor/composer/installed.json`. |
+| **Rust** | `Cargo.lock`; binari (ELF, PE, Mach-O), vedi sotto. |
+| **Ruby** | `Gemfile.lock`, `gems.locked`, gem installate, file `.gem`. |
 
 Gli archivi zip e tar vengono aperti ovunque si trovino. Per un altro ecosistema basta un [plugin](../plugins/scrivere.md). Le immagini container non vengono lette.
+
+Ciò che un manifest chiede non è ciò che viene installato. Un `package.json`, `Cargo.toml`, `composer.json` o `Gemfile` senza il suo lock file non viene letto; un progetto .NET dà solo i suoi pacchetti diretti.
+
+!!! warning "C e C++: niente vulnerabilità"
+    Nessun database pubblico ha i pacchetti di Conan e vcpkg. chark li elenca e ne conosce la crittografia, ma dichiara che le loro vulnerabilità non sono state controllate, e `--fail-on` esce con `2`. Per accettarlo, escludi quei file o spegni il plugin `cpp`.
+
+!!! note "Binari Rust"
+    Un programma compilato con [cargo-auditable](https://github.com/rust-secure-code/cargo-auditable) contiene l'elenco completo dei suoi crate. Negli altri chark trova quelli nominati nei messaggi del programma: di solito molti, mai con la certezza che siano tutti. Se la build ha rimosso i percorsi, nessuno.
 
 !!! note "Jar senza metadati"
     Un jar senza metadati Maven riceve il groupId da una tabella (Bouncy Castle, Tink, Spring…) che puoi estendere con `plugins.java.groups`. Con `central_lookup: true` il server lo cerca per SHA-1 su Maven Central: questo usa la rete. Anche le librerie copiate sotto un altro package vengono riconosciute, ma di solito senza versione.

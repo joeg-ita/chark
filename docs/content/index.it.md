@@ -63,7 +63,7 @@ chark scan shop.war -f cyclonedx-json=bom.json -f sarif=chark.sarif --policy
 
     ---
 
-    Archivi annidati a ogni profondità, jar shaded e rilocati, binari Go, wheel e lock file. Ogni componente dice dove si trova, come è stato identificato e con quale confidenza.
+    Archivi annidati a ogni profondità, jar shaded e rilocati, binari Go e Rust, wheel e lock file dei dieci linguaggi più usati. Ogni componente dice dove si trova, come è stato identificato e con quale confidenza.
 
     [:octicons-arrow-right-24: Cosa si può scansionare](guida/scansioni.md)
 

@@ -36,6 +36,8 @@ func (c *cataloger) Catalog(_ context.Context, in plugin.Input) (*model.Partial,
 }
 ```
 
+chark already reads this file with its plugin `php`: the example stays because it is short. If you try it, turn off `php`, or every package is listed twice.
+
 The factory creates it from the options in `chark-server.yml`:
 
 ```go

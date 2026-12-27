@@ -14,8 +14,10 @@ La prima volta scarica circa 600 MB, di cui 260 dal NVD; poi solo ciò che è ca
 ```yaml title="chark-server.yml"
 vulndb:
   update_every: 24h                    # spento di default
-  ecosystems: [maven, golang, pypi, npm]
+  ecosystems: [maven, golang, pypi, npm, nuget, composer, cargo, gem]
 ```
+
+Dopo un aggiornamento di chark che aggiunge ecosistemi, esegui `vulndb update`: fino ad allora le scansioni li segnalano come non controllati. Se `ecosystems` è nel tuo file di configurazione, aggiungi lì quelli nuovi.
 
 Più server sullo stesso database si dividono il lavoro. Un aggiornamento non cambia le scansioni già fatte: per usarlo, scansiona di nuovo.
 

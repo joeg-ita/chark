@@ -52,6 +52,6 @@ plugins:
 ## Limits
 
 - A Go program with `crypto/tls` contains most of the algorithms of the standard library, old ones included: linked does not mean executed.
-- Only what is compiled is analyzed. Python and JavaScript are covered through their libraries.
+- Only the code of Java and Go is analyzed. The other languages are covered through their libraries.
 - A name passed between classes, or read from a file, is reported as chosen at run time. Cipher strings such as `HIGH` are not expanded.
 - `.p7b` and BKS files are not read.

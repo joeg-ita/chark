@@ -6,7 +6,7 @@ Le scansioni confrontano i componenti con una copia dei database pubblici, conse
 
 | Fonte | Cosa dà |
 |---|---|
-| **OSV** (avvisi di GitHub, Go, PyPA) | Quali versioni sono affette, per Maven, Go, PyPI e npm. Solo questi decidono se un componente è affetto. |
+| **OSV** (avvisi di GitHub, Go, PyPA, RustSec) | Quali versioni sono affette, per Maven, Go, PyPI, npm, NuGet, Packagist, crates.io e RubyGems. Solo questi decidono se un componente è affetto. |
 | **CISA KEV** | Ciò che è usato in attacchi reali. |
 | **EPSS** | La probabilità di un attacco nei prossimi 30 giorni. |
 | **NVD** | Gravità, CVSS e CWE quando nessun avviso li dà, cosa comune per Go. I report lo dicono. |
@@ -41,6 +41,8 @@ La storia comincia dal primo aggiornamento di un server con questa funzione. I p
 
 ## Limiti
 
+- I pacchetti di Conan e vcpkg (C e C++) non sono in nessun database pubblico: vengono segnalati come [non controllati](scansioni.md#ecosystems).
+- Gli avvisi di RustSec sui crate abbandonati sono esclusi: non sono vulnerabilità.
 - Un componente senza versione esatta non si può confrontare: i report dicono quanti sono.
 - Il confronto è sul pacchetto. Se il codice vulnerabile sia presente si sa solo per i [binari Go](vex.md#go).
 - Un risultato è vecchio quanto la sua scansione: per usare dati più recenti, scansiona di nuovo.

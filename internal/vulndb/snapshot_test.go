@@ -57,7 +57,7 @@ func TestImport(t *testing.T) {
 	for name, lines := range map[string][]string{
 		"empty":           {""},
 		"another format":  {`{"format":"chark-vulndb/9","feeds":1}`},
-		"unknown feed":    {header, `{"feed":"cargo","records":0}`},
+		"unknown feed":    {header, `{"feed":"cobol","records":0}`},
 		"no feed":         {header},
 		"cut":             at("11", "new")[:2],
 		"cut and skipped": at("01", "older")[:2],

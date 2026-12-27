@@ -42,6 +42,9 @@ type osv struct {
 			CustomRanges json.RawMessage `json:"custom_ranges"`
 			Imports      json.RawMessage `json:"imports"`
 		} `json:"ecosystem_specific"`
+		Database struct {
+			Informational json.RawMessage `json:"informational"` // of RustSec
+		} `json:"database_specific"`
 	} `json:"affected"`
 	Specific json.RawMessage `json:"database_specific"` // its content depends on the source
 }
@@ -94,6 +97,10 @@ func parseOSV(ecosystem string, b []byte) ([]Record, error) {
 	for _, a := range o.Affected {
 		// "Go", or "Debian:12" for those with releases.
 		if a.Package.Ecosystem != Ecosystems[ecosystem] {
+			continue
+		}
+		// News about a crate, not a flaw. "unsound" stays: it is a defect in its code.
+		if i := string(a.Database.Informational); i == `"unmaintained"` || i == `"notice"` {
 			continue
 		}
 		name := packageName(ecosystem, a.Package.Name)

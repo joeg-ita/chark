@@ -249,6 +249,16 @@ func TestLibrary(t *testing.T) {
 	if Library("npm", "", "left-pad", "1.0.0", versions.Compare) != nil {
 		t.Error("not a library of cryptography")
 	}
+	for _, c := range []struct {
+		eco, group, name, before, since string
+	}{{"nuget", "", "BouncyCastle.Cryptography", "2.4.0", "2.5.0"}, {"cargo", "", "aws-lc-rs", "1.12.6", "1.13.0"}, {"conan", "", "openssl", "3.4.1", "3.5.0"}, {"vcpkg", "", "botan", "3.5.0", "3.6.0"}} {
+		if has(c.eco, c.group, c.name, c.before, "ML-KEM-768") || !has(c.eco, c.group, c.name, c.since, "ML-KEM-768") {
+			t.Errorf("%s: ML-KEM must start at %s", c.name, c.since)
+		}
+	}
+	if !has("composer", "phpseclib", "phpseclib", "v3.0.18", "Ed25519") || has("composer", "phpseclib", "phpseclib", "2.0.47", "Ed25519") || !has("gem", "", "rbnacl", "7.1.1", "Ed25519") {
+		t.Error("phpseclib and rbnacl")
+	}
 	if !has("npm", "", "@noble/post-quantum", "0.4.0", "ML-DSA-65") {
 		t.Error("npm scope")
 	}

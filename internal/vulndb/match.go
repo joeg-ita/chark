@@ -70,7 +70,11 @@ func (m *Matcher) Match(ctx context.Context, s *model.Scan) error {
 		f, ok := loaded[eco]
 		if !ok {
 			info.Unchecked = append(info.Unchecked, eco)
-			s.Warn("vulndb", "", "no vulnerability data for the ecosystem "+eco+": its components were not checked")
+			why := "no vulnerability data for the ecosystem " + eco
+			if Ecosystems[eco] == "" {
+				why = "no source of vulnerabilities covers the ecosystem " + eco
+			}
+			s.Warn("vulndb", "", why+": its components were not checked")
 			continue
 		}
 		if age := m.Now().Sub(f.CheckedAt); age > staleAfter {
@@ -105,9 +109,6 @@ func packages(s *model.Scan) (out map[string]map[string]*pkg, unnamed int) {
 		p, err := packageurl.FromString(c.PURL)
 		if err != nil || p.Version == "" || p.Type == "maven" && p.Namespace == "" {
 			unnamed++
-			continue
-		}
-		if Ecosystems[p.Type] == "" {
 			continue
 		}
 		name := p.Name

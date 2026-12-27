@@ -1,5 +1,5 @@
 // Package npm catalogs JavaScript packages from package-lock.json (lockfile versions 1, 2
-// and 3) and npm-shrinkwrap.json.
+// and 3), npm-shrinkwrap.json, yarn.lock and pnpm-lock.yaml.
 package npm
 
 import (
@@ -44,8 +44,11 @@ func (*cataloger) Name() string  { return Name }
 func (*cataloger) Offline() bool { return true }
 
 func (*cataloger) Match(f plugin.FileInfo) bool {
-	n := f.Name()
-	return (n == "package-lock.json" || n == "npm-shrinkwrap.json") && !strings.Contains(f.Path, "node_modules/")
+	switch f.Name() {
+	case "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml":
+		return !strings.Contains(f.Path, "node_modules/")
+	}
+	return false
 }
 
 type lockPackage struct {
@@ -74,6 +77,12 @@ func (c *cataloger) Catalog(_ context.Context, in plugin.Input) (*model.Partial,
 	b, err := plugin.ReadAll(in, maxSize)
 	if err != nil {
 		return nil, err
+	}
+	switch in.File().Name() {
+	case "yarn.lock":
+		return c.catalogYarn(in, b)
+	case "pnpm-lock.yaml":
+		return c.catalogPnpm(in, b)
 	}
 	var l lockFile
 	if err := json.Unmarshal(b, &l); err != nil {

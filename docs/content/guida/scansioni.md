@@ -13,12 +13,25 @@ An argument with `://` is a git URL, any other is a local path.
 
 | Ecosystem | What is read |
 |---|---|
-| **Java** | jar, war, ear, sar, hpi/jpi and aar nested at any level; jars shaded into fat jars; `MANIFEST.MF`; `pom.xml` with properties and dependencyManagement; `gradle.lockfile`. |
+| **Java, Kotlin, Scala** | jar, war, ear, sar, hpi/jpi and aar nested at any level; jars shaded into fat jars; `MANIFEST.MF`; `pom.xml` with properties and dependencyManagement; `gradle.lockfile`. |
 | **Go** | Build information of the binaries (ELF, PE, Mach-O): modules, replacements, version of the standard library; `go.mod`. |
 | **Python** | `METADATA` and `PKG-INFO`, also inside wheels; `requirements*.txt`, `poetry.lock`, `uv.lock`, `Pipfile.lock`. |
-| **npm** | `package-lock.json` v1–v3, `npm-shrinkwrap.json`. |
+| **JavaScript, TypeScript** | `package-lock.json` v1–v3, `npm-shrinkwrap.json`, `yarn.lock` (Yarn 1 and later), `pnpm-lock.yaml`. |
+| **C#, .NET** | `*.deps.json` of the published applications, `packages.lock.json`, `project.assets.json`, `packages.config`, `.nuspec` in the packages; `.csproj`, `.fsproj` and `.vbproj` with `Directory.Packages.props`. |
+| **C, C++** | Conan: `conan.lock`, `conanfile.txt`. vcpkg: `vcpkg.json`, list of the installed packages. |
+| **PHP** | `composer.lock`, `vendor/composer/installed.json`. |
+| **Rust** | `Cargo.lock`; binaries (ELF, PE, Mach-O), see below. |
+| **Ruby** | `Gemfile.lock`, `gems.locked`, installed gems, `.gem` files. |
 
 Zip and tar archives are opened wherever they are. Another ecosystem is a [plugin](../plugins/scrivere.md) away. Container images are not read.
+
+What a manifest asks for is not what gets installed. A `package.json`, `Cargo.toml`, `composer.json` or `Gemfile` without its lock file is not read; a .NET project gives only its direct packages.
+
+!!! warning "C and C++: no vulnerabilities"
+    No public database has the packages of Conan and vcpkg. chark lists them and knows their cryptography, but says that their vulnerabilities were not checked, and `--fail-on` exits with `2`. To accept it, exclude those files or turn off the plugin `cpp`.
+
+!!! note "Rust binaries"
+    A program built with [cargo-auditable](https://github.com/rust-secure-code/cargo-auditable) has the whole list of its crates. In the others chark finds those named in the messages of the program: usually many, never certainly all. If the build removed the paths, none.
 
 !!! note "Jars without metadata"
     A jar without Maven metadata gets its groupId from a table (Bouncy Castle, Tink, Spring…) that you can extend with `plugins.java.groups`. With `central_lookup: true` the server looks for it by SHA-1 on Maven Central: this uses the network. Libraries copied under another package are recognized too, but usually without a version.

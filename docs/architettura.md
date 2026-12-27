@@ -215,6 +215,7 @@ docs/
 | Clone git | `github.com/go-git/go-git/v5` |
 | API | `net/http` (standard library) |
 | Password | `golang.org/x/crypto/argon2` |
+| OIDC | `github.com/coreos/go-oidc/v3` e `golang.org/x/oauth2`, solo nel server |
 | PQC per le firme | `crypto/mldsa` (standard library) |
 | Policy | `github.com/open-policy-agent/opa` (come manent) |
 | Immagini OCI | `github.com/google/go-containerregistry` |
@@ -223,7 +224,7 @@ docs/
 
 ## 9. Roadmap
 
-Stato al 27/12/2026: **M0–M5 e S0–S5 completate.** `chark-server` gestisce utenti, progetti, credenziali e audit, e scansiona upload e repository git; `chark` è il client. Un progetto contiene più repository e artefatti (target). Resta S6 (OIDC).
+Stato al 27/12/2026: **tutte le fasi, M0–M5 e S0–S6, sono completate.** `chark-server` gestisce utenti, progetti, credenziali e audit, e scansiona upload e repository git; `chark` è il client. Un progetto contiene più repository e artefatti (target).
 
 | Fase | Contenuto | Risultato verificabile |
 |---|---|---|
@@ -239,4 +240,4 @@ Stato al 27/12/2026: **M0–M5 e S0–S5 completate.** `chark-server` gestisce u
 | **M3 CBOM** ✅ | `knownlibs`, `javabytecode`, `gosymbols`, `material` (certificati, chiavi, keystore), `cryptoconfig`; CBOM CycloneDX 1.7 e 1.6, `chark cbom` | CBOM valida sugli schemi ufficiali CycloneDX 1.7 e 1.6 |
 | **M4 PQC** ✅ | Profili `nist-ir8547`, `cnsa2`, `eu-pqc-roadmap`, `eu-pqc-high-risk`, `bsi-tr-02102` e profili del server; analyzer `pqc`, crypto-agility per dipendenza, `chark pqc`, report HTML. ANSSI rinviato: fonte originale non leggibile | Piano di migrazione con date per asset |
 | **M5 avanzate** ✅ | Reachability Go e VEX, `diff`, plugin esterni gRPC, gate Rego, snapshot firmati, EUVD e NVD, `--as-of` | Tutti i plugin di chark danno la stessa scansione compilati ed esterni (`TestSameAsCompiled`); l'esempio `chark-plugin-composer` gira come processo |
-| **S6 OIDC** | Accesso delle persone con un provider OIDC | Accesso con un provider di prova |
+| **S6 OIDC** ✅ | Accesso delle persone con un provider OIDC: codice con PKCE dal browser, scambio sul server, utenti riconosciuti per issuer e subject | Accesso con un provider di prova (`internal/oidc/oidctest`) e, a mano, con Dex |

@@ -6,7 +6,7 @@ Guida per Claude Code (claude.ai/code) quando lavora su questo repository.
 
 chark è un server API Go (`chark-server`), interrogato da una CLI (`chark`), che scansiona una codebase o un artefatto compilato (jar, war, ear, wheel, binari Go, archivi) e produce SBOM, CBOM, vulnerabilità, VEX e readiness post-quantum da un unico grafo. Analisi di mercato in [docs/analisi-mercato.md](docs/analisi-mercato.md), architettura e roadmap in [docs/architettura.md](docs/architettura.md), server API, progetti, credenziali e ruoli in [docs/server.md](docs/server.md). L'architettura a plugin riprende quella di [manent](https://github.com/manent-deployer/manent).
 
-**Stato**: le fasi S0–S5 e M0–M5 della roadmap sono completate; resta S6 (OIDC). Aggiornare questo file a ogni fase conclusa.
+**Stato**: tutte le fasi della roadmap (S0–S6, M0–M5) sono completate. Aggiornare questo file a ogni fase conclusa.
 
 ## Requisiti tecnici
 
@@ -58,6 +58,7 @@ Flusso: `cli` → API → `jobs` → `app.Activate` (plugin da default, `chark-s
 ## Server (S1, S2, S3)
 
 - `internal/authz`: ruoli, permessi e `Can`. Un permesso nuovo va aggiunto alla matrice di `authz_test.go`, che elenca i risultati attesi per esteso.
+- `internal/oidc`: provider OIDC, usato solo da `authn`; il client ne riceve i dati da `GET /auth/oidc` e non importa la libreria. Un utente con `PasswordHash` vuoto accede solo con il provider. L'identità è issuer più subject, mai il nome: `Store.OIDCUser` non deve poter assegnare un utente che ha una password. `oidctest` è il provider dei test.
 - `internal/authn`: password argon2id, sessioni, API key, limite dei tentativi. `CreateKey` e `RotateKey` ricevono lo `Store`, così la chiave e il suo evento di audit stanno nella stessa `Store.Tx`.
 - `internal/store`: interfaccia e tipi; `store/postgres` la implementa. Le migrazioni sono `migrations/NNNN_nome.sql`, numerate senza salti: **non modificare una migrazione già applicata**, aggiungerne una nuova.
 - `internal/store/pgtest`: `pgtest.Store(t)` dà a ogni test uno schema proprio su PostgreSQL reale. Avviare il database con `make db-up` (docker se accessibile, altrimenti podman).

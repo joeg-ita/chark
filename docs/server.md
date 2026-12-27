@@ -1,6 +1,6 @@
 # chark server: API, progetti, credenziali e ruoli
 
-Stato: **S1, S2, S3 e S4 completate** (identità, ruoli, API di amministrazione e di scansione, `chark-server`, CLI client); S5 completata (conservazione, metriche, immagine container). Un progetto contiene più repository e artefatti, i **target**. OIDC è rinviato alla fase finale della [roadmap](architettura.md#9-roadmap).
+Stato: **S1, S2, S3 e S4 completate** (identità, ruoli, API di amministrazione e di scansione, `chark-server`, CLI client); S5 completata (conservazione, metriche, immagine container). Un progetto contiene più repository e artefatti, i **target**. S6 completata (accesso con un provider OIDC).
 
 chark diventa un server API. Il motore di scansione gira solo nel server; la CLI è un client che invia l'artefatto, segue la scansione e scarica i report.
 
@@ -15,7 +15,7 @@ chark diventa un server API. Il motore di scansione gira solo nel server; la CLI
 | Persistenza | PostgreSQL >= 16 con `github.com/jackc/pgx/v5`, artefatti in attesa su disco | Concorrenza reale e più istanze del server; driver in Go puro |
 | Repository git | `github.com/go-git/go-git/v5`, clone nel server | Go puro: niente binario `git`, hook o configurazione di sistema, e controllo delle connessioni |
 | API | REST JSON sotto `/api/v1`, `net/http`, contratto OpenAPI 3.1 | Nessun framework, client generabili |
-| Persone | Utenti locali con password e sessione; OIDC nell'ultima fase | Il server funziona da solo |
+| Persone | Utenti locali con password e sessione, oppure un provider OIDC | Il server funziona da solo |
 | Automazioni | API key legate a un solo progetto | Una chiave compromessa espone un solo progetto |
 
 ## 2. Entità
@@ -73,6 +73,9 @@ Tutte le richieste usano `Authorization: Bearer <token>`.
 - **Rotazione**: crea una chiave nuova con lo stesso ruolo; la vecchia resta valida per un periodo di tolleranza (predefinito 24 ore, 0 per revocarla subito). La revoca ha effetto dalla richiesta successiva.
 - **Password**: argon2id, minimo 12 caratteri. Limite di tentativi per utente (10) e per indirizzo (50) ogni 15 minuti, contati nel database e quindi validi per tutte le istanze; stesso errore e tempi simili per utente inesistente e password errata.
 - **Sessione**: token opaco casuale salvato come hash, durata predefinita 12 ore. Cambio password, reset e disabilitazione dell'utente revocano le sessioni.
+- **Provider OIDC** (facoltativo, `auth.oidc`): `chark login` senza utente apre il browser sul provider e riceve il codice su `http://127.0.0.1:<porta>/callback` (RFC 8252, con PKCE, `state` e `nonce`). Il codice va al server, che lo scambia: né il segreto del client né i token del provider arrivano al client. Il server accetta solo quell'indirizzo di ritorno e risponde con una normale sessione.
+- **Identità OIDC**: la coppia issuer e subject, registrata al primo accesso. Il nome serve solo quella volta, per trovare un utente creato con `--oidc` (senza password e senza identità) o, con `create_users`, per crearne uno senza ruoli. Un utente con password non viene mai assegnato a chi arriva dal provider. Un'email vale come nome solo se il provider la dichiara verificata. `PUT .../oidc` toglie la password e dimentica l'identità; una nuova password fa il contrario. In entrambi i casi le sessioni finiscono.
+- Il provider è contattato solo quando serve: se non risponde il server parte lo stesso e l'accesso dà `503`. I gruppi del provider non danno ruoli. Chi viene rimosso dal provider conserva la sessione aperta fino alla scadenza.
 - **Le API key emesse da un utente disabilitato restano valide**, perché appartengono al progetto; l'autore resta visibile per poterle revocare.
 - **Primo amministratore**: `chark-server admin create <username>` sulla macchina del server, password letta da terminale o stdin. Nessuna credenziale predefinita.
 - Token, password e header `Authorization` non compaiono mai in log, errori o audit.
@@ -86,11 +89,12 @@ Tutte le richieste usano `Authorization: Bearer <token>`.
 | `GET /healthz`, `GET /readyz` | pubblico, senza dettagli |
 | `GET /api/v1/openapi.json`, `GET /api/v1/version` | pubblico |
 | `POST /api/v1/auth/login` | pubblico, con limite di tentativi |
+| `GET, POST /api/v1/auth/oidc` | pubblico: dati per il browser; scambio del codice, con limite di tentativi |
 | `POST /api/v1/auth/logout`, `PUT /api/v1/auth/password` | utente autenticato |
 | `GET /api/v1/me` | autenticato: identità, ruoli, progetti |
 | `GET /api/v1/plugins` | autenticato |
 | `GET, POST /api/v1/users` · `GET, PATCH /api/v1/users/{user}` | lettura: `system-admin`, `user-admin`, `auditor`; scrittura: `system-admin`, `user-admin` |
-| `PUT /api/v1/users/{user}/password` | `system-admin`, `user-admin` |
+| `PUT /api/v1/users/{user}/password` · `PUT /api/v1/users/{user}/oidc` | `system-admin`, `user-admin` |
 | `PUT, DELETE /api/v1/users/{user}/role` | `system-admin` |
 | `GET /api/v1/projects` | autenticato: solo i progetti visibili |
 | `POST /api/v1/projects` · `DELETE /api/v1/projects/{project}` | `system-admin` |
@@ -189,6 +193,7 @@ auth:
   session_ttl: 12h
   api_key_default_ttl: 2160h
   api_key_max_ttl: 8760h
+  oidc: {issuer: "", client_id: "", client_secret_file: "", username_claim: preferred_username, scopes: [profile, email], create_users: false, redirect_port: 0}   # segreto anche in CHARK_OIDC_CLIENT_SECRET
 uploads: {max_size: 2GiB, max_total: 20GiB}
 scan: {workers: 2, queue: 100, timeout: 30m, max_depth: 8}
 git: {enabled: true, allowed_hosts: [], private_hosts: [], max_size: 2GiB}
@@ -216,6 +221,7 @@ Più istanze possono condividere lo stesso database se condividono anche `data_d
 
 ```
 chark login -u USERNAME | logout | whoami | password
+chark login [--no-browser]  con il provider OIDC del server
 chark scan   <percorso> [-t TARGET]   carica, attende e scrive i report   --no-wait
 chark scan   https://host/org/repo.git --ref main   il server clona il repository
 chark scan   -t TARGET      scansiona il repository registrato nel target
@@ -230,7 +236,7 @@ chark target  list|show|create|update|delete
 chark member  list|set|remove
 chark key     list|create|rotate|revoke
 chark git-credential list|set|remove     token da terminale o stdin
-chark user    list|create|enable|disable|reset-password|set-role
+chark user    list|create [--oidc]|enable|disable|reset-password|set-oidc|set-role
 chark audit
 chark plugin list
 chark config init|validate
@@ -244,7 +250,7 @@ chark version
 - Ctrl-C durante l'attesa annulla la scansione.
 - `--json` scrive liste e oggetti in JSON. `chark key create` scrive su stdout solo la chiave.
 - Senza progetto indicato si usa quello della API key, o l'unico di cui l'utente è membro.
-- **`CHARK_API_KEY` non viene inviata a un server indicato solo da `./chark.yml`**: quel file può arrivare con il codice da scansionare, e chi lo modifica riceverebbe la chiave. Serve anche `CHARK_SERVER` (o `--server`, `--config`).
+- **`CHARK_API_KEY` non viene inviata a un server indicato solo da `./chark.yml`** (e non parte nemmeno l'accesso OIDC, che con una sessione aperta nel browser non chiederebbe nulla): quel file può arrivare con il codice da scansionare, e chi lo modifica riceverebbe la chiave. Serve anche `CHARK_SERVER` (o `--server`, `--config`).
 - Il client non segue mai i redirect, per lo stesso motivo.
 
 Cambi incompatibili rispetto alla CLI locale precedente: `scan` e `sbom` richiedono un server; `report` accetta l'ID di una scansione e non un file; `--parallelism` e `--source` spariscono; la configurazione di motore e plugin passa da `chark.yml` a `chark-server.yml`.
@@ -256,6 +262,7 @@ cmd/chark/  cmd/chark-server/
 pkg/api/             tipi delle richieste e risposte (pubblico)
 internal/server/     rotte, middleware, handler, OpenAPI
 internal/authn/      password, sessioni, API key
+internal/oidc/        provider OIDC: indirizzi, scambio del codice, verifica dell'ID token
 internal/authz/      ruoli, permessi, Can
 internal/store/      interfaccia Store e tipi; store/postgres
 internal/gitfetch/   clone, controllo degli host e degli indirizzi

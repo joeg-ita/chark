@@ -6,7 +6,7 @@ chark is a scanner, written in Go, for codebases and built artifacts: jar, war, 
 
 It is made of an API server, `chark-server`, that runs the scans and manages projects, users and credentials, and of a small client, `chark`.
 
-> Status: milestones **M0** (engine, plugins), **M1** (SBOM), **M2** (vulnerabilities), **M3** (CBOM), **M4** (post-quantum readiness), **M5** (policies, VEX, comparisons, external plugins) and **S0–S5** (server and client) are done. See [the roadmap](docs/architettura.md#9-roadmap) and the [market analysis](docs/analisi-mercato.md) that motivates it.
+> Status: milestones **M0** (engine, plugins), **M1** (SBOM), **M2** (vulnerabilities), **M3** (CBOM), **M4** (post-quantum readiness), **M5** (policies, VEX, comparisons, external plugins) and **S0–S6** (server and client) are done. See [the roadmap](docs/architettura.md#9-roadmap) and the [market analysis](docs/analisi-mercato.md) that motivates it.
 
 ## Why chark
 
@@ -171,10 +171,35 @@ What to know when reading the plan:
 
 - The API is described by `/api/v1/openapi.json`; [the specification](docs/server.md) is in Italian.
 - A project contains any number of targets: git repositories and artifacts, each with its own scans. A scan goes to the target given with `--target`, or to one named after the file, directory or repository, and adds it if missing; use `--target` when the file name holds a version. `chark target create api --repo https://...` registers a repository, then `chark scan --target api` scans it.
-- People log in with a password; automation uses API keys, each bound to one project with the role `scanner` or `viewer`. Every change is in an append-only audit log (`chark audit`).
+- People log in with a password or [with an identity provider](#login-with-an-identity-provider); automation uses API keys, each bound to one project with the role `scanner` or `viewer`. Every change is in an append-only audit log (`chark audit`).
 - The server clones repositories over https only, and only from public addresses unless `git.private_hosts` says otherwise. For private repositories: `chark git-credential set github.com`.
 - On an address that is not loopback the server wants TLS (or `insecure_http`, behind a reverse proxy), and the client refuses plain http.
 - `chark config init` writes a `chark.yml` with the server, the project and the paths not to send. It never holds credentials, and an API key is not sent to a server named only by the `./chark.yml` of the directory: set `CHARK_SERVER` too.
+
+### Login with an identity provider
+
+Any OpenID Connect provider works: Keycloak, Entra ID, Google, Okta, Dex... Register a client there with the redirect address `http://127.0.0.1/callback` (any port; if the provider wants a fixed one, put it in `redirect_port` too), then in `chark-server.yml`:
+
+```yaml
+auth:
+  oidc:
+    issuer: https://id.example.com/realms/acme
+    client_id: chark
+    client_secret_file: /etc/chark/oidc-secret     # or CHARK_OIDC_CLIENT_SECRET; none for a public client
+    username_claim: preferred_username             # or email, if the provider says that it is verified
+```
+
+```sh
+bin/chark user create ada --oidc                   # who can log in; ada is the name that the provider gives
+bin/chark user set-oidc bob                        # bob already exists: from now on without a password here
+bin/chark login                                    # opens the browser; with --no-browser, on a machine without one
+```
+
+- The username counts only at the first login, which records the identity: from then on a new name at the provider changes nothing, and nobody else can take that user. For a person who has a new identity there, repeat `set-oidc`.
+- A user with a password is never given to someone from the provider, even with the same name.
+- `create_users: true` makes a user, without any role, of whoever the provider lets in: use it only with a provider that has only your people.
+- Roles are given in chark; the groups of the provider are not read. Someone removed from the provider keeps an open session until it expires (`session_ttl`, 12 hours): `chark user disable` ends it at once.
+- Keep an administrator with a password, for when the provider does not answer. `chark-server admin reset-password` gives one back to any user.
 
 ## Deployment
 

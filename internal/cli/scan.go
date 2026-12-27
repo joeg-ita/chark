@@ -179,7 +179,7 @@ func (c *CLI) failOn(threshold string, sc api.Scan) error {
 		return exitCode{ExitPolicy, fmt.Errorf("--fail-on %s: %d vulnerabilities %s", threshold, n, what)}
 	}
 	if missing := slices.DeleteFunc(slices.Clone(v.Unchecked), func(u string) bool { return u == "kev" && !kev }); len(missing) > 0 {
-		return fmt.Errorf("--fail-on: the server has no vulnerability data for %s: run chark-server vulndb update and scan again or, for an ecosystem that no source covers (such as conan and vcpkg), exclude its files or disable its plugin", strings.Join(missing, ", "))
+		return fmt.Errorf("--fail-on: the server has no vulnerability data for %s: run chark-server vulndb update and scan again or, for the libraries that chark does not know (see the warnings of the scan), exclude their files or disable their plugin", strings.Join(missing, ", "))
 	}
 	if v.Unknown > 0 && !kev {
 		c.logger.Warn("vulnerabilities with unknown severity do not reach the threshold of --fail-on", "count", v.Unknown)

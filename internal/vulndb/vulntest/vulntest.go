@@ -26,6 +26,11 @@ import (
 //go:embed osv
 var records embed.FS
 
+// Records of the NVD about libraries of C and C++, one for each line.
+//
+//go:embed nvd.jsonl
+var libraries string
+
 // Records of the NVD: one with everything, one rejected and one without a rating.
 const (
 	nvd     = `{"resultsPerPage":1,"format":"NVD_CVE","version":"2.0","vulnerabilities":[%s]}`
@@ -75,9 +80,17 @@ func New(t testing.TB) *Server {
 	s.Files["/epss.csv.gz"] = Gzip(t, "#model_version:v2026.06.15,score_date:2026-12-20T00:00:00Z\ncve,epss,percentile\nCVE-2021-44228,0.99999,1\nCVE-2021-35042,0.44,0.98\n")
 	s.Files["/euvd.csv"] = []byte("euvd_id,cve_id\nEUVD-2021-34768,CVE-2021-44228\nEUVD-2026-1,\n")
 	for y := 2002; y <= time.Now().UTC().Year(); y++ {
-		s.Files[fmt.Sprintf("/nvdcve-2.0-%d.json.gz", y)] = Gzip(t, fmt.Sprintf(nvd, fmt.Sprintf(`{"cve":{"id":"CVE-%d-0","vulnStatus":"Analyzed","weaknesses":[{"description":[{"value":"CWE-1"}]}]}}`, y)))
+		all := fmt.Sprintf(`{"cve":{"id":"CVE-%d-0","vulnStatus":"Analyzed","weaknesses":[{"description":[{"value":"CWE-1"}]}]}}`, y)
+		if y == 2021 {
+			all = nvd2021
+		}
+		for _, l := range strings.Split(strings.TrimSpace(libraries), "\n") {
+			if strings.Contains(l, fmt.Sprintf(`"id": "CVE-%d-`, y)) {
+				all += "," + l
+			}
+		}
+		s.Files[fmt.Sprintf("/nvdcve-2.0-%d.json.gz", y)] = Gzip(t, fmt.Sprintf(nvd, all))
 	}
-	s.Files["/nvdcve-2.0-2021.json.gz"] = Gzip(t, fmt.Sprintf(nvd, nvd2021))
 	ts := httptest.NewServer(s)
 	t.Cleanup(ts.Close)
 	s.URL = ts.URL

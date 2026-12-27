@@ -179,10 +179,15 @@ func compareGem(a, b string) (int, error) {
 	return 0, nil
 }
 
-var nativeRe = regexp.MustCompile(`^v?(\d+(?:[._]\d+)*)(.*)$`)
+var (
+	nativeRe = regexp.MustCompile(`^v?(\d+(?:[._]\d+)*)(.*)$`)
+	dateRe   = regexp.MustCompile(`^(?:19|20)\d\d(?:-(?:0[1-9]|1[0-2])-(?:[0-2]\d|3[01])|(?:0[1-9]|1[0-2])(?:[0-2]\d|3[01]))(?:\D|$)`)
+	partRe   = regexp.MustCompile(`\d+|[a-z]+`)
+)
 
 // compareNative is for C and C++, where every project numbers as it likes: the numbers first,
-// then a known prerelease comes before and anything else (1.1.1w) after.
+// then a known prerelease comes before and anything else (1.1.1w, 7.1.1-15) after. A project
+// that went from dates to numbers has no order between the two.
 func compareNative(a, b string) (int, error) {
 	x, y := nativeRe.FindStringSubmatch(a), nativeRe.FindStringSubmatch(b)
 	for v, m := range map[string][]string{a: x, b: y} {
@@ -190,18 +195,30 @@ func compareNative(a, b string) (int, error) {
 			return 0, fmt.Errorf("%q does not start with a number", v)
 		}
 	}
+	if dateRe.MatchString(a) != dateRe.MatchString(b) {
+		return 0, fmt.Errorf("%q and %q: one is a date", a, b)
+	}
 	split := func(s string) []string {
 		return strings.FieldsFunc(s, func(r rune) bool { return r == '.' || r == '_' })
 	}
-	rank := func(s string) int {
-		s = strings.ToLower(strings.TrimLeft(s, ".-_"))
+	rest := func(m []string) (rank int, parts []string) {
+		s := strings.ToLower(strings.TrimLeft(m[2], ".-_"))
 		switch {
 		case s == "" || s[0] == '+':
-			return 1
+			rank = 1
 		case slices.ContainsFunc([]string{"alpha", "beta", "rc", "pre", "dev"}, func(p string) bool { return strings.HasPrefix(s, p) }):
-			return 0
+			rank = 0
+		default:
+			rank = 2
 		}
-		return 2
+		return rank, partRe.FindAllString(s, -1)
 	}
-	return cmp.Or(compareDotted(split(x[1]), split(y[1])), cmp.Compare(rank(x[2]), rank(y[2])), strings.Compare(x[2], y[2])), nil
+	p, xs := rest(x)
+	q, ys := rest(y)
+	return cmp.Or(compareDotted(split(x[1]), split(y[1])), cmp.Compare(p, q), slices.CompareFunc(xs, ys, func(a, b string) int {
+		if isNumber(a) && isNumber(b) {
+			return compareNumbers(a, b)
+		}
+		return strings.Compare(a, b)
+	})), nil
 }

@@ -31,8 +31,11 @@ type Matcher struct {
 // pkg is a package at a version, with the components that are it.
 type pkg struct {
 	ecosystem, name, version string
+	label                    string // name to show, if it is not the one of the records
 	components               []string
 }
+
+func (p *pkg) shown() string { return cmp.Or(p.label, p.name) }
 
 // hit is an advisory that affects a package.
 type hit struct {
@@ -61,12 +64,27 @@ func (m *Matcher) Match(ctx context.Context, s *model.Scan) error {
 	}
 	s.Metadata.VulnDB = info
 
-	var hits []*hit
 	byEcosystem, unnamed := packages(s)
 	if unnamed > 0 {
 		s.Warn("vulndb", "", fmt.Sprintf("%d components were not checked for vulnerabilities: their exact name or version is not known", unnamed))
 	}
+	stale := func(f Feed, what string) {
+		if age := m.Now().Sub(f.CheckedAt); age > staleAfter {
+			s.Warn("vulndb", "", fmt.Sprintf("the vulnerability data for %s was last updated %d days ago", what, int(age.Hours()/24)))
+		}
+	}
+	hits, unchecked, err := m.native(ctx, s, byEcosystem)
+	if err != nil {
+		return fmt.Errorf("vulnerability database: %w", err)
+	}
+	info.Unchecked = append(info.Unchecked, unchecked...)
 	for _, eco := range slices.Sorted(maps.Keys(byEcosystem)) {
+		if slices.Contains(nativeEcosystems, eco) {
+			if f, ok := loaded[NVD]; ok {
+				stale(f, eco)
+			}
+			continue
+		}
 		f, ok := loaded[eco]
 		if !ok {
 			info.Unchecked = append(info.Unchecked, eco)
@@ -77,10 +95,8 @@ func (m *Matcher) Match(ctx context.Context, s *model.Scan) error {
 			s.Warn("vulndb", "", why+": its components were not checked")
 			continue
 		}
-		if age := m.Now().Sub(f.CheckedAt); age > staleAfter {
-			s.Warn("vulndb", "", fmt.Sprintf("the vulnerability data for %s was last updated %d days ago", eco, int(age.Hours()/24)))
-		}
-		found, err := m.advisories(ctx, s, eco, byEcosystem[eco])
+		stale(f, eco)
+		found, err := m.advisories(ctx, s, eco, eco, byEcosystem[eco])
 		if err != nil {
 			return fmt.Errorf("vulnerability database: %w", err)
 		}
@@ -132,12 +148,13 @@ func packages(s *model.Scan) (out map[string]map[string]*pkg, unnamed int) {
 	return out, unnamed
 }
 
-func (m *Matcher) advisories(ctx context.Context, s *model.Scan, eco string, pkgs map[string]*pkg) ([]*hit, error) {
+// advisories compares the packages with the records of a feed.
+func (m *Matcher) advisories(ctx context.Context, s *model.Scan, feed, eco string, pkgs map[string]*pkg) ([]*hit, error) {
 	byName := map[string][]*pkg{}
 	for _, k := range slices.Sorted(maps.Keys(pkgs)) {
 		byName[pkgs[k].name] = append(byName[pkgs[k].name], pkgs[k])
 	}
-	records, err := m.DB.Advisories(ctx, eco, slices.Sorted(maps.Keys(byName)))
+	records, err := m.DB.Advisories(ctx, feed, slices.Sorted(maps.Keys(byName)))
 	if err != nil {
 		return nil, err
 	}
@@ -152,6 +169,7 @@ func (m *Matcher) advisories(ctx context.Context, s *model.Scan, eco string, pkg
 	var out []*hit
 	for name, ps := range byName {
 		for _, p := range ps {
+			pending(s, p, about[name])
 			failed := false
 			for _, a := range about[name] {
 				yes, fixed, err := a.affects(eco, p.version)
@@ -161,7 +179,7 @@ func (m *Matcher) advisories(ctx context.Context, s *model.Scan, eco string, pkg
 				}
 			}
 			if failed {
-				s.Warn("vulndb", "", fmt.Sprintf("%s %s: this version cannot be compared with those of some advisories", name, p.version))
+				s.Warn("vulndb", "", fmt.Sprintf("%s %s: this version cannot be compared with those of some advisories", p.shown(), p.version))
 			}
 		}
 	}
@@ -253,6 +271,9 @@ func (m *Matcher) exploits(ctx context.Context, groups [][]*hit) (map[string]Exp
 func merge(g []*hit, exploits map[string]Exploit) *model.Vulnerability {
 	ns := names(g)
 	v := &model.Vulnerability{ID: ns[0], Aliases: ns[1:], Severity: model.SeverityUnknown, URL: "https://osv.dev/vulnerability/" + g[0].ID}
+	if slices.Contains(nativeEcosystems, g[0].pkg.ecosystem) {
+		v.URL = "https://nvd.nist.gov/vuln/detail/" + g[0].ID
+	}
 	affected := map[string]*model.Affected{}
 	for _, h := range g { // sorted: the first with a value wins
 		if v.Summary == "" {

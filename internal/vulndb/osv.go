@@ -218,6 +218,8 @@ func (e Event) version() string {
 	switch {
 	case e.Introduced != "":
 		return e.Introduced
+	case e.After != "":
+		return e.After
 	case e.Fixed != "":
 		return e.Fixed
 	}
@@ -259,11 +261,11 @@ func (a *Advisory) inRanges(ecosystem, version string) (hit bool, fixed []string
 				}
 			}
 			switch {
-			case e.Introduced != "" && c >= 0:
+			case e.Introduced != "" && c >= 0, e.After != "" && c > 0:
 				in = true
 			case e.Fixed != "" && c >= 0, e.LastAffected != "" && c > 0:
 				in = false
-			case in && !closed && e.Introduced == "":
+			case in && !closed && e.Introduced == "" && e.After == "":
 				closed, fix = true, e.Fixed
 			}
 		}

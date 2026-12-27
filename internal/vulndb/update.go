@@ -104,6 +104,10 @@ func (u *Updater) Update(ctx context.Context, olderThan time.Duration) error {
 	for _, f := range feeds {
 		known[f.Name] = f
 	}
+	covered, err := coverages(ctx, u.DB)
+	if err != nil {
+		return err
+	}
 	type job struct {
 		name, url string
 		load      func(context.Context, *Feed, *os.File) error
@@ -136,10 +140,16 @@ func (u *Updater) Update(ctx context.Context, olderThan time.Duration) error {
 	for _, j := range todo {
 		start := time.Now()
 		f, ok := known[j.name]
-		if ok && u.Now().Sub(f.CheckedAt) < olderThan {
+		// What was taken from the NVD depends on the list of the products: with another one the
+		// same file must be read again.
+		outdated := strings.HasPrefix(j.name, NVD+"-") && !maps.Equal(covered[j.name], products().entries)
+		if ok && !outdated && u.Now().Sub(f.CheckedAt) < olderThan {
 			continue
 		}
 		f.Name = j.name
+		if outdated {
+			f.ETag = ""
+		}
 		changed, err := u.refresh(ctx, &f, j.url, j.load)
 		switch {
 		case errors.Is(err, errNotFound) && j.name == fmt.Sprint(NVD, "-", u.Now().UTC().Year()):

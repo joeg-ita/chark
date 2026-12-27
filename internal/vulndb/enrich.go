@@ -16,8 +16,8 @@ import (
 	"github.com/joeg-ita/chark/pkg/model"
 )
 
-// The NVD and the EUVD say nothing about packages that can be compared exactly: they only
-// complete what the advisories say about a CVE.
+// The NVD and the EUVD complete what the advisories say about a CVE. For the C and C++
+// libraries, that have no advisories, the NVD says also what is affected: see products.go.
 
 // Rating is what the NVD says about a CVE.
 type Rating struct {
@@ -36,8 +36,18 @@ type nvdMetric struct {
 
 type nvdCVE struct {
 	CVE struct {
-		ID      string `json:"id"`
-		Status  string `json:"vulnStatus"`
+		ID           string `json:"id"`
+		Status       string `json:"vulnStatus"`
+		Published    string `json:"published"`
+		Descriptions []struct {
+			Lang  string `json:"lang"`
+			Value string `json:"value"`
+		} `json:"descriptions"`
+		Configurations []struct {
+			Nodes []struct {
+				Matches []cpeMatch `json:"cpeMatch"`
+			} `json:"nodes"`
+		} `json:"configurations"`
 		Metrics struct {
 			V40 []nvdMetric `json:"cvssMetricV40"`
 			V31 []nvdMetric `json:"cvssMetricV31"`
@@ -109,6 +119,10 @@ func (u *Updater) loadNVD(ctx context.Context, f *Feed, file *os.File) error {
 	}
 	return u.DB.ReplaceRecords(ctx, f, func(yield func(Record, error) bool) {
 		n := 0
+		b, err := json.Marshal(coverage{f.Name, products().entries})
+		if !yield(Record{Key: coverageKey, Data: b}, err) || err != nil {
+			return
+		}
 		for d.More() {
 			var c nvdCVE
 			err := d.Decode(&c)
@@ -120,6 +134,12 @@ func (u *Updater) loadNVD(ctx context.Context, f *Feed, file *os.File) error {
 				return
 			}
 			n++
+			for product, a := range c.products() {
+				b, err := json.Marshal(a)
+				if !yield(Record{Key: productKey + product, Data: b}, err) || err != nil {
+					return
+				}
+			}
 			r := c.rating()
 			if r == nil {
 				continue

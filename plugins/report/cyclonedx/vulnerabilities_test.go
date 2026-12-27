@@ -60,3 +60,11 @@ func TestVulnerabilities(t *testing.T) {
 		t.Error("vulnerabilities in a BOM that did not look for them")
 	}
 }
+
+// The libraries of C and C++ are compared with the NVD, which is then the source.
+func TestVulnerabilityOfTheNVD(t *testing.T) {
+	v := vulnerability(&model.Vulnerability{ID: "CVE-1", Severity: "high", SeveritySource: "nvd", URL: "https://nvd.nist.gov/vuln/detail/CVE-1"})
+	if v.Source.Name != "NVD" || v.Source.URL != "https://nvd.nist.gov/vuln/detail/CVE-1" {
+		t.Errorf("source: %+v", v.Source)
+	}
+}

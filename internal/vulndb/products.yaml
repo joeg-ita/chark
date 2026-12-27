@@ -1,0 +1,243 @@
+# The C and C++ libraries of Conan and vcpkg, with their names in the NVD (vendor:product).
+# "packages" are the names in the two package managers. "called" is how the descriptions of
+# the CVEs name the library, if it is not the first of the packages: it finds the CVEs that
+# the NVD has not analyzed. Only what is certain: a wrong name hides vulnerabilities, a
+# library that is not here is reported as not checked. "prefix" is what some versions of the
+# NVD have before the real one. Names checked in December 2026 on the feeds of the NVD, on
+# conan-center-index and on the ports of vcpkg.
+products:
+  # Cryptography and network
+  - {packages: [openssl], cpe: ["openssl:openssl"], called: [OpenSSL]}
+  - {packages: [libressl], cpe: ["openbsd:libressl"], called: [LibreSSL]}
+  - {packages: [mbedtls], cpe: ["arm:mbed_tls", "trustedfirmware:mbed_tls", "polarssl:polarssl"], called: [Mbed TLS, mbedTLS, Mbedtls, mbedtls]}
+  - {packages: [wolfssl], cpe: ["wolfssl:wolfssl"], called: [wolfSSL, wolfCrypt]}
+  - {packages: [wolfmqtt], cpe: ["wolfssl:wolfmqtt"], called: [wolfMQTT]}
+  - {packages: [botan], cpe: ["botan_project:botan"], called: [Botan]}
+  - {packages: [cryptopp], cpe: ['cryptopp:crypto\+\+', 'cryptopp:crypto\+\+_library'], called: [Crypto++]}
+  - {packages: [gnutls, libgnutls], cpe: ["gnu:gnutls"], called: [GnuTLS]}
+  - {packages: [libgcrypt], cpe: ["gnupg:libgcrypt"], called: [libgcrypt, Libgcrypt]}
+  - {packages: [nettle], cpe: ["nettle_project:nettle"], called: [Nettle]}
+  - {packages: [libtasn1], cpe: ["gnu:libtasn1", "free_software_foundation_inc.:libtasn1"]}
+  - {packages: [libtomcrypt], cpe: ["libtom:libtomcrypt", "libtomcrypt:libtomcrypt"], called: [LibTomCrypt, libtomcrypt]}
+  - {packages: [liboqs], cpe: ["openquantumsafe:liboqs"]}
+  - {packages: [libcurl, curl], cpe: ["haxx:curl", "haxx:libcurl", "curl:curl", "curl:libcurl"], called: [libcurl, curl]}
+  - {packages: [libssh], cpe: ["libssh:libssh"]}
+  - {packages: [libssh2], cpe: ["libssh2:libssh2"]}
+  - {packages: [libnghttp2, nghttp2], cpe: ["nghttp2:nghttp2"], called: [nghttp2]}
+  - {packages: [ngtcp2], cpe: ["tatsuhiro-t:ngtcp2"]}
+  - {packages: [c-ares], cpe: ["c-ares_project:c-ares", "c-ares:c-ares", "daniel_stenberg:c-ares"]}
+  - {packages: [libevent], cpe: ["libevent_project:libevent", "niels_provos:libevent"], called: [Libevent, libevent]}
+  - {packages: [libuv], cpe: ["libuv:libuv", "libuv_project:libuv"]}
+  - {packages: [libmicrohttpd], cpe: ["gnu:libmicrohttpd"], called: [libmicrohttpd, Libmicrohttpd]}
+  - {packages: [libsoup], cpe: ["gnome:libsoup", "libsoup:libsoup", "joe_shaw:libsoup"]}
+  - {packages: [cpp-httplib], cpe: ["yhirose:cpp-httplib", "cpp-httplib_project:cpp-httplib"]}
+  - {packages: [civetweb], cpe: ["civetweb_project:civetweb"], called: [CivetWeb, civetweb]}
+  - {packages: [drogon], cpe: ["drogon:drogon"], called: [Drogon, drogon]}
+  - {packages: [crowcpp-crow, crow], cpe: ["crowcpp:crow"], called: [CrowCpp, Crow]}
+  - {packages: [poco], cpe: ["pocoproject:poco"], called: [POCO, Poco]}
+  - {packages: [grpc], cpe: ["grpc:grpc"], called: [gRPC]}
+  - {packages: [brpc], cpe: ["apache:brpc"], called: [bRPC, brpc]}
+  - {packages: [thrift], cpe: ["apache:thrift"], called: [Apache Thrift]}
+  - {packages: [zeromq], cpe: ["zeromq:libzmq", "zeromq:zeromq"], called: [ZeroMQ, libzmq]}
+  - {packages: [mosquitto], cpe: ["eclipse:mosquitto"], called: [Mosquitto]}
+  - {packages: [libcoap], cpe: ["libcoap:libcoap"]}
+  - {packages: [libmodbus], cpe: ["libmodbus:libmodbus"]}
+  - {packages: [open62541], cpe: ["open62541:open62541"]}
+  - {packages: [libiec61850], cpe: ["mz-automation:libiec61850"], called: [libiec61850, libIEC61850]}
+  - {packages: [live555], cpe: ["live555:live555"], called: [Live555, LIVE555]}
+  - {packages: [libpcap], cpe: ["tcpdump:libpcap"]}
+  - {packages: [libsrtp], cpe: ["cisco:libsrtp"], called: [libsrtp, libSRTP]}
+  - {packages: [usrsctp], cpe: ["usrsctp_project:usrsctp"]}
+  - {packages: [libidn2], cpe: ["gnu:libidn2"]}
+  - {packages: [openldap], cpe: ["openldap:openldap"], called: [OpenLDAP]}
+  - {packages: [cyrus-sasl], cpe: ["cyrusimap:cyrus-sasl", "cyrusimap:cyrus_sasl", "carnegie_mellon_university:cyrus-sasl"], called: [Cyrus SASL]}
+  - {packages: [krb5], cpe: ["mit:kerberos_5"], prefix: "5-", called: [MIT Kerberos, krb5]}
+  - {packages: [freerdp], cpe: ["freerdp:freerdp"], called: [FreeRDP]}
+  - {packages: [pupnp, libupnp], cpe: ["pupnp_project:pupnp", "libupnp_project:libupnp", "portable_sdk_for_upnp_project:portable_sdk_for_upnp"], called: [pupnp, libupnp]}
+  - {packages: [nss], cpe: ["mozilla:network_security_services", "mozilla:nss"], called: [Network Security Services]}
+  - {packages: [net-snmp], cpe: ["net-snmp:net-snmp"], called: [Net-SNMP, net-snmp]}
+  - {packages: [libtorrent], cpe: ["libtorrent:libtorrent", "arvidn:libtorrent", "rasterbar_software:libtorrent"]}
+  - {packages: [hiredis], cpe: ["redis:hiredis", "redislabs:hiredis"], called: [Hiredis, hiredis]}
+  - {packages: [rabbitmq-c, librabbitmq], cpe: ["rabbitmq-c_project:rabbitmq-c"]}
+  - {packages: [proxygen], cpe: ["facebook:proxygen"], called: [Proxygen]}
+  - {packages: [folly], cpe: ["facebook:folly"], called: [Folly]}
+
+  # Compression and archives
+  - {packages: [zlib, minizip], cpe: ["zlib:zlib"]}
+  - {packages: [minizip-ng], cpe: ["zlib-ng:minizip-ng"]}
+  - {packages: [bzip2], cpe: ["bzip:bzip2", "bzip2_project:bzip2"]}
+  - {packages: [bzip3], cpe: ["bzip3_project:bzip3"]}
+  - {packages: [xz_utils, liblzma], cpe: ["tukaani:xz", "xz_project:xz"], called: [XZ Utils, liblzma]}
+  - {packages: [zstd], cpe: ["facebook:zstandard"], called: [Zstandard, zstd]}
+  - {packages: [lz4], cpe: ["lz4_project:lz4", "yann_collet:lz4"], called: [LZ4, lz4]}
+  - {packages: [brotli], cpe: ["google:brotli"], called: [Brotli]}
+  - {packages: [snappy], cpe: ["google:snappy"], called: [google/snappy, Google Snappy]}
+  - {packages: [c-blosc2], cpe: ["blosc:c-blosc2"], called: [C-Blosc2, c-blosc2]}
+  - {packages: [libarchive], cpe: ["libarchive:libarchive"]}
+  - {packages: [libzip], cpe: ["nih:libzip", "libzip:libzip"]}
+  - {packages: [zziplib], cpe: ["gdraheim:zziplib", "zziplib_project:zziplib", "zziplib:zziplib"], called: [ZZIPlib, zziplib]}
+  - {packages: [libmspack], cpe: ["libmspack_project:libmspack", "cabextract:libmspack", "kyzer:libmspack"]}
+  - {packages: [miniz], cpe: ["miniz_project:miniz"]}
+
+  # Data formats and databases
+  - {packages: [sqlite3], cpe: ["sqlite:sqlite"], called: [SQLite]}
+  - {packages: [sqlcipher], cpe: ["zetetic:sqlcipher"], called: [SQLCipher]}
+  - {packages: [duckdb], cpe: ["duckdb:duckdb"], called: [DuckDB]}
+  - {packages: [expat], cpe: ["libexpat_project:libexpat"], called: [libexpat, Expat]}
+  - {packages: [libxml2], cpe: ["xmlsoft:libxml2"]}
+  - {packages: [libxslt], cpe: ["xmlsoft:libxslt"]}
+  - {packages: [xerces-c], cpe: ['apache:xerces-c\+\+'], called: [Xerces-C]}
+  - {packages: [xmlsec], cpe: ["xmlsec_project:xmlsec"], called: [xmlsec, XMLSec]}
+  - {packages: [tinyxml], cpe: ["tinyxml_project:tinyxml"], called: [TinyXML]}
+  - {packages: [tinyxml2], cpe: ["tinyxml2_project:tinyxml2"], called: [TinyXML2, tinyxml2]}
+  - {packages: [libyaml], cpe: ["pyyaml:libyaml", "yaml_project:yaml"], called: [LibYAML, libyaml]}
+  - {packages: [yaml-cpp], cpe: ["yaml-cpp_project:yaml-cpp"]}
+  - {packages: [cjson], cpe: ["davegamble:cjson", "cjson_project:cjson"], called: [cJSON]}
+  - {packages: [json-c], cpe: ["json-c:json-c"]}
+  - {packages: [jansson], cpe: ["jansson_project:jansson"], called: [Jansson, jansson]}
+  - {packages: [yajl], cpe: ["yajl_project:yajl"]}
+  - {packages: [simdjson], cpe: ["simdjson_project:simdjson"]}
+  - {packages: [protobuf], cpe: ["google:protobuf", "google:protobuf-cpp"], called: [Protocol Buffers, protobuf, Protobuf]}
+  - {packages: [protobuf-c], cpe: ["protobuf-c_project:protobuf-c"]}
+  - {packages: [nanopb], cpe: ["nanopb_project:nanopb"], called: [Nanopb, nanopb]}
+  - {packages: [flatbuffers], cpe: ["google:flatbuffers"], called: [FlatBuffers]}
+  - {packages: [capnproto], cpe: ["capnproto:capnproto"], called: ["Cap'n Proto"]}
+  - {packages: [cereal], cpe: ["usc:cereal"], called: [USC iLab cereal]}
+  - {packages: [arrow], cpe: ["apache:arrow"], called: [Apache Arrow]}
+  - {packages: [hdf5], cpe: ["hdfgroup:hdf5"], called: [HDF5]}
+  - {packages: [netcdf, netcdf-c], cpe: ["unidata:netcdf"], called: [NetCDF, netcdf]}
+  - {packages: [matio], cpe: ["matio_project:matio"], called: [matio, MATIO]}
+  - {packages: [cfitsio], cpe: ["nasa:cfitsio"], called: [CFITSIO]}
+  - {packages: [gdal], cpe: ["osgeo:gdal", "gdal:gdal"], called: [GDAL]}
+  - {packages: [shapelib], cpe: ["osgeo:shapelib"], called: [shapelib, Shapelib]}
+  - {packages: [libdwarf], cpe: ["libdwarf_project:libdwarf"]}
+  - {packages: [elfutils], cpe: ["elfutils_project:elfutils"]}
+  - {packages: [binutils], cpe: ["gnu:binutils"], called: [Binutils, binutils]}
+  - {packages: [libxls], cpe: ["libxls_project:libxls"]}
+  - {packages: [freexl], cpe: ["freexl_project:freexl", "gaia-gis:freexl"], called: [FreeXL]}
+  - {packages: [xlnt], cpe: ["xlnt-community:xlnt"]}
+  - {packages: [libical], cpe: ["libical_project:libical"]}
+  - {packages: [libplist], cpe: ["libimobiledevice:libplist", "libplist_project:libplist"]}
+  - {packages: [libmaxminddb], cpe: ["maxmind:libmaxminddb"]}
+  - {packages: [uriparser], cpe: ["uriparser_project:uriparser"]}
+  - {packages: [unixodbc, odbc], cpe: ["unixodbc:unixodbc"], called: [unixODBC]}
+
+  # Images and documents
+  - {packages: [libpng], cpe: ["libpng:libpng", "greg_roelofs:libpng", "png_reference_library:libpng"], called: [libpng, LIBPNG]}
+  - {packages: [libjpeg], cpe: ["ijg:libjpeg", "jpeg:libjpeg"]}
+  - {packages: [libjpeg-turbo], cpe: ["libjpeg-turbo:libjpeg-turbo", "d.r.commander:libjpeg-turbo"]}
+  - {packages: [mozjpeg], cpe: ["mozilla:mozjpeg"], called: [MozJPEG, mozjpeg]}
+  - {packages: [libtiff, tiff], cpe: ["libtiff:libtiff", "simplesystems:libtiff", "remotesensing:libtiff"], called: [libtiff, LibTIFF]}
+  - {packages: [libwebp], cpe: ["webmproject:libwebp"]}
+  - {packages: [libheif], cpe: ["struktur:libheif"]}
+  - {packages: [libde265], cpe: ["struktur:libde265"]}
+  - {packages: [libavif], cpe: ["aomedia:libavif"]}
+  - {packages: [libjxl], cpe: ["libjxl_project:libjxl"], called: [libjxl, JPEG XL]}
+  - {packages: [openjpeg], cpe: ["uclouvain:openjpeg"], called: [OpenJPEG]}
+  - {packages: [jasper], cpe: ["jasper_project:jasper"], called: [JasPer, Jasper]}
+  - {packages: [giflib], cpe: ["giflib_project:giflib"], called: [giflib, GIFLIB]}
+  - {packages: [freeimage], cpe: ["freeimage_project:freeimage"], called: [FreeImage]}
+  - {packages: [imagemagick], cpe: ["imagemagick:imagemagick"], called: [ImageMagick]}
+  - {packages: [graphicsmagick], cpe: ["graphicsmagick:graphicsmagick"], called: [GraphicsMagick]}
+  - {packages: [libvips], cpe: ["libvips:libvips"]}
+  - {packages: [libraw], cpe: ["libraw:libraw"], called: [LibRaw]}
+  - {packages: [exiv2], cpe: ["exiv2:exiv2"], called: [Exiv2]}
+  - {packages: [libexif], cpe: ["libexif_project:libexif", "libexif:libexif"]}
+  - {packages: [libgd], cpe: ["libgd:libgd"], called: [libgd, LibGD, GD Graphics Library]}
+  - {packages: [leptonica], cpe: ["leptonica:leptonica"], called: [Leptonica]}
+  - {packages: [tesseract], cpe: ["tesseract-ocr:tesseract_ocr"], called: [Tesseract OCR]}
+  - {packages: [openexr], cpe: ["openexr:openexr", "ilm:openexr"], called: [OpenEXR]}
+  - {packages: [openimageio], cpe: ["openimageio:openimageio"], called: [OpenImageIO]}
+  - {packages: [opencv], cpe: ["opencv:opencv"], called: [OpenCV]}
+  - {packages: [assimp], cpe: ["assimp:assimp"], called: [Assimp, Open Asset Import Library]}
+  - {packages: [tinyexr], cpe: ["tinyexr_project:tinyexr"], called: [TinyEXR, tinyexr]}
+  - {packages: [lodepng], cpe: ["lodev:lodepng"], called: [LodePNG, lodepng]}
+  - {packages: [lunasvg], cpe: ["sammycage:lunasvg"]}
+  - {packages: [librsvg], cpe: ["gnome:librsvg"]}
+  - {packages: [libsixel], cpe: ["saitoha:libsixel", "libsixel:libsixel"]}
+  - {packages: [dcmtk], cpe: ["offis:dcmtk"], called: [DCMTK]}
+  - {packages: [poppler], cpe: ["freedesktop:poppler", "poppler:poppler"], called: [Poppler]}
+  - {packages: [podofo], cpe: ["podofo_project:podofo"], called: [PoDoFo]}
+  - {packages: [qpdf], cpe: ["qpdf_project:qpdf"], called: [QPDF, qpdf]}
+  - {packages: [libmupdf], cpe: ["artifex:mupdf"], called: [MuPDF]}
+  - {packages: [jbig2dec], cpe: ["artifex:jbig2dec"]}
+  - {packages: [libredwg], cpe: ["gnu:libredwg"], called: [LibreDWG]}
+
+  # Text and graphics
+  - {packages: [freetype], cpe: ["freetype:freetype"], called: [FreeType]}
+  - {packages: [harfbuzz], cpe: ["harfbuzz_project:harfbuzz"], called: [HarfBuzz]}
+  - {packages: [fribidi], cpe: ["gnu:fribidi"], called: [FriBidi, fribidi]}
+  - {packages: [fontconfig], cpe: ["fontconfig_project:fontconfig"], called: [Fontconfig, fontconfig]}
+  - {packages: [graphite2], cpe: ["sil:graphite2"], called: [Graphite2, Graphite 2]}
+  - {packages: [cairo], cpe: ["cairographics:cairo"], called: [cairo, Cairo]}
+  - {packages: [pango], cpe: ["gnome:pango", "pango:pango"], called: [Pango]}
+  - {packages: [pixman], cpe: ["pixman:pixman"]}
+  - {packages: [icu], cpe: ["icu-project:international_components_for_unicode"], called: [International Components for Unicode, ICU4C]}
+  - {packages: [pcre], cpe: ["pcre:pcre", "perl:pcre"], called: [PCRE]}
+  - {packages: [pcre2], cpe: ["pcre:pcre2"], called: [PCRE2]}
+  - {packages: [oniguruma], cpe: ["oniguruma_project:oniguruma"], called: [Oniguruma]}
+  - {packages: [ncurses], cpe: ["invisible-island:ncurses", "ncurses_project:ncurses"], called: [ncurses]}
+  - {packages: [readline], cpe: ["gnu:readline"], called: [GNU Readline, libreadline]}
+  - {packages: [cmark-gfm], cpe: ["github:cmark-gfm"]}
+  - {packages: [md4c], cpe: ["md4c_project:md4c"]}
+  - {packages: [discount], cpe: ["discount_project:discount"], called: [Discount Markdown, libmarkdown]}
+  - {packages: [libsass], cpe: ["sass-lang:libsass", "libsass:libsass"], called: [LibSass, libsass]}
+  - {packages: [sdl, sdl2, sdl3], cpe: ["libsdl:simple_directmedia_layer", "libsdl:libsdl"], called: [Simple DirectMedia Layer]}
+  - {packages: [sdl_image, sdl2-image], cpe: ["libsdl:sdl_image", "libsdl:sdl2_image", "sdl:sdl_image"], called: [SDL_image, SDL2_image]}
+  - {packages: [qt, qt5-base, qtbase], cpe: ["qt:qt", "qt:qtbase", "digia:qt", "trolltech:qt"], called: [Qt]}
+  - {packages: [gtk, gtk3], cpe: ["gnome:gtk"], called: [GTK]}
+  - {packages: [gdk-pixbuf], cpe: ["gnome:gdk-pixbuf", "gnome:gdkpixbuf"], called: [gdk-pixbuf, GdkPixbuf]}
+  - {packages: [wxwidgets], cpe: ["wxwidgets:wxwidgets"], called: [wxWidgets]}
+
+  # Audio and video
+  - {packages: [ffmpeg], cpe: ["ffmpeg:ffmpeg"], called: [FFmpeg]}
+  - {packages: [gstreamer], cpe: ["gstreamer:gstreamer"], called: [GStreamer]}
+  - {packages: [libvpx], cpe: ["webmproject:libvpx"]}
+  - {packages: [libaom-av1, aom], cpe: ["aomedia:libaom", "aomedia:aomedia"], called: [libaom, AOMedia]}
+  - {packages: [dav1d], cpe: ["videolan:dav1d"]}
+  - {packages: [openh264], cpe: ["cisco:openh264"], called: [OpenH264]}
+  - {packages: [libx265, x265], cpe: ["multicorewareinc:x265"], called: [x265]}
+  - {packages: [libwebm], cpe: ["webmproject:libwebm"]}
+  - {packages: [bento4], cpe: ["axiosys:bento4", "bento4:bento4"], called: [Bento4]}
+  - {packages: [flac, libflac], cpe: ["flac:libflac", "flac_project:flac"], called: [libFLAC, FLAC]}
+  - {packages: [vorbis, libvorbis], cpe: ["xiph.org:libvorbis", "libvorbis:libvorbis"]}
+  - {packages: [libsndfile], cpe: ["libsndfile_project:libsndfile", "mega-nerd:libsndfile"]}
+  - {packages: [mpg123], cpe: ["mpg123:mpg123"]}
+  - {packages: [libmp3lame, mp3lame], cpe: ["lame_project:lame"], called: [LAME]}
+  - {packages: [wavpack], cpe: ["wavpack:wavpack", "wavpack_project:wavpack"], called: [WavPack]}
+  - {packages: [taglib], cpe: ["taglib:taglib", "scott_wheeler:taglib"], called: [TagLib]}
+  - {packages: [libopenmpt], cpe: ["openmpt:libopenmpt"]}
+  - {packages: [libmodplug], cpe: ["konstanty_bialkowski:libmodplug"]}
+  - {packages: [soundtouch], cpe: ["surina:soundtouch"], called: [SoundTouch]}
+  - {packages: [wildmidi], cpe: ["mindwerks:wildmidi"], called: [WildMIDI]}
+  - {packages: [libmysofa], cpe: ["symonics:libmysofa"]}
+
+  # System, languages and tools
+  - {packages: [boost], cpe: ["boost:boost"], called: [Boost C++, Boost library]}
+  - {packages: [glib], cpe: ["gnome:glib"], called: [GLib, Glib]}
+  - {packages: [dbus], cpe: ["freedesktop:dbus", "freedesktop:libdbus"], called: [D-Bus, dbus]}
+  - {packages: [libsystemd], cpe: ["systemd_project:systemd"], called: [systemd]}
+  - {packages: [libcap], cpe: ["libcap_project:libcap"]}
+  - {packages: [libusb], cpe: ["libusb:libusb"]}
+  - {packages: [libgit2], cpe: ["libgit2:libgit2", "libgit2_project:libgit2"]}
+  - {packages: [libmagic], cpe: ["file_project:file", "christos_zoulas:file", "file:file", "tim_robbins:libmagic"], called: [libmagic]}
+  - {packages: [apr], cpe: ["apache:portable_runtime"], called: [Apache Portable Runtime]}
+  - {packages: [apr-util], cpe: ["apache:apr-util", "apache:portable_runtime_utility"], called: [APR-util, Apache Portable Runtime Utility]}
+  - {packages: [log4cxx], cpe: ["apache:log4cxx"], called: [Log4cxx]}
+  - {packages: [spdlog], cpe: ["gabime:spdlog"]}
+  - {packages: [fmt], cpe: ["fmt:fmt"], called: [fmtlib]}
+  - {packages: [gmp], cpe: ["gmplib:gmp"], called: [GNU Multiple Precision]}
+  - {packages: [lua], cpe: ["lua:lua"], called: [Lua 5]}
+  - {packages: [luajit], cpe: ["luajit:luajit"], called: [LuaJIT]}
+  - {packages: [quickjs], cpe: ["quickjs_project:quickjs", "bellard:quickjs"], called: [QuickJS]}
+  - {packages: [quickjs-ng], cpe: ["quickjs-ng:quickjs"], called: [QuickJS-NG, quickjs-ng]}
+  - {packages: [jerryscript], cpe: ["jerryscript:jerryscript"], called: [JerryScript]}
+  - {packages: [duktape], cpe: ["duktape_project:duktape"], called: [Duktape]}
+  - {packages: [mujs], cpe: ["artifex:mujs"], called: [MuJS]}
+  - {packages: [chaiscript], cpe: ["chaiscript:chaiscript"], called: [ChaiScript]}
+  - {packages: [wabt], cpe: ["webassembly:wabt"], called: [WebAssembly wabt, wabt]}
+  - {packages: [llvm, llvm-core], cpe: ["llvm:llvm"], called: [LLVM]}
+  - {packages: [capstone], cpe: ["capstone-engine:capstone"], called: [Capstone]}
+  - {packages: [lief], cpe: ["lief-project:lief"], called: [LIEF]}
+  - {packages: [yara], cpe: ["virustotal:yara"], called: [YARA]}
+  - {packages: [onnx], cpe: ["linuxfoundation:onnx", "onnx:onnx"], called: [ONNX]}

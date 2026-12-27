@@ -6,13 +6,21 @@ The scans compare the components with a copy of the public databases, kept in th
 
 | Source | What it gives |
 |---|---|
-| **OSV** (GitHub, Go, PyPA, RustSec advisories) | Which versions are affected, for Maven, Go, PyPI, npm, NuGet, Packagist, crates.io and RubyGems. Only these decide whether a component is affected. |
+| **OSV** (GitHub, Go, PyPA, RustSec advisories) | Which versions are affected, for Maven, Go, PyPI, npm, NuGet, Packagist, crates.io and RubyGems. |
 | **CISA KEV** | What is used in real attacks. |
 | **EPSS** | The probability of an attack in the next 30 days. |
-| **NVD** | Severity, CVSS and CWE when no advisory gives them, which is common for Go. The reports say so. |
+| **NVD** | Severity, CVSS and CWE when no advisory gives them, which is common for Go. The reports say so. For [C and C++](#cpp), also which versions are affected. |
 | **EUVD** | The European identifiers, as aliases. |
 
 Advisories about the same vulnerability are merged, with the CVE as ID. The severity is the highest that a source declares, or that of the CVSS score.
+
+## C and C++ { #cpp }
+
+The libraries of Conan and vcpkg are compared with the versions in the NVD, using a list of about 220 names kept in chark. It is less precise than the advisories of the other ecosystems:
+
+- **Libraries not in the list** are not checked. A warning names them, and the ecosystem is `unchecked`. Build tools only give the warning.
+- **CVEs without versions**: the NVD no longer analyzes them all, and for most of those of 2026 it does not say what is affected. If the text of one seems to be about your library, a warning gives its ID, up to five for each library: read those on the site of the NVD. They are not in the results and do not stop `--fail-on`.
+- **Patches** of the package manager are not known: a fixed port with the old version number is still reported. An [assessment](vex.md) can say so.
 
 ## As a gate
 
@@ -41,7 +49,7 @@ The history starts at the first update of a server with this feature. EPSS score
 
 ## Limits
 
-- The packages of Conan and vcpkg (C and C++) are in no public database: they are reported as [not checked](scansioni.md#ecosystems).
+- For C and C++ only the [most common libraries](#cpp) are checked.
 - The RustSec notices about abandoned crates are left out: they are not vulnerabilities.
 - A component without an exact version cannot be compared: the reports say how many there are.
 - The match is on the package. Whether the vulnerable code is there is known only for [Go binaries](vex.md#go).

@@ -351,7 +351,7 @@ vulndb:
   osv_url: https://osv-vulnerabilities.storage.googleapis.com
   kev_url: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
   epss_url: https://epss.empiricalsecurity.com/epss_scores-current.csv.gz
-  nvd_url: https://nvd.nist.gov/feeds/json/cve/2.0   # severity and CWE of the CVEs whose advisories do not say them
+  nvd_url: https://nvd.nist.gov/feeds/json/cve/2.0   # vulnerabilities of C and C++; severity and CWE that the advisories do not say
   euvd_url: https://euvdservices.enisa.europa.eu/api/dump/cve-euvd-mapping   # European identifiers
 
 # plugins.<name>: enabled plus the plugin's own options. For example:

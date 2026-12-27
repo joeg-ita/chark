@@ -12,6 +12,7 @@ import (
 	"iter"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -175,7 +176,11 @@ func (r Record) valid(feed string) bool {
 	if r.Key == "" {
 		return false
 	}
-	if Ecosystems[feed] == "" {
+	if strings.HasPrefix(feed, NVD+"-") && r.Key == coverageKey {
+		var c coverage
+		return json.Unmarshal(r.Data, &c) == nil && c.Feed == feed
+	}
+	if Ecosystems[feed] == "" && !(strings.HasPrefix(feed, NVD+"-") && strings.HasPrefix(r.Key, productKey)) {
 		return (&Exploit{}).Add(feed, r.Data) == nil
 	}
 	var a Advisory

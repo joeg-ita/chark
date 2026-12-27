@@ -17,7 +17,7 @@ vulndb:
   ecosystems: [maven, golang, pypi, npm, nuget, composer, cargo, gem]
 ```
 
-Dopo un aggiornamento di chark che aggiunge ecosistemi, esegui `vulndb update`: fino ad allora le scansioni li segnalano come non controllati. Se `ecosystems` è nel tuo file di configurazione, aggiungi lì quelli nuovi.
+Dopo un aggiornamento di chark che aggiunge ecosistemi, esegui `vulndb update`: fino ad allora le scansioni li segnalano come non controllati. Se `ecosystems` è nel tuo file di configurazione, aggiungi lì quelli nuovi. Per C e C++ non c'è nulla da aggiungere, ma serve il NVD: quando chark ha un nuovo elenco di librerie, l'aggiornamento successivo ne rilegge tutti i file.
 
 Più server sullo stesso database si dividono il lavoro. Un aggiornamento non cambia le scansioni già fatte: per usarlo, scansiona di nuovo.
 

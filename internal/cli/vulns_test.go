@@ -33,7 +33,7 @@ func TestFailOn(t *testing.T) {
 		{"kev", some, ExitOK, ""},
 		{"kev", &api.VulnSummary{Low: 1, Exploited: 1}, ExitPolicy, "known to be exploited"},
 		{"critical", &api.VulnSummary{Unchecked: []string{"kev", "npm"}}, ExitError, "data for npm:"},
-		{"critical", &api.VulnSummary{Unchecked: []string{"conan"}}, ExitError, "disable its plugin"},
+		{"critical", &api.VulnSummary{Unchecked: []string{"conan"}}, ExitError, "disable their plugin"},
 		{"critical", &api.VulnSummary{Unchecked: []string{"kev"}}, ExitOK, ""},
 		{"kev", &api.VulnSummary{Unchecked: []string{"kev"}}, ExitError, "kev"},
 		{"critical", &api.VulnSummary{Critical: 1, Unchecked: []string{"npm"}}, ExitPolicy, ""}, // certain anyway

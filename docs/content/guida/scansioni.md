@@ -27,8 +27,8 @@ Zip and tar archives are opened wherever they are. Another ecosystem is a [plugi
 
 What a manifest asks for is not what gets installed. A `package.json`, `Cargo.toml`, `composer.json` or `Gemfile` without its lock file is not read; a .NET project gives only its direct packages.
 
-!!! warning "C and C++: no vulnerabilities"
-    No public database has the packages of Conan and vcpkg. chark lists them and knows their cryptography, but says that their vulnerabilities were not checked, and `--fail-on` exits with `2`. To accept it, exclude those files or turn off the plugin `cpp`.
+!!! warning "C and C++: the most common libraries"
+    No public database has the packages of Conan and vcpkg. chark knows the names in the NVD of about 220 libraries, such as OpenSSL, zlib and curl, and [compares those](vulnerabilita.md#cpp). The others are named in a warning as not checked, and `--fail-on` exits with `2`. To accept it, exclude those files or turn off the plugin `cpp`.
 
 !!! note "Rust binaries"
     A program built with [cargo-auditable](https://github.com/rust-secure-code/cargo-auditable) has the whole list of its crates. In the others chark finds those named in the messages of the program: usually many, never certainly all. If the build removed the paths, none.

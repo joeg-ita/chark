@@ -17,7 +17,7 @@ vulndb:
   ecosystems: [maven, golang, pypi, npm, nuget, composer, cargo, gem]
 ```
 
-After an update of chark that adds ecosystems, run `vulndb update`: until then the scans report them as not checked. If `ecosystems` is in your configuration file, add the new ones there.
+After an update of chark that adds ecosystems, run `vulndb update`: until then the scans report them as not checked. If `ecosystems` is in your configuration file, add the new ones there. For C and C++ nothing must be added, but the NVD is needed: when chark has a new list of libraries, the next update reads all its files again.
 
 Several servers on the same database share the work. A new update changes nothing in the scans already done: scan again to use it.
 

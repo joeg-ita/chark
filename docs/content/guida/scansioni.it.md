@@ -27,8 +27,8 @@ Gli archivi zip e tar vengono aperti ovunque si trovino. Per un altro ecosistema
 
 Ciò che un manifest chiede non è ciò che viene installato. Un `package.json`, `Cargo.toml`, `composer.json` o `Gemfile` senza il suo lock file non viene letto; un progetto .NET dà solo i suoi pacchetti diretti.
 
-!!! warning "C e C++: niente vulnerabilità"
-    Nessun database pubblico ha i pacchetti di Conan e vcpkg. chark li elenca e ne conosce la crittografia, ma dichiara che le loro vulnerabilità non sono state controllate, e `--fail-on` esce con `2`. Per accettarlo, escludi quei file o spegni il plugin `cpp`.
+!!! warning "C e C++: le librerie più comuni"
+    Nessun database pubblico ha i pacchetti di Conan e vcpkg. chark conosce i nomi nel NVD di circa 220 librerie, come OpenSSL, zlib e curl, e [confronta quelle](vulnerabilita.md#cpp). Le altre sono nominate in un avviso come non controllate, e `--fail-on` esce con `2`. Per accettarlo, escludi quei file o spegni il plugin `cpp`.
 
 !!! note "Binari Rust"
     Un programma compilato con [cargo-auditable](https://github.com/rust-secure-code/cargo-auditable) contiene l'elenco completo dei suoi crate. Negli altri chark trova quelli nominati nei messaggi del programma: di solito molti, mai con la certezza che siano tutti. Se la build ha rimosso i percorsi, nessuno.

@@ -216,6 +216,9 @@ func analyzed(v *model.Vulnerability) []cdx.Vulnerability {
 
 func vulnerability(v *model.Vulnerability) cdx.Vulnerability {
 	osv := &cdx.Source{Name: "OSV", URL: v.URL}
+	if strings.HasPrefix(v.URL, "https://nvd.nist.gov/") { // the libraries of C and C++
+		osv.Name = "NVD"
+	}
 	out := cdx.Vulnerability{BOMRef: "vuln-" + v.ID, ID: v.ID, Source: osv, Description: v.Summary}
 	var refs []cdx.VulnerabilityReference
 	for _, a := range v.Aliases {

@@ -27,8 +27,11 @@ func (q queries) VulnFeeds(ctx context.Context) ([]vulndb.Feed, error) {
 
 // Advisories implements vulndb.DB.
 func (q queries) Advisories(ctx context.Context, ecosystem string, packages []string) ([]vulndb.Record, error) {
-	return many[vulndb.Record](ctx, q, `SELECT key, data FROM vuln_records WHERE feed = $1 AND key = ANY($2) AND to_at IS NULL`, ecosystem, packages)
+	return many[vulndb.Record](ctx, q, `SELECT key, data FROM vuln_records WHERE `+ofFeed+` AND key = ANY($2) AND to_at IS NULL`, ecosystem, packages)
 }
+
+// ofFeed selects a feed; the one of the NVD is divided by year.
+const ofFeed = `(feed = $1 OR $1 = 'nvd' AND feed LIKE 'nvd-%')`
 
 // Exploits implements vulndb.DB.
 func (q queries) Exploits(ctx context.Context, cves []string) ([]vulndb.Exploit, error) {
@@ -76,7 +79,7 @@ func (a asOf) VulnFeeds(ctx context.Context) ([]vulndb.Feed, error) {
 }
 
 func (a asOf) Advisories(ctx context.Context, ecosystem string, packages []string) ([]vulndb.Record, error) {
-	return many[vulndb.Record](ctx, a.q, `SELECT key, data FROM vuln_records WHERE feed = $1 AND key = ANY($2) AND from_at <= $3 AND (to_at IS NULL OR to_at > $3)`, ecosystem, packages, a.at)
+	return many[vulndb.Record](ctx, a.q, `SELECT key, data FROM vuln_records WHERE `+ofFeed+` AND key = ANY($2) AND from_at <= $3 AND (to_at IS NULL OR to_at > $3)`, ecosystem, packages, a.at)
 }
 
 func (a asOf) Exploits(ctx context.Context, cves []string) ([]vulndb.Exploit, error) {

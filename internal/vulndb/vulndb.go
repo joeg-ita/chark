@@ -49,12 +49,16 @@ type Advisory struct {
 	Versions []string `json:"versions,omitempty"`
 	// Unmapped: the source says that its ranges are not those of the published versions.
 	Unmapped bool `json:"unmapped,omitempty"`
+	// Pending: the source has not said the affected versions yet.
+	Pending bool `json:"pending,omitempty"`
 	// Imports are the packages and functions with the problem; only the Go database has them.
 	Imports []model.VulnImport `json:"imports,omitempty"`
 }
 
-// Event of a range, as in OSV; one field is set. Introduced "0" is the first version.
+// Event of a range, as in OSV; one field is set. Introduced "0" is the first version. After is
+// only of the NVD: the versions that follow it are affected.
 type Event struct {
+	After        string `json:"after,omitempty"`
 	Introduced   string `json:"introduced,omitempty"`
 	Fixed        string `json:"fixed,omitempty"`
 	LastAffected string `json:"last_affected,omitempty"`
@@ -62,7 +66,7 @@ type Event struct {
 
 // Record is a piece of a feed as stored.
 type Record struct {
-	Key  string          `db:"key" json:"key"`   // a package, or a CVE
+	Key  string          `db:"key" json:"key"`   // a package, a CVE, or a product of the NVD
 	Data json.RawMessage `db:"data" json:"data"` // an Advisory, or what the feed says of the CVE
 }
 
@@ -79,7 +83,8 @@ type Exploit struct {
 type Data interface {
 	// VulnFeeds returns the feeds loaded at least once.
 	VulnFeeds(ctx context.Context) ([]Feed, error)
-	// Advisories returns the records of the packages of an ecosystem.
+	// Advisories returns the records of the packages of an ecosystem or, for NVD, those of its
+	// products in every year.
 	Advisories(ctx context.Context, ecosystem string, packages []string) ([]Record, error)
 	Exploits(ctx context.Context, cves []string) ([]Exploit, error)
 }

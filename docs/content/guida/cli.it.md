@@ -56,7 +56,7 @@ Opzioni di `scan`, `sbom`, `cbom` e `pqc`. Quelle con ● valgono anche per `rep
 | `--max-depth N`, `--timeout DURATION` |  | Limiti più bassi di quelli del server. |
 | `--no-wait` |  | Scrive l'ID della scansione e non attende. |
 
-Ctrl-C durante l'attesa annulla la scansione.
+Ctrl-C annulla la scansione, anche sul server.
 
 ## Sessione { #session }
 

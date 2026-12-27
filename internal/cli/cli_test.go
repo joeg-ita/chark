@@ -324,7 +324,7 @@ func TestInterrupt(t *testing.T) {
 	go func() { <-asked; cancel() }()
 	code, _, errs := runWith(ctx, "", "scan", "--target", "slow")
 	if code != ExitError || !strings.Contains(errs, "was canceled") {
-		t.Errorf("%d %s", code, errs)
+		t.Fatalf("%d %s", code, errs)
 	}
 	id := regexp.MustCompile(`scan (\S+) was`).FindStringSubmatch(errs)[1]
 	for deadline := time.Now().Add(20 * time.Second); !strings.Contains(ok(t, "", "scans", "show", id), "canceled"); time.Sleep(50 * time.Millisecond) {

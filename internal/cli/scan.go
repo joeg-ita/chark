@@ -104,17 +104,22 @@ func (s *scanCmd) Execute([]string) error {
 	}
 	opts := &api.ScanOptions{AsOf: asOf, Exclude: s.Exclude, MaxDepth: s.MaxDepth, TimeoutSeconds: int64((s.Timeout + time.Second - 1) / time.Second)}
 	var sc api.Scan
+	ctx, done := lingering(c.ctx, interruptGrace)
+	defer done()
 	if isGit {
 		opts.Exclude = slices.Concat(cfg.Exclude, s.Exclude)
-		err = cl.Do(c.ctx, "POST", client.Path("projects", project, "scans"),
+		err = cl.Do(ctx, "POST", client.Path("projects", project, "scans"),
 			api.GitScanRequest{Target: s.Target, Git: &api.GitRepo{URL: s.Args.Path, Ref: s.Ref}, Options: opts}, &sc)
 	} else {
-		sc, err = c.upload(cl, project, s.Target, s.Args.Path, slices.Concat(cfg.Exclude, s.Exclude), opts)
+		sc, err = c.upload(ctx, cl, project, s.Target, s.Args.Path, slices.Concat(cfg.Exclude, s.Exclude), opts)
+	}
+	if err != nil && c.ctx.Err() != nil {
+		return fmt.Errorf("interrupted while requesting the scan: %w", err)
 	}
 	if err != nil {
 		return err
 	}
-	if s.NoWait {
+	if s.NoWait && c.ctx.Err() == nil { // an interrupted one is canceled by wait
 		return c.show(sc, nil, [][]string{{sc.ID}})
 	}
 	c.logger.Info("scan requested", "id", sc.ID, "target", sc.Target)
@@ -185,8 +190,32 @@ func (c *CLI) failOn(threshold string, sc api.Scan) error {
 	return nil
 }
 
+// interruptGrace is how long an interrupted command still waits for the server.
+const interruptGrace = 10 * time.Second
+
+// lingering returns a context that ends some time after ctx. The request that creates a scan
+// uses it: if it stopped at once, the scan could go on without anyone knowing its ID.
+func lingering(ctx context.Context, grace time.Duration) (context.Context, func()) {
+	out, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	stop := context.AfterFunc(ctx, func() { time.AfterFunc(grace, cancel) })
+	return out, func() { stop(); cancel() }
+}
+
+// untilDone stops sending a file when the command is interrupted: the server refuses a part of it.
+type untilDone struct {
+	ctx context.Context
+	w   io.Writer
+}
+
+func (u untilDone) Write(p []byte) (int, error) {
+	if err := u.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return u.w.Write(p)
+}
+
 // upload sends a file as it is, or a directory as a tar.gz.
-func (c *CLI) upload(cl *client.Client, project, target, path string, exclude []string, opts *api.ScanOptions) (sc api.Scan, err error) {
+func (c *CLI) upload(ctx context.Context, cl *client.Client, project, target, path string, exclude []string, opts *api.ScanOptions) (sc api.Scan, err error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return sc, err
@@ -202,17 +231,17 @@ func (c *CLI) upload(cl *client.Client, project, target, path string, exclude []
 		if in.Name == string(filepath.Separator) {
 			in.Name = "root"
 		}
-		return cl.Upload(c.ctx, project, in, func(w io.Writer) error { return pack(c.ctx, w, abs, exclude, c.logger) })
+		return cl.Upload(ctx, project, in, func(w io.Writer) error { return pack(c.ctx, w, abs, exclude, c.logger) })
 	case !st.Mode().IsRegular():
 		return sc, fmt.Errorf("%s is neither a file nor a directory", path)
 	}
-	return cl.Upload(c.ctx, project, in, func(w io.Writer) error {
+	return cl.Upload(ctx, project, in, func(w io.Writer) error {
 		f, err := os.Open(abs)
 		if err != nil {
 			return err
 		}
 		defer f.Close()
-		_, err = io.Copy(w, f)
+		_, err = io.Copy(untilDone{c.ctx, w}, f)
 		return err
 	})
 }
@@ -260,7 +289,7 @@ func pack(ctx context.Context, w io.Writer, dir string, exclude []string, log *s
 		if err := tw.WriteHeader(&tar.Header{Name: p, Typeflag: tar.TypeReg, Mode: int64(st.Mode().Perm()), Size: st.Size()}); err != nil {
 			return err
 		}
-		n, err := io.Copy(tw, io.LimitReader(f, st.Size()))
+		n, err := io.Copy(untilDone{ctx, tw}, io.LimitReader(f, st.Size()))
 		if err == nil && n < st.Size() {
 			err = errors.New("the file changed while it was being read")
 		}
@@ -292,7 +321,7 @@ func (c *CLI) wait(cl *client.Client, project string, sc api.Scan) (api.Scan, er
 	for pause := pollMin; sc.FinishedAt == nil; pause = min(pause*3/2, pollMax) {
 		select {
 		case <-c.ctx.Done():
-			ctx, cancel := context.WithTimeout(context.WithoutCancel(c.ctx), 10*time.Second)
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(c.ctx), interruptGrace)
 			defer cancel()
 			if err := cl.Do(ctx, "POST", path+"/cancel", nil, nil); err != nil {
 				return sc, fmt.Errorf("interrupted, but scan %s was not canceled: %w", sc.ID, err)

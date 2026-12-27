@@ -287,6 +287,12 @@ func TestFileAndReports(t *testing.T) {
 	if _, err := f.svc.Report(ctx, raw, []string{"table"}, "table"); !errors.Is(err, ErrFormat) {
 		t.Errorf("format of a disabled plugin: %v", err)
 	}
+	if d, err := f.svc.Diff(raw, raw, nil); err != nil || len(d.Components) != 0 || len(d.Unchecked) == 0 {
+		t.Errorf("diff: %+v, %v", d, err)
+	}
+	if _, err := f.svc.Diff(raw, []byte("x"), nil); err == nil {
+		t.Error("diff with something that is not a result")
+	}
 	if _, err := f.svc.Report(ctx, []byte("x"), nil, "table"); err == nil {
 		t.Error("damaged result accepted")
 	}

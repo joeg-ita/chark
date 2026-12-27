@@ -51,6 +51,9 @@ func (c *CLI) addCommands(p *flags.Parser) {
 		"Same as scan, with pqc as the default format: what to change, where, and until when each --profile allows it.\n"+
 			"chark report SCAN_ID -f pqc --profile ID applies other profiles without scanning again.", &scanCmd{cli: c, defaultFormat: "pqc"})
 	add(p.Command, "report", "Write the reports of a past scan", "Downloads the reports of a scan, without scanning again.\n"+formats, &reportCmd{cli: c})
+	add(p.Command, "diff", "Show what changed between two scans",
+		"Compares the components, their vulnerabilities and the cryptography they use.\n"+
+			"A vulnerability can be new because a component changed, or because it was not known before: the cause says which.", &diffCmd{cli: c})
 
 	g := group("scans", "Scans of the project")
 	add(g, "list", "List the scans, the newest first", "", &scansListCmd{cli: c})

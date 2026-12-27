@@ -100,6 +100,7 @@ var matrix = map[string]struct {
 	"POST /api/v1/projects/{project}/scans/{scan}/cancel":          {"/api/v1/projects/web/scans/WAITING/cancel", "", []string{systemAdmin, admin}},
 	"DELETE /api/v1/projects/{project}/scans/{scan}":               {"/api/v1/projects/web/scans/DONE", "", []string{systemAdmin, admin}},
 	"GET /api/v1/projects/{project}/scans/{scan}/reports/{format}": {"/api/v1/projects/web/scans/DONE/reports/spdx-json", "", insiders},
+	"GET /api/v1/projects/{project}/scans/{scan}/diff/{base}":      {"/api/v1/projects/web/scans/DONE/diff/DONE", "", insiders},
 }
 
 var errRollback = errors.New("rollback")

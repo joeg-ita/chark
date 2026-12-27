@@ -26,6 +26,7 @@ import (
 
 	"github.com/joeg-ita/chark/internal/app"
 	"github.com/joeg-ita/chark/internal/config"
+	"github.com/joeg-ita/chark/internal/diff"
 	"github.com/joeg-ita/chark/internal/engine"
 	"github.com/joeg-ita/chark/internal/gitfetch"
 	"github.com/joeg-ita/chark/internal/metrics"
@@ -536,6 +537,33 @@ func encode(scan *model.Scan) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+func decode(result []byte) (*model.Scan, error) {
+	gz, err := gzip.NewReader(bytes.NewReader(result))
+	if err != nil {
+		return nil, err
+	}
+	return native.Read(gz)
+}
+
+// Diff compares the results of two scans.
+func (s *Service) Diff(from, to []byte, disabled []string) (*api.ScanDiff, error) {
+	reg, err := s.registry(disabled)
+	if err != nil {
+		return nil, err
+	}
+	defer reg.Close()
+	var scans [2]*model.Scan
+	for i, b := range [][]byte{from, to} {
+		if scans[i], err = decode(b); err != nil {
+			return nil, err
+		}
+		if err := assess(reg, scans[i], nil); err != nil {
+			return nil, err
+		}
+	}
+	return diff.Compare(scans[0], scans[1]), nil
+}
+
 // assess applies the profiles for post-quantum cryptography that were asked for. A scan made
 // before there were any gets the default ones.
 func assess(reg *plugin.Registry, scan *model.Scan, profiles []string) error {
@@ -570,11 +598,7 @@ func (s *Service) Report(ctx context.Context, result []byte, disabled []string, 
 		if !slices.Contains(r.Formats(), format) {
 			continue
 		}
-		gz, err := gzip.NewReader(bytes.NewReader(result))
-		if err != nil {
-			return nil, err
-		}
-		scan, err := native.Read(gz)
+		scan, err := decode(result)
 		if err != nil {
 			return nil, err
 		}

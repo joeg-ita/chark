@@ -392,3 +392,54 @@ type AuditList struct {
 	Items      []AuditEvent `json:"items"`
 	NextCursor string       `json:"nextCursor,omitempty"`
 }
+
+// ScanDiff is what changed from a scan to another.
+type ScanDiff struct {
+	From string `json:"from"` // IDs of the scans
+	To   string `json:"to"`
+	// Unchecked is what could not be compared: ecosystems without vulnerability data, "kev",
+	// "vulnerabilities" or "cryptography". The notes say why.
+	Unchecked       []string              `json:"unchecked,omitempty"`
+	Notes           []string              `json:"notes,omitempty"`
+	Components      []ComponentChange     `json:"components"`
+	Vulnerabilities []VulnerabilityChange `json:"vulnerabilities"`
+	Cryptography    []CryptoChange        `json:"cryptography"`
+}
+
+// ComponentChange is a component that is not the same in the two scans.
+type ComponentChange struct {
+	Change      string   `json:"change" enum:"added,removed,changed"`
+	Ecosystem   string   `json:"ecosystem,omitempty"`
+	Name        string   `json:"name"`
+	Development bool     `json:"development,omitempty"`
+	From        []string `json:"from"` // versions
+	To          []string `json:"to"`
+}
+
+// VulnerabilityChange is a vulnerability of a component that is only in one of the scans, or
+// that is now known to be exploited.
+type VulnerabilityChange struct {
+	Change      string   `json:"change" enum:"new,exploited,resolved"`
+	ID          string   `json:"id"`
+	Severity    string   `json:"severity"`
+	Exploited   bool     `json:"exploited,omitempty"`
+	Component   string   `json:"component"`
+	Version     string   `json:"version"`
+	Fixed       []string `json:"fixed,omitempty"`
+	Development bool     `json:"development,omitempty"`
+	// Cause tells a change of the components from one of what is known about them.
+	Cause string `json:"cause" enum:"components,data"`
+}
+
+// CryptoChange is a use of cryptography that is only in one of the scans.
+type CryptoChange struct {
+	Change    string `json:"change" enum:"added,removed"`
+	Asset     string `json:"asset"`
+	Type      string `json:"type"`
+	Quantum   string `json:"quantum,omitempty"` // vulnerable, hybrid, resistant, weak, unknown
+	Component string `json:"component,omitempty"`
+	Target    bool   `json:"target,omitempty"` // used by the target itself, not by a component
+	Linked    bool   `json:"linked,omitempty"` // only linked in a binary
+	// Regression: something weak, or that a quantum computer breaks, was not used before.
+	Regression bool `json:"regression,omitempty"`
+}

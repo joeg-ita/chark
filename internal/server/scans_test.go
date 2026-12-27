@@ -145,6 +145,12 @@ func TestGitScan(t *testing.T) {
 	f.refused(ada, "GET", scans+"/"+third.ID+"/reports/pqc?profile=nope", "", 400, "invalid_request")
 	f.refused(ada, "GET", scans+"/"+third.ID+"/reports/nope", "", 404, "not_found")
 
+	if d := call[api.ScanDiff](f, ada, "GET", scans+"/"+third.ID+"/diff/"+third.ID, "", 200); d.From != third.ID || d.To != third.ID || len(d.Components) != 0 || len(d.Notes) == 0 {
+		t.Errorf("diff = %+v", d)
+	}
+	f.refused(ada, "GET", scans+"/"+third.ID+"/diff/"+sc.ID, "", 409, "no_result")
+	f.refused(ada, "GET", scans+"/"+second.ID+"/diff/"+third.ID, "", 409, "no_result")
+
 	page := call[api.ScanList](f, ada, "GET", scans+"?limit=2", "", 200)
 	if len(page.Items) != 2 || page.Items[0].ID != third.ID || page.NextCursor == "" {
 		t.Errorf("page = %+v", page)

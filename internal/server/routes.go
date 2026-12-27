@@ -75,6 +75,7 @@ func (s *Server) table() []route {
 		{method: "POST", path: scan + "/cancel", access: accessProject, perm: authz.ScansCreate, summary: "Cancel a scan, one's own unless project-admin", out: api.Scan{}, handle: s.cancelScan},
 		{method: "DELETE", path: scan, access: accessProject, perm: authz.ScansManage, summary: "Delete a finished scan", status: empty, handle: s.deleteScan},
 		{method: "GET", path: scan + "/reports/{format}", access: accessProject, perm: authz.ScansRead, summary: "Download a report; the formats are in GET /plugins. profile is a list, separated by commas, of profiles for post-quantum cryptography", query: []string{"profile"}, report: true, handle: s.getReport},
+		{method: "GET", path: scan + "/diff/{base}", access: accessProject, perm: authz.ScansRead, summary: "What changed since another scan of the project, the base", out: api.ScanDiff{}, handle: s.diffScans},
 
 		{method: "GET", path: v1 + "/audit", access: accessServer, perm: authz.AuditRead, summary: "Audit events, the newest first", query: append(page, "project"), out: api.AuditList{}, handle: s.listAudit},
 	}

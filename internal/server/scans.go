@@ -296,8 +296,9 @@ func (s *Server) deleteScan(q *request) (any, error) {
 	})
 }
 
-func (s *Server) getReport(q *request) (any, error) {
-	sc, err := s.Store.Scan(q.Context(), q.project.ID, q.PathValue("scan"))
+// result reads what a scan of the project found.
+func (s *Server) result(q *request, id string) ([]byte, error) {
+	sc, err := s.Store.Scan(q.Context(), q.project.ID, id)
 	if err != nil {
 		return nil, err
 	}
@@ -307,11 +308,38 @@ func (s *Server) getReport(q *request) (any, error) {
 	if sc.Status != store.Succeeded {
 		return nil, fail(http.StatusConflict, api.CodeNoResult, "the scan did not succeed: it has no reports")
 	}
+	return s.Store.ScanResult(q.Context(), sc.ID)
+}
+
+func (s *Server) diffScans(q *request) (any, error) {
+	from, to := q.PathValue("base"), q.PathValue("scan")
 	pr, err := toProject(q.project)
 	if err != nil {
 		return nil, err
 	}
-	result, err := s.Store.ScanResult(q.Context(), sc.ID)
+	a, err := s.result(q, from)
+	if err != nil {
+		return nil, err
+	}
+	b, err := s.result(q, to)
+	if err != nil {
+		return nil, err
+	}
+	d, err := s.Jobs.Diff(a, b, pr.Settings.DisabledPlugins)
+	if err != nil {
+		return nil, err
+	}
+	d.From, d.To = from, to
+	return *d, nil
+}
+
+func (s *Server) getReport(q *request) (any, error) {
+	id := q.PathValue("scan")
+	result, err := s.result(q, id)
+	if err != nil {
+		return nil, err
+	}
+	pr, err := toProject(q.project)
 	if err != nil {
 		return nil, err
 	}
@@ -327,13 +355,13 @@ func (s *Server) getReport(q *request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := raw{contentType: "text/plain; charset=utf-8", filename: sc.ID + "-" + format + ".txt", body: b}
+	out := raw{contentType: "text/plain; charset=utf-8", filename: id + "-" + format + ".txt", body: b}
 	if format == "html" {
-		out.contentType, out.filename = "text/html; charset=utf-8", sc.ID+".html"
+		out.contentType, out.filename = "text/html; charset=utf-8", id+".html"
 	}
 	for ext, ct := range map[string]string{"json": "application/json", "xml": "application/xml"} {
 		if strings.HasSuffix(format, "-"+ext) {
-			out.contentType, out.filename = ct, sc.ID+"-"+format+"."+ext
+			out.contentType, out.filename = ct, id+"-"+format+"."+ext
 		}
 	}
 	return out, nil

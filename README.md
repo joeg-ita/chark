@@ -55,6 +55,7 @@ plugins:
 ## Development
 
 ```sh
+make db-up    # PostgreSQL for the tests, in a container (docker or podman)
 make check    # everything below, plus an 80% coverage threshold per package
 make test     # unit tests, including schema validation of CycloneDX 1.7 and SPDX 2.3 output
 make race     # with the race detector

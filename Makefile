@@ -1,16 +1,21 @@
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X github.com/joeg-ita/chark/internal/version.Version=$(VERSION)
 
-.PHONY: build check test race cover lint fmt clean
+# Database of the tests: started by make db-up, or an existing one.
+export CHARK_TEST_DATABASE_URL ?= postgres://chark:chark@127.0.0.1:55432/chark?sslmode=disable
+
+.PHONY: db-up db-down build check test race cover lint fmt clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/chark ./cmd/chark
 
-# Everything a finished task must pass.
-check: lint test race cover
+# Everything a finished task must pass, run side by side. The database must be up.
+check:
+	@$(MAKE) --no-print-directory -j3 --output-sync=target lint test race cover
 
+# -count=1: a cached result would hide that the database is not there.
 test:
-	go test ./...
+	go test -count=1 ./...
 
 race:
 	go test -race ./...
@@ -21,6 +26,12 @@ cover:
 lint:
 	go vet ./...
 	@test -z "$$(gofmt -l .)" || (gofmt -l . && echo "run make fmt" && exit 1)
+
+db-up:
+	./scripts/db.sh up
+
+db-down:
+	./scripts/db.sh down
 
 fmt:
 	gofmt -w .

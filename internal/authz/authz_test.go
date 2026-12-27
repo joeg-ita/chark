@@ -1,0 +1,99 @@
+package authz
+
+import (
+	"slices"
+	"testing"
+)
+
+// The expected permissions are written out in full, not derived from the code.
+func TestPermissionMatrix(t *testing.T) {
+	user := func(g GlobalRole, r ProjectRole) Principal {
+		p := Principal{Kind: KindUser, ID: "u", Global: g}
+		if r != "" {
+			p.Projects = map[string]ProjectRole{"p1": r}
+		}
+		return p
+	}
+	key := func(r ProjectRole) Principal {
+		return Principal{Kind: KindAPIKey, ID: "k", Projects: map[string]ProjectRole{"p1": r}}
+	}
+	everyServer := []Permission{"users:read", "users:write", "users:role", "projects:manage", "audit:read"}
+	everyProject := []Permission{"project:read", "project:write", "members:read", "members:write", "keys:read", "keys:write",
+		"keys:revoke", "git-credentials:read", "git-credentials:write", "scans:read", "scans:create", "scans:manage"}
+	readAll := []Permission{"project:read", "scans:read", "members:read", "keys:read", "git-credentials:read"}
+	view := []Permission{"project:read", "scans:read"}
+	scan := []Permission{"project:read", "scans:read", "scans:create"}
+
+	cases := []struct {
+		name                          string
+		p                             Principal
+		server, own, archived, others []Permission
+	}{
+		{"anonymous", Principal{}, nil, nil, nil, nil},
+		{"no role", user("", ""), nil, nil, nil, nil},
+		{"system-admin", user(SystemAdmin, ""), everyServer, everyProject, append(slices.Clone(readAll), "keys:revoke"), everyProject},
+		{"user-admin", user(UserAdmin, ""), []Permission{"users:read", "users:write"}, nil, nil, nil},
+		{"auditor", user(Auditor, ""), []Permission{"users:read", "audit:read"}, readAll, readAll, readAll},
+		{"auditor and scanner", user(Auditor, Scanner), []Permission{"users:read", "audit:read"}, append(slices.Clone(readAll), "scans:create"), readAll, readAll},
+		{"project-admin", user("", ProjectAdmin), nil, everyProject, append(slices.Clone(readAll), "keys:revoke"), nil},
+		{"scanner", user("", Scanner), nil, scan, view, nil},
+		{"viewer", user("", Viewer), nil, view, view, nil},
+		{"unknown roles", user("root", "owner"), nil, nil, nil, nil},
+		{"scanner key", key(Scanner), nil, scan, view, nil},
+		{"viewer key", key(Viewer), nil, view, view, nil},
+		{"key with an admin role", key(ProjectAdmin), nil, nil, nil, nil},
+		{"key with a global role", Principal{Kind: KindAPIKey, Global: SystemAdmin}, nil, nil, nil, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			check := func(where string, project *Project, all, want []Permission) {
+				for _, perm := range all {
+					if got := Can(c.p, perm, project); got != slices.Contains(want, perm) {
+						t.Errorf("%s on %s = %v", perm, where, got)
+					}
+				}
+			}
+			check("server", nil, everyServer, c.server)
+			check("own project", &Project{ID: "p1"}, everyProject, c.own)
+			check("archived project", &Project{ID: "p1", Archived: true}, everyProject, c.archived)
+			check("another project", &Project{ID: "p2"}, everyProject, c.others)
+			// Permission and project that do not go together, or an unknown permission.
+			check("missing project", nil, everyProject, nil)
+			check("empty project", &Project{}, everyProject, nil)
+			check("a project", &Project{ID: "p1"}, everyServer, nil)
+			check("anything", &Project{ID: "p1"}, []Permission{"", "nope"}, nil)
+		})
+	}
+	if !slices.Equal(ServerPermissions, everyServer) || len(ProjectPermissions) != len(everyProject) {
+		t.Error("a permission is missing from this test")
+	}
+}
+
+func TestCanManageUser(t *testing.T) {
+	cases := []struct {
+		actor, target GlobalRole
+		want          bool
+	}{
+		{SystemAdmin, "", true}, {SystemAdmin, SystemAdmin, true}, {SystemAdmin, UserAdmin, true},
+		{UserAdmin, "", true}, {UserAdmin, SystemAdmin, false}, {UserAdmin, UserAdmin, false}, {UserAdmin, Auditor, false},
+		{Auditor, "", false}, {"", "", false},
+	}
+	for _, c := range cases {
+		if got := CanManageUser(Principal{Kind: KindUser, Global: c.actor}, c.target); got != c.want {
+			t.Errorf("%q on %q = %v", c.actor, c.target, got)
+		}
+	}
+}
+
+func TestValidRoles(t *testing.T) {
+	for r, want := range map[GlobalRole]bool{SystemAdmin: true, UserAdmin: true, Auditor: true, "": false, "root": false} {
+		if r.Valid() != want {
+			t.Errorf("global role %q", r)
+		}
+	}
+	for r, want := range map[ProjectRole][2]bool{ProjectAdmin: {true, false}, Scanner: {true, true}, Viewer: {true, true}, "": {}, "owner": {}} {
+		if r.Valid() != want[0] || r.ValidForKey() != want[1] {
+			t.Errorf("project role %q", r)
+		}
+	}
+}

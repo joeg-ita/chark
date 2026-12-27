@@ -1,6 +1,6 @@
 # chark server: API, progetti, credenziali e ruoli
 
-Stato: **specifica, non ancora implementata** (fasi S1–S5 della [roadmap](architettura.md#9-roadmap)).
+Stato: **S1 completata** (`authz`, `authn`, `store`), il resto è specifica (fasi S2–S5 della [roadmap](architettura.md#9-roadmap)).
 
 chark diventa un server API. Il motore di scansione gira solo nel server; la CLI è un client che invia l'artefatto, segue la scansione e scarica i report.
 
@@ -27,7 +27,7 @@ chark diventa un server API. Il motore di scansione gira solo nel server; la CLI
 - `Session`: utente, hash del token, scadenza.
 - `GitCredential`: progetto, host, username, token cifrato, autore. Serve per i repository privati.
 - `Scan`: progetto, autore (utente o chiave), nome del target, origine (upload con SHA-256, oppure URL git, ref richiesto e commit risolto), opzioni, stato, tempi, errore, risultato `chark-json`.
-- `AuditEvent`: istante, attore, azione, oggetto, esito, indirizzo remoto. Solo aggiunta: l'API non consente di modificarli.
+- `AuditEvent`: istante, attore, azione, oggetto, esito, indirizzo remoto. Solo aggiunta: un trigger del database rifiuta modifiche e cancellazioni.
 
 ## 3. Ruoli
 
@@ -57,6 +57,7 @@ Regole:
 - Una API key non può avere ruoli amministrativi, quindi non può emettere altre chiavi.
 - Nessuno può assegnare un ruolo globale tranne `system-admin`; `user-admin` non può modificare utenti con un ruolo globale, nemmeno sé stesso, salvo cambiare la propria password.
 - L'ultimo `system-admin` attivo non può essere rimosso, declassato o disabilitato (`409`).
+- In un progetto archiviato nessuno può scrivere, nemmeno `system-admin`, che però può riattivarlo. La revoca di una API key resta possibile.
 - L'autorizzazione è negata di default e decisa in un solo punto, `authz.Can(principal, permission, project)`. Ogni rotta dichiara il permesso richiesto; una rotta senza dichiarazione impedisce l'avvio.
 - Un progetto non visibile al chiamante risponde `404`, non `403`, per non rivelarne l'esistenza.
 
@@ -66,7 +67,7 @@ Tutte le richieste usano `Authorization: Bearer <token>`.
 
 - **API key**: `chark_<id>_<segreto>`, segreto di 256 bit da `crypto/rand`. Nel database c'è solo lo SHA-256 (sufficiente per un segreto casuale di questa entropia), confrontato a tempo costante. Il valore completo è restituito **una sola volta**, alla creazione. Scadenza predefinita 90 giorni, massimo configurabile.
 - **Rotazione**: crea una chiave nuova con lo stesso ruolo; la vecchia resta valida per un periodo di tolleranza (predefinito 24 ore, 0 per revocarla subito). La revoca ha effetto dalla richiesta successiva.
-- **Password**: argon2id, minimo 12 caratteri. Limite di tentativi per utente e per indirizzo; stesso errore e tempi simili per utente inesistente e password errata.
+- **Password**: argon2id, minimo 12 caratteri. Limite di tentativi per utente (10) e per indirizzo (50) ogni 15 minuti, contati nel database e quindi validi per tutte le istanze; stesso errore e tempi simili per utente inesistente e password errata.
 - **Sessione**: token opaco casuale salvato come hash, durata predefinita 12 ore. Cambio password, reset e disabilitazione dell'utente revocano le sessioni.
 - **Le API key emesse da un utente disabilitato restano valide**, perché appartengono al progetto; l'autore resta visibile per poterle revocare.
 - **Primo amministratore**: `chark-server admin create <username>` sulla macchina del server, password letta da terminale o stdin. Nessuna credenziale predefinita.

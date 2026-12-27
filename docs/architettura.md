@@ -218,14 +218,14 @@ docs/
 
 ## 9. Roadmap
 
-Stato al 27/12/2026: **M0, M1 e S0 completate.** Comandi disponibili: `scan`, `sbom`, `report`, `plugin list`, `config init|validate`, `version`. Sono comandi della CLI locale attuale: le fasi S0–S5 la trasformano in server e client e precedono M2.
+Stato al 27/12/2026: **M0, M1, S0 e S1 completate.** S1 è una libreria interna: nessun comando la usa ancora. Comandi disponibili: `scan`, `sbom`, `report`, `plugin list`, `config init|validate`, `version`. Sono comandi della CLI locale attuale: le fasi S0–S5 la trasformano in server e client e precedono M2.
 
 | Fase | Contenuto | Risultato verificabile |
 |---|---|---|
 | **M0 scheletro** ✅ | CLI, config, Registry, modello, engine, source `dir` e `archive`, reporter `native` e `table` | `chark scan ./x.jar` elenca i file visitati |
 | **M1 SBOM** ✅ | Cataloger `java` (archivi annidati e shaded, pom.xml, gradle.lockfile), `go` (binari e go.mod), `python`, `npm`; CycloneDX 1.7 e SPDX 2.3 | Output validato sugli schemi ufficiali; EAR di prova con Jenkins 2.462.3: 293 componenti, 4 senza purl. Confronto con Syft ancora da fare |
 | **S0 base di test** ✅ | `make check` con soglia di copertura; test per i package che non ne avevano (`app`, `license`, `version`, `model`, `plugin`, `native`, `table`, `dir`, `file`); `cli` ed `engine` sopra soglia | `make check` verde |
-| **S1 dati e identità** | `store` PostgreSQL con migrazioni, container per i test, `authn`, `authz`, audit | Suite dello store e regole dei ruoli verdi |
+| **S1 dati e identità** ✅ | `store` PostgreSQL con migrazioni, container per i test, `authn`, `authz`, audit | Suite dello store e regole dei ruoli verdi |
 | **S2 API di amministrazione** | `chark-server`, login, utenti, progetti, membri, API key, OpenAPI | Matrice di autorizzazione completa |
 | **S3 API di scansione** | Upload, URL git (pubblici e privati), coda, worker, report, limiti | Scansione via HTTP con una API key, da upload e da URL git |
 | **S4 CLI client** | Client HTTP, nuovi comandi, rimozione della scansione locale, README | Test end-to-end; `cmd/chark` non dipende dal motore |

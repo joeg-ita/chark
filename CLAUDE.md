@@ -33,6 +33,13 @@ Flusso: `cli` → `app.Activate` (plugin da default, `chark.yml`, `--enable`/`--
 - **Reporter**: CycloneDX tramite `cyclonedx-go` (default 1.7, `spec_version` configurabile); SPDX 2.3 scritto a mano. Le licenze diventano ID SPDX solo se note (`internal/license`), altrimenti nome libero in CycloneDX e `NOASSERTION` in SPDX, per non produrre documenti non validi. I test validano l'output sugli schemi ufficiali in `testdata`.
 - I report su file sono scritti su un nome temporaneo e poi rinominati (`writeFile`); al massimo un formato va su stdout.
 
+## Server (S1)
+
+- `internal/authz`: ruoli, permessi e `Can`. Un permesso nuovo va aggiunto alla matrice di `authz_test.go`, che elenca i risultati attesi per esteso.
+- `internal/authn`: password argon2id, sessioni, API key, limite dei tentativi. `CreateKey` e `RotateKey` ricevono lo `Store`, così la chiave e il suo evento di audit stanno nella stessa `Store.Tx`.
+- `internal/store`: interfaccia e tipi; `store/postgres` la implementa. Le migrazioni sono `migrations/NNNN_nome.sql`, numerate senza salti: **non modificare una migrazione già applicata**, aggiungerne una nuova.
+- `internal/store/pgtest`: `pgtest.Store(t)` dà a ogni test uno schema proprio su PostgreSQL reale. Avviare il database con `make db-up` (docker se accessibile, altrimenti podman).
+
 ## Vincoli del server
 
 Dettagli in [docs/server.md](docs/server.md). In sintesi:

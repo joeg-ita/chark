@@ -242,6 +242,44 @@ type GitCredentialList struct {
 	Items []GitCredential `json:"items"`
 }
 
+// Policy is a rule in Rego that the scans of a project must respect.
+type Policy struct {
+	Name      string    `json:"name"`
+	Rego      string    `json:"rego"`
+	CreatedBy string    `json:"createdBy,omitempty"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// PolicyList lists the policies of a project.
+type PolicyList struct {
+	Items []Policy `json:"items"`
+}
+
+// SetPolicyRequest adds or replaces a policy.
+type SetPolicyRequest struct {
+	Rego string `json:"rego"`
+}
+
+// TestPolicyRequest is a policy to try on a scan, without saving it.
+type TestPolicyRequest struct {
+	Rego string `json:"rego"`
+}
+
+// PolicyResult is what the policies say about a scan.
+type PolicyResult struct {
+	// Passed: no policy denies the scan. Without policies it is false.
+	Passed     bool              `json:"passed"`
+	Policies   []string          `json:"policies"` // those applied
+	Violations []PolicyViolation `json:"violations"`
+}
+
+// PolicyViolation is something that a policy does not accept.
+type PolicyViolation struct {
+	Policy  string `json:"policy"`
+	Level   string `json:"level" enum:"deny,warn"` // only deny fails
+	Message string `json:"message"`
+}
+
 // VEXDocument is an OpenVEX document of a project: it says which vulnerabilities affect it.
 type VEXDocument struct {
 	Name       string    `json:"name"`

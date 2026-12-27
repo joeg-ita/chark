@@ -60,6 +60,8 @@ const (
 	GitCredentialsWrite Permission = "git-credentials:write"
 	VEXRead             Permission = "vex:read"
 	VEXWrite            Permission = "vex:write" // it hides vulnerabilities from the gates
+	PoliciesRead        Permission = "policies:read"
+	PoliciesWrite       Permission = "policies:write"
 	ScansRead           Permission = "scans:read"
 	ScansCreate         Permission = "scans:create" // and cancel one's own
 	ScansManage         Permission = "scans:manage" // cancel and delete any
@@ -68,11 +70,11 @@ const (
 // ServerPermissions are the permissions that do not refer to a project.
 var ServerPermissions = []Permission{UsersRead, UsersWrite, GlobalRoleWrite, ProjectsManage, AuditRead}
 
-var projectReads = []Permission{ProjectRead, VEXRead, ScansRead}
+var projectReads = []Permission{ProjectRead, VEXRead, PoliciesRead, ScansRead}
 var projectAdminReads = []Permission{MembersRead, KeysRead, GitCredentialsRead}
 
 // projectWrites change a project: nobody has them while it is archived.
-var projectWrites = []Permission{ProjectWrite, TargetsWrite, MembersWrite, KeysWrite, GitCredentialsWrite, VEXWrite, ScansCreate, ScansManage}
+var projectWrites = []Permission{ProjectWrite, TargetsWrite, MembersWrite, KeysWrite, GitCredentialsWrite, VEXWrite, PoliciesWrite, ScansCreate, ScansManage}
 
 // ProjectPermissions are the permissions that refer to a project. KeysRevoke is not among
 // the writes: a leaked key must be revocable in an archived project too.

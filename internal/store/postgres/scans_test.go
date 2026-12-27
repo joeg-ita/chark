@@ -326,6 +326,26 @@ func TestVEXDocuments(t *testing.T) {
 	}
 }
 
+func TestPolicies(t *testing.T) {
+	f := scans(t)
+	ctx := context.Background()
+	p := store.Policy{ProjectID: f.project.ID, Name: "release", Rego: "a", UpdatedAt: f.now}
+	for _, change := range []func(){func() {}, func() { p.Rego = "b" }, func() { p.Name = "all" }} {
+		change()
+		if err := f.SetPolicy(ctx, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if l, err := f.ListPolicies(ctx, f.project.ID); err != nil || len(l) != 2 || l[0].Name != "all" || l[1].Rego != "b" || l[1].CreatedByName != "" {
+		t.Errorf("list: %+v, %v", l, err)
+	}
+	for _, want := range []error{nil, store.ErrNotFound} {
+		if err := f.DeletePolicy(ctx, f.project.ID, "all"); !errors.Is(err, want) {
+			t.Errorf("delete: %v, want %v", err, want)
+		}
+	}
+}
+
 func TestDeleteOldScans(t *testing.T) {
 	f := scans(t)
 	ctx := context.Background()

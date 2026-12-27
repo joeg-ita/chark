@@ -30,6 +30,7 @@ import (
 	"github.com/joeg-ita/chark/internal/gitfetch"
 	"github.com/joeg-ita/chark/internal/gitfetch/gittest"
 	"github.com/joeg-ita/chark/internal/metrics"
+	"github.com/joeg-ita/chark/internal/policy"
 	"github.com/joeg-ita/chark/internal/secrets"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/internal/store/pgtest"
@@ -289,6 +290,12 @@ func TestFileAndReports(t *testing.T) {
 	}
 	if d, err := f.svc.Diff(raw, raw, nil); err != nil || len(d.Components) != 0 || len(d.Unchecked) == 0 {
 		t.Errorf("diff: %+v, %v", d, err)
+	}
+	if vs, err := f.svc.Evaluate(ctx, raw, []policy.Policy{{Name: "p", Rego: "package chark\ndeny contains input.metadata.target.name if true"}}); err != nil || len(vs) != 1 {
+		t.Errorf("policy: %+v, %v", vs, err)
+	}
+	if _, err := f.svc.Evaluate(ctx, []byte("x"), nil); err == nil {
+		t.Error("policy on something that is not a result")
 	}
 	if _, err := f.svc.Diff(raw, []byte("x"), nil); err == nil {
 		t.Error("diff with something that is not a result")

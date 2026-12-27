@@ -44,6 +44,8 @@ var (
 	insiders = []string{systemAdmin, auditor, admin, scanner, viewer, scannerKey, viewerKey}
 )
 
+const regoPolicy = `{"rego":"package chark\ndeny contains \"x\" if false"}`
+
 const vexDocument = `{"@context":"https://openvex.dev/ns/v0.2.0","@id":"https://example.org/1","author":"Ada","timestamp":"2026-12-01T00:00:00Z","version":1,"statements":[{"vulnerability":{"name":"CVE-2021-35042"},"products":[{"@id":"pkg:pypi/django"}],"status":"not_affected","justification":"vulnerable_code_not_in_execute_path"}]}`
 
 // matrix says who can call each route. It is written by hand on purpose: the test compares
@@ -95,6 +97,10 @@ var matrix = map[string]struct {
 	"PATCH /api/v1/projects/{project}/targets/{target}":  {"/api/v1/projects/web/targets/x", `{"name":"y"}`, []string{systemAdmin, admin}},
 	"DELETE /api/v1/projects/{project}/targets/{target}": {"/api/v1/projects/web/targets/idle", "", []string{systemAdmin, admin}},
 
+	"GET /api/v1/projects/{project}/policies":           {"/api/v1/projects/web/policies", "", insiders},
+	"PUT /api/v1/projects/{project}/policies/{name}":    {"/api/v1/projects/web/policies/new", regoPolicy, []string{systemAdmin, admin}},
+	"DELETE /api/v1/projects/{project}/policies/{name}": {"/api/v1/projects/web/policies/release", "", []string{systemAdmin, admin}},
+
 	"GET /api/v1/projects/{project}/vex":           {"/api/v1/projects/web/vex", "", insiders},
 	"GET /api/v1/projects/{project}/vex/{name}":    {"/api/v1/projects/web/vex/triage", "", insiders},
 	"PUT /api/v1/projects/{project}/vex/{name}":    {"/api/v1/projects/web/vex/new", vexDocument, []string{systemAdmin, admin}},
@@ -107,6 +113,8 @@ var matrix = map[string]struct {
 	"POST /api/v1/projects/{project}/scans/{scan}/cancel":          {"/api/v1/projects/web/scans/WAITING/cancel", "", []string{systemAdmin, admin}},
 	"DELETE /api/v1/projects/{project}/scans/{scan}":               {"/api/v1/projects/web/scans/DONE", "", []string{systemAdmin, admin}},
 	"GET /api/v1/projects/{project}/scans/{scan}/reports/{format}": {"/api/v1/projects/web/scans/DONE/reports/spdx-json", "", insiders},
+	"GET /api/v1/projects/{project}/scans/{scan}/policy":           {"/api/v1/projects/web/scans/DONE/policy", "", insiders},
+	"POST /api/v1/projects/{project}/scans/{scan}/policy":          {"/api/v1/projects/web/scans/DONE/policy", regoPolicy, []string{systemAdmin, admin}},
 	"GET /api/v1/projects/{project}/scans/{scan}/diff/{base}":      {"/api/v1/projects/web/scans/DONE/diff/DONE", "", insiders},
 }
 
@@ -156,6 +164,9 @@ func TestAuthorizationMatrix(t *testing.T) {
 	}
 
 	if err := f.store.SetGitCredential(ctx, store.GitCredential{ProjectID: web.ID, Host: "github.com", Username: "git", Token: []byte{1}, UpdatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.SetPolicy(ctx, store.Policy{ProjectID: web.ID, Name: "release", Rego: "package chark\ndeny contains \"x\" if false", UpdatedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.store.SetVEX(ctx, store.VEXDocument{ProjectID: web.ID, Name: "triage", Data: []byte(vexDocument), Statements: 1, UpdatedAt: time.Now()}); err != nil {

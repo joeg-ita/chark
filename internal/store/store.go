@@ -129,6 +129,16 @@ type VEXDocument struct {
 	UpdatedAt     time.Time `db:"updated_at"`
 }
 
+// Policy is a rule in Rego that the scans of a project must respect.
+type Policy struct {
+	ProjectID     string    `db:"project_id"`
+	Name          string    `db:"name"`
+	Rego          string    `db:"rego"`
+	CreatedBy     string    `db:"created_by"`      // user ID, "" if the user no longer exists
+	CreatedByName string    `db:"created_by_name"` // filled when reading
+	UpdatedAt     time.Time `db:"updated_at"`
+}
+
 // Target is something scanned in a project.
 type Target struct {
 	ID        string    `db:"id"`
@@ -315,6 +325,11 @@ type Store interface {
 	VEX(ctx context.Context, projectID, name string) (VEXDocument, error)
 	ListVEX(ctx context.Context, projectID string) ([]VEXDocument, error)
 	DeleteVEX(ctx context.Context, projectID, name string) error
+
+	// SetPolicy adds or replaces a policy.
+	SetPolicy(ctx context.Context, p Policy) error
+	ListPolicies(ctx context.Context, projectID string) ([]Policy, error)
+	DeletePolicy(ctx context.Context, projectID, name string) error
 
 	CreateTarget(ctx context.Context, t Target) (Target, error)
 	// EnsureTarget returns the target with the slug of t, which it creates if missing.

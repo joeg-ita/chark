@@ -11,15 +11,16 @@ import (
 // the matrix of matrix_test.go.
 func (s *Server) table() []route {
 	const (
-		v1      = api.Prefix
-		user    = v1 + "/users/{user}"
-		project = v1 + "/projects/{project}"
-		member  = project + "/members/{user}"
-		key     = project + "/keys/{key}"
-		cred    = project + "/git-credentials/{host}"
-		vexDoc  = project + "/vex/{name}"
-		target  = project + "/targets/{target}"
-		scan    = project + "/scans/{scan}"
+		v1         = api.Prefix
+		user       = v1 + "/users/{user}"
+		project    = v1 + "/projects/{project}"
+		member     = project + "/members/{user}"
+		key        = project + "/keys/{key}"
+		cred       = project + "/git-credentials/{host}"
+		vexDoc     = project + "/vex/{name}"
+		policyPath = project + "/policies/{name}"
+		target     = project + "/targets/{target}"
+		scan       = project + "/scans/{scan}"
 	)
 	page := []string{"limit", "cursor"}
 	const created, empty = http.StatusCreated, http.StatusNoContent
@@ -69,6 +70,10 @@ func (s *Server) table() []route {
 		{method: "PUT", path: vexDoc, access: accessProject, perm: authz.VEXWrite, summary: "Add or replace a VEX document (OpenVEX 0.2.0); it applies to the scans that start later", in: map[string]any{}, out: api.VEXDocument{}, handle: s.setVEX},
 		{method: "DELETE", path: vexDoc, access: accessProject, perm: authz.VEXWrite, summary: "Remove a VEX document", status: empty, handle: s.removeVEX},
 
+		{method: "GET", path: project + "/policies", access: accessProject, perm: authz.PoliciesRead, summary: "List the policies", out: api.PolicyList{}, handle: s.listPolicies},
+		{method: "PUT", path: policyPath, access: accessProject, perm: authz.PoliciesWrite, summary: "Add or replace a policy, in Rego", in: api.SetPolicyRequest{}, out: api.Policy{}, handle: s.setPolicy},
+		{method: "DELETE", path: policyPath, access: accessProject, perm: authz.PoliciesWrite, summary: "Remove a policy", status: empty, handle: s.removePolicy},
+
 		{method: "GET", path: project + "/targets", access: accessProject, perm: authz.ProjectRead, summary: "List the repositories and artifacts of a project", query: page, out: api.TargetList{}, handle: s.listTargets},
 		{method: "POST", path: project + "/targets", access: accessProject, perm: authz.TargetsWrite, summary: "Add a target to a project", in: api.CreateTargetRequest{}, out: api.Target{}, status: created, handle: s.createTarget},
 		{method: "GET", path: target, access: accessProject, perm: authz.ProjectRead, summary: "Read a target and its last scan", out: api.Target{}, handle: s.getTarget},
@@ -81,6 +86,8 @@ func (s *Server) table() []route {
 		{method: "POST", path: scan + "/cancel", access: accessProject, perm: authz.ScansCreate, summary: "Cancel a scan, one's own unless project-admin", out: api.Scan{}, handle: s.cancelScan},
 		{method: "DELETE", path: scan, access: accessProject, perm: authz.ScansManage, summary: "Delete a finished scan", status: empty, handle: s.deleteScan},
 		{method: "GET", path: scan + "/reports/{format}", access: accessProject, perm: authz.ScansRead, summary: "Download a report; the formats are in GET /plugins. profile is a list, separated by commas, of profiles for post-quantum cryptography", query: []string{"profile"}, report: true, handle: s.getReport},
+		{method: "GET", path: scan + "/policy", access: accessProject, perm: authz.ScansRead, summary: "Apply the policies of the project to a scan", out: api.PolicyResult{}, handle: s.checkPolicies},
+		{method: "POST", path: scan + "/policy", access: accessProject, perm: authz.PoliciesWrite, summary: "Try a policy on a scan without saving it", in: api.TestPolicyRequest{}, out: api.PolicyResult{}, handle: s.testPolicy},
 		{method: "GET", path: scan + "/diff/{base}", access: accessProject, perm: authz.ScansRead, summary: "What changed since another scan of the project, the base", out: api.ScanDiff{}, handle: s.diffScans},
 
 		{method: "GET", path: v1 + "/audit", access: accessServer, perm: authz.AuditRead, summary: "Audit events, the newest first", query: append(page, "project"), out: api.AuditList{}, handle: s.listAudit},

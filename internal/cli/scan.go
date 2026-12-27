@@ -27,6 +27,7 @@ type OutputFlags struct {
 	Format  []string `short:"f" long:"format" value-name:"FORMAT[=FILE]" description:"output format, repeatable; =FILE writes to a file instead of stdout"`
 	Output  string   `short:"o" long:"output" value-name:"DIR" description:"directory for the relative FILEs of --format"`
 	Profile []string `long:"profile" value-name:"ID" description:"profile for post-quantum cryptography, repeatable or separated by commas: nist-ir8547, cnsa2, eu-pqc-roadmap, eu-pqc-high-risk, bsi-tr-02102 or one of the server (default: those of the server)"`
+	Policy  bool     `long:"policy" description:"apply the policies of the project, and exit with 1 if one denies the scan"`
 	FailOn  string   `long:"fail-on" choice:"critical" choice:"high" choice:"medium" choice:"low" choice:"unknown" choice:"kev" description:"exit with 1 if there are vulnerabilities at least this severe; kev: known to be exploited. Development dependencies do not count"`
 }
 
@@ -60,7 +61,7 @@ func (s *scanCmd) Execute([]string) error {
 	if s.Ref != "" && !isGit {
 		return errors.New("--ref is only for git repositories")
 	}
-	if s.NoWait && (len(s.Format)+len(s.Profile) > 0 || s.FailOn != "") {
+	if s.NoWait && (len(s.Format)+len(s.Profile) > 0 || s.FailOn != "" || s.Policy) {
 		return errors.New("--no-wait writes no reports and checks nothing: use chark report once the scan has finished")
 	}
 	cl, cfg, err := c.connect()
@@ -99,7 +100,26 @@ func (s *scanCmd) Execute([]string) error {
 	if err := c.writeReports(cl, project, sc.ID, outs, s.Profile); err != nil {
 		return err
 	}
-	return c.failOn(s.FailOn, sc)
+	return c.gates(s.OutputFlags, sc)
+}
+
+// gates applies --fail-on and --policy. A violation wins over what could not be checked.
+func (c *CLI) gates(o OutputFlags, sc api.Scan) error {
+	err := c.failOn(o.FailOn, sc)
+	if !o.Policy {
+		return err
+	}
+	perr := c.policyCheck(sc.ID, c.Stderr) // stdout has the report
+	var violation exitCode
+	switch {
+	case err == nil:
+		return perr
+	case perr == nil:
+		return err
+	case errors.As(err, &violation) || errors.As(perr, &violation):
+		return exitCode{ExitPolicy, fmt.Errorf("%w; %w", err, perr)}
+	}
+	return fmt.Errorf("%w; %w", err, perr)
 }
 
 // failOn applies --fail-on. What was not checked is an error: it must not look like a pass.
@@ -325,14 +345,14 @@ func (r *reportCmd) Execute([]string) error {
 	if err := c.checkFormats(cl, outs); err != nil {
 		return err
 	}
-	if err := c.writeReports(cl, project, r.Args.Scan, outs, r.Profile); err != nil || r.FailOn == "" {
+	if err := c.writeReports(cl, project, r.Args.Scan, outs, r.Profile); err != nil || r.FailOn == "" && !r.Policy {
 		return err
 	}
 	var sc api.Scan
 	if err := cl.Do(c.ctx, "GET", client.Path("projects", project, "scans", r.Args.Scan), nil, &sc); err != nil {
 		return err
 	}
-	return c.failOn(r.FailOn, sc)
+	return c.gates(r.OutputFlags, sc)
 }
 
 func reportPath(project, id, format string) string {

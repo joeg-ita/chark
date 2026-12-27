@@ -30,6 +30,7 @@ import (
 	"github.com/joeg-ita/chark/internal/engine"
 	"github.com/joeg-ita/chark/internal/gitfetch"
 	"github.com/joeg-ita/chark/internal/metrics"
+	"github.com/joeg-ita/chark/internal/policy"
 	"github.com/joeg-ita/chark/internal/secrets"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/internal/unpack"
@@ -591,6 +592,15 @@ func (s *Service) Diff(from, to []byte, disabled []string) (*api.ScanDiff, error
 		}
 	}
 	return diff.Compare(scans[0], scans[1]), nil
+}
+
+// Evaluate applies some policies to the result of a scan.
+func (s *Service) Evaluate(ctx context.Context, result []byte, policies []policy.Policy) ([]policy.Violation, error) {
+	scan, err := decode(result)
+	if err != nil {
+		return nil, err
+	}
+	return policy.Evaluate(ctx, scan, policies, s.now())
 }
 
 // assess applies the profiles for post-quantum cryptography that were asked for. A scan made

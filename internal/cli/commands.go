@@ -93,6 +93,15 @@ func (c *CLI) addCommands(p *flags.Parser) {
 	add(g, "set", "Set the token for a host, read from the terminal or stdin", "", &gitCredentialSetCmd{cli: c})
 	add(g, "remove", "Remove the credential of a host", "", &named{run: c.gitCredentialRemove})
 
+	g = group("policy", "Policies of the project, in Rego: when a scan is acceptable")
+	add(g, "list", "List the policies", "", &command{c.policyList})
+	add(g, "show", "Write a policy", "", &named{run: c.policyShow})
+	add(g, "set", "Add or replace a policy",
+		"The module has the package chark and the rules deny and warn, which are sets of messages:\n"+
+			"  deny contains msg if { ... }\nThe input is the scan, as in the format chark-json.", &policySetCmd{cli: c})
+	add(g, "remove", "Remove a policy", "", &named{run: c.policyRemove})
+	add(g, "check", "Apply the policies to a scan, or try one on it", "Exits with 1 if a policy denies the scan.", &policyCheckCmd{cli: c})
+
 	g = group("vex", "VEX documents: which vulnerabilities do not affect the project, and why")
 	add(g, "list", "List the documents", "", &command{c.vexList})
 	add(g, "show", "Write a document", "", &named{run: c.vexShow})

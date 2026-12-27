@@ -4,7 +4,9 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 
 ## Unreleased
 
-First version.
+## 0.1.0-rc.1 (2026-12-27)
+
+Candidate for the first version, to try the releases: do not use it in production.
 
 - Server with an API and a client: projects, targets, roles, API keys, OpenID Connect, append-only audit.
 - SBOM of nested archives, Go and Rust binaries, wheels and lock files, for the ten most used languages. CycloneDX 1.7 and SPDX 2.3.

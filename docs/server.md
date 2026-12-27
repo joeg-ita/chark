@@ -47,6 +47,8 @@ Un utente senza ruolo globale vede solo i progetti di cui è membro.
 | Permesso | `project-admin` | `scanner` | `viewer` |
 |---|:-:|:-:|:-:|
 | Leggere progetto, target, scansioni e report | ✅ | ✅ | ✅ |
+| Leggere documenti VEX e policy | ✅ | ✅ | ✅ |
+| Modificare documenti VEX e policy, provare una policy | ✅ | | |
 | Avviare scansioni e annullare le proprie | ✅ | ✅ | |
 | Creare, modificare ed eliminare i target | ✅ | (solo aggiunti da una scansione) | |
 | Annullare ed eliminare qualsiasi scansione | ✅ | | |
@@ -109,6 +111,11 @@ Tutte le richieste usano `Authorization: Bearer <token>`.
 | `POST /api/v1/projects/{project}/scans/{scan}/cancel` | `scanner` (le proprie), `project-admin` |
 | `DELETE /api/v1/projects/{project}/scans/{scan}` | `project-admin` |
 | `GET /api/v1/projects/{project}/scans/{scan}/reports/{format}` | `viewer` |
+| `GET /api/v1/projects/{project}/scans/{scan}/diff/{base}` | `viewer`: cosa cambia da `base` a `scan` |
+| `GET /api/v1/projects/{project}/scans/{scan}/policy` | `viewer`: esito delle policy del progetto |
+| `POST /api/v1/projects/{project}/scans/{scan}/policy` | `project-admin`: prova una policy senza salvarla |
+| `GET /api/v1/projects/{project}/policies` · `PUT, DELETE .../policies/{name}` | lettura `viewer`, scrittura `project-admin` |
+| `GET /api/v1/projects/{project}/vex[/{name}]` · `PUT, DELETE .../vex/{name}` | lettura `viewer`, scrittura `project-admin` |
 | `GET /api/v1/audit` | `system-admin`, `auditor` |
 
 `system-admin` ha tutti i permessi; `auditor` ha quelli di lettura su ogni progetto. Il ruolo indicato è il minimo.
@@ -162,7 +169,8 @@ chark-server admin create USERNAME     crea un system-admin
 chark-server admin reset-password USERNAME
 chark-server config init|validate
 chark-server migrate                   applica le migrazioni dello schema
-chark-server vulndb update|status      database delle vulnerabilità (export|import|verify da M5)
+chark-server vulndb update|status      database delle vulnerabilità
+chark-server vulndb keygen|export|import|verify   snapshot firmati per i server senza Internet
 chark-server version
 ```
 
@@ -184,11 +192,11 @@ auth:
 uploads: {max_size: 2GiB, max_total: 20GiB}
 scan: {workers: 2, queue: 100, timeout: 30m, max_depth: 8}
 git: {enabled: true, allowed_hosts: [], private_hosts: [], max_size: 2GiB}
-vulndb: {update_every: 0s, ecosystems: [maven, golang, pypi, npm]}   # più osv_url, kev_url, epss_url per un mirror
+vulndb: {update_every: 0s, ecosystems: [maven, golang, pypi, npm]}   # più osv_url, kev_url, epss_url, nvd_url, euvd_url per un mirror; "" spegne una fonte
 plugins: {}
 ```
 
-Il database delle vulnerabilità si carica con `chark-server vulndb update`, oppure da solo con `vulndb.update_every` (24h in `deploy/chark-server.yml`, spento per default perché scarica circa 300 MB la prima volta e contatta servizi esterni). L'ora dell'ultimo controllo è nel database: più istanze si dividono il lavoro. I download rispettano il proxy dell'ambiente (`HTTPS_PROXY`). Una scansione usa i dati presenti in quel momento: per aggiornarne l'esito va ripetuta.
+Il database delle vulnerabilità si carica con `chark-server vulndb update`, oppure da solo con `vulndb.update_every` (24h in `deploy/chark-server.yml`, spento per default perché scarica circa 600 MB la prima volta, di cui 260 dal NVD e contatta servizi esterni). L'ora dell'ultimo controllo è nel database: più istanze si dividono il lavoro. I download rispettano il proxy dell'ambiente (`HTTPS_PROXY`). Una scansione usa i dati presenti in quel momento, o quelli di una data con `--as-of` (opzione `asOf`): per aggiornarne l'esito va ripetuta. Le versioni dei record non vengono mai eliminate: il database cresce a ogni aggiornamento che cambia qualcosa.
 
 L'URL del database può contenere una password: non è ammesso nel file di configurazione e non compare nei log.
 
@@ -213,6 +221,9 @@ chark scan   https://host/org/repo.git --ref main   il server clona il repositor
 chark scan   -t TARGET      scansiona il repository registrato nel target
 chark sbom   <percorso>     come scan, CycloneDX JSON su stdout
 chark report <scan-id>      scarica i report di una scansione
+chark diff   <scan-id> <scan-id>   cosa cambia   --fail-on SEV|kev|crypto: solo sulle novità
+chark policy  list|show|set|remove|check   policy in Rego del progetto
+chark vex     list|show|set|remove         documenti OpenVEX del progetto
 chark scans  list|show|cancel|delete
 chark project list|show|create|update|archive|unarchive|delete
 chark target  list|show|create|update|delete

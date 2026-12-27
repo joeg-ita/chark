@@ -112,7 +112,7 @@ plugins:
       sha256: 3b1f...
 ```
 
-Un servizio gRPC per tipo di plugin; i plugin esterni leggono i file tramite un servizio `Tree` esposto dall'host con il `GRPCBroker`, quindi l'artefatto non viene copiato. `ProtocolVersion` va incrementato a ogni cambio incompatibile del proto.
+Un servizio gRPC per tipo di plugin; i plugin esterni leggono i file tramite un servizio `Files` esposto dall'host con il `GRPCBroker`, quindi l'artefatto non viene copiato. Il grafo viaggia nel formato `chark-json`, così il protocollo non cambia con il modello. Il processo dura quanto una scansione; non riceve l'ambiente, ma ha i permessi del server: non è isolato. `ProtocolVersion` va incrementato a ogni cambio incompatibile del proto.
 
 ## 3. Modello dati (`pkg/model`)
 
@@ -138,13 +138,13 @@ Dati, non codice, embedded nel binario e aggiornabili con `chark-server vulndb u
 ## 5. Database delle vulnerabilità (`internal/vulndb`)
 
 - PostgreSQL, lo stesso del server, in tabelle con prefisso `vuln_` che si possono svuotare e ricaricare senza toccare i dati applicativi.
-- Fonti: OSV per ecosistema (GHSA, Go vulndb, PyPA), CISA KEV, EPSS. Il download usa l'ETag e avviene solo in un aggiornamento: **le scansioni non usano la rete**. Ogni fonte è sostituita in una transazione: se una fallisce restano i suoi dati precedenti e le altre proseguono.
+- Fonti: OSV per ecosistema (GHSA, Go vulndb, PyPA), CISA KEV, EPSS, NVD (un feed per anno), EUVD (corrispondenza tra CVE e identificativi europei). NVD ed EUVD completano ciò che gli avvisi non dicono: non decidono se un componente è affetto. Il download usa l'ETag e avviene solo in un aggiornamento: **le scansioni non usano la rete**. Ogni fonte è sostituita in una transazione: se una fallisce restano i suoi dati precedenti e le altre proseguono.
 - Confronto (`Matcher`) per purl e versione esatta, con le regole di ogni ecosistema (`internal/versions`: Maven, PEP 440, SemVer). Gli avvisi collegati da un alias diventano una sola vulnerabilità, con il CVE come ID; la gravità è la più alta tra quelle dichiarate, altrimenti quella del CVSS più recente, altrimenti `unknown`.
 - Ciò che non è stato confrontato è sempre dichiarato (`metadata.vulnDB.unchecked`, warning): un database vuoto non deve sembrare un'assenza di vulnerabilità.
-- Il confronto è per modulo: se il codice vulnerabile è raggiungibile lo dirà la reachability (M5).
+- Il confronto è per modulo. Nei binari Go `go-reachability` cerca le funzioni vulnerabili: se non ci sono il componente è `not_affected`; se ci sono potrebbero essere chiamate, ma le chiamate non vengono seguite.
 - Il report dice *chi* afferma cosa: `affects[].advisories`.
-- (M5) **Snapshot portabili** in JSON Lines compresso, indipendenti dal database (`chark-server vulndb export` / `import`), firmati con una **firma ibrida Ed25519 + ML-DSA-65** (`cloudflare/circl`): uno strumento per la PQC non firma i propri dati con un solo algoritmo vulnerabile al quantum.
-- Tabella delle *versioni* dei record per la scansione `--as-of <data>`.
+- **Snapshot portabili** in JSON Lines compresso, indipendenti dal database (`chark-server vulndb export` / `import`), firmati con una **firma ibrida Ed25519 + ML-DSA-65** (`crypto/mldsa` della standard library); devono essere valide entrambe: uno strumento per la PQC non firma i propri dati con un solo algoritmo vulnerabile al quantum.
+- `vuln_records` conserva le *versioni* dei record (`from_at`, `to_at`) e `vuln_loads` i caricamenti, per la scansione `--as-of <data>`: ciò che *questo server* sapeva quel giorno. EPSS non ha storia, perché ogni punteggio cambia ogni giorno.
 
 ## 6. CLI e server (`cmd/chark`, `cmd/chark-server`)
 
@@ -155,11 +155,11 @@ chark cbom    <target>          solo crypto asset e PQC
 chark vuln    <target|sbom>     vulnerabilità, anche da una SBOM esistente
 chark pqc     <target>          readiness e piano di migrazione   --profile nist-ir8547,cnsa2
 chark diff    <scan-id> <scan-id>  componenti, CVE, regressioni crypto
-chark vex     generate|apply
-chark policy  check|test
+chark vex     list|show|set|remove       la bozza è il formato openvex-json
+chark policy  list|show|set|remove|check --file per provarne una
 ```
 
-con le opzioni `--profile`, `--policy`, `--fail-on SEV`, `--as-of DATE` e `--reachability`. La scansione non usa la rete, salvo il clone di un repository git e i plugin che il server abilita esplicitamente.
+con le opzioni `--profile`, `--policy`, `--fail-on SEV` e `--as-of DATE`. La scansione non usa la rete, salvo il clone di un repository git e i plugin che il server abilita esplicitamente.
 
 Codici di uscita: `0` ok, `1` violazione di policy o `--fail-on`, `2` errore di esecuzione.
 
@@ -215,7 +215,7 @@ docs/
 | Clone git | `github.com/go-git/go-git/v5` |
 | API | `net/http` (standard library) |
 | Password | `golang.org/x/crypto/argon2` |
-| PQC per le firme | `github.com/cloudflare/circl` |
+| PQC per le firme | `crypto/mldsa` (standard library) |
 | Policy | `github.com/open-policy-agent/opa` (come manent) |
 | Immagini OCI | `github.com/google/go-containerregistry` |
 | Bytecode Java | parser del class file scritto in casa (formato stabile, pochi KB di codice) |
@@ -223,7 +223,7 @@ docs/
 
 ## 9. Roadmap
 
-Stato al 27/12/2026: **M0, M1, M2, M3, M4 e S0–S5 completate.** `chark-server` gestisce utenti, progetti, credenziali e audit, e scansiona upload e repository git; `chark` è il client. Un progetto contiene più repository e artefatti (target). La prossima fase è M5; OIDC è in fondo.
+Stato al 27/12/2026: **M0–M5 e S0–S5 completate.** `chark-server` gestisce utenti, progetti, credenziali e audit, e scansiona upload e repository git; `chark` è il client. Un progetto contiene più repository e artefatti (target). Resta S6 (OIDC).
 
 | Fase | Contenuto | Risultato verificabile |
 |---|---|---|
@@ -238,5 +238,5 @@ Stato al 27/12/2026: **M0, M1, M2, M3, M4 e S0–S5 completate.** `chark-server`
 | **M2 vulnerabilità** ✅ | Feed OSV, KEV, EPSS; vulndb; matcher maven, semver, go, pep440; SARIF; `--fail-on`; identificazione dei jar senza metadati per SHA-1 (indice Maven); rilevamento dei package rilocati (es. `io/grpc/netty/shaded/io/netty`) | CVE noti trovati su artefatti reali (log4j-core 2.14.1, spring-beans 5.3.17, netty rilocato in grpc-netty-shaded) |
 | **M3 CBOM** ✅ | `knownlibs`, `javabytecode`, `gosymbols`, `material` (certificati, chiavi, keystore), `cryptoconfig`; CBOM CycloneDX 1.7 e 1.6, `chark cbom` | CBOM valida sugli schemi ufficiali CycloneDX 1.7 e 1.6 |
 | **M4 PQC** ✅ | Profili `nist-ir8547`, `cnsa2`, `eu-pqc-roadmap`, `eu-pqc-high-risk`, `bsi-tr-02102` e profili del server; analyzer `pqc`, crypto-agility per dipendenza, `chark pqc`, report HTML. ANSSI rinviato: fonte originale non leggibile | Piano di migrazione con date per asset |
-| **M5 avanzate** | Reachability Go e VEX, `diff`, plugin esterni gRPC, gate Rego, snapshot firmati, EUVD e NVD, `--as-of` | Il plugin di esempio esterno gira come quello compilato |
+| **M5 avanzate** ✅ | Reachability Go e VEX, `diff`, plugin esterni gRPC, gate Rego, snapshot firmati, EUVD e NVD, `--as-of` | Tutti i plugin di chark danno la stessa scansione compilati ed esterni (`TestSameAsCompiled`); l'esempio `chark-plugin-composer` gira come processo |
 | **S6 OIDC** | Accesso delle persone con un provider OIDC | Accesso con un provider di prova |

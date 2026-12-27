@@ -2,11 +2,11 @@
 
 **SBOM, CBOM, vulnerabilities and post-quantum readiness of the artifact you actually ship.**
 
-chark is a scanner, written in Go, for codebases and built artifacts: jar, war, ear and fat jars nested at any depth, Python wheels, Go binaries, tarballs and zips. It builds one graph of components, crypto assets and vulnerabilities, and writes standard reports from it: CycloneDX 1.7 (SBOM and CBOM), SPDX 2.3, SARIF 2.1.0, a post-quantum migration plan and an HTML report today, VEX in the next milestones.
+chark is a scanner, written in Go, for codebases and built artifacts: jar, war, ear and fat jars nested at any depth, Python wheels, Go binaries, tarballs and zips. It builds one graph of components, crypto assets and vulnerabilities, and writes standard reports from it: CycloneDX 1.7 (SBOM and CBOM), SPDX 2.3, SARIF 2.1.0, OpenVEX, a post-quantum migration plan and an HTML report.
 
 It is made of an API server, `chark-server`, that runs the scans and manages projects, users and credentials, and of a small client, `chark`.
 
-> Status: milestones **M0** (engine, plugins), **M1** (SBOM), **M2** (vulnerabilities), **M3** (CBOM), **M4** (post-quantum readiness) and **S0–S5** (server and client) are done. See [the roadmap](docs/architettura.md#9-roadmap) and the [market analysis](docs/analisi-mercato.md) that motivates it.
+> Status: milestones **M0** (engine, plugins), **M1** (SBOM), **M2** (vulnerabilities), **M3** (CBOM), **M4** (post-quantum readiness), **M5** (policies, VEX, comparisons, external plugins) and **S0–S5** (server and client) are done. See [the roadmap](docs/architettura.md#9-roadmap) and the [market analysis](docs/analisi-mercato.md) that motivates it.
 
 ## Why chark
 
@@ -46,9 +46,11 @@ bin/chark scan https://github.com/joeg-ita/chark --ref master    # cloned by the
 bin/chark target list                                    # what the project contains, with the last scans
 bin/chark report SCAN_ID -f cyclonedx-xml                # render again, without scanning
 bin/chark scan app.ear --fail-on high -f sarif=chark.sarif       # for a pipeline
+bin/chark scan app.ear --policy                          # with the policies of the project
+bin/chark diff OLD_SCAN NEW_SCAN --fail-on high          # only what is new
 ```
 
-Exit codes: `0` success, `1` a `--fail-on` violation, `2` error.
+Exit codes: `0` success, `1` a violation of `--fail-on` or of a policy, `2` error.
 
 ## What it finds today
 
@@ -65,12 +67,56 @@ The visit is a single pass with bounded parallelism. Nested archives are opened 
 
 ## Vulnerabilities
 
-`chark-server vulndb update` copies the public databases into PostgreSQL: OSV (which includes the GitHub, Go and PyPA advisories) for Maven, Go, PyPI and npm, the CISA catalog of exploited vulnerabilities (KEV) and the EPSS scores. With `vulndb.update_every` the server does it by itself, as in `deploy/chark-server.yml`; it is off by default. Scans compare components with the local copy and never use the network for it.
+`chark-server vulndb update` copies the public databases into PostgreSQL: OSV (which includes the GitHub, Go and PyPA advisories) for Maven, Go, PyPI and npm, the CISA catalog of exploited vulnerabilities (KEV), the EPSS scores, the ratings of the NVD and the identifiers of the European database (EUVD). With `vulndb.update_every` the server does it by itself, as in `deploy/chark-server.yml`; it is off by default. Scans compare components with the local copy and never use the network for it.
 
-- Advisories about the same vulnerability are merged, with the CVE as ID. The severity is the highest that a source declares, or that of the CVSS score; it is `unknown` when no source gives one, which is common for Go.
+- Advisories about the same vulnerability are merged, with the CVE as ID. The severity is the highest that a source declares, or that of the CVSS score; when no advisory gives one, which is common for Go, it is that of the NVD, and the reports say so. The NVD never decides whether a component is affected.
 - `--fail-on critical|high|medium|low|unknown|kev` exits with 1 when something reaches the threshold. Development dependencies do not count. If the server has no data for an ecosystem of the target it exits with 2 instead of passing.
 - A component without an exact version (`flask>=2`, most relocated libraries) cannot be compared: the reports say how many there are.
-- The match is on the module, not on the code: whether the vulnerable function is reachable comes in a later milestone.
+- `--as-of 2026-12-31` compares with what the server knew at the end of that day. The history starts with the first update of a server with this feature, and does not have the EPSS scores.
+
+### Is the vulnerable code there?
+
+The match is on the module. For Go binaries chark also looks for the vulnerable functions that the Go database names: if the linker left none of them in the program, the component is reported as `not_affected`, with the reason. If they are there the program *could* call them: chark does not follow the calls. It works on stripped binaries too; source code and the other languages are not covered.
+
+What people know goes in OpenVEX documents, stored in the project and applied to the next scans:
+
+```sh
+bin/chark report SCAN_ID -f openvex-json > triage.json    # a draft to edit
+bin/chark vex set triage triage.json
+```
+
+What is not affected stays in the reports with its justification, and does not count for `--fail-on`. A statement does not overrule a vulnerable function found in the binary.
+
+### Servers without the Internet
+
+```sh
+chark-server vulndb keygen snapshot.key                   # once: snapshot.key is secret, snapshot.key.pub is not
+chark-server vulndb export --key snapshot.key vulns.gz    # writes vulns.gz and vulns.gz.sig
+chark-server vulndb import --key snapshot.key.pub vulns.gz # on the other server
+```
+
+A snapshot has two signatures, Ed25519 and ML-DSA-65 (post-quantum), and both must be valid. Data older than that of the server is skipped, unless `--force`.
+
+## Policies
+
+A policy says when a scan is acceptable, in [Rego](https://www.openpolicyagent.org/docs/policy-language). It has the package `chark` and the rules `deny` and `warn`, sets of messages; the input is the scan, as in the format `chark-json`:
+
+```rego
+package chark
+
+deny contains msg if {
+	some v in input.vulnerabilities
+	v.exploited
+	msg := sprintf("%s is known to be exploited", [v.id])
+}
+```
+
+```sh
+bin/chark policy check SCAN_ID --file release.rego        # try it, without saving
+bin/chark policy set release release.rego                 # then scan --policy, report --policy
+```
+
+[release.rego](docs/examples/policies/release.rego) is a complete example: severity, exploited vulnerabilities, expired certificates, missing data. The server evaluates the policies, without network and with a limit of 10 seconds each. A policy that fails, or a project without policies, is an error (exit code 2) and never an approval.
 
 ## Cryptography
 
@@ -152,7 +198,22 @@ plugins:
     enabled: false
 ```
 
-A project can disable some of them (`chark project update web --disable-plugin npm`), not enable others. [`pkg/plugin/plugintest`](pkg/plugin/plugintest/plugintest.go) builds inputs in memory to test a plugin without the engine. External plugins as separate processes over gRPC, as in [manent](https://github.com/manent-deployer/manent), come in milestone M5.
+A project can disable some of them (`chark project update web --disable-plugin npm`), not enable others. [`pkg/plugin/plugintest`](pkg/plugin/plugintest/plugintest.go) builds inputs in memory to test a plugin without the engine. 
+
+### External plugins
+
+A plugin can also be a program of its own, with the same code: `func main() { external.Serve(myplugin.Factory) }`. [chark-plugin-composer](examples/chark-plugin-composer/main.go) is a complete example, for PHP.
+
+```yaml
+plugins:
+  composer:                      # the name that the plugin gives itself
+    external:
+      command: /opt/chark/chark-plugin-composer
+      sha256: 3b1f...            # sha256sum of the file; another one is not started
+    include_dev: false           # its own options
+```
+
+The server starts it for each scan, talks to it over gRPC and gives it the files to read. It gets no environment variables, but it runs with the permissions of the server and **is not isolated**: use only programs that you trust, in files that only the administrator can change. It can be a source, a reporter, an analyzer, a cataloger or a crypto detector; the last three can be combined. A plugin made for another version of the scan format is refused.
 
 ## Development
 

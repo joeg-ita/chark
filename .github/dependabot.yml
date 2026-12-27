@@ -1,0 +1,18 @@
+# One pull request a week for each kind of dependency; those for a vulnerability come at once.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule: {interval: weekly}
+    groups: {go: {patterns: ["*"], update-types: [minor, patch]}}
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}
+    groups: {actions: {patterns: ["*"]}}
+  - package-ecosystem: docker
+    directory: /
+    schedule: {interval: weekly}
+  - package-ecosystem: pip
+    directory: /docs
+    schedule: {interval: weekly}
+    groups: {docs: {patterns: ["*"]}}

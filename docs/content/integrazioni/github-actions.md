@@ -15,7 +15,7 @@ gh variable set CHARK_SERVER --body https://chark.example.com
 
 ## 2. The workflow
 
-There are no published binaries of the client yet: Go builds it in the job.
+Go builds the client in the job. When a [release](../operazioni/installazione.md#releases) is published, use its version in place of `master`.
 
 ```yaml title=".github/workflows/chark.yml"
 name: chark

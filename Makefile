@@ -4,7 +4,7 @@ LDFLAGS := -s -w -X github.com/joeg-ita/chark/internal/version.Version=$(VERSION
 # Database of the tests: started by make db-up, or an existing one.
 export CHARK_TEST_DATABASE_URL ?= postgres://chark:chark@127.0.0.1:55432/chark?sslmode=disable
 
-.PHONY: docs docs-serve proto db-up db-down image image-test build check test race cover lint fmt clean
+.PHONY: docs docs-serve vuln lint-ci release-test proto db-up db-down image image-test build check test race cover lint fmt clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/ ./cmd/chark ./cmd/chark-server
@@ -40,6 +40,19 @@ image:
 image-test: build
 	VERSION=$(VERSION) ./scripts/image-test.sh
 
+# Known vulnerabilities in the code that chark calls. Uses the network.
+vuln:
+	go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+# The scripts and the workflows. Uses the network the first time; needs shellcheck.
+lint-ci:
+	shellcheck scripts/*.sh
+	go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+
+# What the workflow of the releases does, without publishing. Needs the database.
+release-test:
+	./scripts/release-test.sh
+
 # Documentation site, see docs/README.md. Needs the packages of docs/requirements.txt.
 docs:
 	cd docs && mkdocs build --strict
@@ -52,7 +65,7 @@ fmt:
 	gofmt -w .
 
 clean:
-	rm -rf bin docs/site
+	rm -rf bin dist docs/site
 
 # Needs protoc, protoc-gen-go and protoc-gen-go-grpc; the result is in git.
 proto:

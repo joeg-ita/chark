@@ -107,6 +107,7 @@ plugins:
             Overview: Panoramica
             Architecture: Architettura
             Data model: Modello dei dati
+            Accuracy: Accuratezza
             Glossary: Glossario
             Guides: Guide
             Scanning: Scansionare
@@ -172,6 +173,7 @@ nav:
       - Overview: concetti/panoramica.md
       - Architecture: concetti/architettura.md
       - Data model: concetti/modello.md
+      - Accuracy: concetti/accuratezza.md
       - Glossary: concetti/glossario.md
   - Guides:
       - Scanning:

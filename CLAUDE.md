@@ -96,3 +96,11 @@ Dettagli in `docs/content/operazioni/sicurezza.it.md`. In sintesi:
 - `internal/metrics`: le etichette non devono contenere valori scelti dai chiamanti (percorsi, metodi, nomi). `/metrics` sta solo su `metrics_listen`, mai sull'API.
 - Conservazione: `retentionDays` del progetto, applicata da `jobs.expire` (`DeleteOldScans`).
 - Se cambiano `Dockerfile`, `deploy/` o la configurazione predefinita eseguire anche `make image-test` (richiede docker).
+
+## CI e release
+
+- `.github/workflows/ci.yml` esegue `make lint lint-ci test race cover image-test release-test vuln`, un job per target. Un controllo nuovo si aggiunge come target di `make` e alla matrice, così gira anche in locale.
+- `release.yml` parte da un tag `v*`: `scripts/release.sh` (archivi riproducibili), `scripts/release-sbom.sh` (SBOM scritto da chark), immagine su ghcr.io, attestazioni Sigstore, bozza di release. La sezione di `CHANGELOG.md` è obbligatoria (`scripts/notes.sh`). Se cambiano gli script eseguire `make release-test`.
+- Action e immagini di base sono fissate per digest; le aggiorna Dependabot.
+- Ogni modifica che l'utente nota va in "Unreleased" di `CHANGELOG.md`.
+- Identità Java (`plugins/catalog/java/groups.go`): solo coordinate verificate su Maven Central; una regola senza `*` prevale sul manifest. Un'identità sbagliata è peggio di una mancante. Le misure sono in `docs/content/concetti/accuratezza*.md`: vanno rifatte su artefatti non usati per le correzioni.

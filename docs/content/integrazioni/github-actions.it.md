@@ -15,7 +15,7 @@ gh variable set CHARK_SERVER --body https://chark.example.com
 
 ## 2. Il workflow
 
-Non ci sono ancora binari pubblicati del client: lo compila Go nel job.
+Il client lo compila Go nel job. Quando è pubblicata una [release](../operazioni/installazione.md#releases), usa la sua versione al posto di `master`.
 
 ```yaml title=".github/workflows/chark.yml"
 name: chark

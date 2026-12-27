@@ -2,6 +2,28 @@
 
 Al server servono PostgreSQL 16 o successivo e una directory. Può girare in container o come programma su una macchina.
 
+## Release { #releases }
+
+Le [release](https://github.com/joeg-ita/chark/releases) contengono client e server per Linux e macOS, su amd64 e arm64, e il client per Windows. L'immagine è `ghcr.io/joeg-ita/chark-server`. Finché la prima non è pubblicata, costruisci dai sorgenti come indicato sotto.
+
+Ogni release esce dal workflow del repository, che firma con la propria identità ciò che costruisce: nessuna chiave da custodire o da perdere. Con il [client di GitHub](https://cli.github.com/) controllala prima di installarla:
+
+```sh
+version=0.1.0
+sha256sum --ignore-missing -c SHA256SUMS
+gh attestation verify chark_${version}_linux_amd64.tar.gz --repo joeg-ita/chark \
+  --signer-workflow joeg-ita/chark/.github/workflows/release.yml
+gh attestation verify oci://ghcr.io/joeg-ita/chark-server:$version --repo joeg-ita/chark
+```
+
+| File | Che cos'è |
+|---|---|
+| `SHA256SUMS` | Digest degli archivi e degli SBOM. |
+| `chark_….cdx.json`, `chark_….spdx.json` | Lo SBOM degli archivi, scritto da chark stesso. |
+| `provenance.sigstore.json` | La firma, per controllare gli archivi senza interrogare GitHub. |
+
+Gli archivi sono riproducibili: `scripts/release.sh v0.1.0` sullo stesso commit, con la versione di Go in `go.mod`, dà gli stessi byte. Le licenze delle librerie sono in `THIRD_PARTY_LICENSES`.
+
 ## Con Docker Compose
 
 ```sh
@@ -13,7 +35,7 @@ echo "$ADMIN_PASSWORD" | docker compose -f deploy/compose.yml exec -T server /ch
 
 Avvia PostgreSQL e il server, su `127.0.0.1:8080` (`CHARK_PORT` cambia la porta). Le impostazioni sono in `deploy/chark-server.yml`, dove i dati sulle vulnerabilità si aggiornano ogni giorno: il primo download è di circa 600 MB, e finché non termina le scansioni dicono cosa non è stato verificato.
 
-L'immagine contiene solo il programma e i certificati delle autorità: circa 55 MB, senza shell, come utente 65532 su un filesystem in sola lettura. Si costruisce dai sorgenti, perché non ne è ancora pubblicata una.
+L'immagine contiene solo il programma, le licenze e i certificati delle autorità: circa 55 MB, senza shell, come utente 65532 su un filesystem in sola lettura. Questo file la costruisce dai sorgenti; per usare una release metti `image: ghcr.io/joeg-ita/chark-server:VERSIONE` al posto di `image` e `build`.
 
 ## Come programma
 

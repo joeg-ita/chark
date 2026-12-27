@@ -41,4 +41,4 @@ Every route declares who can use it, and a test compares all of them with every 
 - **The policies** are written by the project administrators: they have a time limit, but they use the CPU of the server.
 - **`/metrics` has no authentication.**
 
-To report a vulnerability in chark, use a [private report](https://github.com/joeg-ita/chark/security) on GitHub if it is available, and do not open a public issue with the details.
+To report a vulnerability in chark, use a private report on GitHub, as the [security policy](https://github.com/joeg-ita/chark/blob/master/SECURITY.md) says, and do not open a public issue with the details. To check that a release is authentic see [Releases](installazione.md#releases).

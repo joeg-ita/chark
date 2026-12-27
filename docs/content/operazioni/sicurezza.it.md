@@ -41,4 +41,4 @@ Ogni rotta dichiara chi può usarla, e un test le confronta tutte con ogni ruolo
 - **Le policy** sono scritte dagli amministratori dei progetti: hanno un limite di tempo, ma usano la CPU del server.
 - **`/metrics` non ha autenticazione.**
 
-Per segnalare una vulnerabilità di chark usa una [segnalazione privata](https://github.com/joeg-ita/chark/security) su GitHub, se disponibile, e non aprire una issue pubblica con i dettagli.
+Per segnalare una vulnerabilità di chark usa una segnalazione privata su GitHub, come indica la [policy di sicurezza](https://github.com/joeg-ita/chark/blob/master/SECURITY.md), e non aprire una issue pubblica con i dettagli. Per controllare che una release sia autentica vedi [Release](installazione.md#releases).

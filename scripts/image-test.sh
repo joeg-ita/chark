@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 export COMPOSE_PROJECT_NAME="chark-image-test-$$" CHARK_PORT="${CHARK_PORT:-18081}" CHARK_DB_PASSWORD="test$$"
 compose() { docker compose -f deploy/compose.yml "$@"; }
 tmp=$(mktemp -d)
+code=0
 trap 'code=$?; [ $code = 0 ] || compose logs --no-color server | tail -20; compose down -v >/dev/null 2>&1; rm -rf "$tmp"; exit $code' EXIT
 compose up -d --build --quiet-pull
 
@@ -25,6 +26,7 @@ export CHARK_API_KEY
 bin/chark sbom internal >/dev/null
 bin/chark scan go.mod | grep -q jackc/pgx
 [ "$(docker inspect -f '{{.Config.User}}' chark-server)" = 65532:65532 ]
+docker cp -q "$(compose ps -q server)":/licenses/THIRD_PARTY_LICENSES - | grep -aq jackc/pgx
 compose stop server
 [ "$(docker inspect -f '{{.State.ExitCode}}' "$(compose ps -aq server)")" = 0 ]
 echo "image-test: ok ($(docker image inspect -f '{{.Size}}' chark-server) bytes)"

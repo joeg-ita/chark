@@ -65,6 +65,7 @@ Exit codes: `0` success, `1` a violation of `--fail-on` or of a policy, `2` erro
 | Policies in Rego and comparison of releases | [Read more](https://joeg-ita.github.io/chark/guida/policy/) |
 | Projects, roles, API keys, OIDC, audit | [Read more](https://joeg-ita.github.io/chark/guida/progetti/) |
 | Built-in and external plugins | [Read more](https://joeg-ita.github.io/chark/plugins/) |
+| Accuracy, compared with Syft | [Read more](https://joeg-ita.github.io/chark/concetti/accuratezza/) |
 | Installation, with Docker Compose or as a program | [Read more](https://joeg-ita.github.io/chark/operazioni/installazione/) |
 | Security model, and what it does not cover | [Read more](https://joeg-ita.github.io/chark/operazioni/sicurezza/) |
 
@@ -77,6 +78,8 @@ make docs     # the documentation site, see docs/README.md
 ```
 
 See [Development](https://joeg-ita.github.io/chark/sviluppo/).
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to propose a change, [SECURITY.md](SECURITY.md) how to report a vulnerability.
 
 ## License
 

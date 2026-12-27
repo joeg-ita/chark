@@ -2,6 +2,28 @@
 
 The server needs PostgreSQL 16 or later and a directory. It can run in containers or as a program on a machine.
 
+## Releases { #releases }
+
+The [releases](https://github.com/joeg-ita/chark/releases) have the client and the server for Linux and macOS, on amd64 and arm64, and the client for Windows. The image is `ghcr.io/joeg-ita/chark-server`. Until the first one is published, build from the sources as below.
+
+Each release comes from the workflow of the repository, which signs with its own identity what it builds: no key to keep or to lose. With the [GitHub client](https://cli.github.com/) check it before installing:
+
+```sh
+version=0.1.0
+sha256sum --ignore-missing -c SHA256SUMS
+gh attestation verify chark_${version}_linux_amd64.tar.gz --repo joeg-ita/chark \
+  --signer-workflow joeg-ita/chark/.github/workflows/release.yml
+gh attestation verify oci://ghcr.io/joeg-ita/chark-server:$version --repo joeg-ita/chark
+```
+
+| File | What it is |
+|---|---|
+| `SHA256SUMS` | Digests of the archives and of the SBOMs. |
+| `chark_….cdx.json`, `chark_….spdx.json` | The SBOM of the archives, written by chark itself. |
+| `provenance.sigstore.json` | The signature, to check the archives without asking GitHub. |
+
+The archives are reproducible: `scripts/release.sh v0.1.0` on the same commit, with the version of Go in `go.mod`, gives the same bytes. The licenses of the libraries are in `THIRD_PARTY_LICENSES`.
+
 ## With Docker Compose
 
 ```sh
@@ -13,7 +35,7 @@ echo "$ADMIN_PASSWORD" | docker compose -f deploy/compose.yml exec -T server /ch
 
 It starts PostgreSQL and the server, on `127.0.0.1:8080` (`CHARK_PORT` changes the port). The settings are in `deploy/chark-server.yml`, where the vulnerability data are updated every day: the first download is about 600 MB, and until it ends the scans say what was not checked.
 
-The image has only the program and the certificates of the authorities: about 55 MB, without a shell, as user 65532 on a read-only filesystem. It is built from the sources, because none is published yet.
+The image has only the program, the licenses and the certificates of the authorities: about 55 MB, without a shell, as user 65532 on a read-only filesystem. This file builds it from the sources; to use a release put `image: ghcr.io/joeg-ita/chark-server:VERSION` in place of `image` and `build`.
 
 ## As a program
 

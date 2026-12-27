@@ -1,0 +1,15 @@
+# Changelog
+
+The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a minor version can change the API, the configuration and the format `chark-json`: the changes that need an action are marked **Breaking**. The database is migrated by the new version; to go back, restore a backup.
+
+## Unreleased
+
+First version.
+
+- Server with an API and a client: projects, targets, roles, API keys, OpenID Connect, append-only audit.
+- SBOM of nested archives, Go and Rust binaries, wheels and lock files, for the ten most used languages. CycloneDX 1.7 and SPDX 2.3.
+- CBOM from Java bytecode, Go binaries, configurations, certificates, keys and keystores.
+- Post-quantum plan with the deadlines of NIST, EU, BSI and CNSA 2.0.
+- Vulnerabilities from a local copy of OSV, CISA KEV, EPSS, NVD and EUVD, also as of a past date and without the Internet.
+- Reachability in Go binaries, OpenVEX documents, policies in Rego, comparison of releases.
+- SARIF and HTML reports, external plugins over gRPC.

@@ -17,6 +17,9 @@ make check      # everything a change must pass
 | `make lint`, `make fmt` | `go vet` and gofmt. |
 | `make image`, `make image-test` | Builds the container image; starts it and makes a scan. |
 | `make docs`, `make docs-serve` | Builds this site; serves it while you write. |
+| `make vuln` | Known vulnerabilities in the code that chark calls. Uses the network. |
+| `make lint-ci` | Checks scripts and workflows. Needs shellcheck. |
+| `make release-test` | Makes a release in `dist/` without publishing it, and checks it. |
 | `make proto` | Generates the gRPC code of the external plugins. |
 
 The [architecture](concetti/architettura.md) says where things are. `CLAUDE.md` in the repository has the invariants to respect, in Italian.
@@ -36,6 +39,19 @@ CHARK_VALIDATE_CDX=$PWD/bom.json go test ./plugins/report/cyclonedx -run TestVal
 CHARK_VALIDATE_SPDX=$PWD/bom.spdx.json go test ./plugins/report/spdx -run TestValidateFile
 CHARK_VALIDATE_SARIF=$PWD/chark.sarif go test ./plugins/report/sarif -run TestValidateFile
 ```
+
+## CI and releases { #release }
+
+`.github/workflows/ci.yml` runs all of this at every push, one machine for each target, and every Monday, because vulnerabilities are published also when the code does not change.
+
+To publish a version:
+
+1. In `CHANGELOG.md` rename "Unreleased" to `## 0.1.0 (2027-01-15)`, and merge it into `master`.
+2. `git tag -a v0.1.0 -m v0.1.0 && git push origin v0.1.0`.
+3. The workflow repeats the CI, publishes the image, and prepares a **draft** with archives, SBOM and signatures.
+4. Check the draft and publish it. Only the image is public before this step.
+
+`v0.1.0-rc.1` makes a pre-release, which does not become `latest`. A published tag is never moved: a mistake is corrected with a new version.
 
 ## This documentation
 

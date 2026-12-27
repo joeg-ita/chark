@@ -6,7 +6,7 @@ Guida per Claude Code (claude.ai/code) quando lavora su questo repository.
 
 chark è un server API Go (`chark-server`), interrogato da una CLI (`chark`), che scansiona una codebase o un artefatto compilato (jar, war, ear, wheel, binari Go, archivi) e produce SBOM, CBOM, vulnerabilità, VEX e readiness post-quantum da un unico grafo. Analisi di mercato in [docs/analisi-mercato.md](docs/analisi-mercato.md), architettura e roadmap in [docs/architettura.md](docs/architettura.md), server API, progetti, credenziali e ruoli in [docs/server.md](docs/server.md). L'architettura a plugin riprende quella di [manent](https://github.com/manent-deployer/manent).
 
-**Stato**: le fasi S0–S4 della roadmap sono completate; di S5 manca OIDC, poi viene M2. Aggiornare questo file a ogni fase conclusa.
+**Stato**: le fasi S0–S5 della roadmap sono completate, la prossima è M2; OIDC è l'ultima. Aggiornare questo file a ogni fase conclusa.
 
 ## Requisiti tecnici
 
@@ -48,6 +48,7 @@ Flusso: `cli` → API → `jobs` → `app.Activate` (plugin da default, `chark-s
 
 - `internal/server`: `routes.go` è la tabella delle rotte con l'accesso richiesto; `server.go` autorizza prima di chiamare l'handler. Una rotta nuova va aggiunta anche a `matrix_test.go`. Le modifiche passano da `Server.change`, che salva l'audit nella stessa transazione. L'OpenAPI è generata da rotte e tipi di `pkg/api`.
 - `internal/server/scans.go`: rotte di scansioni, report e credenziali git. L'upload è letto in streaming e sposta in avanti le scadenze della connessione.
+- `internal/server/targets.go`: un progetto contiene più target (repository o artefatti) e ogni scansione appartiene a uno. `assign` lo trova o lo aggiunge. "Target" qui non è `engine.Options.Target`, che è il percorso da aprire.
 - `internal/jobs`: coda e worker. Una scansione appartiene al worker solo finché ne rinnova il lease; ogni aggiornamento passa dal lease, mai dall'ID. File: `data_dir/uploads` (in attesa) e `data_dir/work/<lease>` (in corso).
 - `internal/gitfetch`: scarica un commit e scrive solo directory e file regolari. Ogni connessione passa da `Fetcher.dial`, che controlla host e indirizzo: non aggirarlo (niente proxy, niente client HTTP propri). `gittest` è un server git di prova.
 - `internal/unpack`: unico modo di scrivere file non fidati (tar, cloni). `internal/secrets`: AES-256-GCM legato a progetto e host.

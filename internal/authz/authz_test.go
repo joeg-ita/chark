@@ -18,7 +18,7 @@ func TestPermissionMatrix(t *testing.T) {
 		return Principal{Kind: KindAPIKey, ID: "k", Projects: map[string]ProjectRole{"p1": r}}
 	}
 	everyServer := []Permission{"users:read", "users:write", "users:role", "projects:manage", "audit:read"}
-	everyProject := []Permission{"project:read", "project:write", "members:read", "members:write", "keys:read", "keys:write",
+	everyProject := []Permission{"project:read", "project:write", "targets:write", "members:read", "members:write", "keys:read", "keys:write",
 		"keys:revoke", "git-credentials:read", "git-credentials:write", "scans:read", "scans:create", "scans:manage"}
 	readAll := []Permission{"project:read", "scans:read", "members:read", "keys:read", "git-credentials:read"}
 	view := []Permission{"project:read", "scans:read"}

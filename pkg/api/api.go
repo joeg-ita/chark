@@ -257,22 +257,63 @@ type ScanOptions struct {
 	TimeoutSeconds int64    `json:"timeoutSeconds,omitempty"`
 }
 
-// GitTarget is a repository to clone; without Ref its default branch is used.
-type GitTarget struct {
+// Target is something scanned in a project: a repository, or the uploads with a name.
+type Target struct {
+	Slug       string    `json:"slug"`
+	Name       string    `json:"name"`
+	Repository *GitRepo  `json:"repository,omitempty"`
+	LastScan   *LastScan `json:"lastScan,omitempty"`
+	CreatedAt  time.Time `json:"createdAt"`
+}
+
+// LastScan is the newest scan of a target.
+type LastScan struct {
+	ID        string    `json:"id"`
+	Status    string    `json:"status" enum:"queued,running,succeeded,failed,canceled"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// TargetList is a page of targets.
+type TargetList struct {
+	Items      []Target `json:"items"`
+	NextCursor string   `json:"nextCursor,omitempty"`
+}
+
+// CreateTargetRequest adds a target to a project; without Name it is the slug.
+type CreateTargetRequest struct {
+	Slug       string   `json:"slug"`
+	Name       string   `json:"name,omitempty"`
+	Repository *GitRepo `json:"repository,omitempty"`
+}
+
+// UpdateTargetRequest changes the fields that are present; a Repository with an empty URL
+// removes it.
+type UpdateTargetRequest struct {
+	Name       *string  `json:"name,omitempty"`
+	Repository *GitRepo `json:"repository,omitempty"`
+}
+
+// GitRepo is a repository to clone; without Ref its default branch is used.
+type GitRepo struct {
 	URL string `json:"url"`
 	Ref string `json:"ref,omitempty"`
 }
 
-// GitScanRequest scans a repository (application/json).
+// GitScanRequest scans a repository (application/json). With only a Target, or a Target and
+// a ref, it is the one registered there; with a URL, Target defaults to the one with that
+// repository, which is added to the project if missing.
 type GitScanRequest struct {
-	Git     GitTarget    `json:"git"`
+	Target  string       `json:"target,omitempty"`
+	Git     *GitRepo     `json:"git,omitempty"`
 	Options *ScanOptions `json:"options,omitempty"`
 }
 
 // UploadScanRequest describes an upload: it is the part "request" of a multipart/form-data
 // body, followed by the part "artifact" with the file. A directory is sent as a tar.gz.
+// Target is added to the project if missing; its default comes from Name.
 type UploadScanRequest struct {
-	Target  string       `json:"target"` // name of the file or directory
+	Target  string       `json:"target,omitempty"`
+	Name    string       `json:"name"` // of the file or directory
 	Kind    string       `json:"kind" enum:"file,directory"`
 	Options *ScanOptions `json:"options,omitempty"`
 }
@@ -281,6 +322,7 @@ type UploadScanRequest struct {
 type Scan struct {
 	ID         string       `json:"id"`
 	Target     string       `json:"target"`
+	Name       string       `json:"name"` // of the file, directory or repository
 	Kind       string       `json:"kind" enum:"file,directory,git"`
 	SHA256     string       `json:"sha256,omitempty"` // of the upload
 	Size       int64        `json:"size,omitempty"`

@@ -136,6 +136,13 @@ func Name(rawURL string) string {
 	return strings.TrimSuffix(path.Base(strings.TrimRight(u.Path, "/")), ".git")
 }
 
+// Key is the same for the usual ways of writing the URL of one repository.
+func Key(rawURL string) string {
+	host, p, _ := strings.Cut(strings.TrimPrefix(rawURL, "https://"), "/")
+	host = strings.TrimSuffix(strings.ToLower(host), ":443")
+	return host + "/" + strings.TrimSuffix(strings.Trim(p, "/"), ".git")
+}
+
 func hostname(h string) string { return strings.TrimSuffix(strings.ToLower(h), ".") }
 
 func (f *Fetcher) allowed(host string) bool {

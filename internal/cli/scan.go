@@ -32,13 +32,14 @@ type scanCmd struct {
 	defaultFormat string
 
 	OutputFlags
-	Ref      string        `long:"ref" value-name:"REF" description:"branch, tag or commit of a git repository (default: its main branch)"`
+	Target   string        `short:"t" long:"target" value-name:"SLUG" description:"target of the project the scan belongs to, added if missing (default: from the name or the URL); without a path its repository is scanned" env:"CHARK_TARGET"`
+	Ref      string        `long:"ref" value-name:"REF" description:"branch, tag or commit of a git repository (default: that of the target, or the main branch)"`
 	MaxDepth *int          `long:"max-depth" value-name:"N" description:"maximum nesting of archives (default: that of the server)"`
 	Exclude  []string      `long:"exclude" value-name:"GLOB" description:"paths not to scan, in addition to those configured (repeatable)"`
 	Timeout  time.Duration `long:"timeout" value-name:"DURATION" description:"longest duration of the scan, e.g. 5m (default: that of the server)"`
 	NoWait   bool          `long:"no-wait" description:"write the ID of the scan and do not wait for it"`
 	Args     struct {
-		Target string `positional-arg-name:"target" description:"directory, artifact, archive or https URL of a git repository" required:"yes"`
+		Path string `positional-arg-name:"path" description:"directory, artifact, archive or https URL of a git repository"`
 	} `positional-args:"yes"`
 }
 
@@ -49,9 +50,12 @@ func (s *scanCmd) Execute([]string) error {
 	if err != nil {
 		return err
 	}
-	isURL := strings.Contains(s.Args.Target, "://")
-	if s.Ref != "" && !isURL {
-		return errors.New("--ref is only for the URL of a git repository")
+	if s.Args.Path == "" && s.Target == "" {
+		return errors.New("nothing to scan: give a path, a URL, or --target for the repository of a target")
+	}
+	isGit := s.Args.Path == "" || strings.Contains(s.Args.Path, "://")
+	if s.Ref != "" && !isGit {
+		return errors.New("--ref is only for git repositories")
 	}
 	if s.NoWait && len(s.Format) > 0 {
 		return errors.New("--no-wait writes no reports: use chark report once the scan has finished")
@@ -69,11 +73,12 @@ func (s *scanCmd) Execute([]string) error {
 	}
 	opts := &api.ScanOptions{Exclude: s.Exclude, MaxDepth: s.MaxDepth, TimeoutSeconds: int64((s.Timeout + time.Second - 1) / time.Second)}
 	var sc api.Scan
-	if isURL {
+	if isGit {
 		opts.Exclude = slices.Concat(cfg.Exclude, s.Exclude)
-		err = cl.Do(c.ctx, "POST", client.Path("projects", project, "scans"), api.GitScanRequest{Git: api.GitTarget{URL: s.Args.Target, Ref: s.Ref}, Options: opts}, &sc)
+		err = cl.Do(c.ctx, "POST", client.Path("projects", project, "scans"),
+			api.GitScanRequest{Target: s.Target, Git: &api.GitRepo{URL: s.Args.Path, Ref: s.Ref}, Options: opts}, &sc)
 	} else {
-		sc, err = c.upload(cl, project, s.Args.Target, slices.Concat(cfg.Exclude, s.Exclude), opts)
+		sc, err = c.upload(cl, project, s.Target, s.Args.Path, slices.Concat(cfg.Exclude, s.Exclude), opts)
 	}
 	if err != nil {
 		return err
@@ -81,7 +86,7 @@ func (s *scanCmd) Execute([]string) error {
 	if s.NoWait {
 		return c.show(sc, nil, [][]string{{sc.ID}})
 	}
-	c.logger.Info("scan requested", "id", sc.ID)
+	c.logger.Info("scan requested", "id", sc.ID, "target", sc.Target)
 	if sc, err = c.wait(cl, project, sc); err != nil {
 		return err
 	}
@@ -92,8 +97,8 @@ func (s *scanCmd) Execute([]string) error {
 }
 
 // upload sends a file as it is, or a directory as a tar.gz.
-func (c *CLI) upload(cl *client.Client, project, target string, exclude []string, opts *api.ScanOptions) (sc api.Scan, err error) {
-	abs, err := filepath.Abs(target)
+func (c *CLI) upload(cl *client.Client, project, target, path string, exclude []string, opts *api.ScanOptions) (sc api.Scan, err error) {
+	abs, err := filepath.Abs(path)
 	if err != nil {
 		return sc, err
 	}
@@ -101,16 +106,16 @@ func (c *CLI) upload(cl *client.Client, project, target string, exclude []string
 	if err != nil {
 		return sc, err
 	}
-	in := api.UploadScanRequest{Target: filepath.Base(abs), Kind: "file", Options: opts}
+	in := api.UploadScanRequest{Target: target, Name: filepath.Base(abs), Kind: "file", Options: opts}
 	switch {
 	case st.IsDir():
 		in.Kind, opts.Exclude = "directory", exclude // it also applies inside the archives
-		if in.Target == string(filepath.Separator) {
-			in.Target = "root"
+		if in.Name == string(filepath.Separator) {
+			in.Name = "root"
 		}
 		return cl.Upload(c.ctx, project, in, func(w io.Writer) error { return pack(c.ctx, w, abs, exclude, c.logger) })
 	case !st.Mode().IsRegular():
-		return sc, fmt.Errorf("%s is neither a file nor a directory", target)
+		return sc, fmt.Errorf("%s is neither a file nor a directory", path)
 	}
 	return cl.Upload(c.ctx, project, in, func(w io.Writer) error {
 		f, err := os.Open(abs)

@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"fmt"
+	"maps"
 	"os"
 	"strings"
 	"sync"
@@ -108,5 +110,48 @@ func TestMigrate(t *testing.T) {
 	}
 	if _, err := s.migrate(ctx, all[:1]); err == nil || !strings.Contains(err.Error(), "newer than this binary") {
 		t.Errorf("newer database: %v", err)
+	}
+}
+
+// The scans made before the targets existed get one.
+func TestTargetsOfOldScans(t *testing.T) {
+	ctx := context.Background()
+	s := tempStore(t, "migrate_"+strings.ToLower(rand.Text()))
+	all, err := loadMigrations(migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.migrate(ctx, all[:2]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.pool.Exec(ctx, `WITH p AS (INSERT INTO projects (slug, name, created_at) VALUES ('web', 'Web', now()) RETURNING id)
+		INSERT INTO scans (project_id, created_by_kind, created_by_id, created_by_name, created_at, target, kind, upload, git_url)
+		SELECT p.id, 'user', 'u', 'ada', now(), v.* FROM p, (VALUES
+			('App.jar', 'file', 'u', ''), ('app jar', 'file', 'u', ''), ('日本', 'file', 'u', ''),
+			('demo', 'git', '', 'https://h/a/demo.git'), ('demo', 'git', '', 'https://h/a/demo.git'),
+			('lib', 'git', '', 'https://h/a/lib'), ('lib', 'git', '', 'https://h/b/lib'), ('lib', 'directory', 'u', '')) v`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.migrate(ctx, all); err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.ProjectBySlug(ctx, "web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts, err := s.ListTargets(ctx, p.ID, store.Page{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, x := range ts {
+		l, err := s.ListScans(ctx, p.ID, x.ID, 0, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got[x.Slug] = fmt.Sprint(len(l), " ", x.RepoKey)
+	}
+	if want := map[string]string{"app-jar": "2 ", "target": "1 ", "demo": "2 h/a/demo", "lib": "3 "}; !maps.Equal(got, want) {
+		t.Errorf("targets %q, want %q", got, want)
 	}
 }

@@ -1,6 +1,6 @@
 # chark server: API, progetti, credenziali e ruoli
 
-Stato: **S1, S2, S3 e S4 completate** (identità, ruoli, API di amministrazione e di scansione, `chark-server`, CLI client); di S5 ci sono conservazione, metriche e immagine container, manca OIDC ([roadmap](architettura.md#9-roadmap)).
+Stato: **S1, S2, S3 e S4 completate** (identità, ruoli, API di amministrazione e di scansione, `chark-server`, CLI client); S5 completata (conservazione, metriche, immagine container). Un progetto contiene più repository e artefatti, i **target**. OIDC è rinviato alla fase finale della [roadmap](architettura.md#9-roadmap).
 
 chark diventa un server API. Il motore di scansione gira solo nel server; la CLI è un client che invia l'artefatto, segue la scansione e scarica i report.
 
@@ -15,18 +15,19 @@ chark diventa un server API. Il motore di scansione gira solo nel server; la CLI
 | Persistenza | PostgreSQL >= 16 con `github.com/jackc/pgx/v5`, artefatti in attesa su disco | Concorrenza reale e più istanze del server; driver in Go puro |
 | Repository git | `github.com/go-git/go-git/v5`, clone nel server | Go puro: niente binario `git`, hook o configurazione di sistema, e controllo delle connessioni |
 | API | REST JSON sotto `/api/v1`, `net/http`, contratto OpenAPI 3.1 | Nessun framework, client generabili |
-| Persone | Utenti locali con password e sessione; OIDC in una fase successiva | Il server funziona da solo |
+| Persone | Utenti locali con password e sessione; OIDC nell'ultima fase | Il server funziona da solo |
 | Automazioni | API key legate a un solo progetto | Una chiave compromessa espone un solo progetto |
 
 ## 2. Entità
 
 - `User`: username, hash della password, ruolo globale facoltativo, stato attivo/disabilitato.
 - `Project`: `slug` univoco e immutabile, nome, impostazioni di scansione, stato attivo/archiviato. Un progetto archiviato è in sola lettura.
+- `Target`: ciò che si scansiona in un progetto, che ne contiene quanti ne servono: `slug` univoco nel progetto e immutabile, nome e, se è un repository, URL e ref predefinito. Un target senza repository riceve solo upload; uno con repository accetta entrambi (per esempio il checkout della CI). Membri, API key, credenziali git e impostazioni restano del progetto e valgono per tutti i suoi target.
 - `Membership`: utente, progetto, ruolo di progetto (uno solo per coppia).
 - `APIKey`: progetto, nome, ruolo (`scanner` o `viewer`), prefisso, hash, scadenza, ultimo uso, revoca, autore.
 - `Session`: utente, hash del token, scadenza.
 - `GitCredential`: progetto, host, username, token cifrato, autore. Serve per i repository privati.
-- `Scan`: progetto, autore (utente o chiave), nome del target, origine (upload con SHA-256, oppure URL git, ref richiesto e commit risolto), opzioni, stato, tempi, errore, risultato `chark-json`.
+- `Scan`: progetto, target, autore (utente o chiave), nome di ciò che è stato scansionato, origine (upload con SHA-256, oppure URL git, ref richiesto e commit risolto), opzioni, stato, tempi, errore, risultato `chark-json`.
 - `AuditEvent`: istante, attore, azione, oggetto, esito, indirizzo remoto. Solo aggiunta: un trigger del database rifiuta modifiche e cancellazioni.
 
 ## 3. Ruoli
@@ -45,8 +46,9 @@ Un utente senza ruolo globale vede solo i progetti di cui è membro.
 
 | Permesso | `project-admin` | `scanner` | `viewer` |
 |---|:-:|:-:|:-:|
-| Leggere progetto, scansioni e report | ✅ | ✅ | ✅ |
+| Leggere progetto, target, scansioni e report | ✅ | ✅ | ✅ |
 | Avviare scansioni e annullare le proprie | ✅ | ✅ | |
+| Creare, modificare ed eliminare i target | ✅ | (solo aggiunti da una scansione) | |
 | Annullare ed eliminare qualsiasi scansione | ✅ | | |
 | Modificare nome e impostazioni del progetto | ✅ | | |
 | Gestire membri, API key e credenziali git | ✅ | | |
@@ -99,7 +101,9 @@ Tutte le richieste usano `Authorization: Bearer <token>`.
 | `POST /api/v1/projects/{project}/keys` · `POST .../keys/{key}/rotate` · `DELETE .../keys/{key}` | `project-admin` |
 | `GET /api/v1/projects/{project}/git-credentials` | `project-admin`, `auditor` (mai il token) |
 | `PUT, DELETE /api/v1/projects/{project}/git-credentials/{host}` | `project-admin` |
-| `GET /api/v1/projects/{project}/scans` | `viewer` |
+| `GET /api/v1/projects/{project}/targets` · `GET .../targets/{target}` | `viewer` (con l'ultima scansione) |
+| `POST /api/v1/projects/{project}/targets` · `PATCH, DELETE .../targets/{target}` | `project-admin` |
+| `GET /api/v1/projects/{project}/scans[?target=]` | `viewer` |
 | `POST /api/v1/projects/{project}/scans` | `scanner` |
 | `GET /api/v1/projects/{project}/scans/{scan}` | `viewer` |
 | `POST /api/v1/projects/{project}/scans/{scan}/cancel` | `scanner` (le proprie), `project-admin` |
@@ -113,12 +117,20 @@ Convenzioni: errori `application/problem+json` (RFC 9457) con un `code` stabile 
 
 ## 6. Scansione
 
-1. `POST .../scans` accetta due forme. Per un repository git il corpo è `application/json` (`{"git": {"url", "ref"}, ...}`), vedi sotto. Per un upload è `multipart/form-data`: prima la parte `request` (JSON: nome del target, `kind` = `file` o `directory`, opzioni), poi la parte `artifact`, scritta su disco in streaming calcolando lo SHA-256. Risposta `202` con ID e `Location`.
+1. `POST .../scans` accetta due forme. Per un repository git il corpo è `application/json` (`{"git": {"url", "ref"}, ...}`), vedi sotto. Per un upload è `multipart/form-data`: prima la parte `request` (JSON: `target` facoltativo, `name`, `kind` = `file` o `directory`, opzioni), poi la parte `artifact`, scritta su disco in streaming calcolando lo SHA-256. Risposta `202` con ID e `Location`.
 2. Una directory è inviata come `tar.gz`; il server la estrae in una directory temporanea e la apre con la source `dir`, così i percorsi nel grafo sono quelli della directory originale. Il client applica `exclude` **prima** dell'invio e non segue i link simbolici.
 3. Stati: `queued` → `running` → `succeeded` | `failed` | `canceled`. I worker sono limitati da `scan.workers`; con la coda piena la risposta è `429` con `Retry-After`.
 4. Un worker rinnova periodicamente il possesso della scansione. Se l'istanza si ferma, alla scadenza la scansione torna in coda una sola volta, poi diventa `failed`.
 5. Si salva il grafo `chark-json`; ogni report è generato su richiesta dai reporter attivi. Un formato sconosciuto risponde `404`, una scansione non conclusa `409`.
 6. L'artefatto, o il clone, è eliminato al termine della scansione. I file lasciati da un'istanza interrotta sono rimossi dalle altre, o al riavvio. I risultati seguono la conservazione del progetto, `retentionDays` (predefinita: nessuna scadenza): le scansioni concluse da più giorni sono eliminate, con un evento di audit `scan.expire`. Un progetto archiviato non perde nulla. **Impostarla ha effetto entro un minuto anche sulle scansioni già presenti.**
+
+### Target di una scansione
+
+- Con `target` la scansione va a quel target, aggiunto al progetto se manca. Con il solo `target` si clona il repository registrato, al suo ref o a quello indicato in `git.ref`.
+- Senza `target`, un URL git va al target che ha già quel repository (`.git`, `/` finale e maiuscole dell'host non contano). Altrimenti il nome è ricavato dal repository, dal file senza estensione o dalla directory: `App.jar` → `app`.
+- Un nome che contiene la versione (`app-1.2.3.jar`) darebbe un target per versione: in quel caso va indicato `target`.
+- Un URL che finirebbe sul target di un altro repository con lo stesso nome risponde `409`: va scelto un altro nome. Un target aggiunto da una scansione non ne conserva il ref.
+- Eliminare un target elimina le sue scansioni; con una scansione in corso risponde `409`.
 
 ### Repository git
 
@@ -193,12 +205,14 @@ Più istanze possono condividere lo stesso database se condividono anche `data_d
 
 ```
 chark login -u USERNAME | logout | whoami | password
-chark scan   <target>       carica, attende e scrive i report   --no-wait
+chark scan   <percorso> [-t TARGET]   carica, attende e scrive i report   --no-wait
 chark scan   https://host/org/repo.git --ref main   il server clona il repository
-chark sbom   <target>       come scan, CycloneDX JSON su stdout
+chark scan   -t TARGET      scansiona il repository registrato nel target
+chark sbom   <percorso>     come scan, CycloneDX JSON su stdout
 chark report <scan-id>      scarica i report di una scansione
 chark scans  list|show|cancel|delete
 chark project list|show|create|update|archive|unarchive|delete
+chark target  list|show|create|update|delete
 chark member  list|set|remove
 chark key     list|create|rotate|revoke
 chark git-credential list|set|remove     token da terminale o stdin
@@ -211,7 +225,7 @@ chark version
 
 - Impostazioni: `--server`, `--project`, oppure `CHARK_SERVER`, `CHARK_PROJECT`, oppure `chark.yml` (`server`, `project`, `exclude`). Precedenza: opzione, ambiente, file.
 - Credenziali: `CHARK_API_KEY` per la CI, altrimenti la sessione di `chark login`, salvata per server in `$XDG_CONFIG_HOME/chark/credentials.json` (0600). Mai in `chark.yml`; nessuna opzione accetta segreti, perché sarebbero visibili nella lista dei processi.
-- Un target che contiene `://` è un URL git, ogni altro è un percorso locale. `--ref` vale solo per gli URL.
+- Un argomento che contiene `://` è un URL git, ogni altro è un percorso locale. `--ref` vale solo per i repository. `--target` si può dare anche con `CHARK_TARGET`.
 - `-f FORMAT[=FILE]`, `-o` e i codici di uscita `0`, `1`, `2` restano invariati.
 - Ctrl-C durante l'attesa annulla la scansione.
 - `--json` scrive liste e oggetti in JSON. `chark key create` scrive su stdout solo la chiave.

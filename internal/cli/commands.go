@@ -38,16 +38,17 @@ func (c *CLI) addCommands(p *flags.Parser) {
 
 	const formats = "Formats: table, chark-json, cyclonedx-json, cyclonedx-xml, spdx-json.\n" +
 		"A format followed by =FILE is written to that file: -f cyclonedx-json=bom.json."
-	add(p.Command, "scan", "Scan a target and write the reports",
+	add(p.Command, "scan", "Scan something and write the reports",
 		"Sends a file or a directory to the server, or asks it to clone a git repository (https URL),\n"+
-			"waits for the scan and writes the reports. Without --format the result is a table on stdout.\n"+formats,
+			"waits for the scan and writes the reports. The scan belongs to a target of the project:\n"+
+			"with only --target the repository registered there is scanned. Without --format the result is a table on stdout.\n"+formats,
 		&scanCmd{cli: c, defaultFormat: "table"})
-	add(p.Command, "sbom", "Write the SBOM of a target (CycloneDX JSON on stdout by default)",
+	add(p.Command, "sbom", "Write an SBOM (CycloneDX JSON on stdout by default)",
 		"Same as scan, with cyclonedx-json as the default format.", &scanCmd{cli: c, defaultFormat: "cyclonedx-json"})
 	add(p.Command, "report", "Write the reports of a past scan", "Downloads the reports of a scan, without scanning again.\n"+formats, &reportCmd{cli: c})
 
 	g := group("scans", "Scans of the project")
-	add(g, "list", "List the scans, the newest first", "", &listCmd{run: c.scansList})
+	add(g, "list", "List the scans, the newest first", "", &scansListCmd{cli: c})
 	add(g, "show", "Show a scan", "", &named{run: c.scansShow})
 	add(g, "cancel", "Cancel a scan", "", &named{run: c.scansCancel})
 	add(g, "delete", "Delete a finished scan and its reports", "", &named{run: c.scansDelete})
@@ -60,6 +61,13 @@ func (c *CLI) addCommands(p *flags.Parser) {
 	add(g, "archive", "Make a project read-only", "", &named{run: c.projectArchive("archive")})
 	add(g, "unarchive", "Make a project writable again", "", &named{run: c.projectArchive("unarchive")})
 	add(g, "delete", "Delete a project, with its scans and credentials", "", &projectDeleteCmd{cli: c})
+
+	g = group("target", "Targets of the project: its repositories and artifacts")
+	add(g, "list", "List the targets and their last scan", "", &command{c.targetList})
+	add(g, "show", "Show a target", "", &named{run: c.targetShow})
+	add(g, "create", "Add a target; a scan adds it by itself if missing", "", &targetCreateCmd{cli: c})
+	add(g, "update", "Change the name or the repository of a target", "", &targetUpdateCmd{cli: c})
+	add(g, "delete", "Delete a target and its scans", "", &targetDeleteCmd{cli: c})
 
 	g = group("member", "Members of the project")
 	add(g, "list", "List the members", "", &command{c.memberList})

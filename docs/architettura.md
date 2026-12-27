@@ -218,7 +218,7 @@ docs/
 
 ## 9. Roadmap
 
-Stato al 27/12/2026: **M0, M1 e S0–S4 completate.** `chark-server` gestisce utenti, progetti, credenziali e audit, e scansiona upload e repository git; `chark` è il client. Di S5 ci sono conservazione, metriche e immagine container; manca OIDC, poi M2.
+Stato al 27/12/2026: **M0, M1 e S0–S5 completate.** `chark-server` gestisce utenti, progetti, credenziali e audit, e scansiona upload e repository git; `chark` è il client. Un progetto contiene più repository e artefatti (target). La prossima fase è M2; OIDC è in fondo.
 
 | Fase | Contenuto | Risultato verificabile |
 |---|---|---|
@@ -229,8 +229,9 @@ Stato al 27/12/2026: **M0, M1 e S0–S4 completate.** `chark-server` gestisce ut
 | **S2 API di amministrazione** ✅ | `chark-server`, login, utenti, progetti, membri, API key, OpenAPI | Matrice di autorizzazione completa |
 | **S3 API di scansione** ✅ | Upload, URL git (pubblici e privati), coda, worker, report, limiti | Scansione via HTTP con una API key, da upload e da URL git |
 | **S4 CLI client** ✅ | Client HTTP, nuovi comandi, rimozione della scansione locale, README | Test end-to-end; `cmd/chark` non dipende dal motore |
-| **S5 esercizio** | Conservazione, metriche, immagine container, OIDC | Accesso OIDC con un provider di prova |
+| **S5 esercizio** ✅ | Conservazione, metriche, immagine container | `make image-test` |
 | **M2 vulnerabilità** | Feed OSV, KEV, EPSS; vulndb; matcher maven, semver, go, pep440; SARIF; `--fail-on`; identificazione dei jar senza metadati per SHA-1 (indice Maven); rilevamento dei package rilocati (es. `io/grpc/netty/shaded/io/netty`) | CVE noti trovati su artefatti di test (log4j 2.14, spring4shell) |
 | **M3 CBOM** | `knownlibs`, `javabytecode`, `gosymbols`, `material` (certificati, chiavi, keystore), `config`; CBOM CycloneDX 1.7 | CBOM valida sullo schema CycloneDX 1.7 |
 | **M4 PQC** | Profili, analyzer `pqc`, crypto-agility per dipendenza, `chark pqc`, report HTML | Piano di migrazione con date per asset |
 | **M5 avanzate** | Reachability Go e VEX, `diff`, plugin esterni gRPC, gate Rego, snapshot firmati, EUVD e NVD, `--as-of` | Il plugin di esempio esterno gira come quello compilato |
+| **S6 OIDC** | Accesso delle persone con un provider OIDC | Accesso con un provider di prova |

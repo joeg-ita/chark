@@ -61,17 +61,29 @@ func (c *CLI) done(err error, format string, args ...any) error {
 }
 
 func scanRow(s api.Scan) []string {
-	target := s.Target
+	what := s.Name
 	if s.Git != nil {
-		target = s.Git.URL
+		what = s.Git.URL
 		if s.Git.Ref != "" {
-			target += "@" + s.Git.Ref
+			what += "@" + s.Git.Ref
 		}
 	}
-	return []string{s.ID, s.Status, when(&s.CreatedAt), s.CreatedBy.Name, target}
+	return []string{s.ID, s.Status, when(&s.CreatedAt), s.CreatedBy.Name, s.Target, what}
 }
 
-func (c *CLI) scansList(limit int) error {
+type scansListCmd struct {
+	cli    *CLI
+	Limit  int    `short:"n" long:"limit" default:"50" description:"how many to show, 0 for all"`
+	Target string `short:"t" long:"target" value-name:"SLUG" description:"only those of a target"`
+}
+
+// Execute implements flags.Commander.
+func (l *scansListCmd) Execute([]string) error {
+	c := l.cli
+	query := url.Values{}
+	if l.Target != "" {
+		query.Set("target", l.Target)
+	}
 	cl, cfg, err := c.connect()
 	if err != nil {
 		return err
@@ -80,11 +92,11 @@ func (c *CLI) scansList(limit int) error {
 	if err != nil {
 		return err
 	}
-	items, err := pages(c, cl, client.Path("projects", p, "scans"), nil, limit, func(l api.ScanList) ([]api.Scan, string) { return l.Items, l.NextCursor })
+	items, err := pages(c, cl, client.Path("projects", p, "scans"), query, l.Limit, func(l api.ScanList) ([]api.Scan, string) { return l.Items, l.NextCursor })
 	if err != nil {
 		return err
 	}
-	return c.show(items, []string{"ID", "STATUS", "CREATED", "BY", "TARGET"}, rows(items, scanRow))
+	return c.show(items, []string{"ID", "STATUS", "CREATED", "BY", "TARGET", "SCANNED"}, rows(items, scanRow))
 }
 
 func rows[T any](items []T, row func(T) []string) [][]string {
@@ -100,7 +112,7 @@ func (c *CLI) scansShow(id string) error {
 	if err := c.callProject("GET", nil, &s, "scans", id); err != nil {
 		return err
 	}
-	r := [][]string{{"id", s.ID}, {"status", s.Status}, {"target", s.Target}, {"kind", s.Kind}, {"by", s.CreatedBy.Name}, {"created", when(&s.CreatedAt)},
+	r := [][]string{{"id", s.ID}, {"status", s.Status}, {"target", s.Target}, {"name", s.Name}, {"kind", s.Kind}, {"by", s.CreatedBy.Name}, {"created", when(&s.CreatedAt)},
 		{"started", when(s.StartedAt)}, {"finished", when(s.FinishedAt)}}
 	if s.Git != nil {
 		r = append(r, []string{"url", s.Git.URL}, []string{"ref", s.Git.Ref}, []string{"commit", s.Git.Commit})
@@ -263,6 +275,135 @@ func (d *projectDeleteCmd) Execute([]string) error {
 		return errors.New("this deletes the scans, keys and credentials of the project: confirm with --yes, or use chark project archive")
 	}
 	return d.cli.done(d.cli.call("DELETE", client.Path("projects", d.Args.Slug), nil, nil), "project %s deleted", d.Args.Slug)
+}
+
+func targetRow(t api.Target) []string {
+	repo, last, at := "", "never", ""
+	if t.Repository != nil {
+		repo = t.Repository.URL
+		if t.Repository.Ref != "" {
+			repo += "@" + t.Repository.Ref
+		}
+	}
+	if t.LastScan != nil {
+		last, at = t.LastScan.Status, when(&t.LastScan.CreatedAt)
+	}
+	return []string{t.Slug, t.Name, repo, last, at}
+}
+
+func (c *CLI) targetList() error {
+	cl, cfg, err := c.connect()
+	if err != nil {
+		return err
+	}
+	p, err := c.project(cl, cfg)
+	if err != nil {
+		return err
+	}
+	items, err := pages(c, cl, client.Path("projects", p, "targets"), nil, 0, func(l api.TargetList) ([]api.Target, string) { return l.Items, l.NextCursor })
+	if err != nil {
+		return err
+	}
+	return c.show(items, []string{"TARGET", "NAME", "REPOSITORY", "LAST SCAN", "AT"}, rows(items, targetRow))
+}
+
+func (c *CLI) showTarget(t api.Target) error {
+	r := targetRow(t)
+	out := [][]string{{"target", r[0]}, {"name", r[1]}, {"repository", r[2]}, {"created", when(&t.CreatedAt)}, {"last scan", strings.TrimSpace(r[3] + " " + r[4])}}
+	if t.LastScan != nil {
+		out = append(out, []string{"last scan ID", t.LastScan.ID})
+	}
+	return c.show(t, nil, out)
+}
+
+func (c *CLI) targetShow(slug string) error {
+	var t api.Target
+	if err := c.callProject("GET", nil, &t, "targets", slug); err != nil {
+		return err
+	}
+	return c.showTarget(t)
+}
+
+type targetCreateCmd struct {
+	cli  *CLI
+	Name string `long:"name" description:"name to show (default: the slug)"`
+	Repo string `long:"repo" value-name:"URL" description:"https URL of its git repository"`
+	Ref  string `long:"ref" value-name:"REF" description:"branch, tag or commit to scan (default: the main branch)"`
+	Args struct {
+		Slug string `positional-arg-name:"slug" description:"lower-case letters, digits and dashes; it cannot be changed" required:"yes"`
+	} `positional-args:"yes"`
+}
+
+// Execute implements flags.Commander.
+func (t *targetCreateCmd) Execute([]string) error {
+	in := api.CreateTargetRequest{Slug: t.Args.Slug, Name: t.Name}
+	if t.Repo != "" || t.Ref != "" {
+		in.Repository = &api.GitRepo{URL: t.Repo, Ref: t.Ref}
+	}
+	var out api.Target
+	if err := t.cli.callProject("POST", in, &out, "targets"); err != nil {
+		return err
+	}
+	return t.cli.showTarget(out)
+}
+
+type targetUpdateCmd struct {
+	cli  *CLI
+	Name *string `long:"name" description:"new name"`
+	Repo *string `long:"repo" value-name:"URL" description:"https URL of its git repository, empty to remove it"`
+	Ref  *string `long:"ref" value-name:"REF" description:"branch, tag or commit to scan, empty for the main branch"`
+	Args struct {
+		Slug string `positional-arg-name:"slug" required:"yes"`
+	} `positional-args:"yes"`
+}
+
+// Execute implements flags.Commander.
+func (u *targetUpdateCmd) Execute([]string) error {
+	c := u.cli
+	in := api.UpdateTargetRequest{Name: u.Name}
+	if u.Repo != nil || u.Ref != nil {
+		// The API replaces the repository as a whole.
+		var t api.Target
+		if err := c.callProject("GET", nil, &t, "targets", u.Args.Slug); err != nil {
+			return err
+		}
+		in.Repository = &api.GitRepo{}
+		if t.Repository != nil {
+			*in.Repository = *t.Repository
+		}
+		if u.Repo != nil {
+			if in.Repository.URL = *u.Repo; *u.Repo == "" {
+				in.Repository.Ref = ""
+			}
+		}
+		if u.Ref != nil {
+			in.Repository.Ref = *u.Ref
+		}
+	}
+	if in.Name == nil && in.Repository == nil {
+		return errors.New("nothing to change")
+	}
+	var out api.Target
+	if err := c.callProject("PATCH", in, &out, "targets", u.Args.Slug); err != nil {
+		return err
+	}
+	return c.showTarget(out)
+}
+
+type targetDeleteCmd struct {
+	cli  *CLI
+	Yes  bool `long:"yes" description:"confirm: the scans of the target are lost"`
+	Args struct {
+		Slug string `positional-arg-name:"slug" required:"yes"`
+	} `positional-args:"yes"`
+}
+
+// Execute implements flags.Commander.
+func (d *targetDeleteCmd) Execute([]string) error {
+	if !d.Yes {
+		return errors.New("this deletes the scans of the target too: confirm with --yes")
+	}
+	return d.cli.done(d.cli.callProject("DELETE", nil, nil, "targets", d.Args.Slug), "target %s deleted", d.Args.Slug)
 }
 
 func (c *CLI) memberList() error {

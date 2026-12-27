@@ -174,7 +174,7 @@ func TestInvalidScans(t *testing.T) {
 		`{"git":{"url":"https://github.com/a","ref":"-x"}}`, `{"git":{"url":"https://github.com/.."}}`,
 		`{"git":{"url":"https://github.com/a"},"options":{"maxDepth":9}}`, `{"git":{"url":"https://github.com/a"},"options":{"exclude":["["]}}`,
 		`{"git":{"url":"https://github.com/a"},"options":{"maxFileSize":-1}}`, `{"git":{"url":"https://github.com/a"},"options":{"timeoutSeconds":999999}}`,
-		`{"git":{"url":"https://github.com/a"},"path":"/etc"}`,
+		`{"git":{"url":"https://github.com/a"},"path":"/etc"}`, `{"target":"A","git":{"url":"https://github.com/a"}}`,
 	} {
 		if p := call[api.Problem](f, ada, "POST", scans, body, 400); strings.Contains(p.Detail, "hunter2") {
 			t.Errorf("%s: %+v", body, p)
@@ -195,7 +195,7 @@ func TestInvalidScans(t *testing.T) {
 func TestUploadScan(t *testing.T) {
 	f := setup(t)
 	ada := f.member(f.project("web"), "ada", authz.Scanner)
-	request := part{"request", `{"target":"app.jar","kind":"file","options":{"timeoutSeconds":5}}`}
+	request := part{"request", `{"name":"app.jar","kind":"file","options":{"timeoutSeconds":5}}`}
 	sc := decode[api.Scan](t, f.upload(ada, request, part{"artifact", "hello"}), 202)
 	if sc.Size != 5 || sc.SHA256 != "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824" || sc.Kind != "file" || sc.Git != nil || f.uploads() != 1 {
 		t.Errorf("scan = %+v, %d uploads", sc, f.uploads())
@@ -214,11 +214,13 @@ func TestUploadScan(t *testing.T) {
 		"no artifact":     {[]part{request}, 400},
 		"one part more":   {[]part{request, artifact, artifact}, 400},
 		"not JSON":        {[]part{{"request", "x"}, artifact}, 400},
-		"unknown field":   {[]part{{"request", `{"target":"a","kind":"file","path":"/etc"}`}, artifact}, 400},
-		"path":            {[]part{{"request", `{"target":"../a","kind":"file"}`}, artifact}, 400},
-		"no target":       {[]part{{"request", `{"kind":"file"}`}, artifact}, 400},
-		"unknown kind":    {[]part{{"request", `{"target":"a","kind":"git"}`}, artifact}, 400},
-		"invalid options": {[]part{{"request", `{"target":"a","kind":"file","options":{"maxDepth":99}}`}, artifact}, 400},
+		"unknown field":   {[]part{{"request", `{"name":"a","kind":"file","path":"/etc"}`}, artifact}, 400},
+		"invalid target":  {[]part{{"request", `{"name":"a","target":"A b","kind":"file"}`}, artifact}, 400},
+		"no slug":         {[]part{{"request", `{"name":"日本","kind":"file"}`}, artifact}, 400},
+		"path":            {[]part{{"request", `{"name":"../a","kind":"file"}`}, artifact}, 400},
+		"no name":         {[]part{{"request", `{"kind":"file"}`}, artifact}, 400},
+		"unknown kind":    {[]part{{"request", `{"name":"a","kind":"git"}`}, artifact}, 400},
+		"invalid options": {[]part{{"request", `{"name":"a","kind":"file","options":{"maxDepth":99}}`}, artifact}, 400},
 		"too large":       {[]part{request, {"artifact", strings.Repeat("x", 1001)}}, 413},
 		"much too large":  {[]part{request, {"artifact", strings.Repeat("x", 3<<20)}}, 413},
 	} {
@@ -227,7 +229,7 @@ func TestUploadScan(t *testing.T) {
 		}
 	}
 	const scans = "/api/v1/projects/web/scans"
-	cut := "--b\r\nContent-Disposition: form-data; name=\"request\"\r\n\r\n" + `{"target":"a","kind":"file"}` +
+	cut := "--b\r\nContent-Disposition: form-data; name=\"request\"\r\n\r\n" + `{"name":"a","kind":"file"}` +
 		"\r\n--b\r\nContent-Disposition: form-data; name=\"artifact\"\r\n\r\nhel"
 	if w := f.post(ada, scans, strings.NewReader(cut), "multipart/form-data; boundary=b"); w.Code != 400 {
 		t.Errorf("interrupted: %d %s", w.Code, w.Body)
@@ -293,7 +295,7 @@ func TestSlowUpload(t *testing.T) {
 	pr, pw := io.Pipe()
 	mw := multipart.NewWriter(pw)
 	go func() {
-		err := mw.WriteField("request", `{"target":"a","kind":"file"}`)
+		err := mw.WriteField("request", `{"name":"a","kind":"file"}`)
 		w, werr := mw.CreateFormFile("artifact", "a")
 		for range 6 {
 			if werr == nil {

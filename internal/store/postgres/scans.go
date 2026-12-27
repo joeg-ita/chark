@@ -33,7 +33,8 @@ func (q queries) DeleteGitCredential(ctx context.Context, projectID, host string
 	return q.exec(ctx, `DELETE FROM git_credentials WHERE project_id = $1 AND host = $2`, projectID, host)
 }
 
-const scanCols = `id::text, seq, project_id::text, created_by_kind, created_by_id, created_by_name, created_at, target, kind,
+const scanCols = `id::text, seq, project_id::text, created_by_kind, created_by_id, created_by_name, created_at, target_id::text,
+	(SELECT slug FROM targets WHERE targets.id = scans.target_id) AS target, name, kind,
 	upload, sha256, size, git_url, git_ref, git_commit, options, status, error, started_at, finished_at, attempts, lease,
 	lease_until, cancel_requested`
 
@@ -55,10 +56,10 @@ func (q queries) CreateScan(ctx context.Context, s store.Scan, maxQueued int) (s
 			return store.ErrQueueFull
 		}
 		out, err = one[store.Scan](ctx, q, `INSERT INTO scans (project_id, created_by_kind, created_by_id, created_by_name, created_at,
-				target, kind, upload, sha256, size, git_url, git_ref, options)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING `+scanCols,
+				target_id, name, kind, upload, sha256, size, git_url, git_ref, options)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING `+scanCols,
 			s.ProjectID, string(s.CreatedByKind), s.CreatedByID, s.CreatedByName, s.CreatedAt,
-			s.Target, s.Kind, s.Upload, s.SHA256, s.Size, s.GitURL, s.GitRef, s.Options)
+			s.TargetID, s.Name, s.Kind, s.Upload, s.SHA256, s.Size, s.GitURL, s.GitRef, s.Options)
 		return err
 	})
 	return out, err
@@ -73,9 +74,9 @@ func (q queries) Scan(ctx context.Context, projectID, id string) (store.Scan, er
 	return one[store.Scan](ctx, q, `SELECT `+scanCols+` FROM scans WHERE project_id = $1 AND id = $2`, projectID, id)
 }
 
-func (q queries) ListScans(ctx context.Context, projectID string, before int64, limit int) ([]store.Scan, error) {
+func (q queries) ListScans(ctx context.Context, projectID, targetID string, before int64, limit int) ([]store.Scan, error) {
 	return many[store.Scan](ctx, q, `SELECT `+scanCols+` FROM scans WHERE project_id = $1 AND ($2::bigint <= 0 OR seq < $2)
-		ORDER BY seq DESC LIMIT $3`, projectID, before, store.Page{Limit: limit}.Size())
+		AND ($4 = '' OR target_id = nullif($4, '')::uuid) ORDER BY seq DESC LIMIT $3`, projectID, before, store.Page{Limit: limit}.Size(), targetID)
 }
 
 func (q queries) ScanResult(ctx context.Context, id string) (data []byte, err error) {

@@ -41,7 +41,7 @@ bin/chark sbom app.ear > bom.json                        # CycloneDX 1.7 JSON
 bin/chark scan ./my-repo -o out \
   -f cyclonedx-json=bom.json -f spdx-json=bom.spdx.json -f chark-json=scan.json
 bin/chark scan https://github.com/joeg-ita/chark --ref master    # cloned by the server
-bin/chark scans list
+bin/chark target list                                    # what the project contains, with the last scans
 bin/chark report SCAN_ID -f cyclonedx-xml                # render again, without scanning
 ```
 
@@ -63,6 +63,7 @@ The visit is a single pass with bounded parallelism. Nested archives are opened 
 ## Server and client
 
 - The API is described by `/api/v1/openapi.json`; [the specification](docs/server.md) is in Italian.
+- A project contains any number of targets: git repositories and artifacts, each with its own scans. A scan goes to the target given with `--target`, or to one named after the file, directory or repository, and adds it if missing; use `--target` when the file name holds a version. `chark target create api --repo https://...` registers a repository, then `chark scan --target api` scans it.
 - People log in with a password; automation uses API keys, each bound to one project with the role `scanner` or `viewer`. Every change is in an append-only audit log (`chark audit`).
 - The server clones repositories over https only, and only from public addresses unless `git.private_hosts` says otherwise. For private repositories: `chark git-credential set github.com`.
 - On an address that is not loopback the server wants TLS (or `insecure_http`, behind a reverse proxy), and the client refuses plain http.

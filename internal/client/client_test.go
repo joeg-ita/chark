@@ -109,13 +109,13 @@ func TestUpload(t *testing.T) {
 			b, _ := io.ReadAll(p)
 			parts = append(parts, p.FormName()+"="+strings.TrimSpace(string(b)))
 		}
-		if len(parts) == 2 && parts[0] == `request={"target":"a","kind":"file"}` && parts[1] == "artifact=hello" {
+		if len(parts) == 2 && parts[0] == `request={"name":"a","kind":"file"}` && parts[1] == "artifact=hello" {
 			_, _ = io.WriteString(w, `{"id":"S1"}`)
 			return
 		}
 		w.WriteHeader(400)
 	})
-	in := api.UploadScanRequest{Target: "a", Kind: "file"}
+	in := api.UploadScanRequest{Name: "a", Kind: "file"}
 	hello := func(w io.Writer) error { _, err := io.WriteString(w, "hello"); return err }
 	if sc, err := c.Upload(ctx, "web", in, hello); err != nil || sc.ID != "S1" {
 		t.Errorf("upload: %+v, %v", sc, err)

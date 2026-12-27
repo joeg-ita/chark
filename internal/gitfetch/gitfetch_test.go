@@ -250,6 +250,17 @@ func TestCheck(t *testing.T) {
 	}
 }
 
+func TestKey(t *testing.T) {
+	for _, u := range []string{"https://h.example/a/B", "https://H.example/a/B.git", "https://h.example:443/a/B/", "https://h.example/a/B.git/"} {
+		if got := Key(u); got != "h.example/a/B" {
+			t.Errorf("%s: %q", u, got)
+		}
+	}
+	if Key("https://h/a/B") == Key("https://h/a/b") || Key("https://h/a") == Key("https://h:8443/a") {
+		t.Error("different repositories have the same key")
+	}
+}
+
 func TestPublicAddress(t *testing.T) {
 	for _, a := range []string{"140.82.121.4", "1.1.1.1", "2606:4700:4700::1111", "::ffff:1.1.1.1"} {
 		if !public(netip.MustParseAddr(a)) {

@@ -184,7 +184,7 @@ func scanWithKey(t *testing.T, base, admin string) {
 
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
-	if err := errors.Join(mw.WriteField("request", `{"target":"requirements.txt","kind":"file"}`),
+	if err := errors.Join(mw.WriteField("request", `{"name":"requirements.txt","kind":"file"}`),
 		mw.WriteField("artifact", "flask==3.0.0\n"), mw.Close()); err != nil {
 		t.Fatal(err)
 	}

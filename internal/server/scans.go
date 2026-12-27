@@ -77,7 +77,7 @@ func (s *Server) removeGitCredential(q *request) (any, error) {
 }
 
 func toScan(sc store.Scan) (api.Scan, error) {
-	out := api.Scan{ID: sc.ID, Target: sc.Target, Kind: sc.Kind, SHA256: sc.SHA256, Size: sc.Size,
+	out := api.Scan{ID: sc.ID, Target: sc.Target, Name: sc.Name, Kind: sc.Kind, SHA256: sc.SHA256, Size: sc.Size,
 		CreatedBy: api.Actor{Kind: string(sc.CreatedByKind), ID: sc.CreatedByID, Name: sc.CreatedByName}, CreatedAt: sc.CreatedAt,
 		Status: string(sc.Status), StartedAt: sc.StartedAt, FinishedAt: sc.FinishedAt, Error: sc.Error}
 	if sc.Kind == store.KindGit {
@@ -91,7 +91,15 @@ func (s *Server) listScans(q *request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	scs, err := s.Store.ListScans(q.Context(), q.project.ID, before, p.Limit)
+	targetID := ""
+	if slug := q.URL.Query().Get("target"); slug != "" {
+		t, err := s.Store.Target(q.Context(), q.project.ID, slug)
+		if err != nil {
+			return nil, noTarget(err)
+		}
+		targetID = t.ID
+	}
+	scs, err := s.Store.ListScans(q.Context(), q.project.ID, targetID, before, p.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -126,17 +134,21 @@ func (s *Server) createScan(q *request) (any, error) {
 	}
 	sc := store.Scan{ProjectID: q.project.ID, CreatedByKind: q.principal.Kind, CreatedByID: q.principal.ID, CreatedByName: q.principal.Name}
 	var opts *api.ScanOptions
+	target := ""
 	if mt, _, _ := mime.ParseMediaType(q.Header.Get("Content-Type")); mt == "multipart/form-data" {
-		opts, err = s.receive(q, &sc)
+		opts, target, err = s.receive(q, &sc)
 	} else {
 		var in api.GitScanRequest
 		if err = q.decode(&in); err == nil {
+			err = s.registered(q.Context(), q.project.ID, &in)
+		}
+		if err == nil {
 			_, err = s.Jobs.Git.Check(in.Git.URL, in.Git.Ref)
 		}
-		opts = in.Options
-		sc.Kind, sc.GitURL, sc.GitRef, sc.Target = store.KindGit, in.Git.URL, in.Git.Ref, gitfetch.Name(in.Git.URL)
 		if err == nil {
-			err = checkTarget(sc.Target)
+			opts, target = in.Options, in.Target
+			sc.Kind, sc.GitURL, sc.GitRef, sc.Name = store.KindGit, in.Git.URL, in.Git.Ref, gitfetch.Name(in.Git.URL)
+			err = checkNames(sc.Name, target)
 		}
 	}
 	if err != nil {
@@ -152,12 +164,16 @@ func (s *Server) createScan(q *request) (any, error) {
 	if err == nil {
 		sc.CreatedAt = s.now()
 		err = s.change(q, func(ctx context.Context, tx store.Store) (store.AuditEvent, error) {
-			var err error
-			if sc, err = tx.CreateScan(ctx, sc, s.Jobs.Queue); err != nil {
+			if err := s.assign(ctx, tx, q, &sc, target); err != nil {
 				return store.AuditEvent{}, err
 			}
+			created, err := tx.CreateScan(ctx, sc, s.Jobs.Queue)
+			if err != nil {
+				return store.AuditEvent{}, err
+			}
+			sc = created
 			ev := s.event(q, "scan.create", "scan", sc.ID)
-			ev.Details = map[string]string{"kind": sc.Kind, "target": sc.Target}
+			ev.Details = map[string]string{"kind": sc.Kind, "target": sc.Target, "name": sc.Name}
 			if sc.GitURL != "" {
 				ev.Details["url"], ev.Details["ref"] = sc.GitURL, sc.GitRef
 			}
@@ -174,34 +190,34 @@ func (s *Server) createScan(q *request) (any, error) {
 }
 
 // receive reads the two parts of an upload. If it succeeds sc.Upload is on the disk.
-func (s *Server) receive(q *request, sc *store.Scan) (*api.ScanOptions, error) {
+func (s *Server) receive(q *request, sc *store.Scan) (opts *api.ScanOptions, target string, err error) {
 	// The limits of the other requests do not apply: what counts is that data keeps coming.
 	q.Body = &progress{ReadCloser: http.MaxBytesReader(q.w, q.original, s.Jobs.MaxUpload+2*maxBody), rc: http.NewResponseController(q.w)}
 	mr, err := q.MultipartReader()
 	if err != nil {
-		return nil, invalid("invalid multipart body")
+		return nil, "", invalid("invalid multipart body")
 	}
 	part, err := mr.NextPart()
 	if err != nil || part.FormName() != "request" {
-		return nil, invalid(`the first part must be "request"`)
+		return nil, "", invalid(`the first part must be "request"`)
 	}
 	var in api.UploadScanRequest
 	if err := decodeJSON(io.LimitReader(part, maxBody), &in); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if in.Kind != store.KindFile && in.Kind != store.KindDirectory {
-		return nil, invalid("kind must be file or directory")
+		return nil, "", invalid("kind must be file or directory")
 	}
-	if err := checkTarget(in.Target); err != nil {
-		return nil, err
+	if err := checkNames(in.Name, in.Target); err != nil {
+		return nil, "", err
 	}
 	if in.Options != nil {
 		if err := s.checkOptions(*in.Options); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 	}
 	if part, err = mr.NextPart(); err != nil || part.FormName() != "artifact" {
-		return nil, invalid(`the second part must be "artifact"`)
+		return nil, "", invalid(`the second part must be "artifact"`)
 	}
 	up, err := s.Jobs.Receive(part)
 	if err != nil {
@@ -209,20 +225,24 @@ func (s *Server) receive(q *request, sc *store.Scan) (*api.ScanOptions, error) {
 		if errors.As(err, &tooLarge) {
 			err = jobs.ErrUploadTooLarge
 		}
-		return nil, err
+		return nil, "", err
 	}
 	if _, err := mr.NextPart(); err != io.EOF {
 		s.Jobs.Discard(up.Name)
-		return nil, invalid("the body must end after the artifact")
+		return nil, "", invalid("the body must end after the artifact")
 	}
-	sc.Target, sc.Kind, sc.Upload, sc.SHA256, sc.Size = in.Target, in.Kind, up.Name, up.SHA256, up.Size
-	return in.Options, nil
+	sc.Name, sc.Kind, sc.Upload, sc.SHA256, sc.Size = in.Name, in.Kind, up.Name, up.SHA256, up.Size
+	return in.Options, in.Target, nil
 }
 
-// checkTarget accepts the name of a file: it becomes one in the working directory.
-func checkTarget(name string) error {
+// checkNames checks the name of a file, which becomes one in the working directory, and the
+// slug of a target, if any.
+func checkNames(name, target string) error {
 	if name == "" || name == "." || name == ".." || len(name) > 255 || strings.ContainsAny(name, `/\`) || strings.ContainsFunc(name, unicode.IsControl) {
-		return invalid("target must be the name of a file or directory, without a path")
+		return invalid("name must be that of a file or directory, without a path")
+	}
+	if target != "" {
+		return checkSlug(target)
 	}
 	return nil
 }

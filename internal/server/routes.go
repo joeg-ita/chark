@@ -17,6 +17,7 @@ func (s *Server) table() []route {
 		member  = project + "/members/{user}"
 		key     = project + "/keys/{key}"
 		cred    = project + "/git-credentials/{host}"
+		target  = project + "/targets/{target}"
 		scan    = project + "/scans/{scan}"
 	)
 	page := []string{"limit", "cursor"}
@@ -62,7 +63,13 @@ func (s *Server) table() []route {
 		{method: "PUT", path: cred, access: accessProject, perm: authz.GitCredentialsWrite, summary: "Set the credential of a git host", in: api.SetGitCredentialRequest{}, out: api.GitCredential{}, handle: s.setGitCredential},
 		{method: "DELETE", path: cred, access: accessProject, perm: authz.GitCredentialsWrite, summary: "Remove the credential of a git host", status: empty, handle: s.removeGitCredential},
 
-		{method: "GET", path: project + "/scans", access: accessProject, perm: authz.ScansRead, summary: "List the scans, the newest first", query: page, out: api.ScanList{}, handle: s.listScans},
+		{method: "GET", path: project + "/targets", access: accessProject, perm: authz.ProjectRead, summary: "List the repositories and artifacts of a project", query: page, out: api.TargetList{}, handle: s.listTargets},
+		{method: "POST", path: project + "/targets", access: accessProject, perm: authz.TargetsWrite, summary: "Add a target to a project", in: api.CreateTargetRequest{}, out: api.Target{}, status: created, handle: s.createTarget},
+		{method: "GET", path: target, access: accessProject, perm: authz.ProjectRead, summary: "Read a target and its last scan", out: api.Target{}, handle: s.getTarget},
+		{method: "PATCH", path: target, access: accessProject, perm: authz.TargetsWrite, summary: "Change the name or the repository of a target", in: api.UpdateTargetRequest{}, out: api.Target{}, handle: s.updateTarget},
+		{method: "DELETE", path: target, access: accessProject, perm: authz.TargetsWrite, summary: "Delete a target and its scans", status: empty, handle: s.deleteTarget},
+
+		{method: "GET", path: project + "/scans", access: accessProject, perm: authz.ScansRead, summary: "List the scans, the newest first", query: []string{"limit", "cursor", "target"}, out: api.ScanList{}, handle: s.listScans},
 		{method: "POST", path: project + "/scans", access: accessProject, perm: authz.ScansCreate, summary: "Scan a git repository or an upload", in: api.GitScanRequest{}, upload: api.UploadScanRequest{}, out: api.Scan{}, status: http.StatusAccepted, handle: s.createScan},
 		{method: "GET", path: scan, access: accessProject, perm: authz.ScansRead, summary: "Read a scan", out: api.Scan{}, handle: s.getScan},
 		{method: "POST", path: scan + "/cancel", access: accessProject, perm: authz.ScansCreate, summary: "Cancel a scan, one's own unless project-admin", out: api.Scan{}, handle: s.cancelScan},

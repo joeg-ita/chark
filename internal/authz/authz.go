@@ -50,6 +50,7 @@ const (
 const (
 	ProjectRead         Permission = "project:read"
 	ProjectWrite        Permission = "project:write"
+	TargetsWrite        Permission = "targets:write" // a scan can add a target without it
 	MembersRead         Permission = "members:read"
 	MembersWrite        Permission = "members:write"
 	KeysRead            Permission = "keys:read"
@@ -69,7 +70,7 @@ var projectReads = []Permission{ProjectRead, ScansRead}
 var projectAdminReads = []Permission{MembersRead, KeysRead, GitCredentialsRead}
 
 // projectWrites change a project: nobody has them while it is archived.
-var projectWrites = []Permission{ProjectWrite, MembersWrite, KeysWrite, GitCredentialsWrite, ScansCreate, ScansManage}
+var projectWrites = []Permission{ProjectWrite, TargetsWrite, MembersWrite, KeysWrite, GitCredentialsWrite, ScansCreate, ScansManage}
 
 // ProjectPermissions are the permissions that refer to a project. KeysRevoke is not among
 // the writes: a leaked key must be revocable in an archived project too.

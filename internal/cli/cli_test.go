@@ -42,7 +42,7 @@ func environment(t *testing.T) string {
 	dir := t.TempDir()
 	t.Chdir(dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "xdg"))
-	for _, v := range []string{"CHARK_CONFIG", "CHARK_SERVER", "CHARK_PROJECT", "CHARK_SERVER_CONFIG", apiKeyEnv} {
+	for _, v := range []string{"CHARK_CONFIG", "CHARK_SERVER", "CHARK_PROJECT", "CHARK_TARGET", "CHARK_SERVER_CONFIG", apiKeyEnv} {
 		t.Setenv(v, "")
 	}
 	return dir
@@ -198,6 +198,16 @@ func TestEndToEnd(t *testing.T) {
 	if out := ok(t, "", "scans", "list", "-n", "2"); strings.Count(out, "\n") != 3 {
 		t.Errorf("list: %s", out)
 	}
+	// Several targets in one project, each with its scans.
+	ok(t, "", "scan", "app/vendor", "--target", "libs")
+	if out := ok(t, "", "target", "list"); !strings.Contains(out, "app ") || !strings.Contains(out, "requirements ") || !strings.Contains(out, "libs ") {
+		t.Errorf("targets: %s", out)
+	}
+	if out := ok(t, "", "scans", "list", "-t", "libs"); strings.Count(out, "\n") != 2 || !strings.Contains(out, "vendor") {
+		t.Errorf("scans of a target: %s", out)
+	}
+	refused(t, "has no repository", "scan", "--target", "libs")
+	refused(t, "no such target", "scan", "--target", "nope")
 	refused(t, "does not allow", "scans", "delete", sc.ID)
 	refused(t, "already ended", "scans", "cancel", sc.ID)
 	refused(t, "does not have a public address", "scan", "https://localhost/x/demo.git", "--ref", "main")
@@ -236,6 +246,12 @@ func TestAdministration(t *testing.T) {
 		{"", "old      old   archived", []string{"project", "list"}},
 		{"", "unarchived", []string{"project", "unarchive", "old"}},
 		{"", "deleted", []string{"project", "delete", "old", "--yes"}},
+		{"", "https://github.com/a/front@main", []string{"target", "create", "front", "--repo", "https://github.com/a/front", "--ref", "main"}},
+		{"", "https://github.com/a/front@dev", []string{"target", "update", "front", "--ref", "dev"}},
+		{"", "Front end", []string{"target", "update", "front", "--name", "Front end", "--repo="}},
+		{"", "never", []string{"target", "show", "front"}},
+		{"", "front   Front end", []string{"target", "list"}},
+		{"", "deleted", []string{"target", "delete", "front", "--yes"}},
 		{"", "ada is now project-admin", []string{"member", "set", "ada", "project-admin"}},
 		{"", "project-admin", []string{"member", "list"}},
 		{"", "no longer", []string{"member", "remove", "ada"}},
@@ -271,6 +287,8 @@ func TestAdministration(t *testing.T) {
 	}
 
 	refused(t, "--yes", "project", "delete", "web")
+	refused(t, "--yes", "target", "delete", "front")
+	refused(t, "nothing to change", "target", "update", "front")
 	refused(t, "nothing to change", "project", "update", "web")
 	refused(t, "unknown project role", "member", "set", "bob", "king")
 	refused(t, "no such user", "member", "remove", "nobody")
@@ -292,9 +310,10 @@ func TestInterrupt(t *testing.T) {
 	t.Setenv("CHARK_PROJECT", "web")
 	ok(t, "", "project", "create", "web")
 	url, asked := silentServer(t)
+	ok(t, "", "target", "create", "slow", "--repo", url)
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() { <-asked; cancel() }()
-	code, _, errs := runWith(ctx, "", "scan", url)
+	code, _, errs := runWith(ctx, "", "scan", "--target", "slow")
 	if code != ExitError || !strings.Contains(errs, "was canceled") {
 		t.Errorf("%d %s", code, errs)
 	}

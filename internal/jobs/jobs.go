@@ -350,7 +350,7 @@ func (s *Service) run(ctx context.Context, sc store.Scan) (out store.ScanOutcome
 	if err != nil {
 		return out, hidePath(err, s.DataDir)
 	}
-	scan, err := s.scan(ctx, sc, settings, opts, engine.Options{Target: target, Source: source, TempDir: work, Name: sc.Target, Input: input(sc)})
+	scan, err := s.scan(ctx, sc, settings, opts, engine.Options{Target: target, Source: source, TempDir: work, Name: sc.Name, Input: input(sc)})
 	if err != nil {
 		return out, hidePath(err, s.DataDir)
 	}
@@ -366,7 +366,7 @@ func input(sc store.Scan) string {
 	if sc.Kind == store.KindGit {
 		return sc.GitURL
 	}
-	return sc.Target
+	return sc.Name
 }
 
 // hidePath removes the paths of the server from an error shown to the users.
@@ -423,7 +423,7 @@ func (s *Service) prepare(ctx context.Context, sc store.Scan, work string, out *
 	if err := os.Mkdir(d, 0o700); err != nil {
 		return "", "", nil, err
 	}
-	target = filepath.Join(d, sc.Target)
+	target = filepath.Join(d, sc.Name)
 	return target, file.Name, nil, os.Symlink(upload, target)
 }
 

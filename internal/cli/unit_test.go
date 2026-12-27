@@ -203,7 +203,7 @@ func TestCredentialRules(t *testing.T) {
 	refused(t, "must be https", "--server", "http://chark.example.com", "whoami")
 	refused(t, "--ref", "scan", ".", "--ref", "x")
 	refused(t, "--no-wait", "scan", ".", "--no-wait", "-f", "table")
-	refused(t, "target", "scan")
+	refused(t, "nothing to scan", "scan")
 	refused(t, "no-such-option", "--no-such-option")
 
 	// The code being scanned must not decide who receives the API key.

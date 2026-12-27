@@ -17,6 +17,7 @@ type scanFixture struct {
 	t *testing.T
 	store.Store
 	project store.Project
+	target  store.Target
 	now     time.Time
 }
 
@@ -29,13 +30,16 @@ func scans(t *testing.T) *scanFixture {
 		t.Fatal(err)
 	}
 	f.project = p
+	if f.target, err = f.CreateTarget(context.Background(), store.Target{ProjectID: p.ID, Slug: "app", Name: "App", CreatedAt: f.now}); err != nil {
+		t.Fatal(err)
+	}
 	return f
 }
 
-func (f *scanFixture) add(target string) store.Scan {
+func (f *scanFixture) add(name string) store.Scan {
 	f.t.Helper()
 	s, err := f.CreateScan(context.Background(), store.Scan{ProjectID: f.project.ID, CreatedByKind: authz.KindUser, CreatedByID: "u", CreatedByName: "ada",
-		CreatedAt: f.now, Target: target, Kind: store.KindFile, Upload: "up-" + target, SHA256: "ab", Size: 3}, 100)
+		CreatedAt: f.now, TargetID: f.target.ID, Name: name, Kind: store.KindFile, Upload: "up-" + name, SHA256: "ab", Size: 3}, 100)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -55,7 +59,7 @@ func (f *scanFixture) status(id string, want store.Status) store.Scan {
 	f.t.Helper()
 	s, err := f.Scan(context.Background(), f.project.ID, id)
 	if err != nil || s.Status != want {
-		f.t.Errorf("scan %s: %s, %v, want %s", s.Target, s.Status, err, want)
+		f.t.Errorf("scan %s: %s, %v, want %s", s.Name, s.Status, err, want)
 	}
 	if s.Status.Finished() != (s.FinishedAt != nil) || (s.Status == store.Running) != (s.Lease != "") {
 		f.t.Errorf("inconsistent scan: %+v", s)
@@ -115,10 +119,10 @@ func TestScanLifecycle(t *testing.T) {
 	if s, err := f.CancelScan(ctx, f.project.ID, b.ID, f.now); err != nil || s.Status != store.Canceled {
 		t.Errorf("canceling a waiting scan: %+v, %v", s, err)
 	}
-	if l, err := f.ListScans(ctx, f.project.ID, 0, 1); err != nil || len(l) != 1 || l[0].ID != b.ID {
+	if l, err := f.ListScans(ctx, f.project.ID, "", 0, 1); err != nil || len(l) != 1 || l[0].ID != b.ID {
 		t.Errorf("list: %+v, %v", l, err)
 	}
-	if l, err := f.ListScans(ctx, f.project.ID, b.Seq, 10); err != nil || len(l) != 1 || l[0].ID != a.ID {
+	if l, err := f.ListScans(ctx, f.project.ID, "", b.Seq, 10); err != nil || len(l) != 1 || l[0].ID != a.ID {
 		t.Errorf("second page: %+v, %v", l, err)
 	}
 	if err := f.DeleteScan(ctx, f.project.ID, a.ID); err != nil {
@@ -235,7 +239,7 @@ func TestQueueLimit(t *testing.T) {
 	errs := make([]error, 8)
 	for i := range errs {
 		wg.Go(func() {
-			_, errs[i] = f.CreateScan(context.Background(), store.Scan{ProjectID: f.project.ID, CreatedAt: f.now, Target: "x",
+			_, errs[i] = f.CreateScan(context.Background(), store.Scan{ProjectID: f.project.ID, CreatedAt: f.now, TargetID: f.target.ID, Name: "x",
 				Kind: store.KindGit, GitURL: "https://h/x", Options: []byte(`{"maxDepth":1}`)}, 3)
 		})
 	}
@@ -254,7 +258,7 @@ func TestQueueLimit(t *testing.T) {
 	if ok != 3 || full != 5 {
 		t.Errorf("%d accepted, %d refused", ok, full)
 	}
-	if _, err := f.CreateScan(context.Background(), store.Scan{ProjectID: f.project.ID, CreatedAt: f.now, Target: "x", Kind: store.KindFile}, 10); !errors.Is(err, store.ErrInvalid) {
+	if _, err := f.CreateScan(context.Background(), store.Scan{ProjectID: f.project.ID, CreatedAt: f.now, TargetID: f.target.ID, Name: "x", Kind: store.KindFile}, 10); !errors.Is(err, store.ErrInvalid) {
 		t.Errorf("file without an upload: %v", err)
 	}
 }

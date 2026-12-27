@@ -87,6 +87,12 @@ var matrix = map[string]struct {
 	"PUT /api/v1/projects/{project}/git-credentials/{host}":    {"/api/v1/projects/web/git-credentials/gitlab.com", `{"token":"x"}`, []string{systemAdmin, admin}},
 	"DELETE /api/v1/projects/{project}/git-credentials/{host}": {"/api/v1/projects/web/git-credentials/github.com", "", []string{systemAdmin, admin}},
 
+	"GET /api/v1/projects/{project}/targets":             {"/api/v1/projects/web/targets", "", insiders},
+	"POST /api/v1/projects/{project}/targets":            {"/api/v1/projects/web/targets", `{"slug":"new","repository":{"url":"https://github.com/a/new"}}`, []string{systemAdmin, admin}},
+	"GET /api/v1/projects/{project}/targets/{target}":    {"/api/v1/projects/web/targets/x", "", insiders},
+	"PATCH /api/v1/projects/{project}/targets/{target}":  {"/api/v1/projects/web/targets/x", `{"name":"y"}`, []string{systemAdmin, admin}},
+	"DELETE /api/v1/projects/{project}/targets/{target}": {"/api/v1/projects/web/targets/idle", "", []string{systemAdmin, admin}},
+
 	"GET /api/v1/projects/{project}/scans":        {"/api/v1/projects/web/scans", "", insiders},
 	"POST /api/v1/projects/{project}/scans":       {"/api/v1/projects/web/scans", gitScan, []string{systemAdmin, admin, scanner, scannerKey}},
 	"GET /api/v1/projects/{project}/scans/{scan}": {"/api/v1/projects/web/scans/DONE", "", insiders},
@@ -144,10 +150,17 @@ func TestAuthorizationMatrix(t *testing.T) {
 	if err := f.store.SetGitCredential(ctx, store.GitCredential{ProjectID: web.ID, Host: "github.com", Username: "git", Token: []byte{1}, UpdatedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
+	x, err := f.store.CreateTarget(ctx, store.Target{ProjectID: web.ID, Slug: "x", Name: "X", RepoURL: "https://github.com/a/x", RepoKey: "github.com/a/x", CreatedAt: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.store.CreateTarget(ctx, store.Target{ProjectID: web.ID, Slug: "idle", Name: "Idle", CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
 	var scans [2]string
 	for i := range scans {
 		sc, err := f.store.CreateScan(ctx, store.Scan{ProjectID: web.ID, CreatedByKind: authz.KindUser, CreatedByID: "gone", CreatedByName: "gone",
-			CreatedAt: time.Now(), Target: "x", Kind: store.KindGit, GitURL: "https://github.com/a/x"}, 10)
+			CreatedAt: time.Now(), TargetID: x.ID, Name: "x", Kind: store.KindGit, GitURL: "https://github.com/a/x"}, 10)
 		if err != nil {
 			t.Fatal(err)
 		}

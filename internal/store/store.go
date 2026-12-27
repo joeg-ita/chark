@@ -118,7 +118,23 @@ type GitCredential struct {
 	UpdatedAt     time.Time `db:"updated_at"`
 }
 
-// Kinds of scan targets.
+// Target is something scanned in a project.
+type Target struct {
+	ID        string    `db:"id"`
+	ProjectID string    `db:"project_id"`
+	Slug      string    `db:"slug"`
+	Name      string    `db:"name"`
+	RepoURL   string    `db:"repo_url"` // "" if it is not a repository
+	RepoRef   string    `db:"repo_ref"`
+	RepoKey   string    `db:"repo_key"` // identifies the repository
+	CreatedAt time.Time `db:"created_at"`
+	// The newest scan, filled when reading.
+	LastScanID     string     `db:"last_scan_id"`
+	LastScanStatus Status     `db:"last_scan_status"`
+	LastScanAt     *time.Time `db:"last_scan_at"`
+}
+
+// Kinds of scan.
 const (
 	KindFile      = "file"
 	KindDirectory = "directory"
@@ -140,7 +156,7 @@ const (
 // Finished reports whether the status is final.
 func (s Status) Finished() bool { return s == Succeeded || s == Failed || s == Canceled }
 
-// Scan is a request to scan a target, and how it went.
+// Scan is a request to scan something, and how it went.
 type Scan struct {
 	ID              string          `db:"id"`
 	Seq             int64           `db:"seq"`
@@ -149,7 +165,9 @@ type Scan struct {
 	CreatedByID     string          `db:"created_by_id"`
 	CreatedByName   string          `db:"created_by_name"`
 	CreatedAt       time.Time       `db:"created_at"`
-	Target          string          `db:"target"`
+	TargetID        string          `db:"target_id"`
+	Target          string          `db:"target"` // slug of the target, filled when reading
+	Name            string          `db:"name"`   // of the file, directory or repository
 	Kind            string          `db:"kind"`
 	Upload          string          `db:"upload"`
 	SHA256          string          `db:"sha256"`
@@ -278,14 +296,28 @@ type Store interface {
 	ListGitCredentials(ctx context.Context, projectID string) ([]GitCredential, error)
 	DeleteGitCredential(ctx context.Context, projectID, host string) error
 
+	CreateTarget(ctx context.Context, t Target) (Target, error)
+	// EnsureTarget returns the target with the slug of t, which it creates if missing.
+	EnsureTarget(ctx context.Context, t Target) (out Target, created bool, err error)
+	Target(ctx context.Context, projectID, slug string) (Target, error)
+	// TargetByRepo returns a target with the repository; the one with that ref if there are
+	// more, otherwise the oldest.
+	TargetByRepo(ctx context.Context, projectID, key, ref string) (Target, error)
+	// ListTargets sorts by slug; Page.After is a slug.
+	ListTargets(ctx context.Context, projectID string, page Page) ([]Target, error)
+	// UpdateTarget changes the name and the repository.
+	UpdateTarget(ctx context.Context, t Target) (Target, error)
+	// DeleteTarget deletes also its scans; it fails with ErrActive if one has not ended.
+	DeleteTarget(ctx context.Context, projectID, slug string) error
+
 	// CreateScan adds a scan to the queue; it fails with ErrQueueFull if maxQueued are waiting.
 	CreateScan(ctx context.Context, s Scan, maxQueued int) (Scan, error)
 	// CountQueued returns how many scans are waiting.
 	CountQueued(ctx context.Context) (int, error)
 	Scan(ctx context.Context, projectID, id string) (Scan, error)
-	// ListScans returns the newest scans of a project first; with before > 0 only those with
-	// a smaller Seq.
-	ListScans(ctx context.Context, projectID string, before int64, limit int) ([]Scan, error)
+	// ListScans returns the newest scans of a project first; with a targetID only those of
+	// that target, with before > 0 only those with a smaller Seq.
+	ListScans(ctx context.Context, projectID, targetID string, before int64, limit int) ([]Scan, error)
 	// ScanResult returns the result of a scan that succeeded.
 	ScanResult(ctx context.Context, id string) ([]byte, error)
 	// CancelScan cancels a waiting scan, or asks the worker of a running one to stop.

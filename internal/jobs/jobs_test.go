@@ -95,10 +95,15 @@ func (f *fixture) start(s *Service) (stop func()) {
 func (f *fixture) add(sc store.Scan) store.Scan {
 	f.t.Helper()
 	sc.ProjectID, sc.CreatedAt, sc.CreatedByKind = f.project.ID, time.Now(), authz.KindUser
-	if sc.Target == "" {
-		sc.Target = "demo"
+	if sc.Name == "" {
+		sc.Name = "demo"
 	}
-	sc, err := f.st.CreateScan(context.Background(), sc, 100)
+	target, _, err := f.st.EnsureTarget(context.Background(), store.Target{ProjectID: f.project.ID, Slug: "demo", Name: "Demo", CreatedAt: time.Now()})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	sc.TargetID = target.ID
+	sc, err = f.st.CreateScan(context.Background(), sc, 100)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -111,7 +116,7 @@ func (f *fixture) upload(kind, target string, content []byte, options string) st
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return f.add(store.Scan{Kind: kind, Target: target, Upload: up.Name, SHA256: up.SHA256, Size: up.Size, Options: []byte(options)})
+	return f.add(store.Scan{Kind: kind, Name: target, Upload: up.Name, SHA256: up.SHA256, Size: up.Size, Options: []byte(options)})
 }
 
 func (f *fixture) until(id string, ok func(store.Scan) bool) store.Scan {
@@ -551,7 +556,7 @@ func TestRetentionAndMetrics(t *testing.T) {
 	if err := later.expire(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if left, err := f.st.ListScans(ctx, f.project.ID, 0, 10); err != nil || len(left) != 0 {
+	if left, err := f.st.ListScans(ctx, f.project.ID, "", 0, 10); err != nil || len(left) != 0 {
 		t.Errorf("left: %v, %v", left, err)
 	}
 	if ev, err := f.st.ListAudit(ctx, f.project.ID, 0, 10); err != nil || len(ev) != 1 || ev[0].Action != "scan.expire" || ev[0].Details["scans"] != "1" {

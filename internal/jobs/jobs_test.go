@@ -162,13 +162,20 @@ func (f *fixture) result(id string) *model.Scan {
 	return &s
 }
 
-// empty checks that no file of the scans is left.
+// empty checks that no file of the scans is left. An upload is removed just after its scan is
+// saved as finished, so that a failure to save can be tried again: it may need a moment.
 func (f *fixture) empty() {
 	f.t.Helper()
 	for _, d := range []string{"uploads", "work"} {
-		es, err := os.ReadDir(filepath.Join(f.svc.DataDir, d))
-		if err != nil || len(es) != 0 {
-			f.t.Errorf("%s: %v, %v", d, es, err)
+		for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+			es, err := os.ReadDir(filepath.Join(f.svc.DataDir, d))
+			if err == nil && len(es) == 0 {
+				break
+			}
+			if err != nil || time.Now().After(deadline) {
+				f.t.Errorf("%s: %v, %v", d, es, err)
+				break
+			}
 		}
 	}
 }

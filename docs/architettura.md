@@ -20,7 +20,7 @@ L'architettura riprende quella di [manent](https://github.com/manent-deployer/ma
 
 ```mermaid
 flowchart LR
-    CLI["chark (CLI)"] -->|"upload via API"| T["target<br/>dir · jar/ear · image · sbom"]
+    CLI["chark (CLI)"] -->|"upload o URL git via API"| T["target<br/>dir · git · jar/ear · image · sbom"]
     T --> S["Source<br/>apre un Tree"]
     S --> W["Walker<br/>una sola visita,<br/>archivi annidati"]
     W --> C["Catalogers<br/>componenti"]
@@ -33,13 +33,13 @@ flowchart LR
     A --> G
     G --> P["Policy gate"]
     G --> R["Reporters<br/>CycloneDX · SPDX · CBOM · VEX · SARIF · HTML"]
-    F["Feeds<br/>OSV · EUVD · NVD · KEV · EPSS"] -.->|chark-server db update| DB
+    F["Feeds<br/>OSV · EUVD · NVD · KEV · EPSS"] -.->|chark-server vulndb update| DB
 ```
 
 1. La **Source** riconosce il target e lo espone come `Tree` (filesystem virtuale in sola lettura).
 2. Il **Walker** visita il `Tree` una sola volta e passa ogni file ai cataloger e ai detector che lo dichiarano (`Match`), in parallelo. Un archivio annidato (jar in war in ear, jar in fat-jar, layer di un'immagine) viene riaperto come sotto-`Tree`, con profondità e dimensione massime per difendersi dalle zip bomb.
 3. **Catalogers** e **Detectors** scrivono nel grafo componenti, crypto asset e relazioni.
-4. Il **Matcher** confronta i componenti (per purl ed ecosistema) con il database locale. La scansione non va mai in rete: l'aggiornamento è un comando separato.
+4. Il **Matcher** confronta i componenti (per purl ed ecosistema) con il database locale. Il confronto non va mai in rete: l'aggiornamento è un comando separato.
 5. Gli **Analyzer** arricchiscono il grafo in ordine topologico (dichiarano cosa richiedono e cosa forniscono).
 6. Il **Policy gate** decide il codice di uscita, i **Reporter** scrivono gli output.
 
@@ -69,7 +69,7 @@ type CryptoDetector interface {
     Detect(ctx context.Context, in Input) (*model.Partial, error)
 }
 
-// Feed popola il database delle vulnerabilità (solo in `chark-server db update`).
+// Feed popola il database delle vulnerabilità (solo in `chark-server vulndb update`).
 type Feed interface {
     Name() string
     Update(ctx context.Context, w vulndb.Writer, since time.Time) error
@@ -129,7 +129,7 @@ Il formato nativo (`chark-json`) serializza il grafo completo: il server lo cons
 
 ## 4. Knowledge base crittografica (`internal/kb`)
 
-Dati, non codice, embedded nel binario e aggiornabili con `chark-server db update`:
+Dati, non codice, embedded nel binario e aggiornabili con `chark-server vulndb update`:
 
 - **algorithms.yaml**: nome canonico, alias (`RSA/ECB/PKCS1Padding`, `sha256WithRSAEncryption`, `EVP_PKEY_RSA`), OID, primitiva, famiglia CycloneDX, sicurezza classica e quantistica.
 - **libraries.yaml**: librerie crittografiche per ecosistema e purl, con *capacità per intervallo di versioni* (es. `pkg:maven/org.bouncycastle/bcprov-jdk18on@>=1.79 → ml-kem, ml-dsa, slh-dsa`). Da qui nasce il suggerimento "aggiorna a X per abilitare la PQC".
@@ -137,9 +137,9 @@ Dati, non codice, embedded nel binario e aggiornabili con `chark-server db updat
 
 ## 5. Database delle vulnerabilità (`internal/vulndb`)
 
-- SQLite in Go puro (`modernc.org/sqlite`, niente cgo, binario statico), in `data_dir` del server, separato dal database applicativo.
-- `chark-server db update` esegue i `Feed` abilitati, deduplica per alias e salva per ogni record la fonte e la data. Ogni fonte resta tracciata: il report dice *chi* afferma cosa.
-- **Snapshot portabili** (`chark-server db export` / `import`), firmati con una **firma ibrida Ed25519 + ML-DSA-65** (`cloudflare/circl`): uno strumento per la PQC non firma i propri dati con un solo algoritmo vulnerabile al quantum.
+- PostgreSQL, lo stesso del server, in uno schema separato (`vulndb`) aggiornabile e sostituibile senza toccare i dati applicativi.
+- `chark-server vulndb update` esegue i `Feed` abilitati, deduplica per alias e salva per ogni record la fonte e la data. Ogni fonte resta tracciata: il report dice *chi* afferma cosa.
+- **Snapshot portabili** in JSON Lines compresso, indipendenti dal database (`chark-server vulndb export` / `import`), firmati con una **firma ibrida Ed25519 + ML-DSA-65** (`cloudflare/circl`): uno strumento per la PQC non firma i propri dati con un solo algoritmo vulnerabile al quantum.
 - Tabella delle *versioni* dei record per la scansione `--as-of <data>`.
 
 ## 6. CLI e server (`cmd/chark`, `cmd/chark-server`)
@@ -155,7 +155,7 @@ chark vex     generate|apply
 chark policy  check|test
 ```
 
-con le opzioni `--profile`, `--policy`, `--fail-on SEV`, `--as-of DATE` e `--reachability`. La scansione non usa la rete, salvo i plugin che il server abilita esplicitamente.
+con le opzioni `--profile`, `--policy`, `--fail-on SEV`, `--as-of DATE` e `--reachability`. La scansione non usa la rete, salvo il clone di un repository git e i plugin che il server abilita esplicitamente.
 
 Codici di uscita: `0` ok, `1` violazione di policy o `--fail-on`, `2` errore di esecuzione.
 
@@ -174,12 +174,13 @@ pkg/
 internal/
   server/ authn/ authz/        API, autenticazione, ruoli (vedi server.md)
   store/ jobs/                 persistenza, coda delle scansioni
+  gitfetch/ secrets/           clone git, cifratura delle credenziali
   client/ servercli/           client HTTP, comandi del server
   app/                         composizione: NewPlugins, NewEngine
   cli/                         comandi go-flags del client
   config/                      chark-server.yml e chark.yml, validazione
   engine/                      walker, dispatch, matcher, ordinamento degli analyzer
-  vulndb/                      store SQLite, snapshot, firma
+  vulndb/                      schema PostgreSQL, snapshot, firma
   kb/                          knowledge base crypto (embedded)
   extplugin/                   avvio e gestione dei plugin esterni
   policy/                      gate (Rego)
@@ -205,7 +206,8 @@ docs/
 | VEX | `github.com/openvex/go-vex` |
 | purl | `github.com/package-url/packageurl-go` |
 | SARIF | `github.com/owenrumney/go-sarif` |
-| DB (applicativo e vulnerabilità) | `modernc.org/sqlite` |
+| DB (applicativo e vulnerabilità) | PostgreSQL con `github.com/jackc/pgx/v5` |
+| Clone git | `github.com/go-git/go-git/v5` |
 | API | `net/http` (standard library) |
 | Password | `golang.org/x/crypto/argon2` |
 | PQC per le firme | `github.com/cloudflare/circl` |
@@ -223,9 +225,9 @@ Stato al 26/12/2026: **M0 e M1 completate.** Comandi disponibili: `scan`, `sbom`
 | **M0 scheletro** ✅ | CLI, config, Registry, modello, engine, source `dir` e `archive`, reporter `native` e `table` | `chark scan ./x.jar` elenca i file visitati |
 | **M1 SBOM** ✅ | Cataloger `java` (archivi annidati e shaded, pom.xml, gradle.lockfile), `go` (binari e go.mod), `python`, `npm`; CycloneDX 1.7 e SPDX 2.3 | Output validato sugli schemi ufficiali; EAR di prova con Jenkins 2.462.3: 293 componenti, 4 senza purl. Confronto con Syft ancora da fare |
 | **S0 base di test** | `make check` con soglia di copertura; test per i package che oggi non ne hanno (`app`, `license`, `version`, `model`, `plugin`, `native`, `table`, `dir`, `file`); `cli` ed `engine` sopra soglia | `make check` verde |
-| **S1 dati e identità** | `store` SQLite con migrazioni, `authn`, `authz`, audit | Suite dello store e regole dei ruoli verdi |
+| **S1 dati e identità** | `store` PostgreSQL con migrazioni, container per i test, `authn`, `authz`, audit | Suite dello store e regole dei ruoli verdi |
 | **S2 API di amministrazione** | `chark-server`, login, utenti, progetti, membri, API key, OpenAPI | Matrice di autorizzazione completa |
-| **S3 API di scansione** | Upload, coda, worker, report, limiti | Scansione completa via HTTP con una API key |
+| **S3 API di scansione** | Upload, URL git (pubblici e privati), coda, worker, report, limiti | Scansione via HTTP con una API key, da upload e da URL git |
 | **S4 CLI client** | Client HTTP, nuovi comandi, rimozione della scansione locale, README | Test end-to-end; `cmd/chark` non dipende dal motore |
 | **S5 esercizio** | Conservazione, metriche, immagine container, OIDC | Accesso OIDC con un provider di prova |
 | **M2 vulnerabilità** | Feed OSV, KEV, EPSS; vulndb; matcher maven, semver, go, pep440; SARIF; `--fail-on`; identificazione dei jar senza metadati per SHA-1 (indice Maven); rilevamento dei package rilocati (es. `io/grpc/netty/shaded/io/netty`) | CVE noti trovati su artefatti di test (log4j 2.14, spring4shell) |

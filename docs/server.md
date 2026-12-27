@@ -9,10 +9,11 @@ chark diventa un server API. Il motore di scansione gira solo nel server; la CLI
 | Tema | Decisione | Motivo |
 |---|---|---|
 | Binari | Due, nello stesso modulo: `chark-server` e `chark` (client) | Il client resta piccolo e non contiene motore, plugin né database |
-| Dove avviene la scansione | Nel server; il client carica file o directory | Risultati uniformi: stessi plugin, stesso database delle vulnerabilità, stesse policy |
+| Dove avviene la scansione | Nel server; il client carica un file o una directory, oppure indica l'URL di un repository git | Risultati uniformi: stessi plugin, stesso database delle vulnerabilità, stesse policy |
 | Scansione locale senza server | Non prevista | Un solo percorso da mantenere e verificare |
-| Esecuzione | Asincrona, con coda e worker nel processo del server | Una scansione può durare più di una richiesta HTTP |
-| Persistenza | SQLite in Go puro (`modernc.org/sqlite`) dietro l'interfaccia `store.Store`, artefatti su disco | Niente cgo e nessun servizio esterno; un'istanza sola. PostgreSQL potrà essere un'altra implementazione |
+| Esecuzione | Asincrona, con coda in PostgreSQL (`FOR UPDATE SKIP LOCKED`) e worker nel processo del server | Una scansione può durare più di una richiesta HTTP; nessun broker aggiuntivo |
+| Persistenza | PostgreSQL >= 16 con `github.com/jackc/pgx/v5`, artefatti in attesa su disco | Concorrenza reale e più istanze del server; driver in Go puro |
+| Repository git | `github.com/go-git/go-git/v5`, clone nel server | Go puro: niente binario `git`, hook o configurazione di sistema, e controllo delle connessioni |
 | API | REST JSON sotto `/api/v1`, `net/http`, contratto OpenAPI 3.1 | Nessun framework, client generabili |
 | Persone | Utenti locali con password e sessione; OIDC in una fase successiva | Il server funziona da solo |
 | Automazioni | API key legate a un solo progetto | Una chiave compromessa espone un solo progetto |
@@ -24,7 +25,8 @@ chark diventa un server API. Il motore di scansione gira solo nel server; la CLI
 - `Membership`: utente, progetto, ruolo di progetto (uno solo per coppia).
 - `APIKey`: progetto, nome, ruolo (`scanner` o `viewer`), prefisso, hash, scadenza, ultimo uso, revoca, autore.
 - `Session`: utente, hash del token, scadenza.
-- `Scan`: progetto, autore (utente o chiave), nome del target, SHA-256 dell'artefatto, opzioni, stato, tempi, errore, risultato `chark-json`.
+- `GitCredential`: progetto, host, username, token cifrato, autore. Serve per i repository privati.
+- `Scan`: progetto, autore (utente o chiave), nome del target, origine (upload con SHA-256, oppure URL git, ref richiesto e commit risolto), opzioni, stato, tempi, errore, risultato `chark-json`.
 - `AuditEvent`: istante, attore, azione, oggetto, esito, indirizzo remoto. Solo aggiunta: l'API non consente di modificarli.
 
 ## 3. Ruoli
@@ -47,7 +49,7 @@ Un utente senza ruolo globale vede solo i progetti di cui è membro.
 | Avviare scansioni e annullare le proprie | ✅ | ✅ | |
 | Annullare ed eliminare qualsiasi scansione | ✅ | | |
 | Modificare nome e impostazioni del progetto | ✅ | | |
-| Gestire membri e API key | ✅ | | |
+| Gestire membri, API key e credenziali git | ✅ | | |
 
 Regole:
 
@@ -94,6 +96,8 @@ Tutte le richieste usano `Authorization: Bearer <token>`.
 | `PUT, DELETE /api/v1/projects/{project}/members/{user}` | `project-admin` |
 | `GET /api/v1/projects/{project}/keys` | `project-admin`, `auditor` (mai il segreto) |
 | `POST /api/v1/projects/{project}/keys` · `POST .../keys/{key}/rotate` · `DELETE .../keys/{key}` | `project-admin` |
+| `GET /api/v1/projects/{project}/git-credentials` | `project-admin`, `auditor` (mai il token) |
+| `PUT, DELETE /api/v1/projects/{project}/git-credentials/{host}` | `project-admin` |
 | `GET /api/v1/projects/{project}/scans` | `viewer` |
 | `POST /api/v1/projects/{project}/scans` | `scanner` |
 | `GET /api/v1/projects/{project}/scans/{scan}` | `viewer` |
@@ -108,16 +112,28 @@ Convenzioni: errori `application/problem+json` (RFC 9457) con un `code` stabile 
 
 ## 6. Scansione
 
-1. `POST .../scans` è `multipart/form-data`: prima la parte `request` (JSON: nome del target, `kind` = `file` o `directory`, opzioni), poi la parte `artifact`, scritta su disco in streaming calcolando lo SHA-256. Risposta `202` con ID e `Location`.
+1. `POST .../scans` accetta due forme. Per un repository git il corpo è `application/json` (`{"git": {"url", "ref"}, ...}`), vedi sotto. Per un upload è `multipart/form-data`: prima la parte `request` (JSON: nome del target, `kind` = `file` o `directory`, opzioni), poi la parte `artifact`, scritta su disco in streaming calcolando lo SHA-256. Risposta `202` con ID e `Location`.
 2. Una directory è inviata come `tar.gz`; il server la estrae in una directory temporanea e la apre con la source `dir`, così i percorsi nel grafo sono quelli della directory originale. Il client applica `exclude` **prima** dell'invio e non segue i link simbolici.
 3. Stati: `queued` → `running` → `succeeded` | `failed` | `canceled`. I worker sono limitati da `scan.workers`; con la coda piena la risposta è `429` con `Retry-After`.
-4. Al riavvio le scansioni `running` tornano in coda una sola volta, poi diventano `failed`.
+4. Un worker rinnova periodicamente il possesso della scansione. Se l'istanza si ferma, alla scadenza la scansione torna in coda una sola volta, poi diventa `failed`.
 5. Si salva il grafo `chark-json`; ogni report è generato su richiesta dai reporter attivi. Un formato sconosciuto risponde `404`, una scansione non conclusa `409`.
-6. L'artefatto è eliminato al termine della scansione. I risultati seguono la conservazione del progetto (predefinita: nessuna scadenza).
+6. L'artefatto, o il clone, è eliminato al termine della scansione. I risultati seguono la conservazione del progetto (predefinita: nessuna scadenza).
 
-Vincoli di sicurezza:
+### Repository git
 
-- L'API **non accetta percorsi del server né URL**: solo contenuti caricati.
+- Il worker clona `url` con profondità 1 al `ref` indicato (branch, tag o commit; predefinito il branch principale), poi apre la directory con la source `dir`. `.git` è sempre escluso.
+- Se il server git non consente di scaricare direttamente un commit, la scansione fallisce con un errore che lo spiega.
+- Il commit risolto è salvato nella scansione, così il risultato è riproducibile e la SBOM può riportare il riferimento VCS.
+- Submodule e Git LFS non vengono scaricati; se presenti, la scansione riporta un warning.
+- **Solo `https://`.** Sono rifiutati `file`, `git`, `http`, `ssh`, la forma `git@host:...` e gli URL che contengono credenziali. SSH con deploy key potrà arrivare dopo.
+- **Protezione da SSRF**: il server si connette solo a indirizzi pubblici. Il controllo avviene sull'indirizzo IP al momento della connessione, quindi vale anche per redirect e DNS rebinding. Loopback, reti private, link-local e metadata cloud sono bloccati, salvo gli host elencati in `git.private_hosts`. Con `git.allowed_hosts` non vuoto sono ammessi solo quegli host.
+- Le credenziali dei repository privati si configurano per progetto e host, e vengono inviate solo a quell'host, mai dopo un redirect verso un altro. Il token deve essere riutilizzabile, quindi non può essere un hash: è cifrato con AES-256-GCM e una chiave letta da `secrets_key_file`, fuori dal database. L'API non lo restituisce mai. Senza chiave configurata la funzione è disabilitata.
+- Il clone rispetta durata massima e `git.max_size`; superato il limite è interrotto ed eliminato.
+- È l'unica fase della scansione che usa la rete, e può essere spenta con `git.enabled: false`.
+
+### Vincoli di sicurezza
+
+- L'API **non accetta percorsi del server**. L'unico URL ammesso è quello di un repository git, con i limiti qui sopra.
 - Le opzioni per scansione possono solo restringere i limiti del server (`max_depth`, dimensioni, durata). `parallelism` è solo del server.
 - Un progetto può abilitare o disabilitare i plugin consentiti dal server; la configurazione dei plugin, e in particolare `external.command`, sta solo nel file del server.
 - Valgono i limiti anti zip bomb del motore, più dimensione massima dell'upload (`413`), durata massima e spazio totale su disco.
@@ -130,7 +146,8 @@ chark-server serve                     avvia API e worker
 chark-server admin create USERNAME     crea un system-admin
 chark-server admin reset-password USERNAME
 chark-server config init|validate
-chark-server db update|status|export|import|verify   (da M2)
+chark-server migrate                   applica le migrazioni dello schema
+chark-server vulndb update|status|export|import|verify   (da M2)
 chark-server version
 ```
 
@@ -138,7 +155,9 @@ chark-server version
 
 ```yaml
 listen: 127.0.0.1:8080
-data_dir: /var/lib/chark        # database e artefatti, permessi 0700
+database: {url_file: /etc/chark/database-url, max_conns: 10}   # oppure CHARK_DATABASE_URL
+data_dir: /var/lib/chark        # artefatti in attesa e cloni, permessi 0700
+secrets_key_file: ""            # chiave AES per le credenziali git
 tls: {cert: "", key: ""}
 insecure_http: false
 auth:
@@ -147,22 +166,29 @@ auth:
   api_key_max_ttl: 8760h
 uploads: {max_size: 2GiB, max_total: 20GiB}
 scan: {workers: 2, queue: 100, timeout: 30m, max_depth: 8}
+git: {enabled: true, allowed_hosts: [], private_hosts: [], max_size: 2GiB}
 plugins: {}
 ```
 
-Migrazioni dello schema all'avvio, in transazione; il server rifiuta un database più recente di sé. Con SIGTERM smette di accettare richieste, attende le scansioni in corso fino a un limite e rimette in coda le altre.
+L'URL del database può contenere una password: non è ammesso nel file di configurazione e non compare nei log.
+
+Migrazioni dello schema all'avvio, in transazione e con un advisory lock, perché più istanze possono partire insieme; il server rifiuta un database più recente di sé. Con SIGTERM smette di accettare richieste, attende le scansioni in corso fino a un limite e rimette in coda le altre.
+
+Più istanze possono condividere lo stesso database se condividono anche `data_dir`, dove si trovano gli upload in attesa.
 
 ## 8. CLI (`cmd/chark`)
 
 ```
 chark login | logout | whoami
 chark scan   <target>       carica, attende e scrive i report   --no-wait
+chark scan   https://host/org/repo.git --ref main   il server clona il repository
 chark sbom   <target>       come scan, CycloneDX JSON su stdout
 chark report <scan-id>      scarica i report di una scansione
 chark scans  list|show|cancel|delete
 chark project list|show|create|update|archive|unarchive|delete
 chark member  list|set|remove
 chark key     list|create|rotate|revoke
+chark git-credential list|set|remove     token da terminale o stdin
 chark user    list|create|update|reset-password|set-role
 chark audit
 chark plugin list
@@ -172,6 +198,7 @@ chark version
 
 - Impostazioni: `--server`, `--project`, oppure `CHARK_SERVER`, `CHARK_PROJECT`, oppure `chark.yml` (`server`, `project`, `exclude`). Precedenza: opzione, ambiente, file.
 - Credenziali: `CHARK_API_KEY` per la CI, altrimenti la sessione di `chark login`, salvata per server in `$XDG_CONFIG_HOME/chark/credentials.json` (0600). Mai in `chark.yml`; nessuna opzione accetta segreti, perché sarebbero visibili nella lista dei processi.
+- Un target che contiene `://` è un URL git, ogni altro è un percorso locale. `--ref` vale solo per gli URL.
 - `-f FORMAT[=FILE]`, `-o` e i codici di uscita `0`, `1`, `2` restano invariati.
 - Ctrl-C durante l'attesa annulla la scansione.
 
@@ -185,7 +212,9 @@ pkg/api/             tipi delle richieste e risposte (pubblico)
 internal/server/     rotte, middleware, handler, OpenAPI
 internal/authn/      password, sessioni, API key
 internal/authz/      ruoli, permessi, Can
-internal/store/      interfaccia Store e tipi; store/sqlite
+internal/store/      interfaccia Store e tipi; store/postgres
+internal/gitfetch/   clone, controllo degli host e degli indirizzi
+internal/secrets/    cifratura delle credenziali git
 internal/jobs/       coda e worker, usa app ed engine
 internal/client/     client HTTP
 internal/cli/        comandi del client
@@ -202,7 +231,8 @@ Ogni funzionalità arriva insieme ai suoi test; un task è concluso solo quando 
 - **Matrice di autorizzazione**: ogni rotta × ogni ruolo globale, di progetto, API key, anonimo e membro di un altro progetto. Una rotta assente dalla matrice fa fallire il test.
 - **Contratto**: le rotte registrate coincidono con l'OpenAPI e le risposte sono valide sullo schema.
 - **Credenziali**: scadenza, revoca, rotazione, utente disabilitato, segreto assente da database, log e audit, ultimo `system-admin`.
-- **Store**: una suite comune eseguita su ogni implementazione, incluse migrazioni e concorrenza.
-- **Job**: coda piena, annullamento, timeout, riavvio, pulizia dei file temporanei.
+- **Store**: test su un PostgreSQL reale, incluse migrazioni e concorrenza; ogni test usa un proprio schema. `make db-up` avvia il database in un container (podman o docker), `CHARK_TEST_DATABASE_URL` ne indica uno esistente. Senza database `make check` **fallisce**: i test non vengono saltati in silenzio.
+- **Git**: branch, tag, commit, repository privato, host non ammesso, redirect verso un indirizzo privato, DNS rebinding, limite di dimensione, URL con credenziali. Si usa un server git HTTPS locale, senza rete esterna.
+- **Job**: coda piena, annullamento, timeout, istanza interrotta, due worker sulla stessa coda, pulizia dei file temporanei.
 - **Upload**: oltre il limite, interrotto, tar con `..` o link, zip bomb.
 - **End-to-end**: server reale su porta effimera e CLI reale, da `admin create` al report scaricato con una API key. La SBOM di una directory ha gli stessi componenti e percorsi della scansione diretta del motore.

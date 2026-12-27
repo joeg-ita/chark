@@ -38,8 +38,9 @@ Flusso: `cli` → `app.Activate` (plugin da default, `chark.yml`, `--enable`/`--
 Dettagli in [docs/server.md](docs/server.md). In sintesi:
 
 - Autorizzazione negata di default, decisa solo in `authz.Can`; ogni rotta dichiara il permesso ed è nella matrice di test.
-- Segreti (API key, sessioni, password) salvati solo come hash e mai scritti in log, errori o audit.
-- L'API non accetta percorsi del server né URL da scansionare; la configurazione dei plugin sta solo nel file del server.
+- Persistenza su PostgreSQL (`pgx`), testata su un database reale, mai saltando i test se manca.
+- Segreti (API key, sessioni, password) salvati solo come hash; i token git, che vanno riutilizzati, cifrati. Mai scritti in log, errori o audit.
+- L'API non accetta percorsi del server. L'unico URL ammesso è un repository git `https`, clonato con le protezioni anti SSRF di `gitfetch`; la configurazione dei plugin sta solo nel file del server.
 - Il client non importa motore, `internal/app` né `plugins/`.
 
 ## Test

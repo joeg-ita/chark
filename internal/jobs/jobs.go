@@ -28,6 +28,7 @@ import (
 	"github.com/joeg-ita/chark/internal/config"
 	"github.com/joeg-ita/chark/internal/diff"
 	"github.com/joeg-ita/chark/internal/engine"
+	"github.com/joeg-ita/chark/internal/extplugin"
 	"github.com/joeg-ita/chark/internal/gitfetch"
 	"github.com/joeg-ita/chark/internal/metrics"
 	"github.com/joeg-ita/chark/internal/policy"
@@ -530,6 +531,11 @@ func (s *Service) credential(ctx context.Context, sc store.Scan) (*gitfetch.Cred
 func (s *Service) registry(disabled []string) (*plugin.Registry, error) {
 	reg := app.NewPlugins()
 	known := reg.Registered()
+	for n, c := range s.Engine.Plugins {
+		if _, ok := c[extplugin.Key]; ok {
+			known = append(known, n)
+		}
+	}
 	var sel app.Selection
 	for _, n := range disabled { // a plugin may have been removed since then
 		if slices.Contains(known, n) {

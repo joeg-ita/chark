@@ -71,7 +71,11 @@ func (r *Registry) Activate(name string, cfg map[string]any, logger *slog.Logger
 		return fmt.Errorf("activating plugin %q: %w", name, err)
 	}
 	if p.Name() != name {
-		return fmt.Errorf("plugin %q: the factory returned a plugin named %q", name, p.Name())
+		err := fmt.Errorf("plugin %q: the factory returned a plugin named %q", name, p.Name())
+		if c, ok := p.(io.Closer); ok { // it may be a process
+			err = errors.Join(err, c.Close())
+		}
+		return err
 	}
 	r.active[name] = p
 	return nil

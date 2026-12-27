@@ -93,13 +93,17 @@ func TestNormalize(t *testing.T) {
 	s.Relationships = []Relationship{r, {From: "1", To: "1", Type: RelContains}, r, {From: "1", To: "2", Type: RelContains}}
 	s.Warn("p", "z", "m")
 	s.Warn("p", "a", "m")
-	s.Normalize()
-	var ids []string
-	for _, c := range s.Components {
-		ids = append(ids, c.ID)
-	}
-	if !slices.Equal(ids, []string{"0", "1", "2", "3", "4"}) {
-		t.Errorf("order = %v", ids)
+	// "2" is also in "0", which comes before "a" wherever it was found first. Doing it again
+	// changes nothing.
+	for range 2 {
+		s.Normalize()
+		var ids []string
+		for _, c := range s.Components {
+			ids = append(ids, c.ID)
+		}
+		if !slices.Equal(ids, []string{"0", "2", "1", "3", "4"}) {
+			t.Errorf("order = %v", ids)
+		}
 	}
 	if !slices.Equal(s.Component("2").Locations, []string{"0", "a"}) {
 		t.Errorf("locations = %v", s.Component("2").Locations)

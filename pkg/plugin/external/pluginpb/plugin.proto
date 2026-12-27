@@ -1,0 +1,156 @@
+// The protocol between chark-server and the plugins that are programs of their own. A change
+// that is not compatible increments external.ProtocolVersion.
+syntax = "proto3";
+
+package chark.plugin.v1;
+
+option go_package = "github.com/joeg-ita/chark/pkg/plugin/external/pluginpb";
+
+// Control is served by every plugin.
+service Control {
+  // Configure comes first, once.
+  rpc Configure(ConfigureRequest) returns (ConfigureReply);
+  // Match is for the catalogers and the crypto detectors.
+  rpc Match(File) returns (MatchReply);
+  rpc Close(Empty) returns (Empty);
+}
+
+service Source {
+  rpc Detect(Target) returns (DetectReply);
+  // Open returns a tree of the service Files of the plugin, until CloseTree.
+  rpc Open(Target) returns (OpenReply);
+  rpc CloseTree(TreeID) returns (Empty);
+}
+
+service Cataloger {
+  rpc Catalog(FileRequest) returns (Partial);
+}
+
+service CryptoDetector {
+  rpc Detect(FileRequest) returns (Partial);
+}
+
+service Analyzer {
+  rpc Analyze(Scan) returns (Scan);
+}
+
+service Reporter {
+  rpc Write(WriteRequest) returns (stream Chunk);
+}
+
+// Files reads the content of what is scanned. The server gives it to the plugins; a plugin
+// that is a source gives it to the server.
+service Files {
+  rpc Stat(Path) returns (Entry);
+  rpc List(Path) returns (Entries);
+  rpc Read(Path) returns (stream Chunk);
+  // ReadAt is only for SCOPE_FILE.
+  rpc ReadAt(ReadAtRequest) returns (Chunk);
+}
+
+message Empty {}
+
+message ConfigureRequest {
+  // Version of the graph of a scan (chark-json): the plugin must have the same.
+  string schema = 1;
+  bytes config = 2; // YAML
+  uint32 files = 3; // of the server, at the broker
+}
+
+message ConfigureReply {
+  string name = 1;
+  repeated string kinds = 2;
+  bool offline = 3;
+  repeated string requires = 4;
+  repeated string provides = 5;
+  repeated string formats = 6;
+  uint32 files = 7; // of a source, at the broker
+}
+
+message File {
+  string path = 1;
+  string location = 2;
+  int64 size = 3;
+  uint32 mode = 4;
+  bytes header = 5;
+  int32 depth = 6;
+}
+
+message MatchReply { bool match = 1; }
+
+message FileRequest {
+  File file = 1;
+  uint64 input = 2; // of the service Files, until the reply
+}
+
+// Partial has some components, assets and relationships in the format chark-json; empty if
+// there is nothing.
+message Partial { bytes json = 1; }
+
+// Scan is a graph in the format chark-json.
+message Scan { bytes json = 1; }
+
+message WriteRequest {
+  bytes scan = 1; // chark-json
+  string format = 2;
+}
+
+message Target { string target = 1; }
+
+message DetectReply {
+  int64 confidence = 1;
+  bool ok = 2;
+}
+
+message OpenReply {
+  uint64 tree = 1;
+  string name = 2;
+}
+
+message TreeID { uint64 tree = 1; }
+
+enum Scope {
+  SCOPE_TREE = 0;    // the tree with the file, or that of a source
+  SCOPE_FILE = 1;    // the file itself
+  SCOPE_ARCHIVE = 2; // the content of the file, which is an archive
+}
+
+message Path {
+  uint64 input = 1;
+  Scope scope = 2;
+  string path = 3;
+}
+
+message ReadAtRequest {
+  uint64 input = 1;
+  int64 offset = 2;
+  int32 length = 3;
+}
+
+message Entry {
+  string name = 1;
+  int64 size = 2;
+  uint32 mode = 3;
+  int64 modified = 4; // Unix time in nanoseconds
+}
+
+message Entries { repeated Entry entries = 1; }
+
+message Chunk {
+  bytes data = 1;
+  int64 size = 2; // of the whole file, for ReadAt
+}
+
+// Cause is a detail of the status of an error that has a meaning for chark.
+message Cause {
+  enum Kind {
+    UNKNOWN = 0;
+    NOT_EXIST = 1;
+    PERMISSION = 2;
+    INVALID = 3;
+    NOT_ARCHIVE = 4;
+    NO_CONTENT = 5;
+    PERMANENT = 6;
+  }
+  Kind kind = 1;
+}

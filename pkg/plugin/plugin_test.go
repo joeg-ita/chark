@@ -181,6 +181,11 @@ func TestRegistry(t *testing.T) {
 			t.Errorf("%s activated", n)
 		}
 	}
+	unclosed := errors.New("closed")
+	register("misnamed", factoryOf(all{named: "other", closeErr: unclosed}, nil))
+	if err := r.Activate("misnamed", nil, log); !errors.Is(err, unclosed) {
+		t.Errorf("a refused plugin was not closed: %v", err)
+	}
 	if got := r.Active(); !slices.Equal(got, []string{"a", "b"}) {
 		t.Errorf("active = %v", got)
 	}

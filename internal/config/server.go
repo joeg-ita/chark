@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -218,7 +219,7 @@ func isLoopback(host string) bool {
 
 // Engine returns the part of the configuration that concerns the scans.
 func (s *Server) Engine() *Config {
-	return &Config{Scan: s.Scan.Scan, Plugins: s.Plugins, Path: s.Path}
+	return &Config{Scan: s.Scan.Scan, Plugins: s.Plugins, Path: s.Path, PluginDir: filepath.Join(s.DataDir, "plugins")}
 }
 
 // DatabaseURL returns the URL from the environment or from database.url_file.
@@ -295,5 +296,8 @@ vulndb:
 #   java: {central_lookup: true}           # looks for them by SHA-1 on Maven Central: uses the network
 #   npm: {include_dev: false}              # default true: devDependencies have the scope "excluded"
 #   cyclonedx: {spec_version: "1.6"}
+# A plugin can be a program of its own. It runs with the permissions of the server: use one that
+# you trust, in a file that only the administrator can change.
+#   composer: {external: {command: /opt/chark/chark-plugin-composer, sha256: <sha256sum of the file>}}
 plugins: {}
 `

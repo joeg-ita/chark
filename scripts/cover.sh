@@ -1,13 +1,13 @@
 #!/bin/sh
 # Fails if a package with code has a test coverage below the threshold (default 80%).
-# Excluded: cmd/ (only main functions) and the helpers used by the tests.
+# Excluded: cmd/ and examples/ (main functions), generated code and the helpers used by the tests.
 set -eu
 min=${COVER_MIN:-80}
 out=$(go test -cover ./... 2>&1) || { echo "$out"; exit 1; }
 echo "$out" | awk -v min="$min" '
 	/coverage: [0-9.]+% of statements/ {
 		pkg = ($1 == "ok") ? $2 : $1
-		if (pkg ~ /\/cmd\// || pkg ~ /\/internal\/testutil$/ || pkg ~ /\/(plugintest|pgtest|gittest|vulntest)$/) next
+		if (pkg ~ /\/(cmd|examples)\// || pkg ~ /\/pluginpb$/ || pkg ~ /\/internal\/testutil$/ || pkg ~ /\/(plugintest|pgtest|gittest|vulntest)$/) next
 		match($0, /coverage: [0-9.]+/)
 		pct = substr($0, RSTART + 10, RLENGTH - 10) + 0
 		low = pct < min

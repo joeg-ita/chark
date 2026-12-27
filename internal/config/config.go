@@ -16,6 +16,8 @@ type Config struct {
 	Plugins map[string]map[string]any
 	// Path is the file the configuration was read from ("" = defaults only).
 	Path string
+	// PluginDir is for the sockets of the external plugins ("" = the temporary directory).
+	PluginDir string
 }
 
 // Scan holds the limits and options of the visit.
@@ -85,7 +87,7 @@ func (c *Config) PluginEnabled(name string, def bool) bool {
 func (c *Config) PluginConfig(name string) map[string]any {
 	out := map[string]any{}
 	for k, v := range c.Plugins[name] {
-		if k == "enabled" {
+		if k == "enabled" || k == "external" {
 			continue
 		}
 		out[k] = v

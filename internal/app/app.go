@@ -10,6 +10,7 @@ import (
 
 	"github.com/joeg-ita/chark/internal/config"
 	"github.com/joeg-ita/chark/internal/engine"
+	"github.com/joeg-ita/chark/internal/extplugin"
 	"github.com/joeg-ita/chark/pkg/plugin"
 	"github.com/joeg-ita/chark/plugins/analyze/goreach"
 	"github.com/joeg-ita/chark/plugins/analyze/pqc"
@@ -84,6 +85,20 @@ type Selection struct {
 // of the configuration, then the selection.
 func Activate(reg *plugin.Registry, cfg *config.Config, sel Selection, logger *slog.Logger) error {
 	var errs []error
+	for n, c := range cfg.Plugins {
+		ext, ok := c[extplugin.Key]
+		if !ok {
+			continue
+		}
+		if _, _, err := extplugin.Parse(ext); err != nil {
+			errs = append(errs, fmt.Errorf("%s: plugins.%s: %w", cfg.Path, n, err))
+		} else if err := reg.Register(n, extplugin.Factory(ext, cfg.PluginDir), plugin.Info{Description: "external", DefaultEnabled: true}); err != nil {
+			errs = append(errs, fmt.Errorf("%s: plugins.%s: %w", cfg.Path, n, err))
+		}
+	}
+	if len(errs) > 0 {
+		return errors.Join(errs...)
+	}
 	registered := reg.Registered()
 	for _, n := range append(slices.Clone(sel.Enable), sel.Disable...) {
 		if !slices.Contains(registered, n) {

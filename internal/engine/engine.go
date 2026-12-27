@@ -115,6 +115,7 @@ func (e *Engine) Run(ctx context.Context, opts Options) (*model.Scan, error) {
 	addRoot(scan)
 	linkContainment(scan)
 	linkCrypto(scan)
+	scan.Normalize() // the files are read in parallel: the analyzers must not see in which order
 	if opts.Match != nil {
 		if err := opts.Match(ctx, scan); err != nil {
 			return nil, err

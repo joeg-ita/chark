@@ -4,7 +4,7 @@ LDFLAGS := -s -w -X github.com/joeg-ita/chark/internal/version.Version=$(VERSION
 # Database of the tests: started by make db-up, or an existing one.
 export CHARK_TEST_DATABASE_URL ?= postgres://chark:chark@127.0.0.1:55432/chark?sslmode=disable
 
-.PHONY: db-up db-down image image-test build check test race cover lint fmt clean
+.PHONY: proto db-up db-down image image-test build check test race cover lint fmt clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/ ./cmd/chark ./cmd/chark-server
@@ -45,3 +45,7 @@ fmt:
 
 clean:
 	rm -rf bin
+
+# Needs protoc, protoc-gen-go and protoc-gen-go-grpc; the result is in git.
+proto:
+	protoc --go_out=. --go_opt=module=github.com/joeg-ita/chark --go-grpc_out=. --go-grpc_opt=module=github.com/joeg-ita/chark pkg/plugin/external/pluginpb/plugin.proto

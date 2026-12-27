@@ -378,6 +378,15 @@ func (s *Scan) Merge(p *Partial) {
 	s.Relationships = append(s.Relationships, p.Relationships...)
 }
 
+// Replace takes the content of another scan, which must not be used afterwards.
+func (s *Scan) Replace(o *Scan) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.Schema, s.Metadata, s.Components, s.CryptoAssets, s.Relationships = o.Schema, o.Metadata, o.Components, o.CryptoAssets, o.Relationships
+	s.Vulnerabilities, s.Findings, s.PQC = o.Vulnerabilities, o.Findings, o.PQC
+	s.index, s.assets = nil, nil
+}
+
 // Warn records a non-fatal problem. Safe for concurrent use.
 func (s *Scan) Warn(plugin, location, msg string) {
 	s.mu.Lock()
@@ -407,6 +416,9 @@ func (s *Scan) componentLocked(id string) *Component {
 func (s *Scan) Normalize() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	for _, c := range s.Components { // the first one is part of the order
+		slices.Sort(c.Locations)
+	}
 	slices.SortStableFunc(s.Components, func(a, b *Component) int {
 		if c := strings.Compare(firstLocation(a), firstLocation(b)); c != 0 {
 			return c
@@ -416,9 +428,6 @@ func (s *Scan) Normalize() {
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
-	for _, c := range s.Components {
-		slices.Sort(c.Locations)
-	}
 	s.normalizeAssets()
 	seen := map[Relationship]bool{}
 	rels := s.Relationships[:0]

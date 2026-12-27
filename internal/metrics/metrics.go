@@ -53,11 +53,12 @@ type Metrics struct {
 	duration map[string]*histogram
 	running  int
 	expired  uint64
+	rechecks map[string]uint64
 }
 
 // New returns empty metrics.
 func New(queued func(context.Context) (int, error)) *Metrics {
-	return &Metrics{Queued: queued, requests: map[string]uint64{}, latency: map[string]*histogram{}, scans: map[string]uint64{}, duration: map[string]*histogram{}}
+	return &Metrics{Queued: queued, requests: map[string]uint64{}, latency: map[string]*histogram{}, scans: map[string]uint64{}, duration: map[string]*histogram{}, rechecks: map[string]uint64{}}
 }
 
 // labels alternates names and values.
@@ -127,6 +128,16 @@ func (m *Metrics) ScansExpired(n int) {
 	}
 }
 
+// Rechecked records that a result was compared with new vulnerability data: changed, unchanged
+// or failed.
+func (m *Metrics) Rechecked(outcome string) {
+	if m != nil {
+		m.mu.Lock()
+		m.rechecks[labels("outcome", outcome)]++
+		m.mu.Unlock()
+	}
+}
+
 // ServeHTTP implements http.Handler.
 func (m *Metrics) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
@@ -174,6 +185,7 @@ func (m *Metrics) write(w io.Writer, queued int, db bool) {
 	gauge("chark_scans_running", "Scans in progress on this server.", uint64(m.running))
 	head("chark_scans_expired_total", "counter", "Scans deleted by this server because of their age.")
 	fmt.Fprintf(w, "chark_scans_expired_total %d\n", m.expired)
+	counters("chark_rechecks_total", "Results compared by this server with new vulnerability data.", m.rechecks)
 	up := uint64(0)
 	if db { // without an answer the queue is unknown, not empty
 		up = 1

@@ -417,6 +417,11 @@ type Scan struct {
 	Error      string       `json:"error,omitempty"`
 	// Vulnerabilities is missing if they were not looked for.
 	Vulnerabilities *VulnSummary `json:"vulnerabilities,omitempty"`
+	// CheckedAt is the last time that the vulnerabilities were looked for in the result. The
+	// server does it again when its data changes, for the last scan of each target.
+	CheckedAt *time.Time `json:"checkedAt,omitempty"`
+	// RecheckOf is the scan whose components were checked again, with another outcome: this one.
+	RecheckOf string `json:"recheckOf,omitempty"`
 }
 
 // VulnSummary counts the vulnerabilities of a scan by severity, without those that are only
@@ -444,7 +449,7 @@ type ScannedRepo struct {
 
 // Actor is who asked for something.
 type Actor struct {
-	Kind string `json:"kind" enum:"user,api-key"`
+	Kind string `json:"kind" enum:"user,api-key,system"`
 	ID   string `json:"id"`
 	Name string `json:"name"`
 }

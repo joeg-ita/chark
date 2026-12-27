@@ -94,7 +94,9 @@ type Git struct {
 type VulnDB struct {
 	// UpdateEvery is 0 if only chark-server vulndb update does it.
 	UpdateEvery time.Duration `yaml:"update_every"`
-	Ecosystems  []string      `yaml:"ecosystems"`
+	// Recheck compares the last scan of each target with the data that changed.
+	Recheck    bool     `yaml:"recheck"`
+	Ecosystems []string `yaml:"ecosystems"`
 	// The addresses can be those of a mirror; "" turns a source off. OSVURL is the parent of
 	// <ecosystem>/all.zip.
 	OSVURL  string `yaml:"osv_url"`
@@ -110,7 +112,7 @@ func DefaultServer() *Server {
 	s := &Server{Listen: "127.0.0.1:8080", DataDir: "/var/lib/chark", Plugins: map[string]map[string]any{},
 		Scan: ServerScan{Scan: Default().Scan, Workers: 2, Queue: 100, Timeout: 30 * time.Minute},
 		Git:  Git{Enabled: true, AllowedHosts: []string{}, PrivateHosts: []string{}, MaxSize: 2 << 30},
-		VulnDB: VulnDB{Ecosystems: []string{"maven", "golang", "pypi", "npm", "nuget", "composer", "cargo", "gem"},
+		VulnDB: VulnDB{Recheck: true, Ecosystems: []string{"maven", "golang", "pypi", "npm", "nuget", "composer", "cargo", "gem"},
 			OSVURL:  "https://osv-vulnerabilities.storage.googleapis.com",
 			KEVURL:  "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
 			EPSSURL: "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz",
@@ -346,6 +348,7 @@ git:
 # Public databases of vulnerabilities, copied in the database. The scans never use the network.
 vulndb:
   update_every: 0s          # e.g. 24h; 0s = only with chark-server vulndb update
+  recheck: true             # after an update, compares again the last scan of each target
   ecosystems: [maven, golang, pypi, npm, nuget, composer, cargo, gem]
   # The addresses can be those of a mirror; "" turns a source off.
   osv_url: https://osv-vulnerabilities.storage.googleapis.com

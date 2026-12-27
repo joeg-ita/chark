@@ -105,7 +105,7 @@ func (reporter) Write(_ context.Context, s *model.Scan, _ string, w io.Writer) e
 		Name:              name,
 		DocumentNamespace: "https://spdx.org/spdxdocs/chark/" + idRe.ReplaceAllString(name, "-") + "-" + randomHex(),
 		CreationInfo: creationInfo{
-			Created:  s.Metadata.StartedAt.UTC().Format(time.RFC3339),
+			Created:  s.Metadata.Date().UTC().Format(time.RFC3339),
 			Creators: []string{"Tool: " + s.Metadata.Tool.Name + "-" + s.Metadata.Tool.Version},
 		},
 		DocumentDescribes: []string{spdxID(s.Metadata.Target.Root)},

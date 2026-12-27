@@ -75,7 +75,7 @@ func (q queries) DeletePolicy(ctx context.Context, projectID, name string) error
 const scanCols = `id::text, seq, project_id::text, created_by_kind, created_by_id, created_by_name, created_at, target_id::text,
 	(SELECT slug FROM targets WHERE targets.id = scans.target_id) AS target, name, kind,
 	upload, sha256, size, git_url, git_ref, git_commit, options, status, error, started_at, finished_at, attempts, lease,
-	lease_until, cancel_requested, vulnerabilities`
+	lease_until, cancel_requested, vulnerabilities, checked_at, recheck_of`
 
 func (q queries) CreateScan(ctx context.Context, s store.Scan, maxQueued int) (store.Scan, error) {
 	if s.Options == nil {
@@ -185,8 +185,9 @@ func (q queries) RenewScan(ctx context.Context, lease string, until time.Time) (
 func (q queries) FinishScan(ctx context.Context, lease string, o store.ScanOutcome, now time.Time) error {
 	return q.tx(ctx, func(q queries) error {
 		var id string
-		if err := q.db.QueryRow(ctx, `UPDATE scans SET status = $2, error = $3, git_commit = $4, finished_at = $5, vulnerabilities = $6, lease = '', lease_until = NULL`+
-			held+` RETURNING id::text`, lease, string(o.Status), o.Error, o.GitCommit, now, o.Vulnerabilities).Scan(&id); err != nil {
+		if err := q.db.QueryRow(ctx, `UPDATE scans SET status = $2, error = $3, git_commit = $4, finished_at = $5, vulnerabilities = $6, vuln_version = $7,
+			checked_at = CASE WHEN $6::jsonb IS NOT NULL THEN $5::timestamptz END, lease = '', lease_until = NULL`+
+			held+` RETURNING id::text`, lease, string(o.Status), o.Error, o.GitCommit, now, o.Vulnerabilities, o.VulnVersion).Scan(&id); err != nil {
 			return translate(err)
 		}
 		if o.Status != store.Succeeded {
@@ -220,6 +221,41 @@ func (q queries) ExpireScans(ctx context.Context, now time.Time) (n int, err err
 		return err
 	})
 	return n, err
+}
+
+func (q queries) VulnVersion(ctx context.Context) (version int64, age time.Duration, err error) {
+	var seconds float64
+	// The clock of the database: it is the one that dates the loads.
+	err = q.db.QueryRow(ctx, `SELECT count(*), coalesce(extract(epoch FROM clock_timestamp() - max(at)), 0)::float8 FROM vuln_loads`).Scan(&version, &seconds)
+	return version, time.Duration(seconds * float64(time.Second)), err
+}
+
+// newest sorts the scans by the age of what they read, not by when they were made.
+const newest = ` ORDER BY coalesce(recheck_seq, seq) DESC, seq DESC LIMIT 1`
+
+func (q queries) ClaimRecheck(ctx context.Context, version int64) (store.Scan, error) {
+	return one[store.Scan](ctx, q, `SELECT `+scanCols+` FROM scans WHERE id = (
+		SELECT s.id FROM projects p JOIN targets t ON t.project_id = p.id
+			JOIN LATERAL (SELECT id FROM scans WHERE target_id = t.id AND status = 'succeeded' AND NOT options ? 'asOf'`+newest+`) cur ON true
+			JOIN scans s ON s.id = cur.id
+		WHERE p.archived_at IS NULL AND s.vuln_version < $1 LIMIT 1 FOR UPDATE OF s SKIP LOCKED)`, version)
+}
+
+func (q queries) FinishRecheck(ctx context.Context, id string, version int64, now time.Time, o *store.ScanOutcome, by string) (out store.Scan, err error) {
+	err = q.tx(ctx, func(q queries) error {
+		if err := q.exec(ctx, `UPDATE scans SET vuln_version = $2, checked_at = $3 WHERE id = $1`, id, version, now); err != nil || o == nil {
+			return err
+		}
+		out, err = one[store.Scan](ctx, q, `INSERT INTO scans (project_id, created_by_kind, created_by_id, created_by_name, created_at, target_id, name, kind,
+				upload, sha256, size, git_url, git_ref, git_commit, options, status, started_at, finished_at, vulnerabilities, vuln_version, checked_at, recheck_of, recheck_seq)
+			SELECT project_id, 'system', '', $4, $3, target_id, name, kind, upload, sha256, size, git_url, git_ref, git_commit, options, 'succeeded',
+				$3, $3, $5, $2, $3, id::text, coalesce(recheck_seq, seq) FROM scans WHERE id = $1 RETURNING `+scanCols, id, version, now, by, o.Vulnerabilities)
+		if err != nil {
+			return err
+		}
+		return q.exec(ctx, `INSERT INTO scan_results (scan_id, data) VALUES ($1, $2)`, out.ID, o.Result)
+	})
+	return out, err
 }
 
 func (q queries) ActiveScans(ctx context.Context) ([]store.Scan, error) {

@@ -19,7 +19,9 @@ vulndb:
 
 After an update of chark that adds ecosystems, run `vulndb update`: until then the scans report them as not checked. If `ecosystems` is in your configuration file, add the new ones there. For C and C++ nothing must be added, but the NVD is needed: when chark has a new list of libraries, the next update reads all its files again.
 
-Several servers on the same database share the work. A new update changes nothing in the scans already done: scan again to use it.
+Several servers on the same database share the work.
+
+Ten minutes after the end of an update, the servers [check again the last scan of each target](../guida/vulnerabilita.md#recheck). `vulndb.recheck: false` turns it off. The first time after an upgrade of chark, or after loading the data, all the targets are checked: how many scans appear depends on what is found.
 
 The old versions of the records are kept, for the [scans as of a past date](../guida/vulnerabilita.md#as-of): the database grows at each update that changes something.
 

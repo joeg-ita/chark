@@ -11,6 +11,8 @@ import (
 	"github.com/joeg-ita/chark/internal/authz"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/internal/store/pgtest"
+	"github.com/joeg-ita/chark/internal/store/postgres"
+	"github.com/joeg-ita/chark/internal/vulndb"
 )
 
 type scanFixture struct {
@@ -389,4 +391,71 @@ func TestDeleteOldScans(t *testing.T) {
 	}
 	f.status(recent.ID, store.Succeeded)
 	f.status(waiting.ID, store.Queued)
+}
+
+func TestRecheck(t *testing.T) {
+	f := scans(t)
+	ctx := context.Background()
+	if v, _, err := f.VulnVersion(ctx); v != 0 || err != nil {
+		t.Errorf("no data: %d, %v", v, err)
+	}
+	st := f.Store.(*postgres.Store)
+	for _, n := range []string{"npm", "maven"} {
+		ok(t, st.ReplaceRecords(ctx, &vulndb.Feed{Name: n, UpdatedAt: f.now, CheckedAt: f.now}, records(nil, "a")))
+	}
+	version, age, err := f.VulnVersion(ctx)
+	if version != 2 || age <= 0 || age > time.Minute || err != nil {
+		t.Errorf("version: %d, %v, %v", version, age, err)
+	}
+	finish := func(lease string, seen int64) {
+		t.Helper()
+		ok(t, f.FinishScan(ctx, lease, store.ScanOutcome{Status: store.Succeeded, Result: []byte("x"), Vulnerabilities: []byte("{}"), VulnVersion: seen}, f.now))
+	}
+	a := f.add("a")
+	f.claim("a")
+	finish("a", 0)
+	late := f.add("late")
+	f.claim("late") // it is running while the first one is checked again
+
+	// Two servers do not take the same one.
+	ok(t, f.Tx(ctx, func(tx store.Store) error {
+		sc, err := tx.ClaimRecheck(ctx, version)
+		if err != nil || sc.ID != a.ID {
+			t.Errorf("claimed %s, %v", sc.ID, err)
+		}
+		_, err = f.ClaimRecheck(ctx, version)
+		is(t, "taken", err, store.ErrNotFound)
+		return nil
+	}))
+	created, err := f.FinishRecheck(ctx, a.ID, version, f.now, &store.ScanOutcome{Vulnerabilities: []byte(`{"high":1}`), Result: []byte("y")}, "me")
+	if err != nil || created.RecheckOf != a.ID || created.CreatedByName != "me" || created.TargetID != a.TargetID || created.Status != store.Succeeded {
+		t.Fatalf("created: %+v, %v", created, err)
+	}
+	if b, err := f.ScanResult(ctx, created.ID); err != nil || string(b) != "y" {
+		t.Errorf("result: %q, %v", b, err)
+	}
+	_, err = f.ClaimRecheck(ctx, version)
+	is(t, "seen", err, store.ErrNotFound)
+
+	// What was read later counts more, even if the recheck was made after it.
+	finish("late", 0)
+	if tg := must[store.Target](t)(f.Target(ctx, f.project.ID, late.Target)); tg.LastScanID != late.ID {
+		t.Errorf("last scan: %s, want %s", tg.LastScanID, late.ID)
+	}
+	if sc := must[store.Scan](t)(f.ClaimRecheck(ctx, version)); sc.ID != late.ID {
+		t.Errorf("claimed %s, want %s", sc.ID, late.ID)
+	}
+	if none, err := f.FinishRecheck(ctx, late.ID, version, f.now, nil, ""); none.ID != "" || err != nil {
+		t.Errorf("unchanged: %+v, %v", none, err)
+	}
+	if sc := must[store.Scan](t)(f.Scan(ctx, f.project.ID, late.ID)); sc.CheckedAt == nil || sc.RecheckOf != "" {
+		t.Errorf("checked: %+v", sc)
+	}
+
+	archived := true
+	must[store.Project](t)(f.UpdateProject(ctx, f.project.ID, store.ProjectUpdate{Archived: &archived}, f.now))
+	_, err = f.ClaimRecheck(ctx, version+1)
+	is(t, "archived", err, store.ErrNotFound)
+	_, err = f.FinishRecheck(ctx, "00000000-0000-0000-0000-000000000000", version, f.now, nil, "")
+	is(t, "missing", err, store.ErrNotFound)
 }

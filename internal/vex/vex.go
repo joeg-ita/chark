@@ -32,6 +32,9 @@ var (
 		"vulnerable_code_cannot_be_controlled_by_adversary", "inline_mitigations_already_exist"}
 )
 
+// SourcePrefix comes before the name of a document in the source of an assessment.
+const SourcePrefix = "vex:"
+
 // Document is an OpenVEX document.
 type Document struct {
 	Context     string      `json:"@context"`
@@ -174,7 +177,7 @@ func Apply(s *model.Scan, docs []Named) {
 	for _, d := range docs {
 		for _, st := range d.Statements {
 			at := cmp.Or(st.LastUpdated, st.Timestamp, d.LastUpdated, d.Timestamp)
-			all = append(all, said{st, "vex:" + d.Name, *at})
+			all = append(all, said{st, SourcePrefix + d.Name, *at})
 		}
 	}
 	slices.SortStableFunc(all, func(a, b said) int { return a.at.Compare(b.at) })
@@ -238,7 +241,7 @@ var ErrNothing = errors.New("the scan has no vulnerabilities to make statements 
 // Generate writes what is known of each vulnerability. What nobody assessed is under
 // investigation: that a version is affected does not say that the product is.
 func Generate(s *model.Scan) (*Document, error) {
-	at := s.Metadata.StartedAt
+	at := s.Metadata.Date()
 	d := &Document{Context: context, Author: s.Metadata.Tool.Name, Role: "Automated analysis", Timestamp: &at, Version: 1,
 		Tooling: s.Metadata.Tool.Name + " " + s.Metadata.Tool.Version}
 	for _, v := range s.Vulnerabilities {

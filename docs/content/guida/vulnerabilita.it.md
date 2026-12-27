@@ -47,10 +47,30 @@ Confronta con ciò che questo server sapeva alla fine di quel giorno: serve a ri
 
 La storia comincia dal primo aggiornamento di un server con questa funzione. I punteggi EPSS non ne hanno, quindi vengono omessi.
 
+## Vulnerabilità nuove in scansioni vecchie { #recheck }
+
+Una vulnerabilità viene spesso pubblicata dopo la release che la contiene. Quando [i dati del server cambiano](../operazioni/vulndb.md), chark confronta di nuovo l'ultima scansione di ogni target, senza bisogno dell'artefatto:
+
+- **Stesso esito**: cambia solo la data (`checked` in `chark scans show`).
+- **Esito diverso**: c'è una nuova scansione di `chark-server`, con gli stessi componenti. La precedente resta com'era, e così ciò che la pipeline aveva deciso.
+
+```sh
+chark scans list --target shop            # BY è chark-server
+chark scans show SCAN_ID                  # "recheck of" è la scansione precedente
+chark diff PREVIOUS_ID SCAN_ID            # cosa è nuovo, ora sfruttato, o ritirato
+```
+
+L'esito è diverso se una vulnerabilità compare o sparisce, cambia severità, è ora usata negli attacchi, o se un ecosistema ora ha dati. Il solo punteggio EPSS non basta. Valgono le [valutazioni](vex.md) di oggi. `chark scan` dà l'esito di quel momento: il ricontrollo arriva dopo, circa dieci minuti dopo la fine di un aggiornamento.
+
+Non vengono ricontrollate le scansioni `--as-of` una data, quelle precedenti all'ultima di un target, e i progetti archiviati. Se la conservazione del progetto ha eliminato l'ultima scansione di un target, nessuno lo sorveglia: scansionalo di nuovo.
+
+!!! note "Binari Go"
+    Se le funzioni vulnerabili sono nel binario si sa solo leggendolo. Ciò che la scansione aveva trovato resta valido; per le vulnerabilità pubblicate dopo, un avviso dice quante richiedono una nuova scansione.
+
 ## Limiti
 
 - Per C e C++ si controllano solo le [librerie più comuni](#cpp).
 - Gli avvisi di RustSec sui crate abbandonati sono esclusi: non sono vulnerabilità.
 - Un componente senza versione esatta non si può confrontare: i report dicono quanti sono.
 - Il confronto è sul pacchetto. Se il codice vulnerabile sia presente si sa solo per i [binari Go](vex.md#go).
-- Un risultato è vecchio quanto la sua scansione: per usare dati più recenti, scansiona di nuovo.
+- Un ricontrollo ha dati nuovi, ma i componenti e le regole della vecchia scansione: dopo un aggiornamento di chark, o se l'artefatto è cambiato, scansiona di nuovo.

@@ -99,6 +99,7 @@ type Kind string
 const (
 	KindUser   Kind = "user"
 	KindAPIKey Kind = "api-key"
+	KindSystem Kind = "system" // the server itself: it never calls the API
 )
 
 // Principal is an authenticated caller. The zero value has no permission.

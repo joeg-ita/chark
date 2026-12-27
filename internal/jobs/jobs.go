@@ -63,6 +63,11 @@ type Config struct {
 	Metrics             *metrics.Metrics // can be nil
 	Vulns               vulndb.DB        // nil if the vulnerabilities are not looked for
 
+	// Recheck compares the last scan of each target with the new vulnerability data, once
+	// nothing has been loaded for Settle: an update loads many sources, one after the other.
+	Recheck bool
+	Settle  time.Duration
+
 	// Lease is how long a scan stays with a worker that gives no sign of life.
 	Lease time.Duration
 	// Poll is how often a free worker looks at the queue, and a busy one renews the lease and
@@ -82,6 +87,7 @@ func FromServer(c *config.Server) (Config, error) {
 		Git: gitfetch.Config{Enabled: c.Git.Enabled, AllowedHosts: c.Git.AllowedHosts, PrivateHosts: c.Git.PrivateHosts,
 			MaxSize: int64(c.Git.MaxSize)},
 		Lease: time.Minute, Poll: 2 * time.Second, Sweep: time.Minute, Grace: 20 * time.Second,
+		Recheck: c.VulnDB.Recheck, Settle: 10 * time.Minute,
 	}
 	if c.SecretsKeyFile != "" {
 		box, err := secrets.Load(c.SecretsKeyFile)
@@ -141,6 +147,9 @@ func (s *Service) Run(ctx context.Context) {
 	}
 	wg.Go(func() { s.every(ctx, s.Sweep, "looking for abandoned scans", s.sweep) })
 	wg.Go(func() { s.every(ctx, s.Sweep, "deleting old scans", s.expire) })
+	if s.Vulns != nil && s.Recheck {
+		wg.Go(func() { s.every(ctx, s.Sweep, "checking the results again", s.recheck) })
+	}
 	done := make(chan struct{})
 	go func() { wg.Wait(); close(done) }()
 	<-ctx.Done()
@@ -178,7 +187,7 @@ func (s *Service) expire(ctx context.Context) error {
 		}
 		for id, n := range gone {
 			total += n
-			if err := tx.AppendAudit(ctx, store.AuditEvent{At: s.now(), ActorKind: "system", ActorName: "chark-server", Action: "scan.expire",
+			if err := tx.AppendAudit(ctx, store.AuditEvent{At: s.now(), ActorKind: "system", ActorName: system, Action: "scan.expire",
 				ObjectType: "project", ObjectID: id, ProjectID: id, Outcome: store.OutcomeSuccess, Details: map[string]string{"scans": strconv.Itoa(n)}}); err != nil {
 				return err
 			}
@@ -361,6 +370,10 @@ func (s *Service) run(ctx context.Context, sc store.Scan) (out store.ScanOutcome
 	}
 	eo := engine.Options{Target: target, Source: source, TempDir: work, Name: sc.Name, Input: input(sc)}
 	if s.Vulns != nil {
+		// Before reading the data: what is loaded meanwhile must look new.
+		if out.VulnVersion, _, err = s.store.VulnVersion(ctx); err != nil {
+			return out, err
+		}
 		m := &vulndb.Matcher{DB: s.Vulns, Now: s.now}
 		if at := opts.AsOf; at != nil {
 			m = &vulndb.Matcher{DB: s.Vulns.AsOf(*at), Now: func() time.Time { return *at }, AsOf: at}
@@ -374,7 +387,7 @@ func (s *Service) run(ctx context.Context, sc store.Scan) (out store.ScanOutcome
 	for _, w := range warnings {
 		scan.Warn("", "", w)
 	}
-	docs, err := s.statements(ctx, sc.ProjectID)
+	docs, err := statements(ctx, s.store, sc.ProjectID)
 	if err != nil {
 		return out, err
 	}
@@ -391,8 +404,8 @@ func (s *Service) run(ctx context.Context, sc store.Scan) (out store.ScanOutcome
 }
 
 // statements reads the VEX documents of a project.
-func (s *Service) statements(ctx context.Context, projectID string) ([]vex.Named, error) {
-	all, err := s.store.ListVEX(ctx, projectID)
+func statements(ctx context.Context, st store.Store, projectID string) ([]vex.Named, error) {
+	all, err := st.ListVEX(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}

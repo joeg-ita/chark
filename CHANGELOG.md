@@ -4,6 +4,8 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 
 ## Unreleased
 
+- When the vulnerability data changes, the server checks again the last scan of each target: another outcome is a new scan, which the previous one can be compared with. `vulndb.recheck: false` turns it off. In the API a scan has `checkedAt` and `recheckOf`, and the kind of `createdBy` can be `system`.
+
 ## 0.1.0-rc.2 (2026-12-27)
 
 Second candidate for the first version: do not use it in production. Changes since 0.1.0-rc.1:

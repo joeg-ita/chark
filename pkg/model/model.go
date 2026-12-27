@@ -74,6 +74,17 @@ type Metadata struct {
 	Warnings  []Warning    `json:"warnings,omitempty"`
 	// VulnDB is nil if the vulnerabilities were not looked for.
 	VulnDB *VulnDB `json:"vulnDB,omitempty"`
+	// RecheckedAt is set if the vulnerabilities were looked for again, later than StartedAt,
+	// among the components found then.
+	RecheckedAt *time.Time `json:"recheckedAt,omitempty"`
+}
+
+// Date is that of what the scan says: when it was made, or last checked again.
+func (m Metadata) Date() time.Time {
+	if m.RecheckedAt != nil {
+		return *m.RecheckedAt
+	}
+	return m.StartedAt
 }
 
 // Target is the scanned object.

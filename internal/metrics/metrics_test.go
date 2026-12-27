@@ -37,6 +37,7 @@ func TestMetrics(t *testing.T) {
 	done("succeeded")
 	lost("")
 	m.ScansExpired(3)
+	m.Rechecked("changed")
 	out := text(m)
 	const route = `method="GET",route="/api/v1/projects/{project}"`
 	has(t, out,
@@ -52,7 +53,7 @@ func TestMetrics(t *testing.T) {
 		"chark_http_request_duration_seconds_count{"+route+"} 3",
 		`chark_scans_total{kind="git",status="succeeded"} 1`,
 		`chark_scan_duration_seconds_count{kind="git"} 1`,
-		"chark_scans_running 0", "chark_scans_expired_total 3", "chark_scans_queued 7", "chark_database_up 1")
+		"chark_scans_running 0", `chark_rechecks_total{outcome="changed"} 1`, "chark_scans_expired_total 3", "chark_scans_queued 7", "chark_database_up 1")
 	if strings.Contains(out, `kind="file"`) {
 		t.Error("a scan that did not end was counted")
 	}

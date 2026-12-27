@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 )
 
 func comp(name, version string, locs ...string) *Component {
@@ -171,5 +172,15 @@ func TestDismissed(t *testing.T) {
 	v.Affects = v.Affects[2:3]
 	if !v.Dismissed() {
 		t.Error("not dismissed")
+	}
+}
+
+func TestDate(t *testing.T) {
+	start, again := time.Unix(1, 0), time.Unix(2, 0)
+	if d := (Metadata{StartedAt: start}).Date(); d != start {
+		t.Error(d)
+	}
+	if d := (Metadata{StartedAt: start, RecheckedAt: &again}).Date(); d != again {
+		t.Error(d)
 	}
 }

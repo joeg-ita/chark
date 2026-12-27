@@ -106,7 +106,7 @@ func Convert(s *model.Scan) *cdx.BOM {
 		Version: s.Metadata.Tool.Version,
 	}
 	bom.Metadata = &cdx.Metadata{
-		Timestamp: s.Metadata.StartedAt.UTC().Format(time.RFC3339),
+		Timestamp: s.Metadata.Date().UTC().Format(time.RFC3339),
 		Tools:     &cdx.ToolsChoice{Components: &[]cdx.Component{tool}},
 	}
 	var comps []cdx.Component

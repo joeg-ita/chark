@@ -206,6 +206,11 @@ type Scan struct {
 	LeaseUntil      *time.Time      `db:"lease_until"`
 	CancelRequested bool            `db:"cancel_requested"`
 	Vulnerabilities json.RawMessage `db:"vulnerabilities"` // an api.VulnSummary, or null
+	// CheckedAt is the last time that the result was compared with the vulnerability data.
+	CheckedAt *time.Time `db:"checked_at"`
+	// RecheckOf is the scan with the previous outcome, if this one comes from its result and
+	// not from the target. It may no longer exist.
+	RecheckOf string `db:"recheck_of"`
 }
 
 // ScanOutcome is how a scan ended.
@@ -216,6 +221,8 @@ type ScanOutcome struct {
 	Result    []byte // only if it succeeded
 	// Vulnerabilities is an api.VulnSummary, nil if they were not looked for.
 	Vulnerabilities json.RawMessage
+	// VulnVersion is that of the vulnerability data, read before using it.
+	VulnVersion int64
 }
 
 // Outcomes of an audit event.
@@ -385,6 +392,17 @@ type Store interface {
 	ExpireScans(ctx context.Context, now time.Time) (int, error)
 	// ActiveScans returns the scans waiting or running, of every project.
 	ActiveScans(ctx context.Context) ([]Scan, error)
+
+	// VulnVersion counts the loads of the vulnerability data, and says how long ago the last
+	// one was. It is 0 if there is no data.
+	VulnVersion(ctx context.Context) (version int64, age time.Duration, err error)
+	// ClaimRecheck returns the current result of a target that has not seen a version of the
+	// vulnerability data, and locks it until the end of the transaction. ErrNotFound means that
+	// there is none. The scans as of a past date and the archived projects are left alone.
+	ClaimRecheck(ctx context.Context, version int64) (Scan, error)
+	// FinishRecheck records that a scan has seen a version of the data. If the outcome is
+	// another one, it becomes a new scan (created) by the given actor.
+	FinishRecheck(ctx context.Context, id string, version int64, now time.Time, o *ScanOutcome, by string) (created Scan, err error)
 
 	AppendAudit(ctx context.Context, e AuditEvent) error
 	// ListAudit returns the newest events first, optionally of one project; with before > 0

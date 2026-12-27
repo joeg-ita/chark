@@ -9,7 +9,7 @@ import (
 
 const selectTarget = `SELECT t.id::text, t.project_id::text, t.slug, t.name, t.repo_url, t.repo_ref, t.repo_key, t.created_at,
 		coalesce(s.id::text, '') AS last_scan_id, coalesce(s.status, '') AS last_scan_status, s.created_at AS last_scan_at
-	FROM targets t LEFT JOIN LATERAL (SELECT * FROM scans WHERE target_id = t.id ORDER BY seq DESC LIMIT 1) s ON true
+	FROM targets t LEFT JOIN LATERAL (SELECT * FROM scans WHERE target_id = t.id` + newest + `) s ON true
 	WHERE t.project_id = $1`
 
 const insertTarget = `INSERT INTO targets (project_id, slug, name, repo_url, repo_ref, repo_key, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`

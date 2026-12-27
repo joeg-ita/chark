@@ -552,6 +552,9 @@ func TestFromServer(t *testing.T) {
 		t.Errorf("%+v, %v", got, err)
 	}
 	c.SecretsKeyFile = filepath.Join(t.TempDir(), "key")
+	if !got.Recheck || got.Settle < time.Minute {
+		t.Errorf("recheck: %v after %s", got.Recheck, got.Settle)
+	}
 	if _, err := FromServer(c); err == nil {
 		t.Error("missing key accepted")
 	}

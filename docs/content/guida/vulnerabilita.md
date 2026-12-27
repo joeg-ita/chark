@@ -47,10 +47,30 @@ It compares with what this server knew at the end of that day, and is useful to 
 
 The history starts at the first update of a server with this feature. EPSS scores have none, so they are left out.
 
+## New vulnerabilities in old scans { #recheck }
+
+A vulnerability is often published after the release that has it. When the [data of the server changes](../operazioni/vulndb.md), chark compares again the last scan of each target, without the artifact:
+
+- **Same outcome**: only the date changes (`checked` in `chark scans show`).
+- **Another outcome**: there is a new scan by `chark-server`, with the same components. The previous one stays as it was, and so does what your pipeline decided on it.
+
+```sh
+chark scans list --target shop            # BY is chark-server
+chark scans show SCAN_ID                  # "recheck of" is the previous scan
+chark diff PREVIOUS_ID SCAN_ID            # what is new, now exploited, or withdrawn
+```
+
+It is another outcome if a vulnerability appears or goes away, changes severity, is now used in attacks, or if an ecosystem now has data. An EPSS score alone is not. The [assessments](vex.md) of today apply. `chark scan` gives you the outcome of that moment: the recheck comes later, about ten minutes after the end of an update.
+
+Not checked again: the scans `--as-of` a date, those before the last one of a target, and the archived projects. If the retention of the project has deleted the last scan of a target, nothing watches it: scan it again.
+
+!!! note "Go binaries"
+    Whether the vulnerable functions are in the binary is known only by reading it. What the scan had found remains valid; for the vulnerabilities published later a warning says how many need a new scan.
+
 ## Limits
 
 - For C and C++ only the [most common libraries](#cpp) are checked.
 - The RustSec notices about abandoned crates are left out: they are not vulnerabilities.
 - A component without an exact version cannot be compared: the reports say how many there are.
 - The match is on the package. Whether the vulnerable code is there is known only for [Go binaries](vex.md#go).
-- A result is as old as its scan: to use newer data, scan again.
+- A recheck has new data, but the components and the rules of the old scan: after an update of chark, or if the artifact changed, scan again.

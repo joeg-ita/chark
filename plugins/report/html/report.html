@@ -32,7 +32,7 @@ code { font-size: .85em; overflow-wrap: anywhere; }
 <body>
 <header>
 <h1>{{.Metadata.Target.Name}}</h1>
-<p class="muted">Scanned on {{date .Metadata.StartedAt}} by {{.Metadata.Tool.Name}} {{.Metadata.Tool.Version}}. {{len .Components}} components, {{len .Assets}} crypto assets in use{{if .Metadata.VulnDB}}, {{len .Vulns}} known vulnerabilities{{end}}.</p>
+<p class="muted">Scanned on {{date .Metadata.StartedAt}} by {{.Metadata.Tool.Name}} {{.Metadata.Tool.Version}}{{with .Metadata.RecheckedAt}}, vulnerabilities checked again on {{date .}}{{end}}. {{len .Components}} components, {{len .Assets}} crypto assets in use{{if .Metadata.VulnDB}}, {{len .Vulns}} known vulnerabilities{{end}}.</p>
 <nav>{{if .PQC}}<a href="#pqc">Post-quantum plan</a>{{end}}<a href="#crypto">Cryptography</a><a href="#vulnerabilities">Vulnerabilities</a><a href="#components">Components</a></nav>
 </header>
 {{define "steps"}}{{range .}}<section>

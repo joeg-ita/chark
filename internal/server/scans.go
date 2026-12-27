@@ -80,7 +80,8 @@ func (s *Server) removeGitCredential(q *request) (any, error) {
 func toScan(sc store.Scan) (api.Scan, error) {
 	out := api.Scan{ID: sc.ID, Target: sc.Target, Name: sc.Name, Kind: sc.Kind, SHA256: sc.SHA256, Size: sc.Size,
 		CreatedBy: api.Actor{Kind: string(sc.CreatedByKind), ID: sc.CreatedByID, Name: sc.CreatedByName}, CreatedAt: sc.CreatedAt,
-		Status: string(sc.Status), StartedAt: sc.StartedAt, FinishedAt: sc.FinishedAt, Error: sc.Error}
+		Status: string(sc.Status), StartedAt: sc.StartedAt, FinishedAt: sc.FinishedAt, Error: sc.Error,
+		CheckedAt: sc.CheckedAt, RecheckOf: sc.RecheckOf}
 	if sc.Kind == store.KindGit {
 		out.Git = &api.ScannedRepo{URL: sc.GitURL, Ref: sc.GitRef, Commit: sc.GitCommit}
 	}

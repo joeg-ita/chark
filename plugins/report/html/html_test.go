@@ -124,3 +124,15 @@ func TestEmpty(t *testing.T) {
 type broken struct{}
 
 func (broken) Write([]byte) (int, error) { return 0, errors.New("disk full") }
+
+func TestRechecked(t *testing.T) {
+	s := testutil.AddVulnerabilities(testutil.SampleScan())
+	if strings.Contains(write(t, s), "checked again") {
+		t.Error("it was never checked again")
+	}
+	at := s.Metadata.StartedAt.AddDate(0, 0, 3)
+	s.Metadata.RecheckedAt = &at
+	if out := write(t, s); !strings.Contains(out, "Scanned on 2026-12-01") || !strings.Contains(out, "vulnerabilities checked again on 2026-12-04") {
+		t.Error("the two dates are not there")
+	}
+}

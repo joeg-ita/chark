@@ -160,3 +160,13 @@ func TestPrecedence(t *testing.T) {
 		t.Errorf("%+v, %+v", got, s.Metadata.Warnings)
 	}
 }
+
+// A document written from a result that was checked again has the date of that.
+func TestGenerateAfterRecheck(t *testing.T) {
+	s := testutil.AddVulnerabilities(testutil.SampleScan())
+	at := s.Metadata.StartedAt.AddDate(0, 0, 3)
+	s.Metadata.RecheckedAt = &at
+	if d, err := Generate(s); err != nil || !d.Timestamp.Equal(at) {
+		t.Errorf("%+v, %v", d, err)
+	}
+}

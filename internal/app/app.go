@@ -1,0 +1,103 @@
+// Package app is the only composition point: it registers the built-in plugins and
+// activates them according to the configuration and the command line.
+package app
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+
+	"github.com/joeg-ita/chark/internal/config"
+	"github.com/joeg-ita/chark/internal/engine"
+	"github.com/joeg-ita/chark/pkg/plugin"
+	"github.com/joeg-ita/chark/plugins/catalog/golang"
+	"github.com/joeg-ita/chark/plugins/catalog/java"
+	"github.com/joeg-ita/chark/plugins/catalog/npm"
+	"github.com/joeg-ita/chark/plugins/catalog/python"
+	"github.com/joeg-ita/chark/plugins/report/cyclonedx"
+	"github.com/joeg-ita/chark/plugins/report/native"
+	"github.com/joeg-ita/chark/plugins/report/spdx"
+	"github.com/joeg-ita/chark/plugins/report/table"
+	"github.com/joeg-ita/chark/plugins/source/dir"
+	"github.com/joeg-ita/chark/plugins/source/file"
+)
+
+// builtin are the plugins compiled into chark. A new plugin is added here.
+var builtin = []struct {
+	name    string
+	factory plugin.Factory
+	info    plugin.Info
+}{
+	{dir.Name, dir.Factory, plugin.Info{Description: "directory on disk", DefaultEnabled: true}},
+	{file.Name, file.Factory, plugin.Info{Description: "single file: artifact, archive or manifest", DefaultEnabled: true}},
+	{java.Name, java.Factory, plugin.Info{Description: "jar/war/ear (nested and shaded), pom.xml, gradle.lockfile", DefaultEnabled: true}},
+	{golang.Name, golang.Factory, plugin.Info{Description: "Go binaries (buildinfo) and go.mod", DefaultEnabled: true}},
+	{python.Name, python.Factory, plugin.Info{Description: "dist-info/egg-info, wheels, requirements, poetry/uv/Pipfile locks", DefaultEnabled: true}},
+	{npm.Name, npm.Factory, plugin.Info{Description: "package-lock.json, npm-shrinkwrap.json", DefaultEnabled: true}},
+	{native.Name, native.Factory, plugin.Info{Description: "chark-json: the complete scan graph", DefaultEnabled: true}},
+	{table.Name, table.Factory, plugin.Info{Description: "human-readable table", DefaultEnabled: true}},
+	{cyclonedx.Name, cyclonedx.Factory, plugin.Info{Description: "CycloneDX 1.7 JSON and XML", DefaultEnabled: true}},
+	{spdx.Name, spdx.Factory, plugin.Info{Description: "SPDX 2.3 JSON", DefaultEnabled: true}},
+}
+
+// NewPlugins returns a registry with the built-in plugins registered (not yet active).
+func NewPlugins() *plugin.Registry {
+	reg := plugin.NewRegistry()
+	for _, b := range builtin {
+		if err := reg.Register(b.name, b.factory, b.info); err != nil {
+			panic(err) // a programming error: two built-ins with the same name
+		}
+	}
+	return reg
+}
+
+// Selection is the choice of plugins from the command line.
+type Selection struct {
+	// Enable activates plugins disabled by default or in the configuration.
+	Enable []string
+	// Disable deactivates plugins.
+	Disable []string
+}
+
+// Activate activates the plugins: the default of each plugin, then plugins.<name>.enabled
+// of the configuration, then --enable and --disable.
+func Activate(reg *plugin.Registry, cfg *config.Config, sel Selection, logger *slog.Logger) error {
+	var errs []error
+	registered := reg.Registered()
+	for _, n := range append(slices.Clone(sel.Enable), sel.Disable...) {
+		if !slices.Contains(registered, n) {
+			errs = append(errs, fmt.Errorf("unknown plugin %q (see chark plugin list)", n))
+		}
+	}
+	for n := range cfg.Plugins {
+		if !slices.Contains(registered, n) {
+			errs = append(errs, fmt.Errorf("%s: plugins.%s: unknown plugin", cfg.Path, n))
+		}
+	}
+	if len(errs) > 0 {
+		return errors.Join(errs...)
+	}
+	for _, n := range registered {
+		info, _ := reg.Info(n)
+		on := cfg.PluginEnabled(n, info.DefaultEnabled)
+		if slices.Contains(sel.Enable, n) {
+			on = true
+		}
+		if slices.Contains(sel.Disable, n) {
+			on = false
+		}
+		if !on {
+			continue
+		}
+		if err := reg.Activate(n, cfg.PluginConfig(n), logger); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// NewEngine creates the scan engine.
+func NewEngine(reg *plugin.Registry, cfg *config.Config, logger *slog.Logger) *engine.Engine {
+	return engine.New(reg, cfg.Scan, logger)
+}

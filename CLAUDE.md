@@ -1,0 +1,49 @@
+# CLAUDE.md
+
+Guida per Claude Code (claude.ai/code) quando lavora su questo repository.
+
+# Progetto chark
+
+chark è una CLI Go che scansiona una codebase o un artefatto compilato (jar, war, ear, wheel, binari Go, archivi) e produce SBOM, CBOM, vulnerabilità, VEX e readiness post-quantum da un unico grafo. Analisi di mercato in [docs/analisi-mercato.md](docs/analisi-mercato.md), architettura e roadmap in [docs/architettura.md](docs/architettura.md), server API, progetti, credenziali e ruoli in [docs/server.md](docs/server.md). L'architettura a plugin riprende quella di [manent](https://github.com/manent-deployer/manent).
+
+**Direzione**: chark diventa un server API (`chark-server`) e la CLI (`chark`) un client che lo interroga. Le fasi S0–S5 della roadmap precedono M2. Finché non sono completate, il codice è ancora la CLI locale descritta sotto in "Architettura": aggiornare questo file a ogni fase conclusa.
+
+## Requisiti tecnici
+
+- Go >= 1.27, modulo `github.com/joeg-ita/chark`, licenza Apache 2.0.
+- CLI: `github.com/jessevdk/go-flags` (`internal/cli`); configurazione YAML `chark.yml` (`internal/config`, chiavi sconosciute = errore).
+- Binario statico: niente cgo (`CGO_ENABLED=0`). Le dipendenze nuove devono essere in Go puro.
+- Codice, commenti, messaggi e README in inglese; `docs/` e questo file in italiano.
+
+## Architettura
+
+Flusso: `cli` → `app.Activate` (plugin da default, `chark.yml`, `--enable`/`--disable`) → `engine.Run` → `Source.Open` → visita unica del `Tree` → `Cataloger`/`CryptoDetector` per ogni file con `Match` → `Analyzer` in ordine topologico → `Reporter`.
+
+- `pkg/plugin` e `pkg/model` sono gli unici package pubblici: i plugin esterni dipendono solo da questi. `pkg/plugin/plugintest` serve a testare un plugin senza il motore. Un cambio incompatibile di `pkg/model` richiede di incrementare `model.SchemaVersion` (formato `chark-json`).
+- `internal/app` è l'unico punto di composizione: un nuovo plugin built-in si aggiunge in `builtin` con `plugin.Info` (`DefaultEnabled` false per i plugin che usano la rete o sono costosi). `Registry.Activate` rifiuta una factory che restituisce un plugin con un nome diverso.
+- Un plugin può implementare più tipi (`plugin.Kinds`). Configurazione: `plugin.DecodeConfig` con campi sconosciuti = errore; la chiave `enabled` è riservata a chark.
+- **Motore** (`internal/engine`):
+  - `walk` lancia una goroutine per file solo se il semaforo ha posto, altrimenti lavora inline: le visite annidate non aspettano mai uno slot, quindi non c'è deadlock. Non introdurre attese bloccanti sul semaforo.
+  - Gli archivi (estensioni zip in `defaultArchiveExt` più `scan.archive_extensions`, tar, tgz) sono riaperti come sotto-`Tree` dopo i plugin, con `Location` + `!/`. Limiti: `max_depth`, `max_file_size`, `max_nested_size`, `max_total_bytes` (budget globale contro le zip bomb, conteggiato in `nestedBytes`). I tar vengono estratti in una directory temporanea: solo file regolari con nomi validi (`fs.ValidPath`), niente link.
+  - `input.ReaderAt` usa direttamente l'`*os.File` se il file è su disco, altrimenti bufferizza (in memoria fino a 64 MiB, poi file temporaneo), dentro i limiti. Ogni risorsa va registrata in `closers`.
+  - Un errore o un panic di un plugin diventa un `Warning`, mai un errore della scansione.
+  - Dopo la visita: `addRoot` (componente `root` = target), `linkContainment` (relazione `contains` dall'archivio più vicino che ha un componente, altrimenti dal root; i componenti con un genitore esplicito `contains`/`dependsOn` non vengono ricollegati; i componenti `IDManifest` non fanno da contenitore), poi `Normalize` (ordinamento deterministico e deduplica delle relazioni).
+- **ID stabili**: `model.ComponentID` = hash di purl (o ecosistema/gruppo/nome@versione), prima location e plugin. Stesso input → stessi ID e stesso ordine (`TestDeterministic`): serve per `diff` e per i `bom-ref`.
+- **Cataloger**: `Match` deve essere economico e non leggere il contenuto (c'è `FileInfo.Header`, 512 byte). Ogni componente riporta `Identified` (metodo e confidenza). Non inventare purl: senza groupId Maven il purl resta vuoto. La tabella `plugins/catalog/java/groups.go` è un ripiego curato (regole più specifiche prima, `MinMajor` per i progetti che hanno cambiato groupId); la soluzione definitiva è la ricerca per SHA-1 (M2).
+- **Reporter**: CycloneDX tramite `cyclonedx-go` (default 1.7, `spec_version` configurabile); SPDX 2.3 scritto a mano. Le licenze diventano ID SPDX solo se note (`internal/license`), altrimenti nome libero in CycloneDX e `NOASSERTION` in SPDX, per non produrre documenti non validi. I test validano l'output sugli schemi ufficiali in `testdata`.
+- I report su file sono scritti su un nome temporaneo e poi rinominati (`writeFile`); al massimo un formato va su stdout.
+
+## Vincoli del server
+
+Dettagli in [docs/server.md](docs/server.md). In sintesi:
+
+- Autorizzazione negata di default, decisa solo in `authz.Can`; ogni rotta dichiara il permesso ed è nella matrice di test.
+- Segreti (API key, sessioni, password) salvati solo come hash e mai scritti in log, errori o audit.
+- L'API non accetta percorsi del server né URL da scansionare; la configurazione dei plugin sta solo nel file del server.
+- Il client non importa motore, `internal/app` né `plugins/`.
+
+## Test
+
+- **Ogni funzionalità ha i suoi test, scritti nello stesso task**, casi di errore inclusi.
+- **Un task è concluso solo quando tutta la suite è verde**: eseguire `make test`, `make race` e `make lint` (da S0 `make check`, che aggiunge la soglia di copertura dell'80% per package) e riportare l'esito. Non saltare né indebolire un test per farlo passare.
+- Ogni plugin nuovo ha test con `plugintest`; ogni formato nuovo ha un test di validazione sullo schema ufficiale.

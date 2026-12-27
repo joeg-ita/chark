@@ -1,0 +1,315 @@
+// Package engine runs a scan: it opens the target with a Source, visits the tree once
+// (nested archives included), hands every file to the matching catalogers and detectors,
+// then runs the analyzers on the complete graph.
+package engine
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"runtime"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/joeg-ita/chark/internal/config"
+	"github.com/joeg-ita/chark/internal/version"
+	"github.com/joeg-ita/chark/pkg/model"
+	"github.com/joeg-ita/chark/pkg/plugin"
+)
+
+// RootID is the ID of the component that represents the scan target.
+const RootID = "root"
+
+// Options of a single scan.
+type Options struct {
+	// Target is the path (or reference) to scan.
+	Target string
+	// Source forces a source plugin by name ("" = automatic choice).
+	Source string
+}
+
+// Engine runs scans with the active plugins of a registry.
+type Engine struct {
+	reg    *plugin.Registry
+	cfg    config.Scan
+	logger *slog.Logger
+}
+
+// New creates an engine.
+func New(reg *plugin.Registry, cfg config.Scan, logger *slog.Logger) *Engine {
+	if cfg.Parallelism <= 0 {
+		cfg.Parallelism = runtime.GOMAXPROCS(0)
+	}
+	return &Engine{reg: reg, cfg: cfg, logger: logger}
+}
+
+// Run scans a target.
+func (e *Engine) Run(ctx context.Context, opts Options) (*model.Scan, error) {
+	start := time.Now()
+	src, err := e.source(opts)
+	if err != nil {
+		return nil, err
+	}
+	tree, name, err := src.Open(ctx, opts.Target)
+	if err != nil {
+		return nil, fmt.Errorf("opening %s with source %q: %w", opts.Target, src.Name(), err)
+	}
+	defer tree.Close()
+
+	scan := model.New()
+	scan.Metadata.StartedAt = start.UTC().Truncate(time.Second)
+	scan.Metadata.Tool = model.Tool{Name: "chark", Version: version.Version}
+	scan.Metadata.Target = model.Target{Input: opts.Target, Source: src.Name(), Name: name, Root: RootID}
+	if h, err := fileSHA256(opts.Target); err == nil {
+		scan.Metadata.Target.Hashes = map[string]string{"SHA-256": h}
+	}
+	for _, n := range e.reg.Active() {
+		p, _ := e.reg.Get(n)
+		scan.Metadata.Plugins = append(scan.Metadata.Plugins, model.PluginInfo{Name: n, Kinds: plugin.Kinds(p)})
+	}
+
+	v := &visitor{
+		ctx:        ctx,
+		cfg:        e.cfg,
+		logger:     e.logger,
+		scan:       scan,
+		catalogers: plugin.Of[plugin.Cataloger](e.reg),
+		detectors:  plugin.Of[plugin.CryptoDetector](e.reg),
+		sem:        make(chan struct{}, e.cfg.Parallelism),
+		archiveExt: archiveExtensions(e.cfg.ArchiveExtensions),
+	}
+	v.walk(tree, "", 0)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	scan.Metadata.Stats = model.Stats{
+		Files:    int(v.files.Load()),
+		Archives: int(v.archives.Load()),
+		Bytes:    v.bytes.Load(),
+		Skipped:  int(v.skipped.Load()),
+	}
+
+	addRoot(scan)
+	linkContainment(scan)
+	if err := e.analyze(ctx, scan); err != nil {
+		return nil, err
+	}
+	scan.Normalize()
+	scan.Metadata.Duration = time.Since(start).Round(time.Millisecond).Seconds()
+	return scan, nil
+}
+
+// source returns the source forced by the options or the one with the highest confidence.
+func (e *Engine) source(opts Options) (plugin.Source, error) {
+	sources := plugin.Of[plugin.Source](e.reg)
+	if opts.Source != "" {
+		for _, s := range sources {
+			if s.Name() == opts.Source {
+				return s, nil
+			}
+		}
+		return nil, fmt.Errorf("source %q is not active", opts.Source)
+	}
+	var best plugin.Source
+	bestConf := -1
+	for _, s := range sources {
+		if c, ok := s.Detect(opts.Target); ok && c > bestConf {
+			best, bestConf = s, c
+		}
+	}
+	if best == nil {
+		return nil, fmt.Errorf("no active source can open %q", opts.Target)
+	}
+	return best, nil
+}
+
+// analyze runs the analyzers in an order that honors Requires/Provides.
+func (e *Engine) analyze(ctx context.Context, scan *model.Scan) error {
+	ordered, err := orderAnalyzers(plugin.Of[plugin.Analyzer](e.reg))
+	if err != nil {
+		return err
+	}
+	for _, a := range ordered {
+		if err := a.Analyze(ctx, scan); err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			scan.Warn(a.Name(), "", err.Error())
+		}
+	}
+	return nil
+}
+
+// orderAnalyzers sorts topologically: an analyzer runs after those providing what it
+// requires. Capabilities nobody provides (e.g. "components", filled by the visit) are
+// considered available.
+func orderAnalyzers(in []plugin.Analyzer) ([]plugin.Analyzer, error) {
+	providers := map[string][]string{}
+	for _, a := range in {
+		for _, p := range a.Provides() {
+			providers[p] = append(providers[p], a.Name())
+		}
+	}
+	byName := map[string]plugin.Analyzer{}
+	for _, a := range in {
+		byName[a.Name()] = a
+	}
+	var out []plugin.Analyzer
+	state := map[string]int{} // 1 = visiting, 2 = done
+	var visit func(name string) error
+	visit = func(name string) error {
+		switch state[name] {
+		case 1:
+			return fmt.Errorf("analyzers: dependency cycle through %q", name)
+		case 2:
+			return nil
+		}
+		state[name] = 1
+		for _, req := range byName[name].Requires() {
+			for _, dep := range providers[req] {
+				if dep != name {
+					if err := visit(dep); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		state[name] = 2
+		out = append(out, byName[name])
+		return nil
+	}
+	names := make([]string, 0, len(byName))
+	for n := range byName {
+		names = append(names, n)
+	}
+	slices.Sort(names)
+	for _, n := range names {
+		if err := visit(n); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// addRoot adds the component representing the target.
+func addRoot(scan *model.Scan) {
+	root := &model.Component{
+		ID:         RootID,
+		Type:       model.TypeApplication,
+		Name:       scan.Metadata.Target.Name,
+		Hashes:     scan.Metadata.Target.Hashes,
+		Locations:  []string{"."},
+		FoundBy:    "chark",
+		Identified: model.Identification{Method: model.IDFilename, Confidence: 1},
+	}
+	scan.Components = append(scan.Components, root)
+}
+
+// linkContainment adds "contains" relationships: a component is contained by the component
+// found at the location of its nearest enclosing archive, otherwise by the root.
+// Components with an explicit container (an incoming "contains" or "dependsOn" relationship
+// added by the cataloger) keep it and are not linked again.
+func linkContainment(scan *model.Scan) {
+	at := map[string]string{} // location → ID of the component identifying that file
+	for _, c := range scan.Components {
+		if c.ID == RootID || c.Identified.Method == model.IDManifest {
+			continue
+		}
+		for _, l := range c.Locations {
+			if prev, ok := at[l]; !ok || c.ID < prev {
+				at[l] = c.ID
+			}
+		}
+	}
+	hasParent := map[string]bool{}
+	for _, r := range scan.Relationships {
+		if r.Type == model.RelContains || r.Type == model.RelDependsOn {
+			hasParent[r.To] = true
+		}
+	}
+	for _, c := range scan.Components {
+		if c.ID == RootID || hasParent[c.ID] {
+			continue
+		}
+		parent := RootID
+		for loc := model.ParentLocation(firstLoc(c)); loc != ""; loc = model.ParentLocation(loc) {
+			if id, ok := at[loc]; ok && id != c.ID {
+				parent = id
+				break
+			}
+		}
+		scan.Relationships = append(scan.Relationships, model.Relationship{From: parent, To: c.ID, Type: model.RelContains})
+	}
+}
+
+func firstLoc(c *model.Component) string {
+	if len(c.Locations) == 0 {
+		return ""
+	}
+	return c.Locations[0]
+}
+
+func fileSHA256(path string) (string, error) {
+	st, err := os.Stat(path)
+	if err != nil || !st.Mode().IsRegular() {
+		return "", errors.New("not a regular file")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// defaultArchiveExt are the extensions opened as zip archives.
+var defaultArchiveExt = []string{
+	".jar", ".war", ".ear", ".sar", ".rar", ".par", ".jpi", ".hpi", ".kar", ".nar",
+	".zip", ".whl", ".egg", ".nupkg", ".apk", ".aar",
+}
+
+func archiveExtensions(extra []string) map[string]bool {
+	m := map[string]bool{}
+	for _, e := range defaultArchiveExt {
+		m[e] = true
+	}
+	for _, e := range extra {
+		e = strings.ToLower(e)
+		if !strings.HasPrefix(e, ".") {
+			e = "." + e
+		}
+		m[e] = true
+	}
+	return m
+}
+
+// counters shared by the visit.
+type counters struct {
+	files, archives, skipped atomic.Int64
+	bytes, nestedBytes       atomic.Int64
+}
+
+type visitor struct {
+	counters
+	ctx        context.Context
+	cfg        config.Scan
+	logger     *slog.Logger
+	scan       *model.Scan
+	catalogers []plugin.Cataloger
+	detectors  []plugin.CryptoDetector
+	sem        chan struct{}
+	archiveExt map[string]bool
+	totalWarn  sync.Once
+}

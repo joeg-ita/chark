@@ -1,0 +1,208 @@
+# chark server: API, progetti, credenziali e ruoli
+
+Stato: **specifica, non ancora implementata** (fasi S0–S5 della [roadmap](architettura.md#9-roadmap)).
+
+chark diventa un server API. Il motore di scansione gira solo nel server; la CLI è un client che invia l'artefatto, segue la scansione e scarica i report.
+
+## 1. Decisioni
+
+| Tema | Decisione | Motivo |
+|---|---|---|
+| Binari | Due, nello stesso modulo: `chark-server` e `chark` (client) | Il client resta piccolo e non contiene motore, plugin né database |
+| Dove avviene la scansione | Nel server; il client carica file o directory | Risultati uniformi: stessi plugin, stesso database delle vulnerabilità, stesse policy |
+| Scansione locale senza server | Non prevista | Un solo percorso da mantenere e verificare |
+| Esecuzione | Asincrona, con coda e worker nel processo del server | Una scansione può durare più di una richiesta HTTP |
+| Persistenza | SQLite in Go puro (`modernc.org/sqlite`) dietro l'interfaccia `store.Store`, artefatti su disco | Niente cgo e nessun servizio esterno; un'istanza sola. PostgreSQL potrà essere un'altra implementazione |
+| API | REST JSON sotto `/api/v1`, `net/http`, contratto OpenAPI 3.1 | Nessun framework, client generabili |
+| Persone | Utenti locali con password e sessione; OIDC in una fase successiva | Il server funziona da solo |
+| Automazioni | API key legate a un solo progetto | Una chiave compromessa espone un solo progetto |
+
+## 2. Entità
+
+- `User`: username, hash della password, ruolo globale facoltativo, stato attivo/disabilitato.
+- `Project`: `slug` univoco e immutabile, nome, impostazioni di scansione, stato attivo/archiviato. Un progetto archiviato è in sola lettura.
+- `Membership`: utente, progetto, ruolo di progetto (uno solo per coppia).
+- `APIKey`: progetto, nome, ruolo (`scanner` o `viewer`), prefisso, hash, scadenza, ultimo uso, revoca, autore.
+- `Session`: utente, hash del token, scadenza.
+- `Scan`: progetto, autore (utente o chiave), nome del target, SHA-256 dell'artefatto, opzioni, stato, tempi, errore, risultato `chark-json`.
+- `AuditEvent`: istante, attore, azione, oggetto, esito, indirizzo remoto. Solo aggiunta: l'API non consente di modificarli.
+
+## 3. Ruoli
+
+### Ruoli amministrativi globali
+
+| Ruolo | Può |
+|---|---|
+| `system-admin` | Tutto: progetti, utenti, ruoli globali, credenziali, impostazioni, audit |
+| `user-admin` | Creare, disabilitare e reimpostare gli utenti senza ruolo globale. Non assegna ruoli globali e non accede ai progetti |
+| `auditor` | Leggere tutti i progetti, le scansioni, gli utenti e l'audit. Nessuna scrittura |
+
+Un utente senza ruolo globale vede solo i progetti di cui è membro.
+
+### Ruoli di progetto
+
+| Permesso | `project-admin` | `scanner` | `viewer` |
+|---|:-:|:-:|:-:|
+| Leggere progetto, scansioni e report | ✅ | ✅ | ✅ |
+| Avviare scansioni e annullare le proprie | ✅ | ✅ | |
+| Annullare ed eliminare qualsiasi scansione | ✅ | | |
+| Modificare nome e impostazioni del progetto | ✅ | | |
+| Gestire membri e API key | ✅ | | |
+
+Regole:
+
+- Solo `system-admin` crea, archivia ed elimina progetti; alla creazione può indicare il primo `project-admin`.
+- Una API key non può avere ruoli amministrativi, quindi non può emettere altre chiavi.
+- Nessuno può assegnare un ruolo globale tranne `system-admin`; `user-admin` non può modificare utenti con un ruolo globale, nemmeno sé stesso, salvo cambiare la propria password.
+- L'ultimo `system-admin` attivo non può essere rimosso, declassato o disabilitato (`409`).
+- L'autorizzazione è negata di default e decisa in un solo punto, `authz.Can(principal, permission, project)`. Ogni rotta dichiara il permesso richiesto; una rotta senza dichiarazione impedisce l'avvio.
+- Un progetto non visibile al chiamante risponde `404`, non `403`, per non rivelarne l'esistenza.
+
+## 4. Autenticazione e credenziali
+
+Tutte le richieste usano `Authorization: Bearer <token>`.
+
+- **API key**: `chark_<id>_<segreto>`, segreto di 256 bit da `crypto/rand`. Nel database c'è solo lo SHA-256 (sufficiente per un segreto casuale di questa entropia), confrontato a tempo costante. Il valore completo è restituito **una sola volta**, alla creazione. Scadenza predefinita 90 giorni, massimo configurabile.
+- **Rotazione**: crea una chiave nuova con lo stesso ruolo; la vecchia resta valida per un periodo di tolleranza (predefinito 24 ore, 0 per revocarla subito). La revoca ha effetto dalla richiesta successiva.
+- **Password**: argon2id, minimo 12 caratteri. Limite di tentativi per utente e per indirizzo; stesso errore e tempi simili per utente inesistente e password errata.
+- **Sessione**: token opaco casuale salvato come hash, durata predefinita 12 ore. Cambio password, reset e disabilitazione dell'utente revocano le sessioni.
+- **Le API key emesse da un utente disabilitato restano valide**, perché appartengono al progetto; l'autore resta visibile per poterle revocare.
+- **Primo amministratore**: `chark-server admin create <username>` sulla macchina del server, password letta da terminale o stdin. Nessuna credenziale predefinita.
+- Token, password e header `Authorization` non compaiono mai in log, errori o audit.
+
+**Trasporto**: TLS nel server (`tls.cert`, `tls.key`), con lo scambio di chiavi ibrido X25519MLKEM768 di Go. Senza TLS il server ascolta solo su loopback, salvo `insecure_http: true` esplicito per l'uso dietro un reverse proxy. Il client rifiuta di inviare credenziali in HTTP a un host non loopback.
+
+## 5. API v1
+
+| Metodo e percorso | Permesso |
+|---|---|
+| `GET /healthz`, `GET /readyz` | pubblico, senza dettagli |
+| `GET /api/v1/openapi.json`, `GET /api/v1/version` | pubblico |
+| `POST /api/v1/auth/login` | pubblico, con limite di tentativi |
+| `POST /api/v1/auth/logout`, `PUT /api/v1/auth/password` | utente autenticato |
+| `GET /api/v1/me` | autenticato: identità, ruoli, progetti |
+| `GET /api/v1/plugins` | autenticato |
+| `GET, POST /api/v1/users` · `GET, PATCH /api/v1/users/{user}` | lettura: `system-admin`, `user-admin`, `auditor`; scrittura: `system-admin`, `user-admin` |
+| `PUT /api/v1/users/{user}/password` | `system-admin`, `user-admin` |
+| `PUT, DELETE /api/v1/users/{user}/role` | `system-admin` |
+| `GET /api/v1/projects` | autenticato: solo i progetti visibili |
+| `POST /api/v1/projects` · `DELETE /api/v1/projects/{project}` | `system-admin` |
+| `POST /api/v1/projects/{project}/archive` · `/unarchive` | `system-admin` |
+| `GET /api/v1/projects/{project}` | `viewer` |
+| `PATCH /api/v1/projects/{project}` | `project-admin` |
+| `GET /api/v1/projects/{project}/members` | `project-admin`, `auditor` |
+| `PUT, DELETE /api/v1/projects/{project}/members/{user}` | `project-admin` |
+| `GET /api/v1/projects/{project}/keys` | `project-admin`, `auditor` (mai il segreto) |
+| `POST /api/v1/projects/{project}/keys` · `POST .../keys/{key}/rotate` · `DELETE .../keys/{key}` | `project-admin` |
+| `GET /api/v1/projects/{project}/scans` | `viewer` |
+| `POST /api/v1/projects/{project}/scans` | `scanner` |
+| `GET /api/v1/projects/{project}/scans/{scan}` | `viewer` |
+| `POST /api/v1/projects/{project}/scans/{scan}/cancel` | `scanner` (le proprie), `project-admin` |
+| `DELETE /api/v1/projects/{project}/scans/{scan}` | `project-admin` |
+| `GET /api/v1/projects/{project}/scans/{scan}/reports/{format}` | `viewer` |
+| `GET /api/v1/audit` | `system-admin`, `auditor` |
+
+`system-admin` ha tutti i permessi; `auditor` ha quelli di lettura su ogni progetto. Il ruolo indicato è il minimo.
+
+Convenzioni: errori `application/problem+json` (RFC 9457) con un `code` stabile e l'ID della richiesta; liste paginate con cursore; campi JSON sconosciuti rifiutati con `400`. Un cambio incompatibile richiede `/api/v2`.
+
+## 6. Scansione
+
+1. `POST .../scans` è `multipart/form-data`: prima la parte `request` (JSON: nome del target, `kind` = `file` o `directory`, opzioni), poi la parte `artifact`, scritta su disco in streaming calcolando lo SHA-256. Risposta `202` con ID e `Location`.
+2. Una directory è inviata come `tar.gz`; il server la estrae in una directory temporanea e la apre con la source `dir`, così i percorsi nel grafo sono quelli della directory originale. Il client applica `exclude` **prima** dell'invio e non segue i link simbolici.
+3. Stati: `queued` → `running` → `succeeded` | `failed` | `canceled`. I worker sono limitati da `scan.workers`; con la coda piena la risposta è `429` con `Retry-After`.
+4. Al riavvio le scansioni `running` tornano in coda una sola volta, poi diventano `failed`.
+5. Si salva il grafo `chark-json`; ogni report è generato su richiesta dai reporter attivi. Un formato sconosciuto risponde `404`, una scansione non conclusa `409`.
+6. L'artefatto è eliminato al termine della scansione. I risultati seguono la conservazione del progetto (predefinita: nessuna scadenza).
+
+Vincoli di sicurezza:
+
+- L'API **non accetta percorsi del server né URL**: solo contenuti caricati.
+- Le opzioni per scansione possono solo restringere i limiti del server (`max_depth`, dimensioni, durata). `parallelism` è solo del server.
+- Un progetto può abilitare o disabilitare i plugin consentiti dal server; la configurazione dei plugin, e in particolare `external.command`, sta solo nel file del server.
+- Valgono i limiti anti zip bomb del motore, più dimensione massima dell'upload (`413`), durata massima e spazio totale su disco.
+- Ogni scansione usa una propria istanza dei plugin e una propria directory temporanea.
+
+## 7. Server (`cmd/chark-server`)
+
+```
+chark-server serve                     avvia API e worker
+chark-server admin create USERNAME     crea un system-admin
+chark-server admin reset-password USERNAME
+chark-server config init|validate
+chark-server db update|status|export|import|verify   (da M2)
+chark-server version
+```
+
+`chark-server.yml` (chiavi sconosciute = errore):
+
+```yaml
+listen: 127.0.0.1:8080
+data_dir: /var/lib/chark        # database e artefatti, permessi 0700
+tls: {cert: "", key: ""}
+insecure_http: false
+auth:
+  session_ttl: 12h
+  api_key_default_ttl: 2160h
+  api_key_max_ttl: 8760h
+uploads: {max_size: 2GiB, max_total: 20GiB}
+scan: {workers: 2, queue: 100, timeout: 30m, max_depth: 8}
+plugins: {}
+```
+
+Migrazioni dello schema all'avvio, in transazione; il server rifiuta un database più recente di sé. Con SIGTERM smette di accettare richieste, attende le scansioni in corso fino a un limite e rimette in coda le altre.
+
+## 8. CLI (`cmd/chark`)
+
+```
+chark login | logout | whoami
+chark scan   <target>       carica, attende e scrive i report   --no-wait
+chark sbom   <target>       come scan, CycloneDX JSON su stdout
+chark report <scan-id>      scarica i report di una scansione
+chark scans  list|show|cancel|delete
+chark project list|show|create|update|archive|unarchive|delete
+chark member  list|set|remove
+chark key     list|create|rotate|revoke
+chark user    list|create|update|reset-password|set-role
+chark audit
+chark plugin list
+chark config init|validate
+chark version
+```
+
+- Impostazioni: `--server`, `--project`, oppure `CHARK_SERVER`, `CHARK_PROJECT`, oppure `chark.yml` (`server`, `project`, `exclude`). Precedenza: opzione, ambiente, file.
+- Credenziali: `CHARK_API_KEY` per la CI, altrimenti la sessione di `chark login`, salvata per server in `$XDG_CONFIG_HOME/chark/credentials.json` (0600). Mai in `chark.yml`; nessuna opzione accetta segreti, perché sarebbero visibili nella lista dei processi.
+- `-f FORMAT[=FILE]`, `-o` e i codici di uscita `0`, `1`, `2` restano invariati.
+- Ctrl-C durante l'attesa annulla la scansione.
+
+Cambi incompatibili rispetto alla CLI attuale: `scan` e `sbom` richiedono un server; `report` accetta l'ID di una scansione e non un file; `--parallelism` e `--source` spariscono; la configurazione di motore e plugin passa da `chark.yml` a `chark-server.yml`.
+
+## 9. Package
+
+```
+cmd/chark/  cmd/chark-server/
+pkg/api/             tipi delle richieste e risposte (pubblico)
+internal/server/     rotte, middleware, handler, OpenAPI
+internal/authn/      password, sessioni, API key
+internal/authz/      ruoli, permessi, Can
+internal/store/      interfaccia Store e tipi; store/sqlite
+internal/jobs/       coda e worker, usa app ed engine
+internal/client/     client HTTP
+internal/cli/        comandi del client
+internal/servercli/  comandi di chark-server
+```
+
+`internal/cli` e `internal/client` non importano `internal/app`, `internal/engine` né `plugins/`: lo verifica un test sulle dipendenze di `cmd/chark`.
+
+## 10. Test
+
+Ogni funzionalità arriva insieme ai suoi test; un task è concluso solo quando `make check` è verde.
+
+- `make check` = `lint` + `test` + `race` + `cover`. `cover` fallisce se un package con codice scende sotto l'**80%** (esclusi `cmd/*`, che contengono solo `main`, e gli helper di test).
+- **Matrice di autorizzazione**: ogni rotta × ogni ruolo globale, di progetto, API key, anonimo e membro di un altro progetto. Una rotta assente dalla matrice fa fallire il test.
+- **Contratto**: le rotte registrate coincidono con l'OpenAPI e le risposte sono valide sullo schema.
+- **Credenziali**: scadenza, revoca, rotazione, utente disabilitato, segreto assente da database, log e audit, ultimo `system-admin`.
+- **Store**: una suite comune eseguita su ogni implementazione, incluse migrazioni e concorrenza.
+- **Job**: coda piena, annullamento, timeout, riavvio, pulizia dei file temporanei.
+- **Upload**: oltre il limite, interrotto, tar con `..` o link, zip bomb.
+- **End-to-end**: server reale su porta effimera e CLI reale, da `admin create` al report scaricato con una API key. La SBOM di una directory ha gli stessi componenti e percorsi della scansione diretta del motore.

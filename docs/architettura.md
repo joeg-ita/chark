@@ -1,0 +1,234 @@
+# chark: architettura proposta
+
+chark è un server API in Go, interrogato da una CLI, che scansiona una codebase o un artefatto (jar, war, ear, wheel, binario Go, ELF/PE, immagine OCI, SBOM esistente) e produce **SBOM, CBOM, vulnerabilità, VEX e readiness post-quantum** da un unico modello dati.
+
+Il motore descritto qui gira nel server. API, progetti, credenziali, ruoli e CLI sono specificati in [server.md](server.md), che prevale in caso di differenze.
+
+L'architettura riprende quella di [manent](https://github.com/manent-deployer/manent):
+
+| manent | chark |
+|---|---|
+| `pkg/plugin` è l'unico package pubblico: contratto `Deployer`, interfacce opzionali, `Registry` di `Factory` | `pkg/plugin` con un contratto per *tipo* di plugin, interfacce opzionali, stesso `Registry` |
+| `internal/app` è l'unico punto di composizione (`app.NewPlugins`) | identico: `app.NewPlugins` registra i plugin built-in |
+| Plugin esterni come processi separati su gRPC (`hashicorp/go-plugin`), sha256 del binario verificato, env non ereditato | identico: `pkg/plugin/external` + `internal/extplugin`, `chark-plugin-*` |
+| `plugins.<nome>` in `manent.yml`, chiave `external` per i plugin esterni | `plugins.<nome>` in `chark-server.yml` |
+| CLI con `jessevdk/go-flags`, YAML in ingresso | identico |
+| Errori permanenti contro transitori (`plugin.Permanent`) | identico, per le fonti di vulnerabilità (rete) |
+| Dry-run sicuro di default | `--offline` sicuro di default per i plugin che non lo dichiarano |
+
+## 1. Flusso
+
+```mermaid
+flowchart LR
+    CLI["chark (CLI)"] -->|"upload via API"| T["target<br/>dir · jar/ear · image · sbom"]
+    T --> S["Source<br/>apre un Tree"]
+    S --> W["Walker<br/>una sola visita,<br/>archivi annidati"]
+    W --> C["Catalogers<br/>componenti"]
+    W --> D["Crypto detectors<br/>crypto asset"]
+    C --> G[("Scan graph")]
+    D --> G
+    DB[("vulndb locale<br/>snapshot firmato")] --> M["Matcher"]
+    G --> M --> G
+    G --> A["Analyzers<br/>pqc · reachability · correlazione"]
+    A --> G
+    G --> P["Policy gate"]
+    G --> R["Reporters<br/>CycloneDX · SPDX · CBOM · VEX · SARIF · HTML"]
+    F["Feeds<br/>OSV · EUVD · NVD · KEV · EPSS"] -.->|chark-server db update| DB
+```
+
+1. La **Source** riconosce il target e lo espone come `Tree` (filesystem virtuale in sola lettura).
+2. Il **Walker** visita il `Tree` una sola volta e passa ogni file ai cataloger e ai detector che lo dichiarano (`Match`), in parallelo. Un archivio annidato (jar in war in ear, jar in fat-jar, layer di un'immagine) viene riaperto come sotto-`Tree`, con profondità e dimensione massime per difendersi dalle zip bomb.
+3. **Catalogers** e **Detectors** scrivono nel grafo componenti, crypto asset e relazioni.
+4. Il **Matcher** confronta i componenti (per purl ed ecosistema) con il database locale. La scansione non va mai in rete: l'aggiornamento è un comando separato.
+5. Gli **Analyzer** arricchiscono il grafo in ordine topologico (dichiarano cosa richiedono e cosa forniscono).
+6. Il **Policy gate** decide il codice di uscita, i **Reporter** scrivono gli output.
+
+## 2. Tipi di plugin (`pkg/plugin`)
+
+Ogni plugin ha `Name()` ed è creato da una `Factory(cfg map[string]any, logger *slog.Logger)`, come in manent.
+
+```go
+// Source apre un target come albero di file.
+type Source interface {
+    Name() string
+    Detect(target string) (confidence int, ok bool)
+    Open(ctx context.Context, target string) (tree Tree, name string, err error)
+}
+
+// Cataloger trova componenti software (pacchetti, librerie, moduli).
+type Cataloger interface {
+    Name() string
+    Match(f FileInfo) bool                     // percorso, nome, magic bytes
+    Catalog(ctx context.Context, in Input) (*model.Partial, error)
+}
+
+// CryptoDetector trova crypto asset: algoritmi, chiavi, certificati, protocolli.
+type CryptoDetector interface {
+    Name() string
+    Match(f FileInfo) bool
+    Detect(ctx context.Context, in Input) (*model.Partial, error)
+}
+
+// Feed popola il database delle vulnerabilità (solo in `chark-server db update`).
+type Feed interface {
+    Name() string
+    Update(ctx context.Context, w vulndb.Writer, since time.Time) error
+}
+
+// Analyzer lavora sul grafo completo.
+type Analyzer interface {
+    Name() string
+    Requires() []string                        // capacità richieste, es. "vulnerabilities"
+    Provides() []string                        // es. "reachability", "pqc"
+    Analyze(ctx context.Context, s *model.Scan) error
+}
+
+// Reporter serializza il grafo in un formato.
+type Reporter interface {
+    Name() string
+    Formats() []string                         // es. "cyclonedx-json", "cyclonedx-xml"
+    Write(ctx context.Context, s *model.Scan, format string, w io.Writer) error
+}
+```
+
+Interfacce opzionali, sul modello di `DryRunner` di manent:
+
+- `Offliner`: il plugin dichiara di non usare la rete. Con `--offline` i plugin che non lo implementano vengono saltati.
+- `VersionScheme`: un plugin fornisce il confronto di versioni per un ecosistema (maven, pep440, semver, deb, rpm, apk).
+- `Configurable`: `Validate(cfg)` per `chark-server config validate`.
+- `io.Closer`: risorse da rilasciare (processi dei plugin esterni).
+
+`plugin.Permanent(err)` distingue gli errori che un retry non risolve, utile ai `Feed`.
+
+### Plugin esterni
+
+Come in manent: `external.Serve(myplugin.Factory)` in un `main`, configurato con
+
+```yaml
+plugins:
+  acme-detector:
+    external:
+      command: /opt/chark/plugins/chark-plugin-acme
+      sha256: 3b1f...
+```
+
+Un servizio gRPC per tipo di plugin; i plugin esterni leggono i file tramite un servizio `Tree` esposto dall'host con il `GRPCBroker`, quindi l'artefatto non viene copiato. `ProtocolVersion` va incrementato a ogni cambio incompatibile del proto.
+
+## 3. Modello dati (`pkg/model`)
+
+Un grafo con ID stabili (diventano i `bom-ref` di CycloneDX):
+
+- `Component`: purl, CPE, nome, versione, ecosistema, licenze, hash, percorso nell'artefatto (anche annidato: `app.ear!/lib/x.war!/WEB-INF/lib/y.jar`), metodo di identificazione (`metadata`, `filename`, `fingerprint`) e confidenza.
+- `CryptoAsset`: tipo CycloneDX (`algorithm`, `certificate`, `related-crypto-material`, `protocol`), primitiva, famiglia, parametri (dimensione della chiave, curva, modalità, padding), OID, livello di sicurezza classico e quantistico, *evidenza* (file, offset o classe e metodo, snippet).
+- `Vulnerability`: ID e alias (CVE, GHSA, EUVD, OSV), intervalli affetti, versioni corrette, CVSS, EPSS, KEV, CWE, fonte e data dello snapshot.
+- `Relationship`: `contains`, `dependsOn`, `provides` (libreria → algoritmo), `uses` (componente → algoritmo), `affects` (vulnerabilità → componente).
+- `Finding`: risultato di un analyzer o di una policy (PQC, reachability, certificato scaduto), con severità e rimedio.
+- `Metadata`: target, digest, versione di chark, plugin usati con le versioni, snapshot del DB, profilo di policy, data "as-of".
+
+Il formato nativo (`chark-json`) serializza il grafo completo: il server lo conserva per ogni scansione, e `chark report` e `chark diff` lavorano su di esso senza riscansionare.
+
+## 4. Knowledge base crittografica (`internal/kb`)
+
+Dati, non codice, embedded nel binario e aggiornabili con `chark-server db update`:
+
+- **algorithms.yaml**: nome canonico, alias (`RSA/ECB/PKCS1Padding`, `sha256WithRSAEncryption`, `EVP_PKEY_RSA`), OID, primitiva, famiglia CycloneDX, sicurezza classica e quantistica.
+- **libraries.yaml**: librerie crittografiche per ecosistema e purl, con *capacità per intervallo di versioni* (es. `pkg:maven/org.bouncycastle/bcprov-jdk18on@>=1.79 → ml-kem, ml-dsa, slh-dsa`). Da qui nasce il suggerimento "aggiorna a X per abilitare la PQC".
+- **profiles/**: `nist-ir8547`, `cnsa2`, `eu-pqc-roadmap`, `bsi-tr-02102`, `anssi`. Regole del tipo "algoritmo + uso + parametri → stato e data", con categoria CNSA (firma di software, web, networking...).
+
+## 5. Database delle vulnerabilità (`internal/vulndb`)
+
+- SQLite in Go puro (`modernc.org/sqlite`, niente cgo, binario statico), in `data_dir` del server, separato dal database applicativo.
+- `chark-server db update` esegue i `Feed` abilitati, deduplica per alias e salva per ogni record la fonte e la data. Ogni fonte resta tracciata: il report dice *chi* afferma cosa.
+- **Snapshot portabili** (`chark-server db export` / `import`), firmati con una **firma ibrida Ed25519 + ML-DSA-65** (`cloudflare/circl`): uno strumento per la PQC non firma i propri dati con un solo algoritmo vulnerabile al quantum.
+- Tabella delle *versioni* dei record per la scansione `--as-of <data>`.
+
+## 6. CLI e server (`cmd/chark`, `cmd/chark-server`)
+
+Comandi, configurazione e autenticazione sono in [server.md](server.md), sezioni 7 e 8. Le fasi successive aggiungono al client, sempre tramite API:
+
+```
+chark cbom    <target>          solo crypto asset e PQC
+chark vuln    <target|sbom>     vulnerabilità, anche da una SBOM esistente
+chark pqc     <target>          readiness e piano di migrazione   --profile nist-ir8547,cnsa2
+chark diff    <scan-id> <scan-id>  componenti, CVE, regressioni crypto
+chark vex     generate|apply
+chark policy  check|test
+```
+
+con le opzioni `--profile`, `--policy`, `--fail-on SEV`, `--as-of DATE` e `--reachability`. La scansione non usa la rete, salvo i plugin che il server abilita esplicitamente.
+
+Codici di uscita: `0` ok, `1` violazione di policy o `--fail-on`, `2` errore di esecuzione.
+
+## 7. Struttura del repository
+
+```
+cmd/
+  chark/                       main della CLI (client)
+  chark-server/                main del server
+  chark-plugin-example/        plugin esterno di esempio
+pkg/
+  plugin/                      contratti pubblici, Registry, Tree, FileInfo, Permanent
+  plugin/external/             gRPC (proto, Serve, client)
+  model/                       grafo della scansione
+  api/                         tipi dell'API
+internal/
+  server/ authn/ authz/        API, autenticazione, ruoli (vedi server.md)
+  store/ jobs/                 persistenza, coda delle scansioni
+  client/ servercli/           client HTTP, comandi del server
+  app/                         composizione: NewPlugins, NewEngine
+  cli/                         comandi go-flags del client
+  config/                      chark-server.yml e chark.yml, validazione
+  engine/                      walker, dispatch, matcher, ordinamento degli analyzer
+  vulndb/                      store SQLite, snapshot, firma
+  kb/                          knowledge base crypto (embedded)
+  extplugin/                   avvio e gestione dei plugin esterni
+  policy/                      gate (Rego)
+  version/
+plugins/
+  source/{dir,archive,oci,sbom}
+  catalog/{maven,gomod,gobinary,python,npm,nuget,...}
+  crypto/{knownlibs,javabytecode,gosymbols,native,constants,config,material}
+  feed/{osv,euvd,nvd,kev,epss}
+  analyze/{pqc,reachability-go,reachability-java,cryptovuln,shaded}
+  report/{native,table,cyclonedx,spdx,openvex,csaf,sarif,html}
+docs/
+```
+
+## 8. Librerie
+
+| Uso | Libreria |
+|---|---|
+| CLI | `github.com/jessevdk/go-flags` (come manent) |
+| Plugin esterni | `github.com/hashicorp/go-plugin`, `google.golang.org/grpc` |
+| CycloneDX 1.7 | `github.com/CycloneDX/cyclonedx-go` |
+| SPDX | `github.com/spdx/tools-golang` |
+| VEX | `github.com/openvex/go-vex` |
+| purl | `github.com/package-url/packageurl-go` |
+| SARIF | `github.com/owenrumney/go-sarif` |
+| DB (applicativo e vulnerabilità) | `modernc.org/sqlite` |
+| API | `net/http` (standard library) |
+| Password | `golang.org/x/crypto/argon2` |
+| PQC per le firme | `github.com/cloudflare/circl` |
+| Policy | `github.com/open-policy-agent/opa` (come manent) |
+| Immagini OCI | `github.com/google/go-containerregistry` |
+| Bytecode Java | parser del class file scritto in casa (formato stabile, pochi KB di codice) |
+| Binari Go | `debug/buildinfo`, `debug/elf`, `debug/pe`, `debug/macho`, `debug/gosym` (standard library) |
+
+## 9. Roadmap
+
+Stato al 26/12/2026: **M0 e M1 completate.** Comandi disponibili: `scan`, `sbom`, `report`, `plugin list`, `config init|validate`, `version`. Sono comandi della CLI locale attuale: le fasi S0–S5 la trasformano in server e client e precedono M2.
+
+| Fase | Contenuto | Risultato verificabile |
+|---|---|---|
+| **M0 scheletro** ✅ | CLI, config, Registry, modello, engine, source `dir` e `archive`, reporter `native` e `table` | `chark scan ./x.jar` elenca i file visitati |
+| **M1 SBOM** ✅ | Cataloger `java` (archivi annidati e shaded, pom.xml, gradle.lockfile), `go` (binari e go.mod), `python`, `npm`; CycloneDX 1.7 e SPDX 2.3 | Output validato sugli schemi ufficiali; EAR di prova con Jenkins 2.462.3: 293 componenti, 4 senza purl. Confronto con Syft ancora da fare |
+| **S0 base di test** | `make check` con soglia di copertura; test per i package che oggi non ne hanno (`app`, `license`, `version`, `model`, `plugin`, `native`, `table`, `dir`, `file`); `cli` ed `engine` sopra soglia | `make check` verde |
+| **S1 dati e identità** | `store` SQLite con migrazioni, `authn`, `authz`, audit | Suite dello store e regole dei ruoli verdi |
+| **S2 API di amministrazione** | `chark-server`, login, utenti, progetti, membri, API key, OpenAPI | Matrice di autorizzazione completa |
+| **S3 API di scansione** | Upload, coda, worker, report, limiti | Scansione completa via HTTP con una API key |
+| **S4 CLI client** | Client HTTP, nuovi comandi, rimozione della scansione locale, README | Test end-to-end; `cmd/chark` non dipende dal motore |
+| **S5 esercizio** | Conservazione, metriche, immagine container, OIDC | Accesso OIDC con un provider di prova |
+| **M2 vulnerabilità** | Feed OSV, KEV, EPSS; vulndb; matcher maven, semver, go, pep440; SARIF; `--fail-on`; identificazione dei jar senza metadati per SHA-1 (indice Maven); rilevamento dei package rilocati (es. `io/grpc/netty/shaded/io/netty`) | CVE noti trovati su artefatti di test (log4j 2.14, spring4shell) |
+| **M3 CBOM** | `knownlibs`, `javabytecode`, `gosymbols`, `material` (certificati, chiavi, keystore), `config`; CBOM CycloneDX 1.7 | CBOM valida sullo schema CycloneDX 1.7 |
+| **M4 PQC** | Profili, analyzer `pqc`, crypto-agility per dipendenza, `chark pqc`, report HTML | Piano di migrazione con date per asset |
+| **M5 avanzate** | Reachability Go e VEX, `diff`, plugin esterni gRPC, gate Rego, snapshot firmati, EUVD e NVD, `--as-of` | Il plugin di esempio esterno gira come quello compilato |

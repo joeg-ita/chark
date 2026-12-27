@@ -1,0 +1,318 @@
+// Package model defines the scan graph: components, crypto assets, vulnerabilities and the
+// relationships between them. Every output format (SBOM, CBOM, VEX, reports) is a view of
+// this graph, so they stay consistent with each other.
+package model
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+)
+
+// SchemaVersion is the version of the native chark-json format. Increment it at every
+// incompatible change of the structures below.
+const SchemaVersion = "1"
+
+// LocationSep separates the levels of a nested location: "app.ear!/lib/x.war!/WEB-INF/lib/y.jar".
+const LocationSep = "!/"
+
+// Component types (aligned with CycloneDX).
+const (
+	TypeApplication = "application"
+	TypeLibrary     = "library"
+	TypeFramework   = "framework"
+	TypeFile        = "file"
+	TypeOS          = "operating-system"
+)
+
+// Identification methods, from the strongest to the weakest.
+const (
+	IDMetadata    = "metadata"    // package metadata (pom.properties, METADATA, buildinfo, lockfile)
+	IDManifest    = "manifest"    // a declared manifest without resolution (pom.xml, requirements.txt)
+	IDFilename    = "filename"    // file name only
+	IDFingerprint = "fingerprint" // content hash
+)
+
+// Relationship types.
+const (
+	RelContains  = "contains"  // an archive or application contains the component
+	RelDependsOn = "dependsOn" // declared dependency
+	RelProvides  = "provides"  // a library provides a crypto asset
+	RelUses      = "uses"      // a component uses a crypto asset
+	RelAffects   = "affects"   // a vulnerability affects a component
+)
+
+// Scan is the result of a scan.
+type Scan struct {
+	Schema          string           `json:"schema"`
+	Metadata        Metadata         `json:"metadata"`
+	Components      []*Component     `json:"components"`
+	CryptoAssets    []*CryptoAsset   `json:"cryptoAssets,omitempty"`
+	Vulnerabilities []*Vulnerability `json:"vulnerabilities,omitempty"`
+	Relationships   []Relationship   `json:"relationships,omitempty"`
+	Findings        []Finding        `json:"findings,omitempty"`
+
+	mu    sync.Mutex
+	index map[string]*Component // ID → component, rebuilt lazily
+}
+
+// Metadata describes how and on what the scan ran.
+type Metadata struct {
+	Target    Target       `json:"target"`
+	Tool      Tool         `json:"tool"`
+	StartedAt time.Time    `json:"startedAt"`
+	Duration  float64      `json:"durationSeconds"`
+	Plugins   []PluginInfo `json:"plugins"`
+	Stats     Stats        `json:"stats"`
+	Warnings  []Warning    `json:"warnings,omitempty"`
+}
+
+// Target is the scanned object.
+type Target struct {
+	Input  string `json:"input"`  // as given on the command line
+	Source string `json:"source"` // the source plugin that opened it
+	Name   string `json:"name"`
+	// Root is the ID of the component representing the target itself.
+	Root   string            `json:"root"`
+	Hashes map[string]string `json:"hashes,omitempty"`
+}
+
+// Tool identifies chark.
+type Tool struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
+
+// PluginInfo is a plugin that took part in the scan.
+type PluginInfo struct {
+	Name  string   `json:"name"`
+	Kinds []string `json:"kinds"`
+}
+
+// Stats are counters of the visit.
+type Stats struct {
+	Files    int   `json:"files"`
+	Archives int   `json:"archives"`
+	Bytes    int64 `json:"bytes"`
+	Skipped  int   `json:"skipped"`
+}
+
+// Warning is a non-fatal problem met during the scan.
+type Warning struct {
+	Plugin   string `json:"plugin,omitempty"`
+	Location string `json:"location,omitempty"`
+	Message  string `json:"message"`
+}
+
+// Component is a software component.
+type Component struct {
+	ID         string            `json:"id"`
+	Type       string            `json:"type"`
+	Ecosystem  string            `json:"ecosystem,omitempty"` // maven, golang, pypi, npm
+	Group      string            `json:"group,omitempty"`
+	Name       string            `json:"name"`
+	Version    string            `json:"version,omitempty"`
+	PURL       string            `json:"purl,omitempty"`
+	CPEs       []string          `json:"cpes,omitempty"`
+	Licenses   []string          `json:"licenses,omitempty"`
+	Hashes     map[string]string `json:"hashes,omitempty"` // algorithm (SHA-1, SHA-256) → hex
+	Scope      string            `json:"scope,omitempty"`  // required, optional, excluded (test/dev)
+	Locations  []string          `json:"locations"`
+	FoundBy    string            `json:"foundBy"`
+	Identified Identification    `json:"identification"`
+	Properties map[string]string `json:"properties,omitempty"`
+}
+
+// Identification says how sure the cataloger is of the identity.
+type Identification struct {
+	Method     string  `json:"method"`
+	Confidence float64 `json:"confidence"` // 0..1
+	Evidence   string  `json:"evidence,omitempty"`
+}
+
+// CryptoAsset is a cryptographic asset (algorithm, certificate, key material, protocol).
+// Filled from milestone M3.
+type CryptoAsset struct {
+	ID         string            `json:"id"`
+	AssetType  string            `json:"assetType"` // algorithm, certificate, related-crypto-material, protocol
+	Name       string            `json:"name"`
+	Primitive  string            `json:"primitive,omitempty"`
+	Family     string            `json:"family,omitempty"`
+	Parameters map[string]string `json:"parameters,omitempty"`
+	OID        string            `json:"oid,omitempty"`
+	Locations  []string          `json:"locations"`
+	FoundBy    string            `json:"foundBy"`
+	Properties map[string]string `json:"properties,omitempty"`
+}
+
+// Vulnerability is a known vulnerability. Filled from milestone M2.
+type Vulnerability struct {
+	ID      string   `json:"id"`
+	Aliases []string `json:"aliases,omitempty"`
+	Summary string   `json:"summary,omitempty"`
+	Source  string   `json:"source"`
+}
+
+// Relationship links two nodes of the graph by ID.
+type Relationship struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+	Type string `json:"type"`
+}
+
+// Finding is the outcome of an analyzer or a policy.
+type Finding struct {
+	ID       string `json:"id"`
+	Rule     string `json:"rule"`
+	Severity string `json:"severity"`
+	Subject  string `json:"subject"` // ID of a node
+	Message  string `json:"message"`
+	Remedy   string `json:"remedy,omitempty"`
+}
+
+// Partial is what a plugin returns for one input: the engine merges it into the Scan.
+// Relationships may refer to IDs of the Partial or of nodes already in the Scan.
+type Partial struct {
+	Components    []*Component
+	CryptoAssets  []*CryptoAsset
+	Relationships []Relationship
+}
+
+// AddComponent appends c to the partial, filling its ID if empty, and returns it.
+func (p *Partial) AddComponent(c *Component) *Component {
+	if c.ID == "" {
+		c.ID = ComponentID(c)
+	}
+	p.Components = append(p.Components, c)
+	return c
+}
+
+// Relate appends a relationship.
+func (p *Partial) Relate(from, to, typ string) {
+	p.Relationships = append(p.Relationships, Relationship{From: from, To: to, Type: typ})
+}
+
+// ComponentID is a stable ID: the same component in the same place gets the same ID across
+// scans, which makes diffs between scans and bom-refs stable.
+func ComponentID(c *Component) string {
+	key := c.PURL
+	if key == "" {
+		key = c.Ecosystem + "/" + c.Group + "/" + c.Name + "@" + c.Version
+	}
+	loc := ""
+	if len(c.Locations) > 0 {
+		loc = c.Locations[0]
+	}
+	sum := sha256.Sum256([]byte(key + "|" + loc + "|" + c.FoundBy))
+	return "c-" + hex.EncodeToString(sum[:8])
+}
+
+// New creates an empty scan.
+func New() *Scan {
+	return &Scan{Schema: SchemaVersion, Components: []*Component{}}
+}
+
+// Merge adds the content of a partial; components with an ID already present are merged
+// (locations united) instead of duplicated. Safe for concurrent use.
+func (s *Scan) Merge(p *Partial) {
+	if p == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, c := range p.Components {
+		if prev := s.componentLocked(c.ID); prev != nil {
+			for _, l := range c.Locations {
+				if !slices.Contains(prev.Locations, l) {
+					prev.Locations = append(prev.Locations, l)
+				}
+			}
+			continue
+		}
+		s.Components = append(s.Components, c)
+		if s.index != nil {
+			s.index[c.ID] = c
+		}
+	}
+	s.CryptoAssets = append(s.CryptoAssets, p.CryptoAssets...)
+	s.Relationships = append(s.Relationships, p.Relationships...)
+}
+
+// Warn records a non-fatal problem. Safe for concurrent use.
+func (s *Scan) Warn(plugin, location, msg string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.Metadata.Warnings = append(s.Metadata.Warnings, Warning{Plugin: plugin, Location: location, Message: msg})
+}
+
+// Component returns a component by ID.
+func (s *Scan) Component(id string) *Component {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.componentLocked(id)
+}
+
+func (s *Scan) componentLocked(id string) *Component {
+	if len(s.index) != len(s.Components) {
+		s.index = make(map[string]*Component, len(s.Components))
+		for _, c := range s.Components {
+			s.index[c.ID] = c
+		}
+	}
+	return s.index[id]
+}
+
+// Normalize sorts the graph and removes duplicate relationships, so that the same input
+// always produces the same output.
+func (s *Scan) Normalize() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	slices.SortStableFunc(s.Components, func(a, b *Component) int {
+		if c := strings.Compare(firstLocation(a), firstLocation(b)); c != 0 {
+			return c
+		}
+		if c := strings.Compare(a.PURL, b.PURL); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	for _, c := range s.Components {
+		slices.Sort(c.Locations)
+	}
+	seen := map[Relationship]bool{}
+	rels := s.Relationships[:0]
+	for _, r := range s.Relationships {
+		if r.From == r.To || seen[r] {
+			continue
+		}
+		seen[r] = true
+		rels = append(rels, r)
+	}
+	slices.SortFunc(rels, func(a, b Relationship) int {
+		return strings.Compare(a.From+a.Type+a.To, b.From+b.Type+b.To)
+	})
+	s.Relationships = rels
+	slices.SortFunc(s.Metadata.Warnings, func(a, b Warning) int {
+		return strings.Compare(a.Location+a.Plugin+a.Message, b.Location+b.Plugin+b.Message)
+	})
+}
+
+func firstLocation(c *Component) string {
+	if len(c.Locations) == 0 {
+		return ""
+	}
+	return c.Locations[0]
+}
+
+// ParentLocation returns the location of the archive that contains loc, or "" at top level.
+// "a.ear!/lib/b.jar" → "a.ear"; "a.ear!/lib/b.jar!/META-INF/x" → "a.ear!/lib/b.jar".
+func ParentLocation(loc string) string {
+	i := strings.LastIndex(loc, LocationSep)
+	if i < 0 {
+		return ""
+	}
+	return loc[:i]
+}

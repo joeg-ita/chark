@@ -218,7 +218,7 @@ docs/
 
 ## 9. Roadmap
 
-Stato al 27/12/2026: **M0, M1 e S0–S4 completate.** `chark-server` gestisce utenti, progetti, credenziali e audit, e scansiona upload e repository git; `chark` è il client. Resta S5 prima di M2.
+Stato al 27/12/2026: **M0, M1 e S0–S4 completate.** `chark-server` gestisce utenti, progetti, credenziali e audit, e scansiona upload e repository git; `chark` è il client. Di S5 ci sono conservazione, metriche e immagine container; manca OIDC, poi M2.
 
 | Fase | Contenuto | Risultato verificabile |
 |---|---|---|

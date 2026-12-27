@@ -142,6 +142,8 @@ type ProjectSettings struct {
 	DisabledPlugins []string `json:"disabledPlugins,omitempty"`
 	Exclude         []string `json:"exclude,omitempty"`
 	MaxDepth        *int     `json:"maxDepth,omitempty"`
+	// RetentionDays is after how many days from their end the scans are deleted, 0 for never.
+	RetentionDays int `json:"retentionDays,omitempty"`
 }
 
 // Project groups scans, members and credentials.

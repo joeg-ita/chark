@@ -1,0 +1,4 @@
+# Configuration of compose.yml. All the keys: chark-server config init.
+listen: 0.0.0.0:8080
+insecure_http: true          # compose.yml publishes the port only on this machine: put a proxy with TLS in front of it
+metrics_listen: 0.0.0.0:9090 # reachable only by the other containers

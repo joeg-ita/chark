@@ -24,6 +24,7 @@ import (
 	"github.com/joeg-ita/chark/internal/authz"
 	"github.com/joeg-ita/chark/internal/gitfetch"
 	"github.com/joeg-ita/chark/internal/jobs"
+	"github.com/joeg-ita/chark/internal/metrics"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/pkg/api"
 )
@@ -44,6 +45,7 @@ type Options struct {
 	Ready func(context.Context) error
 	// LoginWindow is what Retry-After says when there are too many login attempts.
 	LoginWindow time.Duration
+	Metrics     *metrics.Metrics // can be nil
 }
 
 // Server is the http.Handler of the API.
@@ -224,10 +226,10 @@ func (s *Server) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	q := &request{id: rand.Text(), remote: s.remoteAddr(r)}
 	r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, q))
 	q.Request = r
-	h := w.Header()
-	h.Set("X-Request-Id", q.id)
-	h.Set("Cache-Control", "no-store")
-	h.Set("X-Content-Type-Options", "nosniff")
+	h, pattern := s.mux.Handler(r)
+	w.Header().Set("X-Request-Id", q.id)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	defer func() {
 		if p := recover(); p != nil {
 			s.Logger.Error("panic", "request", q.id, "error", p, "stack", string(debug.Stack()))
@@ -235,11 +237,12 @@ func (s *Server) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 				s.problem(w, q, &apiError{http.StatusInternalServerError, api.CodeInternal, ""})
 			}
 		}
+		s.Metrics.Request(pattern, w.status, time.Since(start))
 		// The path without the query, and never the headers: they may hold secrets.
 		s.Logger.Info("request", "request", q.id, "method", r.Method, "path", r.URL.Path, "status", w.status,
 			"duration", time.Since(start).Round(time.Microsecond), "remote", q.remote, "principal", string(q.principal.Kind)+":"+q.principal.ID)
 	}()
-	if h, pattern := s.mux.Handler(r); pattern == "" {
+	if pattern == "" {
 		s.unmatched(w, q, h)
 		return
 	}

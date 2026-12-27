@@ -293,6 +293,11 @@ type Store interface {
 	// DeleteScan deletes a finished scan and its result.
 	DeleteScan(ctx context.Context, projectID, id string) error
 
+	// DeleteOldScans deletes the scans that ended before the retention of their project (the
+	// setting retentionDays), except in the archived ones, some at a time. It returns how
+	// many there were for each project ID.
+	DeleteOldScans(ctx context.Context, now time.Time) (map[string]int, error)
+
 	// ClaimScan gives the oldest waiting scan to a worker, which holds it with the given
 	// unique lease until the given time. ErrNotFound means that there is none.
 	ClaimScan(ctx context.Context, lease string, until, now time.Time) (Scan, error)

@@ -6,7 +6,7 @@ Guida per Claude Code (claude.ai/code) quando lavora su questo repository.
 
 chark è un server API Go (`chark-server`), interrogato da una CLI (`chark`), che scansiona una codebase o un artefatto compilato (jar, war, ear, wheel, binari Go, archivi) e produce SBOM, CBOM, vulnerabilità, VEX e readiness post-quantum da un unico grafo. Analisi di mercato in [docs/analisi-mercato.md](docs/analisi-mercato.md), architettura e roadmap in [docs/architettura.md](docs/architettura.md), server API, progetti, credenziali e ruoli in [docs/server.md](docs/server.md). L'architettura a plugin riprende quella di [manent](https://github.com/manent-deployer/manent).
 
-**Stato**: le fasi S0–S4 della roadmap sono completate, S5 precede M2. Aggiornare questo file a ogni fase conclusa.
+**Stato**: le fasi S0–S4 della roadmap sono completate; di S5 manca OIDC, poi viene M2. Aggiornare questo file a ogni fase conclusa.
 
 ## Requisiti tecnici
 
@@ -68,3 +68,9 @@ Dettagli in [docs/server.md](docs/server.md). In sintesi:
 - **Ogni funzionalità ha i suoi test, scritti nello stesso task**, casi di errore inclusi.
 - **Un task è concluso solo quando tutta la suite è verde**: eseguire `make check` (lint, test, race e soglia di copertura dell'80% per package, `scripts/cover.sh`) e riportare l'esito. Non saltare né indebolire un test per farlo passare.
 - Ogni plugin nuovo ha test con `plugintest`; ogni formato nuovo ha un test di validazione sullo schema ufficiale.
+
+## Esercizio (S5)
+
+- `internal/metrics`: le etichette non devono contenere valori scelti dai chiamanti (percorsi, metodi, nomi). `/metrics` sta solo su `metrics_listen`, mai sull'API.
+- Conservazione: `retentionDays` del progetto, applicata da `jobs.expire` (`DeleteOldScans`).
+- Se cambiano `Dockerfile`, `deploy/` o la configurazione predefinita eseguire anche `make image-test` (richiede docker).

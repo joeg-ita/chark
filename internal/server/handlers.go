@@ -385,6 +385,9 @@ func (s *Server) updateProject(q *request) (any, error) {
 	return toProject(p)
 }
 
+// maxRetentionDays is about a hundred years.
+const maxRetentionDays = 36500
+
 func (s *Server) checkSettings(in api.ProjectSettings) error {
 	for _, n := range in.DisabledPlugins {
 		if !slices.ContainsFunc(s.Plugins, func(p api.Plugin) bool { return p.Name == n }) {
@@ -398,6 +401,9 @@ func (s *Server) checkSettings(in api.ProjectSettings) error {
 	}
 	if d := in.MaxDepth; d != nil && (*d < 0 || *d > s.MaxDepth) {
 		return invalid("maxDepth must be between 0 and %d", s.MaxDepth)
+	}
+	if in.RetentionDays < 0 || in.RetentionDays > maxRetentionDays {
+		return invalid("retentionDays must be between 0 and %d", maxRetentionDays)
 	}
 	return nil
 }

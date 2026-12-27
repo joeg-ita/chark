@@ -22,6 +22,7 @@ import (
 	"github.com/joeg-ita/chark/internal/authz"
 	"github.com/joeg-ita/chark/internal/config"
 	"github.com/joeg-ita/chark/internal/jobs"
+	"github.com/joeg-ita/chark/internal/metrics"
 	"github.com/joeg-ita/chark/internal/prompt"
 	"github.com/joeg-ita/chark/internal/server"
 	"github.com/joeg-ita/chark/internal/store"
@@ -173,18 +174,33 @@ func (c *CLI) serve() error {
 	if err != nil {
 		return err
 	}
+	m := metrics.New(st.CountQueued)
+	jc.Metrics = m
 	js, err := jobs.New(st, jc, c.logger)
 	if err != nil {
 		return err
 	}
 	h, err := server.New(server.Options{Store: st, Auth: auth, Jobs: js, Logger: c.logger, Plugins: plugins(reg), MaxDepth: cfg.Scan.MaxDepth,
-		TrustedProxies: cfg.TrustedProxies, Ready: st.Ping, LoginWindow: ac.LoginWindow})
+		TrustedProxies: cfg.TrustedProxies, Ready: st.Ping, LoginWindow: ac.LoginWindow, Metrics: m})
 	if err != nil {
 		return err
 	}
 	ln, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
 		return err
+	}
+	defer ln.Close()
+	if cfg.MetricsListen != "" {
+		mln, err := net.Listen("tcp", cfg.MetricsListen)
+		if err != nil {
+			return fmt.Errorf("metrics_listen: %w", err)
+		}
+		mux := http.NewServeMux()
+		mux.Handle("GET /metrics", m)
+		srv := &http.Server{Handler: mux, ReadTimeout: 10 * time.Second, WriteTimeout: 30 * time.Second}
+		defer srv.Close()
+		go func() { _ = srv.Serve(mln) }() // ends with Close
+		c.logger.Info("metrics", "address", mln.Addr().String())
 	}
 	go c.cleanup(auth)
 	// The scans stop with the server, also when it is an error that stops it.

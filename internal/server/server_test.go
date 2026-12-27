@@ -404,6 +404,8 @@ func TestInvalidRequests(t *testing.T) {
 		{"POST", "/projects/nope/archive", "", 404, "not_found"},
 		{"PATCH", "/projects/web", `{"name":""}`, 400, "invalid_request"},
 		{"PATCH", "/projects/web", `{"settings":{"maxDepth":9}}`, 400, "invalid_request"},
+		{"PATCH", "/projects/web", `{"settings":{"retentionDays":-1}}`, 400, "invalid_request"},
+		{"PATCH", "/projects/web", `{"settings":{"retentionDays":36501}}`, 400, "invalid_request"},
 		{"PATCH", "/projects/web", `{"settings":{"exclude":["["]}}`, 400, "invalid_request"},
 		{"PATCH", "/projects/web", `{"settings":{"disabledPlugins":["nope"]}}`, 400, "invalid_request"},
 		{"PATCH", "/projects/web", `{"settings":{"plugins":{}}}`, 400, "invalid_request"},

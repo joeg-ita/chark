@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -27,6 +28,7 @@ import (
 	"github.com/joeg-ita/chark/internal/config"
 	"github.com/joeg-ita/chark/internal/engine"
 	"github.com/joeg-ita/chark/internal/gitfetch"
+	"github.com/joeg-ita/chark/internal/metrics"
 	"github.com/joeg-ita/chark/internal/secrets"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/internal/unpack"
@@ -49,7 +51,8 @@ type Config struct {
 	Timeout             time.Duration
 	Engine              *config.Config
 	Git                 gitfetch.Config
-	Secrets             *secrets.Box // nil if git credentials are not available
+	Secrets             *secrets.Box     // nil if git credentials are not available
+	Metrics             *metrics.Metrics // can be nil
 
 	// Lease is how long a scan stays with a worker that gives no sign of life.
 	Lease time.Duration
@@ -127,7 +130,8 @@ func (s *Service) Run(ctx context.Context) {
 	for range s.Workers {
 		wg.Go(func() { s.worker(ctx, scans) })
 	}
-	wg.Go(func() { s.every(ctx, s.Sweep, s.sweep) })
+	wg.Go(func() { s.every(ctx, s.Sweep, "looking for abandoned scans", s.sweep) })
+	wg.Go(func() { s.every(ctx, s.Sweep, "deleting old scans", s.expire) })
 	done := make(chan struct{})
 	go func() { wg.Wait(); close(done) }()
 	<-ctx.Done()
@@ -140,12 +144,12 @@ func (s *Service) Run(ctx context.Context) {
 }
 
 // every calls fn now and then at each interval.
-func (s *Service) every(ctx context.Context, d time.Duration, fn func(context.Context) error) {
+func (s *Service) every(ctx context.Context, d time.Duration, what string, fn func(context.Context) error) {
 	t := time.NewTicker(d)
 	defer t.Stop()
 	for {
 		if err := fn(ctx); err != nil && ctx.Err() == nil {
-			s.logger.Error("looking for abandoned scans", "error", err)
+			s.logger.Error(what, "error", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -153,6 +157,30 @@ func (s *Service) every(ctx context.Context, d time.Duration, fn func(context.Co
 		case <-t.C:
 		}
 	}
+}
+
+// expire deletes the scans older than the retention of their project.
+func (s *Service) expire(ctx context.Context) error {
+	total := 0
+	err := s.store.Tx(ctx, func(tx store.Store) error {
+		gone, err := tx.DeleteOldScans(ctx, s.now())
+		if err != nil {
+			return err
+		}
+		for id, n := range gone {
+			total += n
+			if err := tx.AppendAudit(ctx, store.AuditEvent{At: s.now(), ActorKind: "system", ActorName: "chark-server", Action: "scan.expire",
+				ObjectType: "project", ObjectID: id, ProjectID: id, Outcome: store.OutcomeSuccess, Details: map[string]string{"scans": strconv.Itoa(n)}}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err == nil && total > 0 {
+		s.Metrics.ScansExpired(total)
+		s.logger.Info("old scans deleted", "scans", total)
+	}
+	return err
 }
 
 // worker takes one scan at a time. ctx stops taking them, scans interrupts them.
@@ -192,6 +220,9 @@ func (s *Service) process(parent context.Context, sc store.Scan) {
 	ctx, cancel := context.WithCancelCause(parent)
 	defer cancel(nil)
 	go s.renew(ctx, sc.Lease, cancel)
+	ended := "" // stays empty if the scan is left to another worker
+	done := s.Metrics.ScanStarted(sc.Kind)
+	defer func() { done(ended) }()
 
 	start := s.now()
 	log.Info("scan started", "kind", sc.Kind, "attempt", sc.Attempts)
@@ -210,8 +241,8 @@ func (s *Service) process(parent context.Context, sc store.Scan) {
 		out.Status, out.Error = store.Failed, message(err)
 	}
 	// The outcome must be saved even if the server is stopping.
-	save, done := context.WithTimeout(context.WithoutCancel(parent), 30*time.Second)
-	defer done()
+	save, stop := context.WithTimeout(context.WithoutCancel(parent), 30*time.Second)
+	defer stop()
 	switch {
 	case err != nil && errors.Is(cause, errLost):
 		log.Warn("the scan was taken from this worker")
@@ -229,6 +260,7 @@ func (s *Service) process(parent context.Context, sc store.Scan) {
 		log.Error("saving the outcome of the scan", "error", ferr)
 		return
 	}
+	ended = string(out.Status)
 	s.Discard(sc.Upload)
 	log.Info("scan finished", "status", string(out.Status), "error", out.Error, "duration", s.now().Sub(start).Round(time.Millisecond))
 }

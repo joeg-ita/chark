@@ -31,6 +31,9 @@ type Server struct {
 	// InsecureHTTP allows plain HTTP on an address that is not loopback, for a server
 	// behind a reverse proxy.
 	InsecureHTTP bool `yaml:"insecure_http"`
+	// MetricsListen is the address of /metrics, in plain HTTP and without authentication
+	// ("" = off).
+	MetricsListen string `yaml:"metrics_listen"`
 	// TrustedProxies are the networks whose X-Forwarded-For is believed.
 	TrustedProxies []netip.Prefix `yaml:"trusted_proxies"`
 	Database       struct {
@@ -135,6 +138,11 @@ func (s *Server) Validate() error {
 	if err == nil && s.TLS.Cert == "" && !s.InsecureHTTP && !isLoopback(host) {
 		errs = append(errs, fmt.Errorf("listen: %q is reachable from other machines without TLS: set tls, or insecure_http behind a reverse proxy", s.Listen))
 	}
+	if s.MetricsListen != "" {
+		if _, _, err := net.SplitHostPort(s.MetricsListen); err != nil {
+			errs = append(errs, fmt.Errorf("metrics_listen: %w", err))
+		}
+	}
 	if s.Database.MaxConns < 1 {
 		errs = append(errs, errors.New("database.max_conns must be > 0"))
 	}
@@ -195,6 +203,7 @@ const ServerSample = `# chark-server configuration. Every key is optional: the v
 listen: 127.0.0.1:8080
 tls: {cert: "", key: ""}    # required to listen on other addresses, unless insecure_http
 insecure_http: false        # plain HTTP behind a reverse proxy that handles TLS
+metrics_listen: ""          # address of /metrics for Prometheus, without authentication (e.g. 127.0.0.1:9090)
 trusted_proxies: []         # networks whose X-Forwarded-For is believed (e.g. [10.0.0.0/8])
 
 database:

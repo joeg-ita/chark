@@ -229,7 +229,9 @@ func TestAdministration(t *testing.T) {
 	}{
 		{"", "vendor", []string{"project", "update", "web", "--name", "Site", "--exclude", "vendor", "--max-depth", "3", "--disable-plugin", "npm"}},
 		{"", "server default", []string{"project", "update", "web", "--max-depth", "-1", "--exclude="}},
+		{"", "30 days", []string{"project", "update", "web", "--retention-days", "30"}},
 		{"", "npm", []string{"project", "show", "web"}},
+		{"", "forever", []string{"project", "update", "web", "--retention-days", "0"}},
 		{"", "archived", []string{"project", "archive", "old"}},
 		{"", "old      old   archived", []string{"project", "list"}},
 		{"", "unarchived", []string{"project", "unarchive", "old"}},

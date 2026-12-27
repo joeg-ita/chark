@@ -29,6 +29,7 @@ import (
 	"github.com/joeg-ita/chark/internal/engine"
 	"github.com/joeg-ita/chark/internal/gitfetch"
 	"github.com/joeg-ita/chark/internal/gitfetch/gittest"
+	"github.com/joeg-ita/chark/internal/metrics"
 	"github.com/joeg-ita/chark/internal/secrets"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/internal/store/pgtest"
@@ -532,5 +533,35 @@ func TestFromServer(t *testing.T) {
 	}
 	if m := message(errors.New(strings.Repeat("é\x00", 2000))); len([]rune(m)) != 1001 || strings.Contains(m, "\x00") {
 		t.Errorf("message of %d runes", len([]rune(m)))
+	}
+}
+
+func TestRetentionAndMetrics(t *testing.T) {
+	m := metrics.New(func(context.Context) (int, error) { return 0, nil })
+	f := setup(t, func(c *Config) { c.Metrics = m })
+	ctx := context.Background()
+	stop := f.start(f.svc)
+	f.finished(f.upload(store.KindFile, "go.mod", []byte(goMod), "{}").ID, store.Succeeded)
+	stop()
+	if _, err := f.st.UpdateProject(ctx, f.project.ID, store.ProjectUpdate{Settings: []byte(`{"retentionDays":1}`)}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	later := f.service(t.TempDir(), func(c *Config) { c.Metrics = m })
+	later.now = func() time.Time { return time.Now().Add(25 * time.Hour) }
+	if err := later.expire(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if left, err := f.st.ListScans(ctx, f.project.ID, 0, 10); err != nil || len(left) != 0 {
+		t.Errorf("left: %v, %v", left, err)
+	}
+	if ev, err := f.st.ListAudit(ctx, f.project.ID, 0, 10); err != nil || len(ev) != 1 || ev[0].Action != "scan.expire" || ev[0].Details["scans"] != "1" {
+		t.Errorf("audit: %+v, %v", ev, err)
+	}
+	w := httptest.NewRecorder()
+	m.ServeHTTP(w, httptest.NewRequest("GET", "/metrics", nil))
+	for _, l := range []string{`chark_scans_total{kind="file",status="succeeded"} 1`, "chark_scans_running 0", "chark_scans_expired_total 1"} {
+		if !strings.Contains(w.Body.String(), l) {
+			t.Errorf("no %q in:\n%s", l, w.Body)
+		}
 	}
 }

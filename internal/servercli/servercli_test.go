@@ -62,7 +62,7 @@ func TestServe(t *testing.T) {
 	if code, _, errs := run(t, password+"\n", "admin", "create", "Root"); code != 0 || strings.Contains(errs, password) {
 		t.Fatalf("admin create: %d %s", code, errs)
 	}
-	if err := os.WriteFile("chark-server.yml", []byte("listen: 127.0.0.1:0\ndata_dir: data\n"), 0o600); err != nil {
+	if err := os.WriteFile("chark-server.yml", []byte("listen: 127.0.0.1:0\nmetrics_listen: 127.0.0.1:0\ndata_dir: data\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -108,6 +108,25 @@ func TestServe(t *testing.T) {
 	}
 
 	scanWithKey(t, "http://"+addr, token)
+
+	// The metrics are only on their own address.
+	resp, err = http.Get("http://" + regexp.MustCompile(`msg=metrics address=(\S+)`).FindStringSubmatch(log.String())[1] + "/metrics")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body.Reset()
+	_, _ = body.ReadFrom(resp.Body)
+	resp.Body.Close()
+	for _, l := range []string{`chark_http_requests_total{method="GET",route="/api/v1/plugins",status="200"} 1`, "chark_scans_queued 0", "chark_scans_total{"} {
+		if !strings.Contains(body.String(), l) {
+			t.Errorf("no %q in the metrics:\n%s", l, body.String())
+		}
+	}
+	if resp, err := http.Get("http://" + addr + "/metrics"); err != nil || resp.StatusCode != 404 {
+		t.Errorf("metrics on the address of the API: %v, %v", resp, err)
+	} else {
+		resp.Body.Close()
+	}
 
 	if code, _, errs := run(t, "another long password", "admin", "reset-password", "root"); code != 0 {
 		t.Errorf("reset: %d %s", code, errs)
@@ -234,8 +253,10 @@ func TestServeErrors(t *testing.T) {
 		"data_dir: d\nlisten: 192.0.2.1:1\ninsecure_http: true": "listen",
 		"plugins: {nope: {}}": "nope",
 		"data_dir: d\nlisten: 127.0.0.1:0\ntls: {cert: no.pem, key: no.pem}": "no.pem",
-		"secrets_key_file: no.key": "no.key",
-		"data_dir: /dev/null/x":    "data_dir",
+		"secrets_key_file: no.key":                                      "no.key",
+		"metrics_listen: nowhere":                                       "metrics_listen",
+		"data_dir: d\nlisten: 127.0.0.1:0\nmetrics_listen: 192.0.2.1:1": "metrics_listen",
+		"data_dir: /dev/null/x":                                         "data_dir",
 	} {
 		p := filepath.Join(t.TempDir(), "s.yml")
 		if err := os.WriteFile(p, []byte(content), 0o600); err != nil {

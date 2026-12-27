@@ -291,3 +291,48 @@ func TestGitCredentials(t *testing.T) {
 		}
 	}
 }
+
+func TestDeleteOldScans(t *testing.T) {
+	f := scans(t)
+	ctx := context.Background()
+	retention := func(p store.Project, settings string, archived bool) {
+		t.Helper()
+		if _, err := f.UpdateProject(ctx, p.ID, store.ProjectUpdate{Settings: []byte(settings), Archived: &archived}, f.now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	finish := func(target string, at time.Time) store.Scan {
+		t.Helper()
+		s := f.add(target)
+		f.claim(target)
+		if err := f.FinishScan(ctx, target, store.ScanOutcome{Status: store.Succeeded, Result: []byte("x")}, at); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	gone := func(want int) {
+		t.Helper()
+		got, err := f.DeleteOldScans(ctx, f.now)
+		if err != nil || got[f.project.ID] != want || want == 0 && len(got) != 0 {
+			t.Errorf("deleted %v, %v; want %d", got, err, want)
+		}
+	}
+	old, recent := finish("old", f.now.Add(-49*time.Hour)), finish("recent", f.now.Add(-47*time.Hour))
+	waiting := f.add("waiting")
+	gone(0) // no retention
+	retention(f.project, `{"retentionDays":0}`, false)
+	gone(0)
+	retention(f.project, `{"retentionDays":2}`, true)
+	gone(0) // an archived project does not change
+	retention(f.project, `{"retentionDays":2}`, false)
+	gone(1)
+	gone(0)
+	if _, err := f.Scan(ctx, f.project.ID, old.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("old scan: %v", err)
+	}
+	if _, err := f.ScanResult(ctx, old.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("old result: %v", err)
+	}
+	f.status(recent.ID, store.Succeeded)
+	f.status(waiting.ID, store.Queued)
+}

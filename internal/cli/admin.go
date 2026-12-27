@@ -147,8 +147,12 @@ func (c *CLI) showProject(p api.Project) error {
 	if p.Settings.MaxDepth != nil {
 		depth = strconv.Itoa(*p.Settings.MaxDepth)
 	}
+	retention := "forever"
+	if d := p.Settings.RetentionDays; d > 0 {
+		retention = strconv.Itoa(d) + " days"
+	}
 	return c.show(p, nil, [][]string{{"project", r[0]}, {"name", r[1]}, {"state", r[2]}, {"created", r[3]}, {"exclude", strings.Join(p.Settings.Exclude, ", ")},
-		{"disabled plugins", strings.Join(p.Settings.DisabledPlugins, ", ")}, {"max depth", depth}})
+		{"disabled plugins", strings.Join(p.Settings.DisabledPlugins, ", ")}, {"max depth", depth}, {"scans kept", retention}})
 }
 
 func (c *CLI) projectShow(slug string) error {
@@ -181,12 +185,13 @@ func (p *projectCreateCmd) Execute([]string) error {
 }
 
 type projectUpdateCmd struct {
-	cli      *CLI
-	Name     *string  `long:"name" description:"new name"`
-	Exclude  []string `long:"exclude" value-name:"GLOB" description:"paths not to scan (repeatable, replaces the list)"`
-	Disable  []string `long:"disable-plugin" value-name:"PLUGIN" description:"plugins not to use (repeatable, replaces the list)"`
-	MaxDepth *int     `long:"max-depth" value-name:"N" description:"maximum nesting of archives, -1 for the default of the server"`
-	Args     struct {
+	cli       *CLI
+	Name      *string  `long:"name" description:"new name"`
+	Exclude   []string `long:"exclude" value-name:"GLOB" description:"paths not to scan (repeatable, replaces the list)"`
+	Disable   []string `long:"disable-plugin" value-name:"PLUGIN" description:"plugins not to use (repeatable, replaces the list)"`
+	MaxDepth  *int     `long:"max-depth" value-name:"N" description:"maximum nesting of archives, -1 for the default of the server"`
+	Retention *int     `long:"retention-days" value-name:"N" description:"delete the scans N days after their end, 0 for never"`
+	Args      struct {
 		Slug string `positional-arg-name:"slug" required:"yes"`
 	} `positional-args:"yes"`
 }
@@ -196,7 +201,7 @@ func (u *projectUpdateCmd) Execute([]string) error {
 	c := u.cli
 	path := client.Path("projects", u.Args.Slug)
 	in := api.UpdateProjectRequest{Name: u.Name}
-	if u.Exclude != nil || u.Disable != nil || u.MaxDepth != nil {
+	if u.Exclude != nil || u.Disable != nil || u.MaxDepth != nil || u.Retention != nil {
 		// The API replaces the settings as a whole.
 		var p api.Project
 		if err := c.call("GET", path, nil, &p); err != nil {
@@ -213,6 +218,9 @@ func (u *projectUpdateCmd) Execute([]string) error {
 			if s.MaxDepth = u.MaxDepth; *u.MaxDepth == -1 {
 				s.MaxDepth = nil
 			}
+		}
+		if u.Retention != nil {
+			s.RetentionDays = *u.Retention
 		}
 		in.Settings = &s
 	}

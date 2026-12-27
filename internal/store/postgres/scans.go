@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/joeg-ita/chark/internal/store"
 )
 
@@ -104,6 +106,26 @@ func (q queries) DeleteScan(ctx context.Context, projectID, id string) error {
 		return store.ErrActive
 	}
 	return err
+}
+
+func (q queries) DeleteOldScans(ctx context.Context, now time.Time) (map[string]int, error) {
+	// Hours, because the length of a day depends on the time zone.
+	rows, err := q.db.Query(ctx, `WITH gone AS (
+		DELETE FROM scans WHERE id IN (
+			SELECT s.id FROM projects p JOIN scans s ON s.project_id = p.id
+			WHERE p.archived_at IS NULL AND (p.settings->>'retentionDays')::int > 0
+			AND s.finished_at < $1::timestamptz - make_interval(hours => 24 * (p.settings->>'retentionDays')::int)
+			LIMIT 1000)
+		RETURNING project_id)
+		SELECT project_id::text, count(*) FROM gone GROUP BY project_id`, now)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]int{}
+	var id string
+	var n int
+	_, err = pgx.ForEachRow(rows, []any{&id, &n}, func() error { out[id] = n; return nil })
+	return out, err
 }
 
 func (q queries) ClaimScan(ctx context.Context, lease string, until, now time.Time) (store.Scan, error) {

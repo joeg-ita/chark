@@ -68,6 +68,16 @@ The visit is a single pass with bounded parallelism. Nested archives are opened 
 - On an address that is not loopback the server wants TLS (or `insecure_http`, behind a reverse proxy), and the client refuses plain http.
 - `chark config init` writes a `chark.yml` with the server, the project and the paths not to send. It never holds credentials, and an API key is not sent to a server named only by the `./chark.yml` of the directory: set `CHARK_SERVER` too.
 
+## Deployment
+
+```sh
+export CHARK_DB_PASSWORD=$(openssl rand -hex 24)          # keep it
+docker compose -f deploy/compose.yml up -d --build
+echo "$ADMIN_PASSWORD" | docker compose -f deploy/compose.yml exec -T server /chark-server admin create alice
+```
+
+The port is published only on this machine: put a reverse proxy with TLS in front of it and set `trusted_proxies`. `metrics_listen` gives Prometheus metrics on an address of its own, without authentication. `chark project update web --retention-days 90` deletes the scans 90 days after their end, including those already there.
+
 ## Plugins
 
 A plugin is a Go value implementing one or more interfaces of [`pkg/plugin`](pkg/plugin/plugin.go): `Source`, `Cataloger`, `CryptoDetector`, `Analyzer`, `Reporter`. Built-in plugins are registered in [`internal/app`](internal/app/app.go) and configured under `plugins.<name>` in `chark-server.yml`:

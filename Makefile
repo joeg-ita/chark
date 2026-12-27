@@ -4,7 +4,7 @@ LDFLAGS := -s -w -X github.com/joeg-ita/chark/internal/version.Version=$(VERSION
 # Database of the tests: started by make db-up, or an existing one.
 export CHARK_TEST_DATABASE_URL ?= postgres://chark:chark@127.0.0.1:55432/chark?sslmode=disable
 
-.PHONY: db-up db-down build check test race cover lint fmt clean
+.PHONY: db-up db-down image image-test build check test race cover lint fmt clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/ ./cmd/chark ./cmd/chark-server
@@ -32,6 +32,13 @@ db-up:
 
 db-down:
 	./scripts/db.sh down
+
+image:
+	docker build --build-arg VERSION=$(VERSION) -t chark-server .
+
+# Apart from check because it builds the image and needs docker.
+image-test: build
+	VERSION=$(VERSION) ./scripts/image-test.sh
 
 fmt:
 	gofmt -w .

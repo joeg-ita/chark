@@ -1,6 +1,6 @@
 # chark server: API, progetti, credenziali e ruoli
 
-Stato: **S1, S2, S3 e S4 completate** (identità, ruoli, API di amministrazione e di scansione, `chark-server`, CLI client). Le funzioni di esercizio sono ancora specifica (fase S5 della [roadmap](architettura.md#9-roadmap)).
+Stato: **S1, S2, S3 e S4 completate** (identità, ruoli, API di amministrazione e di scansione, `chark-server`, CLI client); di S5 ci sono conservazione, metriche e immagine container, manca OIDC ([roadmap](architettura.md#9-roadmap)).
 
 chark diventa un server API. Il motore di scansione gira solo nel server; la CLI è un client che invia l'artefatto, segue la scansione e scarica i report.
 
@@ -118,7 +118,7 @@ Convenzioni: errori `application/problem+json` (RFC 9457) con un `code` stabile 
 3. Stati: `queued` → `running` → `succeeded` | `failed` | `canceled`. I worker sono limitati da `scan.workers`; con la coda piena la risposta è `429` con `Retry-After`.
 4. Un worker rinnova periodicamente il possesso della scansione. Se l'istanza si ferma, alla scadenza la scansione torna in coda una sola volta, poi diventa `failed`.
 5. Si salva il grafo `chark-json`; ogni report è generato su richiesta dai reporter attivi. Un formato sconosciuto risponde `404`, una scansione non conclusa `409`.
-6. L'artefatto, o il clone, è eliminato al termine della scansione. I file lasciati da un'istanza interrotta sono rimossi dalle altre, o al riavvio. I risultati seguono la conservazione del progetto (predefinita: nessuna scadenza).
+6. L'artefatto, o il clone, è eliminato al termine della scansione. I file lasciati da un'istanza interrotta sono rimossi dalle altre, o al riavvio. I risultati seguono la conservazione del progetto, `retentionDays` (predefinita: nessuna scadenza): le scansioni concluse da più giorni sono eliminate, con un evento di audit `scan.expire`. Un progetto archiviato non perde nulla. **Impostarla ha effetto entro un minuto anche sulle scansioni già presenti.**
 
 ### Repository git
 
@@ -163,6 +163,7 @@ data_dir: /var/lib/chark        # artefatti in attesa e cloni, permessi 0700
 secrets_key_file: ""            # chiave AES per le credenziali git
 tls: {cert: "", key: ""}
 insecure_http: false
+metrics_listen: ""              # indirizzo di /metrics, senza autenticazione
 trusted_proxies: []             # reti di cui si accetta X-Forwarded-For
 auth:
   session_ttl: 12h
@@ -179,6 +180,10 @@ L'URL del database può contenere una password: non è ammesso nel file di confi
 `secrets_key_file` contiene 64 cifre esadecimali (`openssl rand -hex 32`). Cambiare la chiave rende illeggibili le credenziali git già salvate, che vanno reinserite. `uploads.max_total` conta solo gli upload in attesa: estrazioni e cloni in corso occupano altro spazio, al massimo `scan.max_total_bytes` per un upload e circa due volte `git.max_size` per un clone, per ogni worker.
 
 Dietro un reverse proxy va impostato `trusted_proxies`, altrimenti tutti i client condividono lo stesso limite di tentativi di login per indirizzo.
+
+Con `metrics_listen` il server espone `GET /metrics` (formato Prometheus) su un indirizzo separato dall'API: richieste per rotta, scansioni per tipo ed esito, durate, coda, stato del database. Le etichette non contengono nomi di progetti, utenti o target. Non c'è autenticazione: l'indirizzo va tenuto su una rete interna.
+
+L'immagine container (`Dockerfile`, `make image`) contiene solo il programma e i certificati delle CA, e gira come utente 65532 con filesystem in sola lettura. `deploy/compose.yml` la avvia con PostgreSQL. `make image-test` la costruisce, la avvia ed esegue una scansione; è separato da `make check` perché richiede docker.
 
 Migrazioni dello schema all'avvio, in transazione e con un advisory lock, perché più istanze possono partire insieme; il server rifiuta un database più recente di sé. Con SIGTERM smette di accettare richieste, attende le scansioni in corso fino a un limite e rimette in coda le altre.
 
@@ -231,6 +236,7 @@ internal/secrets/    cifratura delle credenziali git
 internal/jobs/       coda e worker, usa app ed engine
 internal/client/     client HTTP
 internal/glob/       pattern di esclusione, uguali in client e motore
+internal/metrics/    metriche in formato Prometheus
 internal/prompt/     lettura di password e token
 internal/cli/        comandi del client
 internal/servercli/  comandi di chark-server

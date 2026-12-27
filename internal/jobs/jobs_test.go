@@ -272,6 +272,18 @@ func TestFileAndReports(t *testing.T) {
 	if _, err := f.svc.Report(ctx, raw, nil, "nope"); !errors.Is(err, ErrFormat) {
 		t.Errorf("unknown format: %v", err)
 	}
+	if b, err := f.svc.Report(ctx, raw, nil, "pqc", "cnsa2"); err != nil || !bytes.Contains(b, []byte("cnsa2")) || bytes.Contains(b, []byte("nist-ir8547")) {
+		t.Errorf("profile: %s, %v", b, err)
+	}
+	if _, err := f.svc.Report(ctx, raw, nil, "pqc", "nope"); !errors.Is(err, ErrProfile) {
+		t.Errorf("unknown profile: %v", err)
+	}
+	if _, err := f.svc.Report(ctx, raw, []string{"pqc"}, "table", "cnsa2"); !errors.Is(err, ErrProfile) {
+		t.Errorf("profile without the plugin: %v", err)
+	}
+	if _, err := f.svc.Report(ctx, raw, []string{"pqc"}, "html"); err != nil {
+		t.Errorf("without the plugin: %v", err)
+	}
 	if _, err := f.svc.Report(ctx, raw, []string{"table"}, "table"); !errors.Is(err, ErrFormat) {
 		t.Errorf("format of a disabled plugin: %v", err)
 	}

@@ -32,6 +32,12 @@ libraries:
   - ecosystem: maven
     packages: [de.mkammerer/argon2-jvm, de.mkammerer/argon2-jvm-nolibs]
     provides: [{algorithms: [Argon2]}]
+  - ecosystem: golang
+    packages: [stdlib]
+    provides:
+      - algorithms: [RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP, DSA, ECDSA, ECDH, Ed25519, X25519]
+      - {since: "1.24", algorithms: [ML-KEM-768, ML-KEM-1024]}
+      - {since: "1.27", algorithms: [ML-DSA-44, ML-DSA-65, ML-DSA-87]}
   - ecosystem: pypi
     packages: [cryptography]
     provides:

@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -23,9 +24,10 @@ import (
 
 // OutputFlags choose the reports.
 type OutputFlags struct {
-	Format []string `short:"f" long:"format" value-name:"FORMAT[=FILE]" description:"output format, repeatable; =FILE writes to a file instead of stdout"`
-	Output string   `short:"o" long:"output" value-name:"DIR" description:"directory for the relative FILEs of --format"`
-	FailOn string   `long:"fail-on" choice:"critical" choice:"high" choice:"medium" choice:"low" choice:"unknown" choice:"kev" description:"exit with 1 if there are vulnerabilities at least this severe; kev: known to be exploited. Development dependencies do not count"`
+	Format  []string `short:"f" long:"format" value-name:"FORMAT[=FILE]" description:"output format, repeatable; =FILE writes to a file instead of stdout"`
+	Output  string   `short:"o" long:"output" value-name:"DIR" description:"directory for the relative FILEs of --format"`
+	Profile []string `long:"profile" value-name:"ID" description:"profile for post-quantum cryptography, repeatable or separated by commas: nist-ir8547, cnsa2, eu-pqc-roadmap, eu-pqc-high-risk, bsi-tr-02102 or one of the server (default: those of the server)"`
+	FailOn  string   `long:"fail-on" choice:"critical" choice:"high" choice:"medium" choice:"low" choice:"unknown" choice:"kev" description:"exit with 1 if there are vulnerabilities at least this severe; kev: known to be exploited. Development dependencies do not count"`
 }
 
 type scanCmd struct {
@@ -58,7 +60,7 @@ func (s *scanCmd) Execute([]string) error {
 	if s.Ref != "" && !isGit {
 		return errors.New("--ref is only for git repositories")
 	}
-	if s.NoWait && (len(s.Format) > 0 || s.FailOn != "") {
+	if s.NoWait && (len(s.Format)+len(s.Profile) > 0 || s.FailOn != "") {
 		return errors.New("--no-wait writes no reports and checks nothing: use chark report once the scan has finished")
 	}
 	cl, cfg, err := c.connect()
@@ -94,7 +96,7 @@ func (s *scanCmd) Execute([]string) error {
 	if len(c.global.Verbose) > 0 {
 		c.logWarnings(cl, project, sc.ID)
 	}
-	if err := c.writeReports(cl, project, sc.ID, outs); err != nil {
+	if err := c.writeReports(cl, project, sc.ID, outs, s.Profile); err != nil {
 		return err
 	}
 	return c.failOn(s.FailOn, sc)
@@ -323,7 +325,7 @@ func (r *reportCmd) Execute([]string) error {
 	if err := c.checkFormats(cl, outs); err != nil {
 		return err
 	}
-	if err := c.writeReports(cl, project, r.Args.Scan, outs); err != nil || r.FailOn == "" {
+	if err := c.writeReports(cl, project, r.Args.Scan, outs, r.Profile); err != nil || r.FailOn == "" {
 		return err
 	}
 	var sc api.Scan
@@ -388,9 +390,13 @@ func (c *CLI) checkFormats(cl *client.Client, outs []output) error {
 	return nil
 }
 
-func (c *CLI) writeReports(cl *client.Client, project, id string, outs []output) error {
+func (c *CLI) writeReports(cl *client.Client, project, id string, outs []output, profiles []string) error {
+	query := ""
+	if len(profiles) > 0 {
+		query = "?profile=" + url.QueryEscape(strings.Join(profiles, ","))
+	}
 	for _, o := range outs {
-		get := func(w io.Writer) error { return cl.Download(c.ctx, reportPath(project, id, o.format), w) }
+		get := func(w io.Writer) error { return cl.Download(c.ctx, reportPath(project, id, o.format)+query, w) }
 		if o.path == "" {
 			if err := get(c.Stdout); err != nil {
 				return fmt.Errorf("format %s: %w", o.format, err)

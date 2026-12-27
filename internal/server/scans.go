@@ -316,11 +316,21 @@ func (s *Server) getReport(q *request) (any, error) {
 		return nil, err
 	}
 	format := q.PathValue("format")
-	b, err := s.Jobs.Report(q.Context(), result, pr.Settings.DisabledPlugins, format)
+	var profiles []string
+	if p := q.URL.Query().Get("profile"); p != "" {
+		profiles = strings.Split(p, ",")
+	}
+	b, err := s.Jobs.Report(q.Context(), result, pr.Settings.DisabledPlugins, format, profiles...)
+	if errors.Is(err, jobs.ErrProfile) {
+		return nil, fail(http.StatusBadRequest, api.CodeInvalidRequest, err.Error())
+	}
 	if err != nil {
 		return nil, err
 	}
 	out := raw{contentType: "text/plain; charset=utf-8", filename: sc.ID + "-" + format + ".txt", body: b}
+	if format == "html" {
+		out.contentType, out.filename = "text/html; charset=utf-8", sc.ID+".html"
+	}
 	for ext, ct := range map[string]string{"json": "application/json", "xml": "application/xml"} {
 		if strings.HasSuffix(format, "-"+ext) {
 			out.contentType, out.filename = ct, sc.ID+"-"+format+"."+ext

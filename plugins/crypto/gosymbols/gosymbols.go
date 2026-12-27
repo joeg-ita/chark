@@ -91,7 +91,7 @@ func (detector) Detect(_ context.Context, in plugin.Input) (*model.Partial, erro
 	}
 	for _, k := range slices.SortedFunc(maps.Keys(first), func(a, b key) int { return strings.Compare(a.alg+a.pkg, b.alg+b.pkg) }) {
 		a := *assets[k.alg]
-		a.Evidence = []model.Evidence{{Location: loc, Symbol: shorten(first[k]), Context: "linked in the binary", FoundBy: Name}}
+		a.Evidence = []model.Evidence{{Location: loc, Symbol: shorten(first[k]), Context: model.EvidenceLinked, FoundBy: Name}}
 		p.AddAsset(&a)
 	}
 	return p, nil

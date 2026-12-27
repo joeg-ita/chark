@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>{{.Metadata.Target.Name}} - chark report</title>
+<style>
+:root { color-scheme: light dark; --fg: #1c2024; --muted: #5b6570; --bg: #fff; --line: #d9dee3; --soft: #f4f6f8; --bad: #b42318; --warn: #8a5300; --ok: #17663a; --link: #0b57a4; }
+@media (prefers-color-scheme: dark) { :root { --fg: #e6e9ec; --muted: #a0a9b2; --bg: #15181b; --line: #343a40; --soft: #1f2428; --bad: #ff9b8f; --warn: #f0b95a; --ok: #7fd6a2; --link: #8dc2ff; } }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 75rem; padding: 2rem 1.25rem 4rem; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; }
+h1 { font-size: 1.6rem; margin: 0; overflow-wrap: anywhere; }
+h2 { font-size: 1.2rem; margin: 2.5rem 0 .75rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+h3 { text-transform: capitalize; font-size: 1rem; margin: 1.5rem 0 .5rem; }
+p { max-width: 48rem; }
+a { color: var(--link); }
+nav a { margin-right: 1rem; }
+.muted, small { color: var(--muted); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; vertical-align: top; padding: .45rem .75rem .45rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; min-width: 6rem; }
+th { color: var(--muted); font-weight: 600; }
+.disallowed, .vulnerable, .critical, .high { color: var(--bad); font-weight: 600; }
+.deprecated, .transition, .weak, .medium { color: var(--warn); font-weight: 600; }
+.acceptable, .resistant, .hybrid { color: var(--ok); font-weight: 600; }
+details > summary { cursor: pointer; margin: .5rem 0; }
+code { font-size: .85em; overflow-wrap: anywhere; }
+@media print { body { max-width: none; padding: 0; } nav { display: none; } }
+</style>
+</head>
+<body>
+<header>
+<h1>{{.Metadata.Target.Name}}</h1>
+<p class="muted">Scanned on {{date .Metadata.StartedAt}} by {{.Metadata.Tool.Name}} {{.Metadata.Tool.Version}}. {{len .Components}} components, {{len .Assets}} crypto assets in use{{if .Metadata.VulnDB}}, {{len .Vulns}} known vulnerabilities{{end}}.</p>
+<nav>{{if .PQC}}<a href="#pqc">Post-quantum plan</a>{{end}}<a href="#crypto">Cryptography</a><a href="#vulnerabilities">Vulnerabilities</a><a href="#components">Components</a></nav>
+</header>
+{{define "steps"}}{{range .}}<section>
+<h3>{{words .Kind}}</h3>
+<p>{{.Action}}.</p>
+{{if .How}}<ul>{{range .How}}<li>{{.}}</li>{{end}}</ul>{{end}}
+<div class="scroll"><table><tr><th>Component</th><th>Until when</th><th>What it uses</th></tr>
+{{range .Components}}<tr><td>{{.Name}}{{if gt .Count 1}} <small>({{.Count}} copies)</small>{{end}}</td><td><span class="{{.Status}}">{{when .Status .Deprecated .Deadline}}</span></td><td>{{join .Assets ", "}}</td></tr>
+{{end}}</table></div>
+</section>
+{{end}}{{end}}
+{{with .PQC}}<h2 id="pqc">Post-quantum migration plan</h2>
+<p>{{$.Summary}}.</p>
+<ul>{{range .Profiles}}<li>{{if .Source}}<a href="{{.Source}}" rel="noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}}{{if .Edition}} ({{.Edition}}){{end}}</li>{{end}}</ul>
+{{if $.Used}}{{template "steps" $.Used}}{{else}}<p>Nothing that is surely used has to change for these profiles.</p>{{end}}
+{{if $.Weak}}<details><summary>To replace regardless of quantum computers: {{len $.Weak}} kinds of work</summary>
+{{template "steps" $.Weak}}</details>{{end}}
+{{if $.Linked}}<details><summary>Linked in binaries: {{len $.Linked}} kinds of work</summary>
+<p class="muted">The code of these algorithms is in a binary; whether it runs is not known.</p>
+{{template "steps" $.Linked}}</details>{{end}}
+{{if $.Libraries}}<h3>Libraries</h3>
+<div class="scroll"><table><tr><th>Library</th><th>Post-quantum now</th><th>With an upgrade</th></tr>
+{{range $.Libraries}}<tr><td>{{.Name}}</td><td>{{if .Offers}}{{join .Offers ", "}}{{else}}no{{end}}</td><td>{{range .Upgrades}}{{.Version}}: {{join .Algorithms ", "}}<br>{{else}}none known{{end}}</td></tr>
+{{end}}</table></div>{{end}}
+{{end}}
+<h2 id="crypto">Cryptography</h2>
+{{if .Assets}}<div class="scroll"><table><tr><th>Asset</th><th>Type</th>{{if .PQC}}<th>Quantum</th>{{range .PQC.Profiles}}<th>{{.ID}}</th>{{end}}{{end}}<th>Used by</th><th>Where</th></tr>
+{{range .Assets}}<tr><td>{{.Name}}{{with .Certificate}}<br><small>expires {{date .NotAfter}}</small>{{end}}{{with .PQC}}{{if .Note}}<br><small>{{.Note}}</small>{{end}}{{end}}</td><td>{{words .AssetType}}</td>
+{{- if $.PQC}}<td>{{with .PQC}}<span class="{{.Quantum}}">{{.Quantum}}</span>{{if .Linked}}<br><small>linked only</small>{{end}}{{end}}</td>{{range .Verdicts}}<td>{{if .}}<span class="{{.Status}}">{{when .Status .Deprecated .Deadline}}</span>{{if .Note}}<br><small>{{.Note}}</small>{{end}}{{else}}-{{end}}</td>{{end}}{{end -}}
+<td>{{join .Users ", "}}</td><td>{{range $i, $e := .Evidence}}{{if lt $i 3}}<code>{{.Location}}{{if .Symbol}} {{.Symbol}}{{end}}{{if .Line}}:{{.Line}}{{end}}</code><br>{{end}}{{end}}{{if gt (len .Evidence) 3}}<small>{{len .Evidence}} places in all</small>{{end}}</td></tr>
+{{end}}</table></div>{{else}}<p>No use of cryptography was found.</p>{{end}}
+{{if .Offered}}<p class="muted">{{.Offered}} more algorithms are offered by libraries or belong to certificates: their use was not seen.</p>{{end}}
+<h2 id="vulnerabilities">Vulnerabilities</h2>
+{{if not .Metadata.VulnDB}}<p>They were not looked for.</p>{{else}}
+{{if .Metadata.VulnDB.Unchecked}}<p class="medium">Without data for: {{join .Metadata.VulnDB.Unchecked ", "}}.</p>{{end}}
+{{if .Vulns}}<p>{{range $i, $c := .Severities}}{{if $i}}, {{end}}<span class="{{.Name}}">{{.N}} {{.Name}}</span>{{end}}</p>
+<div class="scroll"><table><tr><th>ID</th><th>Severity</th><th>Component</th><th>Fixed in</th><th>Summary</th></tr>
+{{range .Vulns}}<tr><td>{{if .URL}}<a href="{{.URL}}" rel="noreferrer">{{.ID}}</a>{{else}}{{.ID}}{{end}}{{if .Exploited}}<br><small class="critical">exploited</small>{{end}}</td><td><span class="{{.Severity}}">{{.Severity}}</span>{{if .Score}} {{printf "%.1f" .Score}}{{end}}</td><td>{{range .Components}}{{.Name}}<br>{{end}}</td><td>{{range .Components}}{{if .Fixed}}{{.Fixed}}{{else}}-{{end}}<br>{{end}}</td><td>{{.Summary}}</td></tr>
+{{end}}</table></div>{{else}}<p>None known.</p>{{end}}{{end}}
+<h2 id="components">Components</h2>
+<details{{if le (len .Components) 50}} open{{end}}><summary>{{len .Components}} components</summary>
+<div class="scroll"><table><tr><th>Name</th><th>Version</th><th>Ecosystem</th><th>Licenses</th><th>Where</th></tr>
+{{range .Components}}<tr><td>{{if .Group}}{{.Group}}:{{end}}{{.Name}}</td><td>{{.Version}}</td><td>{{.Ecosystem}}</td><td>{{join .Licenses ", "}}</td><td>{{range $i, $l := .Locations}}{{if lt $i 2}}<code>{{$l}}</code><br>{{end}}{{end}}</td></tr>
+{{end}}</table></div></details>
+{{if .Metadata.Warnings}}<h2>Warnings</h2>
+<p>What could not be read is not in this report.</p>
+<ul>{{range .Metadata.Warnings}}<li>{{if .Location}}<code>{{.Location}}</code> {{end}}{{.Message}}</li>{{end}}</ul>{{end}}
+</body>
+</html>

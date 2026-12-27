@@ -61,6 +61,7 @@ func parse(t *testing.T, doc []byte) (bom, map[string]int) {
 
 func TestCryptoValidatesAgainstSchema17(t *testing.T) {
 	s := testutil.AddVulnerabilities(testutil.AddCrypto(testutil.SampleScan()))
+	s.PQC = &model.PQC{Assets: []model.PQCAsset{{Asset: "k-gcm", Quantum: "resistant", Verdicts: []model.PQCVerdict{{Profile: "p", Status: "transition", Deadline: "2030-12-31"}}}}}
 	for _, format := range []string{FormatJSON, FormatCBOMJSON} {
 		doc, err := report(t, s, "1.7", format)
 		if err != nil {
@@ -89,6 +90,9 @@ func TestCryptoValidatesAgainstSchema17(t *testing.T) {
 			if crypto := strings.HasPrefix(c.Ref, "k-"); crypto != (c.Type == "cryptographic-asset") || crypto != (c.Crypto != nil) {
 				t.Errorf("%s: %s has type %s", format, c.Ref, c.Type)
 			}
+		}
+		if p := fmt.Sprint(b.Components[at["k-gcm"]].Properties); p != "[{chark:pqc:quantum resistant} {chark:pqc:p:status transition} {chark:pqc:p:disallowed-after 2030-12-31}]" {
+			t.Errorf("%s: properties %s", format, p)
 		}
 		o := b.Components[at["k-gcm"]].Evidence.Occurrences
 		if len(o) != 1 || o[0]["symbol"] != "com.acme.A.run" || o[0]["line"] != 7.0 || o[0]["additionalContext"] != "Cipher AES/GCM/NoPadding" {

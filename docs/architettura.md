@@ -133,7 +133,7 @@ Dati, non codice, embedded nel binario e aggiornabili con `chark-server vulndb u
 
 - **algorithms.yaml**: nome canonico, alias (`RSA/ECB/PKCS1Padding`, `sha256WithRSAEncryption`, `EVP_PKEY_RSA`), OID, primitiva, famiglia CycloneDX, sicurezza classica e quantistica.
 - **libraries.yaml**: librerie crittografiche per ecosistema e purl, con *capacità per intervallo di versioni* (es. `pkg:maven/org.bouncycastle/bcprov-jdk18on@>=1.79 → ml-kem, ml-dsa, slh-dsa`). Da qui nasce il suggerimento "aggiorna a X per abilitare la PQC".
-- **profiles/**: `nist-ir8547`, `cnsa2`, `eu-pqc-roadmap`, `bsi-tr-02102`, `anssi`. Regole del tipo "algoritmo + uso + parametri → stato e data", con categoria CNSA (firma di software, web, networking...).
+- **profili PQC** (in `internal/pqc/profiles`): `nist-ir8547`, `cnsa2`, `eu-pqc-roadmap`, `eu-pqc-high-risk`, `bsi-tr-02102`. Regole del tipo "algoritmo + uso + parametri → stato e data". Le categorie CNSA non servono più: la FAQ 2.1 le ha sostituite con date comuni.
 
 ## 5. Database delle vulnerabilità (`internal/vulndb`)
 
@@ -223,7 +223,7 @@ docs/
 
 ## 9. Roadmap
 
-Stato al 27/12/2026: **M0, M1, M2, M3 e S0–S5 completate.** `chark-server` gestisce utenti, progetti, credenziali e audit, e scansiona upload e repository git; `chark` è il client. Un progetto contiene più repository e artefatti (target). La prossima fase è M4; OIDC è in fondo.
+Stato al 27/12/2026: **M0, M1, M2, M3, M4 e S0–S5 completate.** `chark-server` gestisce utenti, progetti, credenziali e audit, e scansiona upload e repository git; `chark` è il client. Un progetto contiene più repository e artefatti (target). La prossima fase è M5; OIDC è in fondo.
 
 | Fase | Contenuto | Risultato verificabile |
 |---|---|---|
@@ -237,6 +237,6 @@ Stato al 27/12/2026: **M0, M1, M2, M3 e S0–S5 completate.** `chark-server` ges
 | **S5 esercizio** ✅ | Conservazione, metriche, immagine container | `make image-test` |
 | **M2 vulnerabilità** ✅ | Feed OSV, KEV, EPSS; vulndb; matcher maven, semver, go, pep440; SARIF; `--fail-on`; identificazione dei jar senza metadati per SHA-1 (indice Maven); rilevamento dei package rilocati (es. `io/grpc/netty/shaded/io/netty`) | CVE noti trovati su artefatti reali (log4j-core 2.14.1, spring-beans 5.3.17, netty rilocato in grpc-netty-shaded) |
 | **M3 CBOM** ✅ | `knownlibs`, `javabytecode`, `gosymbols`, `material` (certificati, chiavi, keystore), `cryptoconfig`; CBOM CycloneDX 1.7 e 1.6, `chark cbom` | CBOM valida sugli schemi ufficiali CycloneDX 1.7 e 1.6 |
-| **M4 PQC** | Profili, analyzer `pqc`, crypto-agility per dipendenza, `chark pqc`, report HTML | Piano di migrazione con date per asset |
+| **M4 PQC** ✅ | Profili `nist-ir8547`, `cnsa2`, `eu-pqc-roadmap`, `eu-pqc-high-risk`, `bsi-tr-02102` e profili del server; analyzer `pqc`, crypto-agility per dipendenza, `chark pqc`, report HTML. ANSSI rinviato: fonte originale non leggibile | Piano di migrazione con date per asset |
 | **M5 avanzate** | Reachability Go e VEX, `diff`, plugin esterni gRPC, gate Rego, snapshot firmati, EUVD e NVD, `--as-of` | Il plugin di esempio esterno gira come quello compilato |
 | **S6 OIDC** | Accesso delle persone con un provider OIDC | Accesso con un provider di prova |

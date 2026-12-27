@@ -1,0 +1,20 @@
+# The roadmap gives dates to use cases, by risk, not to algorithms. The confidentiality of data
+# is at least of medium risk, and high if they are secret for ten years or more: this profile is
+# for medium risk, eu-pqc-high-risk for the other.
+id: eu-pqc-roadmap
+title: EU coordinated roadmap for post-quantum cryptography, medium risk
+source: https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography
+edition: "1.1, June 2025"
+checked: 2026-12-27
+replace: {key-establishment: ML-KEM-768, signature: ML-DSA-65}
+rules:
+  - match: {vulnerable: true, use: [key-establishment]}
+    phases:
+      - {after: 2030-12-31, status: deprecated}
+      - {after: 2035-12-31, status: disallowed}
+    note: by 2030-12-31 if the data are confidential for ten years or more (high risk)
+  - match: {vulnerable: true}
+    phases: [{after: 2035-12-31, status: disallowed}]
+    note: by 2030-12-31 for uses of high risk, such as the updates of software that is hard to replace
+  - match: {families: [ML-KEM, ML-DSA, SLH-DSA, LMS, XMSS, FrodoKEM]}
+    status: acceptable

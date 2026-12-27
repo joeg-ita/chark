@@ -45,7 +45,7 @@ func withoutCrypto(s *model.Scan) *model.Scan {
 
 // onlyCrypto keeps the assets, the components linked to them and the target.
 func onlyCrypto(s *model.Scan) *model.Scan {
-	out := &model.Scan{Schema: s.Schema, Metadata: s.Metadata, CryptoAssets: s.CryptoAssets}
+	out := &model.Scan{Schema: s.Schema, Metadata: s.Metadata, CryptoAssets: s.CryptoAssets, PQC: s.PQC}
 	out.Metadata.VulnDB = nil
 	keep := map[string]bool{s.Metadata.Target.Root: true}
 	for _, r := range s.Relationships {
@@ -66,7 +66,7 @@ func onlyCrypto(s *model.Scan) *model.Scan {
 	return out
 }
 
-func asset(a *model.CryptoAsset) cdx.Component {
+func asset(a *model.CryptoAsset, q *model.PQCAsset) cdx.Component {
 	out := cdx.Component{BOMRef: a.ID, Type: cdx.ComponentTypeCryptographicAsset, Name: a.Name,
 		CryptoProperties: &cdx.CryptoProperties{AssetType: cdx.CryptoAssetType(a.AssetType), OID: a.OID}}
 	var props []cdx.Property
@@ -119,6 +119,14 @@ func asset(a *model.CryptoAsset) cdx.Component {
 	}
 	for _, k := range sortedKeys(a.Properties) {
 		prop(k, a.Properties[k])
+	}
+	if q != nil { // CycloneDX has no place for it
+		prop("chark:pqc:quantum", q.Quantum)
+		for _, v := range q.Verdicts {
+			prop("chark:pqc:"+v.Profile+":status", v.Status)
+			prop("chark:pqc:"+v.Profile+":deprecated-after", v.Deprecated)
+			prop("chark:pqc:"+v.Profile+":disallowed-after", v.Deadline)
+		}
 	}
 	if props != nil {
 		out.Properties = &props

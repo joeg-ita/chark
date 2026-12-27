@@ -1,0 +1,31 @@
+# The dates by category of product of the advisory of 2022, which ran to 2033, are not in force
+# any more: version 2.1 of the FAQ replaced them with those below, for all systems. The document
+# could not be downloaded when this file was written: it was checked on its extracts and on
+# secondary sources, which agree.
+id: cnsa2
+title: NSA CNSA 2.0, for U.S. National Security Systems
+source: https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSI_CNSA_2.0__FAQ_v2.2.PDF
+edition: FAQ 2.2, October 2026
+checked: 2026-12-27
+replace: {key-establishment: ML-KEM-1024, signature: ML-DSA-87, cipher: AES-256, hash: SHA-384}
+rules:
+  - match: {names: [ML-KEM-1024, ML-DSA-87, SHA-384, SHA-512]}
+    status: acceptable
+  - match: {names: [ML-KEM, ML-DSA, AES, SHA-2, HMAC, HKDF]}
+    status: unknown
+    note: only ML-KEM-1024, ML-DSA-87, AES-256, SHA-384 and SHA-512 are allowed
+  - match: {families: [LMS, XMSS]}
+    status: acceptable
+    note: only to sign software and firmware, with a single tree
+  - match: {families: [AES], parameters: ["256"]}
+    status: acceptable
+  - match: {families: [AES], parameters: [""]}
+    status: unknown
+    note: only AES-256 is allowed
+  - match: {hashes: [SHA-384, SHA-512], use: [mac, kdf]}
+    status: acceptable
+  - match: {use: [key-establishment, signature, cipher, hash, mac]}
+    phases:
+      - {after: 2026-12-31, status: deprecated}
+      - {after: 2031-12-31, status: disallowed}
+    note: new acquisitions must support CNSA 2.0 from 2027-01-01; equipment that cannot goes by 2030-12-31

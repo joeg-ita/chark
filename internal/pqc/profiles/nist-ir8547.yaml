@@ -1,0 +1,37 @@
+# Tables 2, 4 and 8 and section 4.1.3 of the final document. The size of a key does not change
+# the dates: RSA-4096 and P-384 end with RSA-2048.
+id: nist-ir8547
+title: NIST IR 8547, Transition to Post-Quantum Cryptography Standards
+source: https://doi.org/10.6028/NIST.IR.8547
+edition: October 2026
+checked: 2026-12-27
+replace: {key-establishment: ML-KEM-768, signature: ML-DSA-65, cipher: AES-256, hash: SHA-256}
+rules:
+  - match: {vulnerable: true, below: 112}
+    status: disallowed
+    note: less than 112 bits of security
+  - match: {vulnerable: true}
+    phases:
+      - {after: 2030-12-31, status: deprecated}
+      - {after: 2035-12-31, status: disallowed}
+    note: federal high value assets and high impact systems must change key establishment by 2030-12-31 (OMB M-26-15)
+  - match: {families: [ML-KEM, ML-DSA, SLH-DSA, LMS, XMSS]}
+    status: acceptable
+  - match: {families: [Kyber, Dilithium, SPHINCS+]}
+    status: disallowed
+    note: a draft of the algorithm, not compatible with the standard
+  - match: {names: [SHA-224, SHA-512/224, SHA3-224], use: [hash]}
+    phases: [{after: 2030-12-31, status: disallowed}]
+    note: 112 bits of security
+  - match: {hashes: [SHA-1]}
+    phases: [{after: 2030-12-31, status: disallowed}]
+    note: deprecated already; not in validated modules after 2030
+    now: deprecated
+  - match: {families: [MD2, MD4, MD5, RC2, RC4, DES, 3DES, RIPEMD, Skipjack]}
+    status: disallowed
+    note: not approved for the protection of data
+  - match: {hashes: [MD5]}
+    status: disallowed
+    note: not approved for the protection of data
+  - match: {families: [AES, SHA-2, SHA-3, HMAC, CMAC, KMAC, HKDF, PBKDF2, Ascon, DRBG]}
+    status: acceptable

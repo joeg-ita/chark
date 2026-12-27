@@ -130,8 +130,20 @@ func crypto(s *model.Scan, w io.Writer) error {
 	if n := len(list); n > maxCertificates {
 		fmt.Fprintf(w, "… %d more certificates\n", n-maxCertificates)
 	}
-	_, err := fmt.Fprintf(w, "\ncryptography: %d algorithms (%d more offered by libraries, use not seen), %d protocols, %d certificates (%d expired), %d private keys\n",
-		algorithms, offered, len(assets[model.AssetProtocol]), len(list), expired, private)
+	if _, err := fmt.Fprintf(w, "\ncryptography: %d algorithms (%d more offered by libraries, use not seen), %d protocols, %d certificates (%d expired), %d private keys\n",
+		algorithms, offered, len(assets[model.AssetProtocol]), len(list), expired, private); err != nil {
+		return err
+	}
+	if s.PQC == nil {
+		return nil
+	}
+	vulnerable := 0
+	for _, a := range s.PQC.Assets {
+		if a.Quantum == model.QuantumVulnerable && !a.Linked {
+			vulnerable++
+		}
+	}
+	_, err := fmt.Fprintf(w, "post-quantum: %d of these must be migrated (chark report -f pqc has the plan)\n", vulnerable)
 	return err
 }
 

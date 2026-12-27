@@ -58,6 +58,10 @@ func TestCrypto(t *testing.T) {
 			t.Errorf("no %q in:\n%s", want, out)
 		}
 	}
+	s.PQC = &model.PQC{Assets: []model.PQCAsset{{Asset: "k-cert", Quantum: "vulnerable"}, {Asset: "k-tls", Quantum: "vulnerable", Linked: true}}}
+	if out := write(t, s); !strings.Contains(out, "post-quantum: 1 of these") {
+		t.Errorf("no post-quantum summary in:\n%s", out)
+	}
 	if strings.Contains(out, "\nMD5") {
 		t.Errorf("an algorithm that is only offered is shown as used:\n%s", out)
 	}

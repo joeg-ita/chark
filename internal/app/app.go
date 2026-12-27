@@ -11,6 +11,7 @@ import (
 	"github.com/joeg-ita/chark/internal/config"
 	"github.com/joeg-ita/chark/internal/engine"
 	"github.com/joeg-ita/chark/pkg/plugin"
+	"github.com/joeg-ita/chark/plugins/analyze/pqc"
 	"github.com/joeg-ita/chark/plugins/catalog/golang"
 	"github.com/joeg-ita/chark/plugins/catalog/java"
 	"github.com/joeg-ita/chark/plugins/catalog/npm"
@@ -21,6 +22,7 @@ import (
 	"github.com/joeg-ita/chark/plugins/crypto/knownlibs"
 	"github.com/joeg-ita/chark/plugins/crypto/material"
 	"github.com/joeg-ita/chark/plugins/report/cyclonedx"
+	"github.com/joeg-ita/chark/plugins/report/html"
 	"github.com/joeg-ita/chark/plugins/report/native"
 	"github.com/joeg-ita/chark/plugins/report/sarif"
 	"github.com/joeg-ita/chark/plugins/report/spdx"
@@ -46,6 +48,8 @@ var builtin = []struct {
 	{material.Name, material.Factory, plugin.Info{Description: "certificates, keys and keystores (PEM, DER, SSH, PKCS #12, JKS)", DefaultEnabled: true}},
 	{cryptoconfig.Name, cryptoconfig.Factory, plugin.Info{Description: "TLS and SSH settings of servers and applications", DefaultEnabled: true}},
 	{knownlibs.Name, knownlibs.Factory, plugin.Info{Description: "algorithms offered by known cryptographic libraries", DefaultEnabled: true}},
+	{pqc.Name, pqc.Factory, plugin.Info{Description: "readiness for post-quantum cryptography and migration plan", DefaultEnabled: true}},
+	{html.Name, html.Factory, plugin.Info{Description: "report for people in a single HTML file", DefaultEnabled: true}},
 	{native.Name, native.Factory, plugin.Info{Description: "chark-json: the complete scan graph", DefaultEnabled: true}},
 	{table.Name, table.Factory, plugin.Info{Description: "human-readable table", DefaultEnabled: true}},
 	{cyclonedx.Name, cyclonedx.Factory, plugin.Info{Description: "CycloneDX 1.7 JSON and XML: the SBOM with the cryptography, or the CBOM alone", DefaultEnabled: true}},

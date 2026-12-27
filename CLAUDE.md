@@ -6,7 +6,7 @@ Guida per Claude Code (claude.ai/code) quando lavora su questo repository.
 
 chark è un server API Go (`chark-server`), interrogato da una CLI (`chark`), che scansiona una codebase o un artefatto compilato (jar, war, ear, wheel, binari Go, archivi) e produce SBOM, CBOM, vulnerabilità, VEX e readiness post-quantum da un unico grafo. Analisi di mercato in [docs/analisi-mercato.md](docs/analisi-mercato.md), architettura e roadmap in [docs/architettura.md](docs/architettura.md), server API, progetti, credenziali e ruoli in [docs/server.md](docs/server.md). L'architettura a plugin riprende quella di [manent](https://github.com/manent-deployer/manent).
 
-**Stato**: le fasi S0–S5, M2 e M3 della roadmap sono completate, la prossima è M4; OIDC è l'ultima. Aggiornare questo file a ogni fase conclusa.
+**Stato**: le fasi S0–S5, M2, M3 e M4 della roadmap sono completate, la prossima è M5; OIDC è l'ultima. Aggiornare questo file a ogni fase conclusa.
 
 ## Requisiti tecnici
 
@@ -38,6 +38,10 @@ Flusso: `cli` → API → `jobs` → `app.Activate` (plugin da default, `chark-s
   - Il valore di una chiave o una password non finisce mai in asset, warning o log. I file sono ostili: parser propri con limiti (`internal/keystore`, `material/parse.go`), non `crypto/x509`.
   - `javabytecode/interpreter.go` segue le costanti in una sola classe. Le classi di test sono compilate in `testdata` insieme ai sorgenti.
   - `cyclonedx-go` 0.12 nella conversione di versione (`EncodeVersion`) trasforma gli asset in `application` e perde gli zeri: per 1.6 e 1.7 si usa `Encode`, con `downgrade` per la 1.6. Lo schema accetta anche il risultato sbagliato, quindi i test controllano pure i valori.
+- **PQC** (M4): `internal/pqc` valuta gli asset con i profili (`profiles/*.yaml`, prima regola che corrisponde), `plugins/analyze/pqc` è analyzer e formato `pqc`, `plugins/report/html` riusa `Groups` e `Summary`.
+  - Le date dei profili vengono solo dai documenti originali: a ogni modifica aggiornare `edition` e `checked` e la tabella scritta a mano in `TestBuiltinProfiles`. Se il documento non è leggibile va detto nel file. Le date CNSA 2.0 per categoria (fino al 2033) sono superate.
+  - La valutazione è relativa al giorno della scansione, quindi è deterministica. `jobs.Report` la rifà con `?profile=` e per le scansioni precedenti a M4.
+  - Un profilo che non tratta un algoritmo non dà alcun verdetto; "sconosciuto" non va mai presentato come sicuro. Ciò che è solo collegato in un binario (`EvidenceLinked`) resta separato.
 - I report su file sono scritti dal client su un nome temporaneo e poi rinominati (`writeFile`); al massimo un formato va su stdout.
 
 ## Client (S4)

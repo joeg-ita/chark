@@ -36,7 +36,7 @@ func (c *CLI) addCommands(p *flags.Parser) {
 	add(p.Command, "whoami", "Show who you are for the server", "", &command{c.whoami})
 	add(p.Command, "password", "Change your password", "Reads the current password and the new one, from the terminal or from two lines of stdin.\nIt ends every session of yours.", &command{c.password})
 
-	const formats = "Formats: table, chark-json, cyclonedx-json, cyclonedx-xml, cbom-json, cbom-xml, spdx-json, sarif.\n" +
+	const formats = "Formats: table, chark-json, cyclonedx-json, cyclonedx-xml, cbom-json, cbom-xml, spdx-json, sarif, pqc, html.\n" +
 		"A format followed by =FILE is written to that file: -f cyclonedx-json=bom.json."
 	add(p.Command, "scan", "Scan something and write the reports",
 		"Sends a file or a directory to the server, or asks it to clone a git repository (https URL),\n"+
@@ -47,6 +47,9 @@ func (c *CLI) addCommands(p *flags.Parser) {
 		"Same as scan, with cyclonedx-json as the default format.", &scanCmd{cli: c, defaultFormat: "cyclonedx-json"})
 	add(p.Command, "cbom", "Write a CBOM: the cryptography that is used (CycloneDX JSON on stdout by default)",
 		"Same as scan, with cbom-json as the default format.", &scanCmd{cli: c, defaultFormat: "cbom-json"})
+	add(p.Command, "pqc", "Write the plan for the migration to post-quantum cryptography",
+		"Same as scan, with pqc as the default format: what to change, where, and until when each --profile allows it.\n"+
+			"chark report SCAN_ID -f pqc --profile ID applies other profiles without scanning again.", &scanCmd{cli: c, defaultFormat: "pqc"})
 	add(p.Command, "report", "Write the reports of a past scan", "Downloads the reports of a scan, without scanning again.\n"+formats, &reportCmd{cli: c})
 
 	g := group("scans", "Scans of the project")

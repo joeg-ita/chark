@@ -44,6 +44,9 @@ import (
 // ErrFormat means that no active reporter writes the format.
 var ErrFormat = errors.New("unknown report format")
 
+// ErrProfile means that a report was asked for profiles that cannot be applied.
+var ErrProfile = errors.New("post-quantum profiles")
+
 // Config of the service.
 type Config struct {
 	DataDir             string
@@ -533,8 +536,31 @@ func encode(scan *model.Scan) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// Report converts the result of a scan to a format.
-func (s *Service) Report(ctx context.Context, result []byte, disabled []string, format string) ([]byte, error) {
+// assess applies the profiles for post-quantum cryptography that were asked for. A scan made
+// before there were any gets the default ones.
+func assess(reg *plugin.Registry, scan *model.Scan, profiles []string) error {
+	if scan.PQC != nil && len(profiles) == 0 {
+		return nil
+	}
+	for _, a := range plugin.Of[plugin.Analyzer](reg) {
+		if p, ok := a.(interface {
+			Assess(s *model.Scan, profiles []string) error
+		}); ok {
+			if err := p.Assess(scan, profiles); err != nil {
+				return fmt.Errorf("%w: %w", ErrProfile, err)
+			}
+			return nil
+		}
+	}
+	if len(profiles) > 0 {
+		return fmt.Errorf("%w: the plugin that applies them is disabled", ErrProfile)
+	}
+	return nil
+}
+
+// Report converts the result of a scan to a format. The profiles for post-quantum cryptography
+// replace those of the scan, if there are any.
+func (s *Service) Report(ctx context.Context, result []byte, disabled []string, format string, profiles ...string) ([]byte, error) {
 	reg, err := s.registry(disabled)
 	if err != nil {
 		return nil, err
@@ -550,6 +576,9 @@ func (s *Service) Report(ctx context.Context, result []byte, disabled []string, 
 		}
 		scan, err := native.Read(gz)
 		if err != nil {
+			return nil, err
+		}
+		if err := assess(reg, scan, profiles); err != nil {
 			return nil, err
 		}
 		var buf bytes.Buffer

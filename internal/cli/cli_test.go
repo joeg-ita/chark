@@ -170,6 +170,11 @@ func TestEndToEnd(t *testing.T) {
 	if out := ok(t, "", "cbom", "."); !strings.Contains(out, `"cryptographic-asset"`) || strings.Contains(out, "django") {
 		t.Errorf("cbom: %s", out)
 	}
+	if out := ok(t, "", "pqc", ".", "--profile", "cnsa2,bsi-tr-02102"); !strings.Contains(out, "bsi-tr-02102: BSI") || strings.Contains(out, "nist-ir8547") {
+		t.Errorf("pqc: %s", out)
+	}
+	refused(t, "unknown profile", "pqc", ".", "--profile", "x")
+	refused(t, "--no-wait", "scan", ".", "--no-wait", "--profile", "cnsa2")
 	t.Chdir("..")
 	code, _, errs := run(t, "-v", "scan", "app/requirements.txt", "-o", "out", "-f", "chark-json=scan.json,spdx-json=sbom.spdx.json", "-f", "cyclonedx-xml=bom.xml")
 	if code != ExitOK || strings.Count(errs, "report written") != 3 {

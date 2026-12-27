@@ -117,8 +117,14 @@ func Convert(s *model.Scan) *cdx.BOM {
 		}
 		comps = append(comps, cc)
 	}
+	assessed := map[string]*model.PQCAsset{}
+	if s.PQC != nil {
+		for i := range s.PQC.Assets {
+			assessed[s.PQC.Assets[i].Asset] = &s.PQC.Assets[i]
+		}
+	}
 	for _, a := range s.CryptoAssets {
-		comps = append(comps, asset(a))
+		comps = append(comps, asset(a, assessed[a.ID]))
 	}
 	bom.Components = &comps
 

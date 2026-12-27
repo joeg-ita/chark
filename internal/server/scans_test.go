@@ -132,13 +132,17 @@ func TestGitScan(t *testing.T) {
 	if got := call[api.Scan](f, bob, "GET", scans+"/"+third.ID, "", 200); got.Status != "succeeded" || got.Git.Commit == "" || got.FinishedAt == nil {
 		t.Errorf("finished: %+v", got)
 	}
-	for format, ct := range map[string]string{"cyclonedx-json": "application/json", "cyclonedx-xml": "application/xml", "table": "text/plain; charset=utf-8"} {
+	for format, ct := range map[string]string{"cyclonedx-json": "application/json", "cyclonedx-xml": "application/xml", "table": "text/plain; charset=utf-8", "html": "text/html; charset=utf-8"} {
 		w := send(f.srv, ada, "GET", scans+"/"+third.ID+"/reports/"+format, "")
 		if w.Code != 200 || w.Header().Get("Content-Type") != ct || !strings.Contains(w.Body.String(), "log4j-core") ||
 			!strings.HasPrefix(w.Header().Get("Content-Disposition"), "attachment") {
 			t.Errorf("%s: %d %v", format, w.Code, w.Header())
 		}
 	}
+	if w := send(f.srv, ada, "GET", scans+"/"+third.ID+"/reports/pqc?profile=cnsa2,bsi-tr-02102", ""); w.Code != 200 || !strings.Contains(w.Body.String(), "bsi-tr-02102: ") || strings.Contains(w.Body.String(), "nist-ir8547") {
+		t.Errorf("profiles: %d %s", w.Code, w.Body)
+	}
+	f.refused(ada, "GET", scans+"/"+third.ID+"/reports/pqc?profile=nope", "", 400, "invalid_request")
 	f.refused(ada, "GET", scans+"/"+third.ID+"/reports/nope", "", 404, "not_found")
 
 	page := call[api.ScanList](f, ada, "GET", scans+"?limit=2", "", 200)

@@ -33,6 +33,9 @@ func (analyzer) Provides() []string { return []string{"crypto-providers"} }
 func (analyzer) Analyze(_ context.Context, s *model.Scan) error {
 	p := &model.Partial{}
 	for _, c := range s.Components {
+		if c.Ecosystem == "golang" { // what is really in the binary comes from its symbols
+			continue
+		}
 		for _, a := range kb.Library(c.Ecosystem, c.Group, c.Name, c.Version, versions.Compare) {
 			p.Relate(c.ID, p.AddAsset(a.Asset()).ID, model.RelProvides)
 		}

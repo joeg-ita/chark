@@ -55,6 +55,8 @@ type Scan struct {
 	Vulnerabilities []*Vulnerability `json:"vulnerabilities,omitempty"`
 	Relationships   []Relationship   `json:"relationships,omitempty"`
 	Findings        []Finding        `json:"findings,omitempty"`
+	// PQC is nil if the readiness for post-quantum cryptography was not assessed.
+	PQC *PQC `json:"pqc,omitempty"`
 
 	mu     sync.Mutex
 	index  map[string]*Component   // ID → component, rebuilt lazily

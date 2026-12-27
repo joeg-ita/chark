@@ -2,11 +2,11 @@
 
 **SBOM, CBOM, vulnerabilities and post-quantum readiness of the artifact you actually ship.**
 
-chark is a scanner, written in Go, for codebases and built artifacts: jar, war, ear and fat jars nested at any depth, Python wheels, Go binaries, tarballs and zips. It builds one graph of components, crypto assets and vulnerabilities, and writes standard reports from it: CycloneDX 1.7 (SBOM and CBOM), SPDX 2.3 and SARIF 2.1.0 today, VEX and post-quantum migration plans in the next milestones.
+chark is a scanner, written in Go, for codebases and built artifacts: jar, war, ear and fat jars nested at any depth, Python wheels, Go binaries, tarballs and zips. It builds one graph of components, crypto assets and vulnerabilities, and writes standard reports from it: CycloneDX 1.7 (SBOM and CBOM), SPDX 2.3, SARIF 2.1.0, a post-quantum migration plan and an HTML report today, VEX in the next milestones.
 
 It is made of an API server, `chark-server`, that runs the scans and manages projects, users and credentials, and of a small client, `chark`.
 
-> Status: milestones **M0** (engine, plugins), **M1** (SBOM), **M2** (vulnerabilities), **M3** (CBOM) and **S0–S5** (server and client) are done. See [the roadmap](docs/architettura.md#9-roadmap) and the [market analysis](docs/analisi-mercato.md) that motivates it.
+> Status: milestones **M0** (engine, plugins), **M1** (SBOM), **M2** (vulnerabilities), **M3** (CBOM), **M4** (post-quantum readiness) and **S0–S5** (server and client) are done. See [the roadmap](docs/architettura.md#9-roadmap) and the [market analysis](docs/analisi-mercato.md) that motivates it.
 
 ## Why chark
 
@@ -39,6 +39,7 @@ Then, with a session or with the key in `CHARK_API_KEY`:
 bin/chark scan app.ear                                   # table on stdout
 bin/chark sbom app.ear > bom.json                        # CycloneDX 1.7 JSON
 bin/chark cbom app.ear > cbom.json                       # only the cryptography, CycloneDX 1.7 JSON
+bin/chark pqc app.ear --profile nist-ir8547,cnsa2         # what to migrate, and until when
 bin/chark scan ./my-repo -o out \
   -f cyclonedx-json=bom.json -f spdx-json=bom.spdx.json -f chark-json=scan.json
 bin/chark scan https://github.com/joeg-ita/chark --ref master    # cloned by the server
@@ -91,6 +92,34 @@ What to know when reading the result:
 - Source code is not analyzed, only what is compiled. Python and JavaScript are covered through their libraries.
 - A name passed between classes, or read from a file, is reported as chosen at run time. Cipher strings such as `HIGH` are not expanded.
 - `.p7b` and BKS files are not read.
+
+## Post-quantum readiness
+
+`chark pqc` turns the inventory into a plan: which components use cryptography that a quantum computer breaks, until when it is allowed, what replaces it, and which library upgrade or platform offers the replacement. `chark report SCAN_ID -f pqc --profile ID` applies other profiles to a scan already made. The plan is also in the format `html`, a single file without scripts, and the verdicts are properties of the assets in CycloneDX.
+
+| Profile | Dates for quantum-vulnerable algorithms |
+|---|---|
+| `nist-ir8547` (default) | deprecated after 2030, disallowed after 2035, whatever the size of the key |
+| `eu-pqc-roadmap` (default) | medium risk: 2035; key establishment is deprecated after 2030, the date for data confidential for ten years or more |
+| `eu-pqc-high-risk` | 2030 |
+| `bsi-tr-02102` | 2031 to establish keys, 2035 for signatures, 2029 for DSA |
+| `cnsa2` | new acquisitions from 2027, everything by 2031; only the largest parameters |
+
+The rules are [data](internal/pqc/profiles), each with its source and the day it was checked. A server can add its own, or replace one, and choose the default ones:
+
+```yaml
+plugins:
+  pqc:
+    profiles: [nist-ir8547, acme]
+    profile_files: [/etc/chark/acme.yaml]
+```
+
+What to know when reading the plan:
+
+- The profiles are a reading of the documents, not legal advice. `cnsa2` was checked on extracts of the NSA document and on secondary sources, because the document could not be downloaded; there is no profile for ANSSI for the same reason.
+- An RSA or EC key can sign or establish keys: if the code does not say which, the nearest date counts.
+- What is only linked in a Go binary is apart, because nothing shows that it runs. An algorithm chosen at run time is "unknown", not "safe".
+- With TLS 1.3 and SSH the key exchange is negotiated: without a configuration that names the groups, the plan says that it is not known.
 
 ## Server and client
 

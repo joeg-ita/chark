@@ -496,13 +496,18 @@ type libraries struct {
 	JavaPackages []string `yaml:"java_packages"`
 }
 
-// Library returns the algorithms that a version of a library implements. Those that came with a
-// later version, or that depend on a version that is not known, are left out.
-func Library(ecosystem, group, name, version string, compare func(ecosystem, a, b string) (int, error)) []Algorithm {
+// Offer is what a library implements since a version; "" is always.
+type Offer struct {
+	Since      string
+	Algorithms []Algorithm
+}
+
+// Offers returns what a library implements in all its versions, nothing if it is not known.
+func Offers(ecosystem, group, name string) []Offer {
 	if group != "" {
 		name = group + "/" + name
 	}
-	found := map[string]Algorithm{}
+	var out []Offer
 	for _, l := range libs.Libraries {
 		if l.Ecosystem != ecosystem || !slices.ContainsFunc(l.Packages, func(p string) bool {
 			prefix, any := strings.CutSuffix(p, "*")
@@ -511,17 +516,30 @@ func Library(ecosystem, group, name, version string, compare func(ecosystem, a, 
 			continue
 		}
 		for _, p := range l.Provides {
-			if p.Since != "" {
-				if version == "" {
-					continue
-				}
-				if c, err := compare(ecosystem, version, p.Since); err != nil || c < 0 {
-					continue
-				}
+			out = append(out, Offer{Since: p.Since, Algorithms: findAll(p.Algorithms)})
+		}
+	}
+	return out
+}
+
+// Library returns the algorithms that a version of a library implements. Those that came with a
+// later version, or that depend on a version that is not known, are left out.
+func Library(ecosystem, group, name, version string, compare func(ecosystem, a, b string) (int, error)) []Algorithm {
+	if group != "" {
+		name = group + "/" + name
+	}
+	found := map[string]Algorithm{}
+	for _, o := range Offers(ecosystem, "", name) {
+		if o.Since != "" {
+			if version == "" {
+				continue
 			}
-			for _, a := range findAll(p.Algorithms) {
-				found[a.ID()] = a
+			if c, err := compare(ecosystem, version, o.Since); err != nil || c < 0 {
+				continue
 			}
+		}
+		for _, a := range o.Algorithms {
+			found[a.ID()] = a
 		}
 	}
 	var out []Algorithm

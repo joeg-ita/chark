@@ -555,18 +555,19 @@ func (c *CLI) userList() error {
 	if err != nil {
 		return err
 	}
-	return c.show(items, []string{"USERNAME", "ROLE", "STATE", "CREATED"}, rows(items, func(u api.User) []string {
+	return c.show(items, []string{"USERNAME", "ROLE", "LOGIN", "STATE", "CREATED"}, rows(items, func(u api.User) []string {
 		state := "active"
 		if u.DisabledAt != nil {
 			state = "disabled"
 		}
-		return []string{u.Username, u.GlobalRole, state, when(&u.CreatedAt)}
+		return []string{u.Username, u.GlobalRole, u.Login, state, when(&u.CreatedAt)}
 	}))
 }
 
 type userCreateCmd struct {
 	cli  *CLI
 	Role string `long:"role" choice:"system-admin" choice:"user-admin" choice:"auditor" description:"administrative role (default: none)"`
+	OIDC bool   `long:"oidc" description:"the user logs in with the identity provider, where they have this username"`
 	Args struct {
 		Username string `positional-arg-name:"username" required:"yes"`
 	} `positional-args:"yes"`
@@ -575,11 +576,14 @@ type userCreateCmd struct {
 // Execute implements flags.Commander.
 func (u *userCreateCmd) Execute([]string) error {
 	c := u.cli
-	pw, err := prompt.Secret(c.Stdin, c.Stderr, "Password for "+u.Args.Username, true)
-	if err != nil {
-		return err
+	in := api.CreateUserRequest{Username: u.Args.Username, OIDC: u.OIDC, GlobalRole: u.Role}
+	if !u.OIDC {
+		var err error
+		if in.Password, err = prompt.Secret(c.Stdin, c.Stderr, "Password for "+u.Args.Username, true); err != nil {
+			return err
+		}
 	}
-	return c.done(c.call("POST", client.Path("users"), api.CreateUserRequest{Username: u.Args.Username, Password: pw, GlobalRole: u.Role}, nil),
+	return c.done(c.call("POST", client.Path("users"), in, nil),
 		"user %s created", u.Args.Username)
 }
 
@@ -599,6 +603,10 @@ func (c *CLI) userResetPassword(name string) error {
 		return err
 	}
 	return c.done(c.call("PUT", client.Path("users", name, "password"), api.SetPasswordRequest{Password: pw}, nil), "password of %s changed", name)
+}
+
+func (c *CLI) userSetOIDC(name string) error {
+	return c.done(c.call("PUT", client.Path("users", name, "oidc"), nil, nil), "%s now logs in with the identity provider", name)
 }
 
 type userSetRoleCmd struct {

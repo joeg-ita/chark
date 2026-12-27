@@ -182,8 +182,9 @@ func (q queries) UpdateUser(ctx context.Context, id string, up store.UserUpdate,
 				return store.ErrLastAdmin
 			}
 		}
-		if out, err = one[store.User](ctx, q, `UPDATE users SET password_hash = $2, global_role = nullif($3, ''), disabled_at = $4
-			WHERE id = $1 RETURNING `+userCols, id, u.PasswordHash, string(u.GlobalRole), u.DisabledAt); err != nil {
+		if out, err = one[store.User](ctx, q, `UPDATE users SET password_hash = $2, global_role = nullif($3, ''), disabled_at = $4,
+				oidc_issuer = CASE WHEN $5 THEN NULL ELSE oidc_issuer END, oidc_subject = CASE WHEN $5 THEN NULL ELSE oidc_subject END
+			WHERE id = $1 RETURNING `+userCols, id, u.PasswordHash, string(u.GlobalRole), u.DisabledAt, up.PasswordHash != nil); err != nil {
 			return err
 		}
 		if up.PasswordHash != nil || u.DisabledAt != nil {
@@ -195,6 +196,33 @@ func (q queries) UpdateUser(ctx context.Context, id string, up store.UserUpdate,
 		return store.User{}, err
 	}
 	return out, nil
+}
+
+func (q queries) OIDCUser(ctx context.Context, issuer, subject, username string, create bool, now time.Time) (store.User, bool, error) {
+	known := func() (store.User, error) {
+		return one[store.User](ctx, q, `SELECT `+userCols+` FROM users
+			WHERE oidc_issuer = $1 AND oidc_subject = $2 AND disabled_at IS NULL FOR UPDATE`, issuer, subject)
+	}
+	u, err := known()
+	if username == "" || !errors.Is(err, store.ErrNotFound) {
+		return u, false, err
+	}
+	// NOT EXISTS: the identity may belong to a disabled user.
+	u, err = one[store.User](ctx, q, `UPDATE users SET oidc_issuer = $1, oidc_subject = $2
+		WHERE username = $3 AND password_hash = '' AND oidc_subject IS NULL AND disabled_at IS NULL
+		AND NOT EXISTS (SELECT 1 FROM users WHERE oidc_issuer = $1 AND oidc_subject = $2)
+		RETURNING `+userCols, issuer, subject, username)
+	if create && errors.Is(err, store.ErrNotFound) {
+		u, err = one[store.User](ctx, q, `INSERT INTO users (username, password_hash, oidc_issuer, oidc_subject, created_at)
+			VALUES ($1, '', $2, $3, $4) ON CONFLICT DO NOTHING RETURNING `+userCols, username, issuer, subject, now)
+		if err == nil {
+			return u, true, nil
+		}
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		u, err = known() // another login of the same person may have been faster
+	}
+	return u, false, err
 }
 
 const projectCols = `id::text, slug, name, settings, created_at, archived_at`

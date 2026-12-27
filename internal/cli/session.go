@@ -162,16 +162,27 @@ func (c *CLI) callProject(method string, in, out any, parts ...string) error {
 }
 
 type loginCmd struct {
-	cli      *CLI
-	Username string `short:"u" long:"username" description:"username" required:"yes"`
+	cli       *CLI
+	Username  string `short:"u" long:"username" description:"log in with the password of this user"`
+	NoBrowser bool   `long:"no-browser" description:"do not open the browser: print the address, and accept on stdin the one where the browser ends"`
 }
 
 // Execute implements flags.Commander.
 func (l *loginCmd) Execute([]string) error {
 	c := l.cli
-	_, server, err := c.server()
+	cfg, server, err := c.server()
 	if err != nil {
 		return err
+	}
+	if l.Username == "" {
+		// With an open session in the browser nobody would be asked anything.
+		if c.global.Server == "" && cfg.Local {
+			return fmt.Errorf("the login with the identity provider is not sent to a server named only by ./%s: set CHARK_SERVER too", config.FileName)
+		}
+		return c.loginOIDC(server, l.NoBrowser)
+	}
+	if l.NoBrowser {
+		return errors.New("--no-browser is for the login without --username")
 	}
 	pw, err := prompt.Secret(c.Stdin, c.Stderr, "Password for "+l.Username+" on "+server, false)
 	if err != nil {
@@ -188,13 +199,17 @@ func (l *loginCmd) Execute([]string) error {
 		}
 		return err
 	}
-	if err := saveSession(server, &session{Username: l.Username, Token: out.Token, ExpiresAt: out.ExpiresAt}); err != nil {
+	return c.loggedIn(server, l.Username, out)
+}
+
+func (c *CLI) loggedIn(server, username string, out api.LoginResponse) error {
+	if err := saveSession(server, &session{Username: username, Token: out.Token, ExpiresAt: out.ExpiresAt}); err != nil {
 		return err
 	}
 	if os.Getenv(apiKeyEnv) != "" {
 		c.logger.Warn(apiKeyEnv + " is set: it is used instead of the session")
 	}
-	fmt.Fprintf(c.Stdout, "logged in on %s until %s\n", server, when(&out.ExpiresAt))
+	fmt.Fprintf(c.Stdout, "%s logged in on %s until %s\n", printable(username), server, when(&out.ExpiresAt))
 	return nil
 }
 

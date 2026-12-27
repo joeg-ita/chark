@@ -25,6 +25,7 @@ import (
 	"github.com/joeg-ita/chark/internal/gitfetch"
 	"github.com/joeg-ita/chark/internal/jobs"
 	"github.com/joeg-ita/chark/internal/metrics"
+	"github.com/joeg-ita/chark/internal/oidc"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/pkg/api"
 )
@@ -157,6 +158,9 @@ func toAPIError(err error) *apiError {
 	if errors.As(err, &ae) {
 		return ae
 	}
+	if nu, ok := errors.AsType[*authn.NoUserError](err); ok {
+		return &apiError{http.StatusForbidden, api.CodeForbidden, nu.Error()}
+	}
 	if errors.Is(err, gitfetch.ErrURL) { // its text says what is wrong, without quoting the URL
 		return &apiError{http.StatusBadRequest, api.CodeInvalidRequest, err.Error()}
 	}
@@ -166,6 +170,11 @@ func toAPIError(err error) *apiError {
 		code   string
 	}{
 		{authn.ErrTooManyAttempts, http.StatusTooManyRequests, api.CodeTooManyAttempts},
+		{authn.ErrNoOIDC, http.StatusConflict, api.CodeNotConfigured},
+		{authn.ErrNoPassword, http.StatusConflict, api.CodeConflict},
+		{oidc.ErrRequest, http.StatusBadRequest, api.CodeInvalidRequest},
+		{oidc.ErrRejected, http.StatusUnauthorized, api.CodeUnauthenticated},
+		{oidc.ErrUnavailable, http.StatusServiceUnavailable, api.CodeProviderUnavailable},
 		{authn.ErrUnauthenticated, http.StatusUnauthorized, api.CodeUnauthenticated},
 		{authn.ErrWeakPassword, http.StatusBadRequest, api.CodeInvalidRequest},
 		{authn.ErrInvalidTTL, http.StatusBadRequest, api.CodeInvalidRequest},

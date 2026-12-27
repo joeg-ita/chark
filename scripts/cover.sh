@@ -7,7 +7,7 @@ out=$(go test -cover ./... 2>&1) || { echo "$out"; exit 1; }
 echo "$out" | awk -v min="$min" '
 	/coverage: [0-9.]+% of statements/ {
 		pkg = ($1 == "ok") ? $2 : $1
-		if (pkg ~ /\/(cmd|examples)\// || pkg ~ /\/pluginpb$/ || pkg ~ /\/internal\/testutil$/ || pkg ~ /\/(plugintest|pgtest|gittest|vulntest)$/) next
+		if (pkg ~ /\/(cmd|examples)\// || pkg ~ /\/pluginpb$/ || pkg ~ /\/internal\/testutil$/ || pkg ~ /\/(plugintest|pgtest|gittest|vulntest|oidctest)$/) next
 		match($0, /coverage: [0-9.]+/)
 		pct = substr($0, RSTART + 10, RLENGTH - 10) + 0
 		low = pct < min

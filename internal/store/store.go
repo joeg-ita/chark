@@ -35,7 +35,7 @@ var (
 type User struct {
 	ID           string           `db:"id"`
 	Username     string           `db:"username"`
-	PasswordHash string           `db:"password_hash"`
+	PasswordHash string           `db:"password_hash"` // "" for who logs in with the OIDC provider
 	GlobalRole   authz.GlobalRole `db:"global_role"`
 	CreatedAt    time.Time        `db:"created_at"`
 	DisabledAt   *time.Time       `db:"disabled_at"`
@@ -44,7 +44,7 @@ type User struct {
 // UserUpdate holds the changes to a user; nil fields are left alone.
 type UserUpdate struct {
 	Disabled     *bool
-	PasswordHash *string
+	PasswordHash *string           // any value forgets the OIDC identity
 	GlobalRole   *authz.GlobalRole // "" removes the role
 	// OnlyWithoutRole makes the update fail with ErrProtected if the user has a global
 	// role. It is checked in the same transaction, for callers that are not system-admin.
@@ -272,6 +272,11 @@ type Store interface {
 	// UpdateUser also ends the sessions of the user when it changes the password or
 	// disables the user.
 	UpdateUser(ctx context.Context, id string, up UserUpdate, now time.Time) (User, error)
+	// OIDCUser returns the enabled user with an identity of the OIDC provider, and locks it
+	// until the end of the transaction. If there is none, the identity is given to the user
+	// with that name, when they have no password and no identity yet; or, with create, to a
+	// new user (created). Otherwise it fails with ErrNotFound. An empty username matches nobody.
+	OIDCUser(ctx context.Context, issuer, subject, username string, create bool, now time.Time) (u User, created bool, err error)
 
 	CreateProject(ctx context.Context, p Project) (Project, error)
 	Project(ctx context.Context, id string) (Project, error)

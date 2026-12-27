@@ -111,7 +111,31 @@ func (s *Server) login(q *request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return api.LoginResponse{Token: token, ExpiresAt: expires}, nil
+	return api.LoginResponse{Username: authn.NormalizeUsername(in.Username), Token: token, ExpiresAt: expires}, nil
+}
+
+func (s *Server) oidc(q *request) (any, error) { return s.Auth.OIDC(q.Context()) }
+
+func (s *Server) loginOIDC(q *request) (any, error) {
+	var in api.OIDCLoginRequest
+	if err := q.decode(&in); err != nil {
+		return nil, err
+	}
+	token, username, expires, err := s.Auth.LoginOIDC(q.Context(), in, q.remote)
+	if err != nil {
+		return nil, err
+	}
+	return api.LoginResponse{Username: username, Token: token, ExpiresAt: expires}, nil
+}
+
+// setOIDC is also the way to accept a person whose identity at the provider has changed.
+func (s *Server) setOIDC(q *request) (any, error) {
+	if !s.Auth.HasOIDC() {
+		return nil, authn.ErrNoOIDC
+	}
+	none := ""
+	u, err := s.changeUser(q, "user.oidc", store.UserUpdate{PasswordHash: &none}, nil)
+	return toUser(u), err
 }
 
 func (s *Server) logout(q *request) (any, error) { return nil, s.Auth.Logout(q.Context(), q.token) }
@@ -150,7 +174,11 @@ func (s *Server) me(q *request) (any, error) {
 func (s *Server) plugins(*request) (any, error) { return api.PluginList{Items: s.Plugins}, nil }
 
 func toUser(u store.User) api.User {
-	return api.User{ID: u.ID, Username: u.Username, GlobalRole: string(u.GlobalRole), CreatedAt: u.CreatedAt, DisabledAt: u.DisabledAt}
+	login := "password"
+	if u.PasswordHash == "" {
+		login = "oidc"
+	}
+	return api.User{ID: u.ID, Username: u.Username, Login: login, GlobalRole: string(u.GlobalRole), CreatedAt: u.CreatedAt, DisabledAt: u.DisabledAt}
 }
 
 func (s *Server) listUsers(q *request) (any, error) {
@@ -177,7 +205,16 @@ func (s *Server) createUser(q *request) (any, error) {
 	if role != "" && !authz.Can(q.principal, authz.GlobalRoleWrite, nil) {
 		return nil, fail(http.StatusForbidden, api.CodeForbidden, "only a system-admin can give a global role")
 	}
-	hash, err := s.Auth.HashPassword(in.Password)
+	var hash string
+	var err error
+	switch {
+	case !in.OIDC:
+		hash, err = s.Auth.HashPassword(in.Password)
+	case in.Password != "":
+		err = invalid("a user of the identity provider has no password")
+	case !s.Auth.HasOIDC():
+		err = authn.ErrNoOIDC
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -39,9 +39,11 @@ type Global struct {
 type CLI struct {
 	Stdin          io.Reader
 	Stdout, Stderr io.Writer
-	global         Global
-	ctx            context.Context
-	logger         *slog.Logger
+	// Browser opens a page; nil means that of the machine.
+	Browser func(url string) error
+	global  Global
+	ctx     context.Context
+	logger  *slog.Logger
 }
 
 // Main runs the command line and returns the exit code.

@@ -8,12 +8,15 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/joeg-ita/chark/internal/authz"
+	"github.com/joeg-ita/chark/internal/oidc"
 	"github.com/joeg-ita/chark/internal/store"
+	"github.com/joeg-ita/chark/pkg/api"
 )
 
 var (
@@ -26,7 +29,21 @@ var (
 	ErrInvalidTTL = errors.New("invalid API key duration")
 	// ErrInvalidRole: the role cannot be given to an API key.
 	ErrInvalidRole = errors.New("an API key can only be scanner or viewer")
+	// ErrNoOIDC: the server has no identity provider.
+	ErrNoOIDC = errors.New("the server has no identity provider: log in with a password")
+	// ErrNoPassword: the password of the user is not here.
+	ErrNoPassword = errors.New("this user logs in with the identity provider and has no password here")
 )
+
+// NoUserError: the provider says who the person is, but they are not a user of the server.
+type NoUserError struct{ Username string }
+
+func (e *NoUserError) Error() string {
+	if e.Username == "" {
+		return "the identity provider gave no usable username, and the person is not known yet: ask an administrator"
+	}
+	return fmt.Sprintf("no enabled user of the server corresponds to %q of the identity provider: ask an administrator", e.Username)
+}
 
 // Audit actions recorded by this package.
 const (
@@ -47,6 +64,8 @@ type Config struct {
 	Password     Params
 	// PasswordParallel is how many passwords are hashed at once.
 	PasswordParallel int
+	// OIDC is the identity provider, if there is an issuer.
+	OIDC oidc.Config
 }
 
 // DefaultConfig returns the defaults of chark-server.yml.
@@ -72,6 +91,7 @@ type Service struct {
 	// dummy is verified for unknown users, so that they take as long as known ones.
 	dummy string
 	now   func() time.Time
+	oidc  *oidc.Provider // nil if there is none
 }
 
 // New creates the service.
@@ -81,7 +101,11 @@ func New(st store.Store, cfg Config, logger *slog.Logger) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Service{store: st, cfg: cfg, logger: logger, hasher: h, dummy: dummy, now: time.Now}, nil
+	s := &Service{store: st, cfg: cfg, logger: logger, hasher: h, dummy: dummy, now: time.Now}
+	if cfg.OIDC.Issuer != "" {
+		s.oidc = oidc.New(cfg.OIDC)
+	}
+	return s, nil
 }
 
 // HashPassword checks a new password and returns the value to store.
@@ -101,7 +125,7 @@ func (s *Service) Login(ctx context.Context, username, password, remoteAddr stri
 	}
 	u, err := s.checkPassword(ctx, username, password, remoteAddr)
 	if err == nil {
-		token, expires, err = s.openSession(ctx, u)
+		token, expires, err = s.openSession(ctx, s.store, u)
 	}
 	outcome := store.OutcomeSuccess
 	switch {
@@ -118,11 +142,11 @@ func (s *Service) Login(ctx context.Context, username, password, remoteAddr stri
 	return token, expires, err
 }
 
-func (s *Service) openSession(ctx context.Context, u store.User) (string, time.Time, error) {
+func (s *Service) openSession(ctx context.Context, st store.Store, u store.User) (string, time.Time, error) {
 	token, hash := newSessionToken()
 	now := s.now()
 	expires := now.Add(s.cfg.SessionTTL)
-	err := s.store.CreateSession(ctx, store.Session{TokenHash: hash, UserID: u.ID, CreatedAt: now, ExpiresAt: expires}, u.PasswordHash)
+	err := st.CreateSession(ctx, store.Session{TokenHash: hash, UserID: u.ID, CreatedAt: now, ExpiresAt: expires}, u.PasswordHash)
 	if errors.Is(err, store.ErrNotFound) { // disabled, or password changed meanwhile
 		return "", time.Time{}, ErrUnauthenticated
 	}
@@ -153,7 +177,7 @@ func (s *Service) checkPassword(ctx context.Context, username, password, remoteA
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return store.User{}, err
 	}
-	known := err == nil
+	known := err == nil && u.PasswordHash != ""
 	hash := s.dummy
 	if known {
 		hash = u.PasswordHash
@@ -166,6 +190,87 @@ func (s *Service) checkPassword(ctx context.Context, username, password, remoteA
 		return store.User{}, ErrUnauthenticated
 	}
 	return u, s.store.LoginSucceeded(ctx, uKey, aKey)
+}
+
+// OIDC describes the identity provider to the clients.
+func (s *Service) OIDC(ctx context.Context) (api.OIDC, error) {
+	if s.oidc == nil {
+		return api.OIDC{}, ErrNoOIDC
+	}
+	ep, err := s.oidc.AuthorizationEndpoint(ctx)
+	if err != nil {
+		s.logger.Warn("identity provider", "error", err)
+		return api.OIDC{}, err
+	}
+	c := s.oidc.Config()
+	return api.OIDC{AuthorizationEndpoint: ep, ClientID: c.ClientID, Scopes: s.oidc.Scopes(), RedirectPort: c.RedirectPort}, nil
+}
+
+// HasOIDC reports whether there is an identity provider.
+func (s *Service) HasOIDC() bool { return s.oidc != nil }
+
+// usernameRE is what the store accepts.
+var usernameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._@+-]{0,99}$`)
+
+// LoginOIDC opens a session for the person who got a code from the identity provider.
+func (s *Service) LoginOIDC(ctx context.Context, in api.OIDCLoginRequest, remoteAddr string) (token, username string, expires time.Time, err error) {
+	if s.oidc == nil {
+		return "", "", time.Time{}, ErrNoOIDC
+	}
+	aKey := "addr:" + remoteAddr
+	n, err := s.store.CountLogin(ctx, aKey, s.cfg.LoginWindow, s.now())
+	if err != nil {
+		return "", "", time.Time{}, err
+	}
+	refuse := func(err error, outcome string) (string, string, time.Time, error) {
+		return "", "", time.Time{}, errors.Join(err, s.audit(ctx, ActionLogin, "", username, remoteAddr, outcome))
+	}
+	if n > s.cfg.AddrAttempts {
+		return refuse(ErrTooManyAttempts, store.OutcomeDenied)
+	}
+	id, err := s.oidc.Exchange(ctx, in)
+	if errors.Is(err, oidc.ErrRequest) {
+		return "", "", time.Time{}, err
+	}
+	if err != nil {
+		s.logger.Warn("login with the identity provider", "error", err)
+		return refuse(err, store.OutcomeFailure)
+	}
+	if name := NormalizeUsername(id.Username); usernameRE.MatchString(name) {
+		username = name
+	}
+	cfg := s.oidc.Config()
+	err = s.store.Tx(ctx, func(tx store.Store) error {
+		u, created, err := tx.OIDCUser(ctx, cfg.Issuer, id.Subject, username, cfg.CreateUsers, s.now())
+		if errors.Is(err, store.ErrNotFound) {
+			return &NoUserError{Username: username}
+		}
+		if err != nil {
+			return err
+		}
+		username = u.Username // the name here can be different
+		if created {
+			ev := s.event("user.create", u.ID, username, remoteAddr, store.OutcomeSuccess)
+			ev.Details = map[string]string{"username": username, "login": "oidc"}
+			if err := tx.AppendAudit(ctx, ev); err != nil {
+				return err
+			}
+		}
+		if token, expires, err = s.openSession(ctx, tx, u); err != nil {
+			return err
+		}
+		if err := tx.LoginSucceeded(ctx, "user:"+u.Username, aKey); err != nil {
+			return err
+		}
+		return tx.AppendAudit(ctx, s.event(ActionLogin, u.ID, u.Username, remoteAddr, store.OutcomeSuccess))
+	})
+	if _, ok := errors.AsType[*NoUserError](err); ok {
+		return refuse(err, store.OutcomeFailure)
+	}
+	if err != nil {
+		return "", "", time.Time{}, err
+	}
+	return token, username, expires, nil
 }
 
 // Logout ends a session.
@@ -189,6 +294,11 @@ func (s *Service) ChangePassword(ctx context.Context, p authz.Principal, current
 	hash, err := s.HashPassword(next)
 	if err != nil {
 		return err
+	}
+	if u, err := s.store.User(ctx, p.ID); err != nil {
+		return err
+	} else if u.PasswordHash == "" {
+		return ErrNoPassword
 	}
 	if _, err := s.checkPassword(ctx, p.Name, current, remoteAddr); err != nil {
 		if errors.Is(err, ErrUnauthenticated) || errors.Is(err, ErrTooManyAttempts) {

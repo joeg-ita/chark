@@ -19,26 +19,27 @@ type Problem struct {
 
 // Codes of the problems.
 const (
-	CodeInvalidRequest  = "invalid_request"
-	CodeUnauthenticated = "unauthenticated"
-	CodeForbidden       = "forbidden"
-	CodeNotFound        = "not_found"
-	CodeMethod          = "method_not_allowed"
-	CodeConflict        = "conflict"
-	CodeLastAdmin       = "last_system_admin"
-	CodeArchived        = "project_archived"
-	CodeKeyInactive     = "key_inactive"
-	CodeTooManyAttempts = "too_many_attempts"
-	CodeTooLarge        = "too_large"
-	CodeMediaType       = "unsupported_media_type"
-	CodeQueueFull       = "queue_full"
-	CodeStorageFull     = "storage_full"
-	CodeScanActive      = "scan_active"
-	CodeScanFinished    = "scan_finished"
-	CodeNoResult        = "no_result"
-	CodeNotConfigured   = "not_configured"
-	CodeInternal        = "internal"
-	CodeUnavailable     = "unavailable"
+	CodeInvalidRequest      = "invalid_request"
+	CodeUnauthenticated     = "unauthenticated"
+	CodeForbidden           = "forbidden"
+	CodeNotFound            = "not_found"
+	CodeMethod              = "method_not_allowed"
+	CodeConflict            = "conflict"
+	CodeLastAdmin           = "last_system_admin"
+	CodeArchived            = "project_archived"
+	CodeKeyInactive         = "key_inactive"
+	CodeTooManyAttempts     = "too_many_attempts"
+	CodeTooLarge            = "too_large"
+	CodeMediaType           = "unsupported_media_type"
+	CodeQueueFull           = "queue_full"
+	CodeStorageFull         = "storage_full"
+	CodeScanActive          = "scan_active"
+	CodeScanFinished        = "scan_finished"
+	CodeNoResult            = "no_result"
+	CodeNotConfigured       = "not_configured"
+	CodeProviderUnavailable = "identity_provider_unavailable"
+	CodeInternal            = "internal"
+	CodeUnavailable         = "unavailable"
 )
 
 // Status answers the health checks.
@@ -58,8 +59,32 @@ type LoginRequest struct {
 	Password string `json:"password"`
 }
 
+// The browser comes back to the client at http://OIDCRedirectHost:<port>OIDCRedirectPath.
+const (
+	OIDCRedirectHost = "127.0.0.1"
+	OIDCRedirectPath = "/callback"
+)
+
+// OIDC is what the client needs to log in with the identity provider of the server.
+type OIDC struct {
+	AuthorizationEndpoint string   `json:"authorizationEndpoint"`
+	ClientID              string   `json:"clientId"`
+	Scopes                []string `json:"scopes"`
+	// RedirectPort is the port on which to wait for the browser; 0 is any.
+	RedirectPort int `json:"redirectPort"`
+}
+
+// OIDCLoginRequest carries the code given by the provider, which the server redeems.
+type OIDCLoginRequest struct {
+	Code        string `json:"code"`
+	Verifier    string `json:"verifier"` // PKCE
+	Nonce       string `json:"nonce"`
+	RedirectURI string `json:"redirectUri"`
+}
+
 // LoginResponse carries the token of the session, shown only here.
 type LoginResponse struct {
+	Username  string    `json:"username"`
 	Token     string    `json:"token"`
 	ExpiresAt time.Time `json:"expiresAt"`
 }
@@ -104,6 +129,7 @@ type PluginList struct {
 type User struct {
 	ID         string     `json:"id"`
 	Username   string     `json:"username"`
+	Login      string     `json:"login" enum:"password,oidc"`
 	GlobalRole string     `json:"globalRole,omitempty" enum:"system-admin,user-admin,auditor"`
 	CreatedAt  time.Time  `json:"createdAt"`
 	DisabledAt *time.Time `json:"disabledAt,omitempty"`
@@ -117,8 +143,10 @@ type UserList struct {
 
 // CreateUserRequest creates a user; only a system-admin can set GlobalRole.
 type CreateUserRequest struct {
-	Username   string `json:"username"`
-	Password   string `json:"password"`
+	Username string `json:"username"`
+	Password string `json:"password,omitempty"`
+	// OIDC is for a user of the identity provider, who has no password here.
+	OIDC       bool   `json:"oidc,omitempty"`
 	GlobalRole string `json:"globalRole,omitempty" enum:"system-admin,user-admin,auditor"`
 }
 

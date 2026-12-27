@@ -31,6 +31,8 @@ func (s *Server) table() []route {
 		{method: "GET", path: v1 + "/version", access: accessPublic, summary: "Version of the server", out: api.Version{}, handle: s.version},
 
 		{method: "POST", path: v1 + "/auth/login", access: accessPublic, summary: "Open a session", in: api.LoginRequest{}, out: api.LoginResponse{}, handle: s.login},
+		{method: "GET", path: v1 + "/auth/oidc", access: accessPublic, summary: "How to log in with the identity provider", out: api.OIDC{}, handle: s.oidc},
+		{method: "POST", path: v1 + "/auth/oidc", access: accessPublic, summary: "Open a session with a code of the identity provider", in: api.OIDCLoginRequest{}, out: api.LoginResponse{}, handle: s.loginOIDC},
 		{method: "POST", path: v1 + "/auth/logout", access: accessUser, summary: "End the session", status: empty, handle: s.logout},
 		{method: "PUT", path: v1 + "/auth/password", access: accessUser, summary: "Change one's own password, ending every session", in: api.ChangePasswordRequest{}, status: empty, handle: s.changePassword},
 		{method: "GET", path: v1 + "/me", access: accessAny, summary: "Identity and roles of the caller", out: api.Me{}, handle: s.me},
@@ -41,6 +43,7 @@ func (s *Server) table() []route {
 		{method: "GET", path: user, access: accessServer, perm: authz.UsersRead, summary: "Read a user", out: api.User{}, handle: s.getUser},
 		{method: "PATCH", path: user, access: accessServer, perm: authz.UsersWrite, summary: "Enable or disable a user", in: api.UpdateUserRequest{}, out: api.User{}, handle: s.updateUser},
 		{method: "PUT", path: user + "/password", access: accessServer, perm: authz.UsersWrite, summary: "Reset the password of a user", in: api.SetPasswordRequest{}, status: empty, handle: s.setPassword},
+		{method: "PUT", path: user + "/oidc", access: accessServer, perm: authz.UsersWrite, summary: "Make a user log in with the identity provider, removing the password and any previous identity", out: api.User{}, handle: s.setOIDC},
 		{method: "PUT", path: user + "/role", access: accessServer, perm: authz.GlobalRoleWrite, summary: "Give an administrative role", in: api.SetGlobalRoleRequest{}, out: api.User{}, handle: s.setGlobalRole},
 		{method: "DELETE", path: user + "/role", access: accessServer, perm: authz.GlobalRoleWrite, summary: "Remove the administrative role", out: api.User{}, handle: s.removeGlobalRole},
 

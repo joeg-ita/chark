@@ -393,7 +393,7 @@ func TestDependencies(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range strings.Fields(string(out)) {
-		for _, bad := range []string{"chark/internal/app", "chark/internal/engine", "chark/internal/jobs", "chark/internal/server", "chark/internal/store", "chark/plugins/", "jackc/pgx", "open-policy-agent", "go-git"} {
+		for _, bad := range []string{"chark/internal/app", "chark/internal/engine", "chark/internal/jobs", "chark/internal/server", "chark/internal/store", "chark/plugins/", "jackc/pgx", "open-policy-agent", "go-git", "go-oidc", "x/oauth2", "chark/internal/oidc"} {
 			if strings.Contains(p, bad) {
 				t.Errorf("cmd/chark depends on %s", p)
 			}

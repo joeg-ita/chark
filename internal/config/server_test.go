@@ -65,16 +65,23 @@ func TestLoadServer(t *testing.T) {
 
 func TestInvalidServer(t *testing.T) {
 	for content, msg := range map[string]string{
-		"listen: 0.0.0.0:80":                  "without TLS",
-		"listen: :80":                         "without TLS",
-		"listen: nowhere":                     "listen",
-		"tls: {cert: c}":                      "together",
-		"database: {url: postgres://x}":       "url",
-		"database: {max_conns: 0}":            "max_conns",
-		"auth: {session_ttl: 0s}":             "auth",
-		"auth: {api_key_default_ttl: 9999h}":  "api_key_max_ttl",
-		"scan: {max_depth: -1}":               "max_depth",
-		"trusted_proxies: [everybody]":        "everybody",
+		"listen: 0.0.0.0:80":                                             "without TLS",
+		"listen: :80":                                                    "without TLS",
+		"listen: nowhere":                                                "listen",
+		"tls: {cert: c}":                                                 "together",
+		"database: {url: postgres://x}":                                  "url",
+		"database: {max_conns: 0}":                                       "max_conns",
+		"auth: {session_ttl: 0s}":                                        "auth",
+		"auth: {api_key_default_ttl: 9999h}":                             "api_key_max_ttl",
+		"scan: {max_depth: -1}":                                          "max_depth",
+		"trusted_proxies: [everybody]":                                   "everybody",
+		"auth: {oidc: {client_id: x}}":                                   "issuer is required",
+		"auth: {oidc: {issuer: 'http://id.example', client_id: x}}":      "https",
+		"auth: {oidc: {issuer: 'https://u:p@id.example', client_id: x}}": "https",
+		"auth: {oidc: {issuer: 'https://id.example'}}":                   "client_id",
+		"auth: {oidc: {issuer: 'https://id.example', client_id: x, username_claim: ''}}":     "username_claim",
+		"auth: {oidc: {issuer: 'https://id.example', client_id: x, redirect_port: 70000}}":   "redirect_port",
+		"auth: {oidc: {issuer: 'https://id.example', client_id: x, client_secret: hunter2}}": "client_secret",
 		"data_dir: ''":                        "data_dir",
 		"uploads: {max_size: 30GiB}":          "uploads",
 		"scan: {workers: 0}":                  "workers",
@@ -119,5 +126,32 @@ func TestDatabaseURL(t *testing.T) {
 	t.Setenv(DatabaseURLEnv, "postgres://env")
 	if u, _ := s.DatabaseURL(); u != "postgres://env" {
 		t.Errorf("from the environment: %q", u)
+	}
+}
+
+func TestOIDCSecret(t *testing.T) {
+	t.Setenv(OIDCSecretEnv, "")
+	s, err := loadServer(t, "auth: {oidc: {issuer: 'https://id.example', client_id: x}}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, err := s.OIDCSecret(); v != "" || err != nil {
+		t.Errorf("public client: %q, %v", v, err)
+	}
+	s.Auth.OIDC.ClientSecretFile = filepath.Join(t.TempDir(), "secret")
+	if _, err := s.OIDCSecret(); err == nil {
+		t.Error("missing file accepted")
+	}
+	for content, want := range map[string]string{"file\n": "file", "\n": ""} {
+		if err := os.WriteFile(s.Auth.OIDC.ClientSecretFile, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if v, err := s.OIDCSecret(); v != want || (err != nil) != (want == "") {
+			t.Errorf("%q: %q, %v", content, v, err)
+		}
+	}
+	t.Setenv(OIDCSecretEnv, "env")
+	if v, _ := s.OIDCSecret(); v != "env" {
+		t.Errorf("from the environment: %q", v)
 	}
 }

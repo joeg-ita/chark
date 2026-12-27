@@ -24,6 +24,7 @@ import (
 	"github.com/joeg-ita/chark/internal/config"
 	"github.com/joeg-ita/chark/internal/jobs"
 	"github.com/joeg-ita/chark/internal/metrics"
+	"github.com/joeg-ita/chark/internal/oidc"
 	"github.com/joeg-ita/chark/internal/prompt"
 	"github.com/joeg-ita/chark/internal/server"
 	"github.com/joeg-ita/chark/internal/store"
@@ -159,6 +160,8 @@ func (c *CLI) open() (*config.Server, *postgres.Store, error) {
 func authConfig(cfg *config.Server) authn.Config {
 	a := authn.DefaultConfig()
 	a.SessionTTL, a.KeyDefaultTTL, a.KeyMaxTTL = cfg.Auth.SessionTTL, cfg.Auth.APIKeyDefaultTTL, cfg.Auth.APIKeyMaxTTL
+	o := cfg.Auth.OIDC
+	a.OIDC = oidc.Config{Issuer: o.Issuer, ClientID: o.ClientID, UsernameClaim: o.UsernameClaim, Scopes: o.Scopes, CreateUsers: o.CreateUsers, RedirectPort: o.RedirectPort}
 	return a
 }
 
@@ -174,6 +177,9 @@ func (c *CLI) serve() error {
 	}
 	defer reg.Close()
 	ac := authConfig(cfg)
+	if ac.OIDC.ClientSecret, err = cfg.OIDCSecret(); err != nil {
+		return err
+	}
 	auth, err := authn.New(st, ac, c.logger)
 	if err != nil {
 		return err

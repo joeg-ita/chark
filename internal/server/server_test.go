@@ -21,6 +21,7 @@ import (
 	"github.com/joeg-ita/chark/internal/config"
 	"github.com/joeg-ita/chark/internal/gitfetch"
 	"github.com/joeg-ita/chark/internal/jobs"
+	"github.com/joeg-ita/chark/internal/oidc"
 	"github.com/joeg-ita/chark/internal/secrets"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/internal/store/pgtest"
@@ -48,8 +49,15 @@ func authConfig() authn.Config {
 
 func newServer(t *testing.T, st store.Store, log io.Writer) *Server {
 	t.Helper()
+	return newServerOIDC(t, st, log, oidc.Config{})
+}
+
+func newServerOIDC(t *testing.T, st store.Store, log io.Writer, provider oidc.Config) *Server {
+	t.Helper()
 	logger := slog.New(slog.NewTextHandler(log, nil))
-	auth, err := authn.New(st, authConfig(), logger)
+	ac := authConfig()
+	ac.OIDC = provider
+	auth, err := authn.New(st, ac, logger)
 	if err != nil {
 		t.Fatal(err)
 	}

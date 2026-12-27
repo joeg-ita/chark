@@ -31,7 +31,7 @@ func (c *CLI) addCommands(p *flags.Parser) {
 	}
 	group := func(name, short string) *flags.Command { return add(p.Command, name, short, "", &struct{}{}) }
 
-	add(p.Command, "login", "Open a session on the server", "Asks for the password on the terminal, or reads it from stdin.\nFor automation use an API key instead: CHARK_API_KEY.", &loginCmd{cli: c})
+	add(p.Command, "login", "Open a session on the server", "With --username it asks for the password on the terminal, or reads it from stdin.\nWithout, it opens the browser on the identity provider of the server.\nFor automation use an API key instead: CHARK_API_KEY.", &loginCmd{cli: c})
 	add(p.Command, "logout", "End the session", "", &command{c.logout})
 	add(p.Command, "whoami", "Show who you are for the server", "", &command{c.whoami})
 	add(p.Command, "password", "Change your password", "Reads the current password and the new one, from the terminal or from two lines of stdin.\nIt ends every session of yours.", &command{c.password})
@@ -112,10 +112,11 @@ func (c *CLI) addCommands(p *flags.Parser) {
 
 	g = group("user", "Users of the server")
 	add(g, "list", "List the users", "", &command{c.userList})
-	add(g, "create", "Create a user; the password is read from the terminal or stdin", "", &userCreateCmd{cli: c})
+	add(g, "create", "Create a user; the password is read from the terminal or stdin, unless --oidc", "", &userCreateCmd{cli: c})
 	add(g, "enable", "Enable a user", "", &named{run: c.userDisabled(false)})
 	add(g, "disable", "Disable a user, ending the sessions", "", &named{run: c.userDisabled(true)})
 	add(g, "reset-password", "Set a new password for a user, read from the terminal or stdin", "", &named{run: c.userResetPassword})
+	add(g, "set-oidc", "Make a user log in with the identity provider, removing the password", "It also forgets the identity recorded at the first login, for who has a new one.", &named{run: c.userSetOIDC})
 	add(g, "set-role", "Give an administrative role, or remove it with none", "", &userSetRoleCmd{cli: c})
 
 	add(p.Command, "audit", "Audit events, the newest first", "Events of every project, or of the one given with --project.", &listCmd{run: c.audit})

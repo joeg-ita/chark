@@ -14,6 +14,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/joeg-ita/chark/internal/authz"
+	"github.com/joeg-ita/chark/internal/oidc/oidctest"
 	"github.com/joeg-ita/chark/internal/store"
 )
 
@@ -59,6 +60,8 @@ var matrix = map[string]struct {
 	"GET /api/v1/openapi.json":  {"/api/v1/openapi.json", "", anybody},
 	"GET /api/v1/version":       {"/api/v1/version", "", anybody},
 	"POST /api/v1/auth/login":   {"/api/v1/auth/login", `{"username":"target","password":"` + password + `"}`, anybody},
+	"GET /api/v1/auth/oidc":     {"/api/v1/auth/oidc", "", anybody},
+	"POST /api/v1/auth/oidc":    {"/api/v1/auth/oidc", "OIDC", anybody},
 	"POST /api/v1/auth/logout":  {"/api/v1/auth/logout", "", users},
 	"PUT /api/v1/auth/password": {"/api/v1/auth/password", `{"current":"` + password + `","new":"another long password"}`, users},
 	"GET /api/v1/me":            {"/api/v1/me", "", signedIn},
@@ -69,6 +72,7 @@ var matrix = map[string]struct {
 	"GET /api/v1/users/{user}":                          {"/api/v1/users/target", "", []string{systemAdmin, userAdmin, auditor}},
 	"PATCH /api/v1/users/{user}":                        {"/api/v1/users/target", `{"disabled":true}`, []string{systemAdmin, userAdmin}},
 	"PUT /api/v1/users/{user}/password":                 {"/api/v1/users/target/password", `{"password":"another long password"}`, []string{systemAdmin, userAdmin}},
+	"PUT /api/v1/users/{user}/oidc":                     {"/api/v1/users/target/oidc", "", []string{systemAdmin, userAdmin}},
 	"PUT /api/v1/users/{user}/role":                     {"/api/v1/users/target/role", `{"role":"auditor"}`, []string{systemAdmin}},
 	"DELETE /api/v1/users/{user}/role":                  {"/api/v1/users/target/role", "", []string{systemAdmin}},
 	"GET /api/v1/projects":                              {"/api/v1/projects", "", signedIn},
@@ -124,6 +128,12 @@ func TestAuthorizationMatrix(t *testing.T) {
 	f := setup(t)
 	web, other := f.project("web"), f.project("other")
 	f.user("target", "")
+	idp := oidctest.New(t)
+	provider := oidcConfig(idp)
+	idp.As("1", "ada")
+	if _, err := f.store.CreateUser(ctx, store.User{Username: "ada", CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
 	tokens := map[string]string{badToken: "chark_0000000000000000_" + strings.Repeat("0", 64)}
 	for name, u := range map[string]struct {
 		login   string
@@ -205,7 +215,11 @@ func TestAuthorizationMatrix(t *testing.T) {
 		for _, who := range callers {
 			// Each call runs in a transaction that is undone, so they do not affect each other.
 			err := f.store.Tx(ctx, func(tx store.Store) error {
-				w := send(newServer(t, tx, io.Discard), tokens[who], rt.method, path, m.body)
+				body := m.body
+				if body == "OIDC" {
+					body = oidcLogin(t, idp)
+				}
+				w := send(newServerOIDC(t, tx, io.Discard, provider), tokens[who], rt.method, path, body)
 				want := 403
 				switch {
 				case slices.Contains(m.allowed, who):

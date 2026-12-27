@@ -23,6 +23,9 @@ const ServerFileName = "chark-server.yml"
 // DatabaseURLEnv is the variable with the URL of the database.
 const DatabaseURLEnv = "CHARK_DATABASE_URL"
 
+// OIDCSecretEnv holds the secret of the server for the identity provider.
+const OIDCSecretEnv = "CHARK_OIDC_CLIENT_SECRET"
+
 // Server is the content of chark-server.yml.
 type Server struct {
 	Listen string `yaml:"listen"`
@@ -48,6 +51,7 @@ type Server struct {
 		SessionTTL       time.Duration `yaml:"session_ttl"`
 		APIKeyDefaultTTL time.Duration `yaml:"api_key_default_ttl"`
 		APIKeyMaxTTL     time.Duration `yaml:"api_key_max_ttl"`
+		OIDC             OIDC          `yaml:"oidc"`
 	} `yaml:"auth"`
 	// DataDir holds the uploads waiting for a scan and the working files of the scans. The
 	// servers sharing a database must share it too.
@@ -117,6 +121,7 @@ func DefaultServer() *Server {
 	s.Auth.SessionTTL = 12 * time.Hour
 	s.Auth.APIKeyDefaultTTL = 90 * 24 * time.Hour
 	s.Auth.APIKeyMaxTTL = 365 * 24 * time.Hour
+	s.Auth.OIDC = OIDC{UsernameClaim: "preferred_username", Scopes: []string{"profile", "email"}}
 	return s
 }
 
@@ -174,6 +179,7 @@ func (s *Server) Validate() error {
 	if a.SessionTTL <= 0 || a.APIKeyDefaultTTL <= 0 || a.APIKeyDefaultTTL > a.APIKeyMaxTTL {
 		errs = append(errs, errors.New("auth: the durations must be positive and api_key_default_ttl at most api_key_max_ttl"))
 	}
+	errs = append(errs, a.OIDC.validate())
 	if s.DataDir == "" {
 		errs = append(errs, errors.New("data_dir is required"))
 	}
@@ -222,6 +228,55 @@ func (s *Server) Engine() *Config {
 	return &Config{Scan: s.Scan.Scan, Plugins: s.Plugins, Path: s.Path, PluginDir: filepath.Join(s.DataDir, "plugins")}
 }
 
+// OIDC is the identity provider with which people can log in; none without an issuer.
+type OIDC struct {
+	Issuer           string   `yaml:"issuer"`
+	ClientID         string   `yaml:"client_id"`
+	ClientSecretFile string   `yaml:"client_secret_file"`
+	UsernameClaim    string   `yaml:"username_claim"`
+	Scopes           []string `yaml:"scopes"`
+	CreateUsers      bool     `yaml:"create_users"`
+	RedirectPort     int      `yaml:"redirect_port"`
+}
+
+func (o OIDC) validate() error {
+	if o.Issuer == "" {
+		if o.ClientID != "" || o.ClientSecretFile != "" || o.CreateUsers {
+			return errors.New("auth.oidc: issuer is required")
+		}
+		return nil
+	}
+	u, err := url.Parse(o.Issuer)
+	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Scheme != "https" && (u.Scheme != "http" || !isLoopback(u.Hostname())) {
+		return errors.New("auth.oidc: the issuer must be an https URL")
+	}
+	if o.ClientID == "" || o.UsernameClaim == "" {
+		return errors.New("auth.oidc: client_id and username_claim are required")
+	}
+	if o.RedirectPort < 0 || o.RedirectPort > 65535 {
+		return errors.New("auth.oidc: redirect_port must be a port, or 0 for any")
+	}
+	return nil
+}
+
+// OIDCSecret returns the secret for the identity provider, from the environment or from
+// auth.oidc.client_secret_file; "" for a public client.
+func (s *Server) OIDCSecret() (string, error) {
+	file := s.Auth.OIDC.ClientSecretFile
+	if v := os.Getenv(OIDCSecretEnv); v != "" || file == "" {
+		return v, nil
+	}
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return "", fmt.Errorf("auth.oidc.client_secret_file: %w", err)
+	}
+	v := strings.TrimSpace(string(b))
+	if v == "" {
+		return "", errors.New("auth.oidc.client_secret_file: the file is empty")
+	}
+	return v, nil
+}
+
 // DatabaseURL returns the URL from the environment or from database.url_file.
 func (s *Server) DatabaseURL() (string, error) {
 	if u := os.Getenv(DatabaseURLEnv); u != "" {
@@ -253,6 +308,14 @@ auth:
   session_ttl: 12h
   api_key_default_ttl: 2160h  # 90 days
   api_key_max_ttl: 8760h      # one year
+  oidc:                       # people log in with an identity provider, besides the passwords
+    issuer: ""                # e.g. https://id.example.com/realms/acme; none if empty
+    client_id: ""             # register http://127.0.0.1/callback as redirect address, with any port
+    client_secret_file: ""    # or set CHARK_OIDC_CLIENT_SECRET; neither for a public client
+    username_claim: preferred_username  # or email, if the provider says that it is verified
+    scopes: [profile, email]  # besides openid
+    create_users: false       # true: whoever the provider lets in becomes a user, without roles
+    redirect_port: 0          # port of the redirect address, if the provider wants a fixed one
 
 data_dir: /var/lib/chark    # pending uploads and working files; shared by the servers of a database
 secrets_key_file: ""        # key for the git credentials of the projects: openssl rand -hex 32

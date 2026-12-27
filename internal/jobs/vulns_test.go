@@ -43,6 +43,11 @@ func TestVulnerabilities(t *testing.T) {
 	if !reflect.DeepEqual(v, &api.VulnSummary{Critical: 3, Exploited: 1}) {
 		t.Errorf("counts: %+v", v)
 	}
+	// What was known before the update: nothing, and it says so.
+	past := f.finished(f.upload(store.KindDirectory, "app", files, `{"asOf":"2026-01-01T00:00:00Z"}`).ID, store.Succeeded)
+	if r := f.result(past.ID); len(r.Vulnerabilities) != 0 || r.Metadata.VulnDB.AsOf == nil || len(r.Metadata.VulnDB.Unchecked) != 4 {
+		t.Errorf("as of a date: %+v", r.Metadata.VulnDB)
+	}
 	ids := map[string]bool{}
 	for _, v := range f.result(sc.ID).Vulnerabilities {
 		ids[v.ID] = true

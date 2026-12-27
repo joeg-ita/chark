@@ -15,6 +15,8 @@ import (
 const (
 	KEV  = "kev"
 	EPSS = "epss"
+	EUVD = "euvd"
+	NVD  = "nvd" // the feeds are nvd-<year>
 )
 
 // Ecosystems are those of model.Component with their name in OSV.
@@ -55,31 +57,41 @@ type Event struct {
 	LastAffected string `json:"last_affected,omitempty"`
 }
 
-// Record is an advisory as stored.
+// Record is a piece of a feed as stored.
 type Record struct {
-	Package string          `db:"package" json:"package"`
-	Data    json.RawMessage `db:"data" json:"data"` // an Advisory
+	Key  string          `db:"key" json:"key"`   // a package, or a CVE
+	Data json.RawMessage `db:"data" json:"data"` // an Advisory, or what the feed says of the CVE
 }
 
-// Exploit is what is known of the exploitation of a CVE.
+// Exploit is what is known of a CVE besides the packages with it.
 type Exploit struct {
 	CVE   string           `json:"cve"`
 	KEV   *model.Exploited `json:"kev,omitempty"`
 	Score *model.EPSS      `json:"epss,omitempty"`
+	EUVD  []string         `json:"-"` // its identifiers in the European database
+	NVD   *Rating          `json:"-"`
 }
 
-// DB is where the data is.
-type DB interface {
+// Data is what the scans are compared with.
+type Data interface {
 	// VulnFeeds returns the feeds loaded at least once.
 	VulnFeeds(ctx context.Context) ([]Feed, error)
 	// Advisories returns the records of the packages of an ecosystem.
 	Advisories(ctx context.Context, ecosystem string, packages []string) ([]Record, error)
 	Exploits(ctx context.Context, cves []string) ([]Exploit, error)
+}
+
+// DB is where the data is.
+type DB interface {
+	Data
+	// AsOf is the data as it was here at a time, without the EPSS scores.
+	AsOf(at time.Time) Data
 
 	// TouchFeed records that the source has nothing new.
 	TouchFeed(ctx context.Context, name string, at time.Time) error
 	// The replacements are atomic: a scan sees all the old data or all the new. An error of
 	// the sequence cancels them. They set f.Records.
-	ReplaceAdvisories(ctx context.Context, f *Feed, records iter.Seq2[Record, error]) error
-	ReplaceExploits(ctx context.Context, f *Feed, exploits iter.Seq2[Exploit, error]) error
+	// ReplaceRecords is for all the feeds but EPSS. It keeps the versions of before.
+	ReplaceRecords(ctx context.Context, f *Feed, records iter.Seq2[Record, error]) error
+	ReplaceScores(ctx context.Context, f *Feed, exploits iter.Seq2[Exploit, error]) error
 }

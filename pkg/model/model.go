@@ -161,8 +161,10 @@ type Vulnerability struct {
 	Aliases  []string `json:"aliases,omitempty"`
 	Summary  string   `json:"summary,omitempty"`
 	Severity string   `json:"severity"`
-	CVSS     []CVSS   `json:"cvss,omitempty"`
-	CWEs     []string `json:"cwes,omitempty"` // "CWE-79"
+	// SeveritySource is set if the severity is not that of an advisory: "nvd".
+	SeveritySource string   `json:"severitySource,omitempty"`
+	CVSS           []CVSS   `json:"cvss,omitempty"`
+	CWEs           []string `json:"cwes,omitempty"` // "CWE-79"
 	// Exploited is set if CISA knows that it is exploited (KEV).
 	Exploited *Exploited `json:"exploited,omitempty"`
 	EPSS      *EPSS      `json:"epss,omitempty"`
@@ -242,6 +244,8 @@ type CVSS struct {
 	Version string  `json:"version"` // 2.0, 3.0, 3.1, 4.0
 	Vector  string  `json:"vector"`
 	Score   float64 `json:"score"`
+	// Source is set if it is not that of an advisory: "nvd".
+	Source string `json:"source,omitempty"`
 }
 
 // Severity is the rating of the score.
@@ -277,6 +281,8 @@ type VulnDB struct {
 	Feeds []VulnFeed `json:"feeds"`
 	// Unchecked are the ecosystems of the target without data, plus "kev" if that is missing.
 	Unchecked []string `json:"unchecked,omitempty"`
+	// AsOf is set if the data is not the current one, but that of a date.
+	AsOf *time.Time `json:"asOf,omitempty"`
 }
 
 // VulnFeed is a source of vulnerabilities.

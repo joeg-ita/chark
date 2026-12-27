@@ -306,6 +306,8 @@ type ScanOptions struct {
 	MaxDepth       *int     `json:"maxDepth,omitempty"`
 	MaxFileSize    int64    `json:"maxFileSize,omitempty"`
 	TimeoutSeconds int64    `json:"timeoutSeconds,omitempty"`
+	// AsOf compares the components with the vulnerability data that the server had then.
+	AsOf *time.Time `json:"asOf,omitempty"`
 }
 
 // Target is something scanned in a project: a repository, or the uploads with a name.

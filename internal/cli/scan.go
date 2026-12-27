@@ -41,10 +41,33 @@ type scanCmd struct {
 	MaxDepth *int          `long:"max-depth" value-name:"N" description:"maximum nesting of archives (default: that of the server)"`
 	Exclude  []string      `long:"exclude" value-name:"GLOB" description:"paths not to scan, in addition to those configured (repeatable)"`
 	Timeout  time.Duration `long:"timeout" value-name:"DURATION" description:"longest duration of the scan, e.g. 5m (default: that of the server)"`
+	AsOf     string        `long:"as-of" value-name:"DATE" description:"look for the vulnerabilities that the server knew then: 2026-12-31 (the end of that day, UTC) or 2026-12-31T12:00:00Z"`
 	NoWait   bool          `long:"no-wait" description:"write the ID of the scan and do not wait for it"`
 	Args     struct {
 		Path string `positional-arg-name:"path" description:"directory, artifact, archive or https URL of a git repository"`
 	} `positional-args:"yes"`
+}
+
+// parseAsOf reads a date, which is its end, or a time. Today is now.
+func parseAsOf(s string, now time.Time) (*time.Time, error) {
+	if s == "" {
+		return nil, nil
+	}
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		if t, err = time.Parse(time.DateOnly, s); err != nil {
+			return nil, fmt.Errorf("--as-of %q is not a date like 2026-12-31, nor a time like 2026-12-31T12:00:00Z", s)
+		}
+		if end := t.Add(24*time.Hour - time.Second); t.After(now) || end.Before(now) {
+			t = end
+		} else {
+			t = now.UTC()
+		}
+	}
+	if t.After(now) {
+		return nil, errors.New("--as-of is in the future")
+	}
+	return &t, nil
 }
 
 // Execute implements flags.Commander.
@@ -64,6 +87,10 @@ func (s *scanCmd) Execute([]string) error {
 	if s.NoWait && (len(s.Format)+len(s.Profile) > 0 || s.FailOn != "" || s.Policy) {
 		return errors.New("--no-wait writes no reports and checks nothing: use chark report once the scan has finished")
 	}
+	asOf, err := parseAsOf(s.AsOf, time.Now())
+	if err != nil {
+		return err
+	}
 	cl, cfg, err := c.connect()
 	if err != nil {
 		return err
@@ -75,7 +102,7 @@ func (s *scanCmd) Execute([]string) error {
 	if err := c.checkFormats(cl, outs); err != nil {
 		return err
 	}
-	opts := &api.ScanOptions{Exclude: s.Exclude, MaxDepth: s.MaxDepth, TimeoutSeconds: int64((s.Timeout + time.Second - 1) / time.Second)}
+	opts := &api.ScanOptions{AsOf: asOf, Exclude: s.Exclude, MaxDepth: s.MaxDepth, TimeoutSeconds: int64((s.Timeout + time.Second - 1) / time.Second)}
 	var sc api.Scan
 	if isGit {
 		opts.Exclude = slices.Concat(cfg.Exclude, s.Exclude)

@@ -360,7 +360,11 @@ func (s *Service) run(ctx context.Context, sc store.Scan) (out store.ScanOutcome
 	}
 	eo := engine.Options{Target: target, Source: source, TempDir: work, Name: sc.Name, Input: input(sc)}
 	if s.Vulns != nil {
-		eo.Match = (&vulndb.Matcher{DB: s.Vulns, Now: s.now}).Match
+		m := &vulndb.Matcher{DB: s.Vulns, Now: s.now}
+		if at := opts.AsOf; at != nil {
+			m = &vulndb.Matcher{DB: s.Vulns.AsOf(*at), Now: func() time.Time { return *at }, AsOf: at}
+		}
+		eo.Match = m.Match
 	}
 	scan, err := s.scan(ctx, sc, settings, opts, eo)
 	if err != nil {

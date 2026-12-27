@@ -219,15 +219,26 @@ func vulnerability(v *model.Vulnerability) cdx.Vulnerability {
 	out := cdx.Vulnerability{BOMRef: "vuln-" + v.ID, ID: v.ID, Source: osv, Description: v.Summary}
 	var refs []cdx.VulnerabilityReference
 	for _, a := range v.Aliases {
-		refs = append(refs, cdx.VulnerabilityReference{ID: a, Source: &cdx.Source{Name: "OSV", URL: "https://osv.dev/vulnerability/" + a}})
+		source := &cdx.Source{Name: "OSV", URL: "https://osv.dev/vulnerability/" + a}
+		if strings.HasPrefix(a, "EUVD-") {
+			source = &cdx.Source{Name: "EUVD", URL: "https://euvd.enisa.europa.eu/vulnerability/" + a}
+		}
+		refs = append(refs, cdx.VulnerabilityReference{ID: a, Source: source})
 	}
 	if refs != nil {
 		out.References = &refs
 	}
 	// The overall severity first: it is the one of the other reports.
-	ratings := []cdx.VulnerabilityRating{{Source: osv, Severity: cdx.Severity(v.Severity), Method: cdx.ScoringMethodOther}}
+	nvd := &cdx.Source{Name: "NVD", URL: "https://nvd.nist.gov/vuln/detail/" + v.ID}
+	by := func(source string) *cdx.Source {
+		if source == "nvd" {
+			return nvd
+		}
+		return osv
+	}
+	ratings := []cdx.VulnerabilityRating{{Source: by(v.SeveritySource), Severity: cdx.Severity(v.Severity), Method: cdx.ScoringMethodOther}}
 	for _, c := range v.CVSS {
-		ratings = append(ratings, cdx.VulnerabilityRating{Source: osv, Score: &c.Score, Severity: cdx.Severity(c.Severity()), Method: methods[c.Version], Vector: c.Vector})
+		ratings = append(ratings, cdx.VulnerabilityRating{Source: by(c.Source), Score: &c.Score, Severity: cdx.Severity(c.Severity()), Method: methods[c.Version], Vector: c.Vector})
 	}
 	out.Ratings = &ratings
 	var cwes []int

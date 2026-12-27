@@ -22,8 +22,10 @@ const staleAfter = 7 * 24 * time.Hour
 
 // Matcher finds the vulnerabilities of a scan.
 type Matcher struct {
-	DB  DB
+	DB  Data
 	Now func() time.Time
+	// AsOf is the time of the data, if it is not the current one. See DB.AsOf.
+	AsOf *time.Time
 }
 
 // pkg is a package at a version, with the components that are it.
@@ -45,9 +47,12 @@ func (m *Matcher) Match(ctx context.Context, s *model.Scan) error {
 	if err != nil {
 		return fmt.Errorf("vulnerability database: %w", err)
 	}
-	info := &model.VulnDB{Feeds: []model.VulnFeed{}}
+	info := &model.VulnDB{Feeds: []model.VulnFeed{}, AsOf: m.AsOf}
+	if m.AsOf != nil {
+		s.Warn("vulndb", "", "the vulnerabilities are those that this server knew on "+m.AsOf.UTC().Format(time.RFC3339)+", without EPSS scores")
+	}
 	loaded := map[string]Feed{}
-	for _, f := range feeds {
+	for _, f := range Summarize(feeds) {
 		loaded[f.Name] = f
 		info.Feeds = append(info.Feeds, model.VulnFeed{Name: f.Name, UpdatedAt: f.UpdatedAt})
 	}
@@ -141,7 +146,7 @@ func (m *Matcher) advisories(ctx context.Context, s *model.Scan, eco string, pkg
 		if err := json.Unmarshal(r.Data, a); err != nil {
 			return nil, err
 		}
-		about[r.Package] = append(about[r.Package], a)
+		about[r.Key] = append(about[r.Key], a)
 	}
 	var out []*hit
 	for name, ps := range byName {
@@ -299,10 +304,6 @@ func merge(g []*hit, exploits map[string]Exploit) *model.Vulnerability {
 	for _, id := range slices.Sorted(maps.Keys(affected)) {
 		v.Affects = append(v.Affects, *affected[id])
 	}
-	slices.Sort(v.CWEs)
-	slices.SortFunc(v.CVSS, func(a, b model.CVSS) int {
-		return cmp.Or(strings.Compare(b.Version, a.Version), cmp.Compare(b.Score, a.Score), strings.Compare(a.Vector, b.Vector))
-	})
 	for _, n := range ns {
 		e := exploits[n]
 		if e.KEV != nil && v.Exploited == nil {
@@ -311,6 +312,44 @@ func merge(g []*hit, exploits map[string]Exploit) *model.Vulnerability {
 		if e.Score != nil && (v.EPSS == nil || e.Score.Score > v.EPSS.Score) {
 			v.EPSS = e.Score
 		}
+		for _, id := range e.EUVD {
+			if !slices.Contains(v.Aliases, id) {
+				v.Aliases = append(v.Aliases, id)
+			}
+		}
 	}
+	complete(v, ns, exploits)
 	return v
+}
+
+// complete takes from the NVD what no advisory says. It does not change what they do say: they
+// know the package, the NVD only the CVE.
+func complete(v *model.Vulnerability, names []string, exploits map[string]Exploit) {
+	noCVSS, noCWEs, noSeverity := len(v.CVSS) == 0, len(v.CWEs) == 0, v.Severity == model.SeverityUnknown
+	for _, n := range names {
+		r := exploits[n].NVD
+		if r == nil {
+			continue
+		}
+		if s := (&Advisory{CVSS: r.CVSS}).severity(); noSeverity && slices.Index(model.Severities, s) < slices.Index(model.Severities, v.Severity) {
+			v.Severity, v.SeveritySource = s, NVD
+		}
+		for _, c := range r.CVSS {
+			c.Source = NVD
+			if noCVSS && !slices.Contains(v.CVSS, c) {
+				v.CVSS = append(v.CVSS, c)
+			}
+		}
+		for _, c := range r.CWEs {
+			if noCWEs && !slices.Contains(v.CWEs, c) {
+				v.CWEs = append(v.CWEs, c)
+			}
+		}
+	}
+	slices.Sort(v.CWEs)
+	slices.SortFunc(v.CVSS, compareCVSS)
+}
+
+func compareCVSS(a, b model.CVSS) int {
+	return cmp.Or(strings.Compare(b.Version, a.Version), cmp.Compare(b.Score, a.Score), strings.Compare(a.Vector, b.Vector))
 }

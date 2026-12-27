@@ -35,7 +35,7 @@ func scan(purls ...string) *model.Scan {
 	return s
 }
 
-func match(t *testing.T, db vulndb.DB, now time.Time, s *model.Scan) map[string]*model.Vulnerability {
+func match(t *testing.T, db vulndb.Data, now time.Time, s *model.Scan) map[string]*model.Vulnerability {
 	t.Helper()
 	if err := (&vulndb.Matcher{DB: db, Now: func() time.Time { return now }}).Match(ctx, s); err != nil {
 		t.Fatal(err)
@@ -87,11 +87,15 @@ func TestMatch(t *testing.T) {
 			t.Errorf("%s not found", id)
 		}
 	}
+	// The CVE of the vulnerability has a European identifier too.
+	if !slices.Contains(log4j.Aliases, "EUVD-2021-34768") || log4j.SeveritySource != "" {
+		t.Errorf("EUVD: %+v", log4j)
+	}
 	text := fmt.Sprint(s.Metadata.Warnings)
 	if !strings.Contains(text, "2 components were not checked") || !strings.Contains(text, "devel: this version cannot be compared") || strings.Contains(text, "no vulnerability data") {
 		t.Errorf("warnings: %s", text)
 	}
-	if db := s.Metadata.VulnDB; len(db.Feeds) != 6 || len(db.Unchecked) != 0 {
+	if db := s.Metadata.VulnDB; len(db.Feeds) != 8 || len(db.Unchecked) != 0 {
 		t.Errorf("metadata: %+v", db)
 	}
 
@@ -134,12 +138,12 @@ func (m memory) Exploits(context.Context, []string) ([]vulndb.Exploit, error) {
 
 func TestMerge(t *testing.T) {
 	db := memory{feeds: []vulndb.Feed{{Name: "npm", CheckedAt: time.Now()}}, records: []vulndb.Record{
-		{Package: "a", Data: []byte(`{"id":"GHSA-1","aliases":["CVE-2"],"summary":"one","severity":"low","ranges":[[{"introduced":"0"},{"fixed":"2.0.0"}]]}`)},
-		{Package: "a", Data: []byte(`{"id":"OTHER-1","aliases":["GHSA-1","CVE-1"],"severity":"high","ranges":[[{"introduced":"0"},{"fixed":"1.10.0"}],[{"introduced":"1.0.0"},{"fixed":"2.0"}]]}`)},
-		{Package: "a", Data: []byte(`{"id":"SOLO","versions":["1.0.0"]}`)},
-		{Package: "a", Data: []byte(`{"id":"GO-1","aliases":["CVE-9"],"unmapped":true,"ranges":[[{"introduced":"0"}]]}`)},
-		{Package: "a", Data: []byte(`{"id":"GHSA-9","aliases":["CVE-9"],"ranges":[[{"introduced":"0"},{"fixed":"0.9.0"}]]}`)},
-		{Package: "a", Data: []byte(`{"id":"GO-2","unmapped":true,"ranges":[[{"introduced":"0"}]]}`)},
+		{Key: "a", Data: []byte(`{"id":"GHSA-1","aliases":["CVE-2"],"summary":"one","severity":"low","ranges":[[{"introduced":"0"},{"fixed":"2.0.0"}]]}`)},
+		{Key: "a", Data: []byte(`{"id":"OTHER-1","aliases":["GHSA-1","CVE-1"],"severity":"high","ranges":[[{"introduced":"0"},{"fixed":"1.10.0"}],[{"introduced":"1.0.0"},{"fixed":"2.0"}]]}`)},
+		{Key: "a", Data: []byte(`{"id":"SOLO","versions":["1.0.0"]}`)},
+		{Key: "a", Data: []byte(`{"id":"GO-1","aliases":["CVE-9"],"unmapped":true,"ranges":[[{"introduced":"0"}]]}`)},
+		{Key: "a", Data: []byte(`{"id":"GHSA-9","aliases":["CVE-9"],"ranges":[[{"introduced":"0"},{"fixed":"0.9.0"}]]}`)},
+		{Key: "a", Data: []byte(`{"id":"GO-2","unmapped":true,"ranges":[[{"introduced":"0"}]]}`)},
 	}}
 	got := match(t, db, time.Now(), scan("pkg:npm/a@1.0.0"))
 	v := got["CVE-1"]
@@ -155,7 +159,7 @@ func TestMerge(t *testing.T) {
 	for _, change := range []func(*memory){
 		func(m *memory) { m.advisories = broken },
 		func(m *memory) { m.exploits = broken },
-		func(m *memory) { m.records = []vulndb.Record{{Package: "a", Data: []byte("x")}} },
+		func(m *memory) { m.records = []vulndb.Record{{Key: "a", Data: []byte("x")}} },
 	} {
 		m := db
 		change(&m)
@@ -193,7 +197,7 @@ func TestUpdate(t *testing.T) {
 		t.Errorf("files left: %v", left)
 	}
 	first := feeds(t, st)
-	if len(first) != 6 || first["maven"].Records == 0 || !first["maven"].UpdatedAt.Equal(vulntest.Date) || first["kev"].Records != 2 || first["kev"].UpdatedAt.Day() != 19 || first["epss"].Records != 2 {
+	if len(first) != 7+time.Now().UTC().Year()-2002+1 || first["nvd-2021"].Records != 1 || first["euvd"].Records != 1 || first["maven"].Records == 0 || !first["maven"].UpdatedAt.Equal(vulntest.Date) || first["kev"].Records != 2 || first["kev"].UpdatedAt.Day() != 19 || first["epss"].Records != 2 {
 		t.Errorf("feeds: %+v", first)
 	}
 
@@ -221,12 +225,18 @@ func TestUpdate(t *testing.T) {
 	srv.Files["/Go/all.zip"] = vulntest.Zip(t, many)
 	srv.Files["/kev.json"] = []byte("{}")
 	srv.Files["/epss.csv.gz"] = vulntest.Gzip(t, "cve,epss,percentile\nCVE-1,high,1\n")
+	srv.Files["/euvd.csv"] = []byte("euvd_id,cve_id\n")
+	delete(srv.Files, "/nvdcve-2.0-2005.json.gz")
+	delete(srv.Files, fmt.Sprintf("/nvdcve-2.0-%d.json.gz", time.Now().UTC().Year())) // in January it may not be there yet
 	srv.Unlock()
 	err := u.Update(ctx, 0)
-	for _, m := range []string{"feed maven", "feed pypi: no records", "feed golang: too many unreadable", "feed kev: the catalog is empty", "feed epss"} {
+	for _, m := range []string{"feed maven", "feed pypi: no records", "feed golang: too many unreadable", "feed kev: the catalog is empty", "feed epss", "feed euvd", "feed nvd-2005"} {
 		if err == nil || !strings.Contains(err.Error(), m) {
 			t.Errorf("%v, want %q", err, m)
 		}
+	}
+	if err != nil && strings.Contains(err.Error(), fmt.Sprint("nvd-", time.Now().UTC().Year())) {
+		t.Errorf("the feed of this year is not there yet: %v", err)
 	}
 	now := feeds(t, st)
 	if now["npm"].Records != 1 || now["maven"].Records != first["maven"].Records || now["maven"].ETag != first["maven"].ETag || now["epss"].Records != 2 {
@@ -359,7 +369,7 @@ func TestReplaceIsAtomic(t *testing.T) {
 	seq := func(err error, ids ...string) iter.Seq2[vulndb.Record, error] {
 		return func(yield func(vulndb.Record, error) bool) {
 			for _, id := range ids {
-				if !yield(vulndb.Record{Package: "p", Data: []byte(`{"id":"` + id + `"}`)}, nil) {
+				if !yield(vulndb.Record{Key: "p", Data: []byte(`{"id":"` + id + `"}`)}, nil) {
 					return
 				}
 			}
@@ -369,17 +379,17 @@ func TestReplaceIsAtomic(t *testing.T) {
 		}
 	}
 	f := &vulndb.Feed{Name: "npm", UpdatedAt: time.Now(), CheckedAt: time.Now()}
-	if err := st.ReplaceAdvisories(ctx, f, seq(nil, "a", "b")); err != nil || f.Records != 2 {
+	if err := st.ReplaceRecords(ctx, f, seq(nil, "a", "b")); err != nil || f.Records != 2 {
 		t.Fatal(err, f.Records)
 	}
 	broken := errors.New("broken")
-	if err := st.ReplaceAdvisories(ctx, f, seq(broken, "c")); !errors.Is(err, broken) {
+	if err := st.ReplaceRecords(ctx, f, seq(broken, "c")); !errors.Is(err, broken) {
 		t.Errorf("%v", err)
 	}
 	if r, err := st.Advisories(ctx, "npm", []string{"p"}); err != nil || len(r) != 2 {
 		t.Errorf("%v %v", r, err)
 	}
-	if err := st.ReplaceExploits(ctx, f, nil); err == nil {
+	if err := st.ReplaceScores(ctx, f, nil); err == nil {
 		t.Error("exploits of npm accepted")
 	}
 }

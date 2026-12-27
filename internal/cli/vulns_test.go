@@ -77,6 +77,11 @@ func TestFailOnEndToEnd(t *testing.T) {
 	if b, err := os.ReadFile("out.sarif"); err != nil || !strings.Contains(string(b), "CVE-2021-35042") {
 		t.Errorf("SARIF: %v", err)
 	}
+	// What the server knew before the update, which it does not pretend to be nothing.
+	if code, _, errs := run(t, "scan", "requirements.txt", "--as-of", "2026-01-01", "--fail-on", "critical"); code != ExitError || !strings.Contains(errs, "no vulnerability data for pypi") {
+		t.Errorf("--as-of: %d %q", code, errs)
+	}
+	refused(t, "is not a date", "scan", "requirements.txt", "--as-of", "yesterday")
 	id, _, _ := strings.Cut(ok(t, "", "scan", "requirements.txt", "--no-wait"), "\n")
 	id = strings.TrimSpace(id)
 	for {

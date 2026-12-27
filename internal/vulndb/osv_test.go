@@ -21,7 +21,7 @@ func parse(t *testing.T, ecosystem, doc string) map[string]Advisory {
 		if err := json.Unmarshal(r.Data, &a); err != nil {
 			t.Fatal(err)
 		}
-		out[r.Package] = a
+		out[r.Key] = a
 	}
 	return out
 }

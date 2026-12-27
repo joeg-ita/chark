@@ -15,6 +15,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/joeg-ita/chark/internal/store"
+	"time"
+
+	"github.com/joeg-ita/chark/internal/vulndb"
 )
 
 func TestTranslateKeepsOtherErrors(t *testing.T) {
@@ -153,5 +156,46 @@ func TestTargetsOfOldScans(t *testing.T) {
 	}
 	if want := map[string]string{"app-jar": "2 ", "target": "1 ", "demo": "2 h/a/demo", "lib": "3 "}; !maps.Equal(got, want) {
 		t.Errorf("targets %q, want %q", got, want)
+	}
+}
+
+// The vulnerability data of a server that is upgraded stays, also the next time it is loaded.
+func TestMigrateVulnVersions(t *testing.T) {
+	ctx := context.Background()
+	s := tempStore(t, "migrate_"+strings.ToLower(rand.Text()))
+	all, err := loadMigrations(migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.migrate(ctx, all[:7]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.pool.Exec(ctx, `INSERT INTO vuln_advisories VALUES ('npm', 'a', '{"id":"X"}');
+		INSERT INTO vuln_kev VALUES ('CVE-1', '2021-12-10', '', false), ('CVE-2', '2021-12-10', '2021-12-24', true);
+		INSERT INTO vuln_feeds VALUES ('npm', 'n', now(), now(), 1), ('kev', 'k', now(), now(), 2), ('epss', 'e', now(), now(), 0)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.migrate(ctx, all); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := s.Advisories(ctx, "npm", []string{"a"}); err != nil || len(r) != 1 {
+		t.Errorf("%v, %v", r, err)
+	}
+	es, err := s.Exploits(ctx, []string{"CVE-1", "CVE-2"})
+	if err != nil || len(es) != 2 || es[0].KEV.Added != "2021-12-10" || es[0].KEV.Ransomware || es[1].KEV.Due != "2021-12-24" || !es[1].KEV.Ransomware {
+		t.Errorf("%+v, %v", es, err)
+	}
+	if fs, err := s.AsOf(time.Now().Add(time.Minute)).VulnFeeds(ctx); err != nil || len(fs) != 2 {
+		t.Errorf("history: %+v, %v", fs, err)
+	}
+	f := &vulndb.Feed{Name: "npm", UpdatedAt: time.Now(), CheckedAt: time.Now()}
+	if err := s.ReplaceRecords(ctx, f, func(yield func(vulndb.Record, error) bool) {
+		yield(vulndb.Record{Key: "a", Data: []byte(`{"id":"X"}`)}, nil)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM vuln_records WHERE feed = 'npm'`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("the same record was written again: %d, %v", n, err)
 	}
 }

@@ -95,6 +95,9 @@ type VulnDB struct {
 	OSVURL  string `yaml:"osv_url"`
 	KEVURL  string `yaml:"kev_url"`
 	EPSSURL string `yaml:"epss_url"`
+	// NVDURL is the parent of nvdcve-2.0-<year>.json.gz.
+	NVDURL  string `yaml:"nvd_url"`
+	EUVDURL string `yaml:"euvd_url"`
 }
 
 // DefaultServer returns the configuration used without a file.
@@ -105,7 +108,9 @@ func DefaultServer() *Server {
 		VulnDB: VulnDB{Ecosystems: []string{"maven", "golang", "pypi", "npm"},
 			OSVURL:  "https://osv-vulnerabilities.storage.googleapis.com",
 			KEVURL:  "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
-			EPSSURL: "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz"}}
+			EPSSURL: "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz",
+			NVDURL:  "https://nvd.nist.gov/feeds/json/cve/2.0",
+			EUVDURL: "https://euvdservices.enisa.europa.eu/api/dump/cve-euvd-mapping"}}
 	s.Uploads.MaxSize, s.Uploads.MaxTotal = 2<<30, 20<<30
 	s.Database.MaxConns = 10
 	s.Auth.SessionTTL = 12 * time.Hour
@@ -193,7 +198,7 @@ func (s *Server) Validate() error {
 			errs = append(errs, fmt.Errorf("vulndb.ecosystems: unknown ecosystem %q", e))
 		}
 	}
-	for _, v := range []string{s.VulnDB.OSVURL, s.VulnDB.KEVURL, s.VulnDB.EPSSURL} {
+	for _, v := range []string{s.VulnDB.OSVURL, s.VulnDB.KEVURL, s.VulnDB.EPSSURL, s.VulnDB.NVDURL, s.VulnDB.EUVDURL} {
 		// The value is not shown: it may contain a password.
 		if u, err := url.Parse(v); v != "" && (err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http") {
 			errs = append(errs, errors.New("vulndb: the addresses must be http or https URLs"))
@@ -282,6 +287,8 @@ vulndb:
   osv_url: https://osv-vulnerabilities.storage.googleapis.com
   kev_url: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
   epss_url: https://epss.empiricalsecurity.com/epss_scores-current.csv.gz
+  nvd_url: https://nvd.nist.gov/feeds/json/cve/2.0   # severity and CWE of the CVEs whose advisories do not say them
+  euvd_url: https://euvdservices.enisa.europa.eu/api/dump/cve-euvd-mapping   # European identifiers
 
 # plugins.<name>: enabled plus the plugin's own options. For example:
 #   java: {groups: {"acme-*": com.acme}}   # groupId of the jars without Maven metadata

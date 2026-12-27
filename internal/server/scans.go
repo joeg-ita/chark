@@ -263,6 +263,9 @@ func (s *Server) checkOptions(o api.ScanOptions) error {
 	if m := int64(s.Jobs.Timeout.Seconds()); o.TimeoutSeconds < 0 || o.TimeoutSeconds > m {
 		return invalid("timeoutSeconds must be between 1 and %d", m)
 	}
+	if o.AsOf != nil && o.AsOf.After(s.now()) {
+		return invalid("asOf must not be in the future")
+	}
 	return nil
 }
 

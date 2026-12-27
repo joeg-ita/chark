@@ -131,7 +131,7 @@ func parseOSV(ecosystem string, b []byte) ([]Record, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Record{Package: name, Data: data})
+		out = append(out, Record{Key: name, Data: data})
 	}
 	return out, nil
 }

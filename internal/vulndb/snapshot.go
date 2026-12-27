@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"iter"
+	"regexp"
 	"slices"
 	"time"
 )
@@ -38,12 +39,16 @@ type snapshotFeed struct {
 // Reader reads all the data, as it is at one moment.
 type Reader interface {
 	VulnFeeds(ctx context.Context) ([]Feed, error)
-	AllAdvisories(ctx context.Context, ecosystem string) iter.Seq2[Record, error]
-	// AllExploits returns those of a feed, KEV or EPSS.
-	AllExploits(ctx context.Context, feed string) iter.Seq2[Exploit, error]
+	AllRecords(ctx context.Context, feed string) iter.Seq2[Record, error]
+	// AllScores returns those of EPSS.
+	AllScores(ctx context.Context) iter.Seq2[Exploit, error]
 }
 
-func isAdvisories(feed string) bool { return Ecosystems[feed] != "" }
+var nvdFeed = regexp.MustCompile(`^nvd-[0-9]{4}$`)
+
+func known(feed string) bool {
+	return Ecosystems[feed] != "" || feed == KEV || feed == EPSS || feed == EUVD || nvdFeed.MatchString(feed)
+}
 
 // Export writes a snapshot and returns its feeds and its SHA-512, to be signed.
 func Export(ctx context.Context, r Reader, w io.Writer, now time.Time) ([]Feed, []byte, error) {
@@ -65,10 +70,10 @@ func Export(ctx context.Context, r Reader, w io.Writer, now time.Time) ([]Feed, 
 			return nil, nil, err
 		}
 		n := int64(0)
-		if isAdvisories(f.Name) {
-			err = copyRows(enc, r.AllAdvisories(ctx, f.Name), &n)
+		if f.Name != EPSS {
+			err = copyRows(enc, r.AllRecords(ctx, f.Name), &n)
 		} else {
-			err = copyRows(enc, r.AllExploits(ctx, f.Name), &n)
+			err = copyRows(enc, r.AllScores(ctx), &n)
 		}
 		if err == nil && n != f.Records {
 			err = fmt.Errorf("feed %s: %d records instead of %d", f.Name, n, f.Records)
@@ -128,7 +133,7 @@ func Import(ctx context.Context, db DB, r io.Reader, force bool) (loaded, skippe
 	if h.Format != snapshotFormat {
 		return nil, nil, fmt.Errorf("snapshot in the format %q, not %q", h.Format, snapshotFormat)
 	}
-	known, err := db.VulnFeeds(ctx)
+	there, err := db.VulnFeeds(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -137,17 +142,21 @@ func Import(ctx context.Context, db DB, r io.Reader, force bool) (loaded, skippe
 		if err := next(&sf); err != nil {
 			return loaded, skipped, fmt.Errorf("reading the snapshot: %w", err)
 		}
-		if !isAdvisories(sf.Name) && sf.Name != KEV && sf.Name != EPSS {
+		if !known(sf.Name) {
 			return loaded, skipped, fmt.Errorf("the snapshot has the unknown feed %q: this server may be too old for it", sf.Name)
 		}
 		// Without ETag: the next download, if there is one, does not trust it.
 		f := &Feed{Name: sf.Name, UpdatedAt: sf.UpdatedAt, CheckedAt: sf.CheckedAt, Records: sf.Records}
-		i := slices.IndexFunc(known, func(k Feed) bool { return k.Name == f.Name })
-		skip := i >= 0 && known[i].UpdatedAt.After(f.UpdatedAt) && !force
-		if isAdvisories(f.Name) {
-			err = importRows(next, sf.Records, skip, func(rows iter.Seq2[Record, error]) error { return db.ReplaceAdvisories(ctx, f, rows) })
+		i := slices.IndexFunc(there, func(k Feed) bool { return k.Name == f.Name })
+		skip := i >= 0 && there[i].UpdatedAt.After(f.UpdatedAt) && !force
+		if f.Name != EPSS {
+			err = importRows(next, sf.Records, skip, func(rows iter.Seq2[Record, error]) error {
+				return db.ReplaceRecords(ctx, f, checked(rows, func(r Record) bool { return r.valid(f.Name) }))
+			})
 		} else {
-			err = importRows(next, sf.Records, skip, func(rows iter.Seq2[Exploit, error]) error { return db.ReplaceExploits(ctx, f, complete(f.Name, rows)) })
+			err = importRows(next, sf.Records, skip, func(rows iter.Seq2[Exploit, error]) error {
+				return db.ReplaceScores(ctx, f, checked(rows, func(e Exploit) bool { return e.CVE != "" && e.Score != nil }))
+			})
 		}
 		if err != nil {
 			return loaded, skipped, fmt.Errorf("feed %s: %w", f.Name, err)
@@ -161,14 +170,26 @@ func Import(ctx context.Context, db DB, r io.Reader, force bool) (loaded, skippe
 	return loaded, skipped, nil
 }
 
-// complete refuses the records without what their feed is about.
-func complete(feed string, rows iter.Seq2[Exploit, error]) iter.Seq2[Exploit, error] {
-	return func(yield func(Exploit, error) bool) {
-		for e, err := range rows {
-			if err == nil && (e.CVE == "" || feed == KEV && e.KEV == nil || feed == EPSS && e.Score == nil) {
-				err = errors.New("a record is not complete")
+// valid reports whether a record is what its feed has.
+func (r Record) valid(feed string) bool {
+	if r.Key == "" {
+		return false
+	}
+	if Ecosystems[feed] == "" {
+		return (&Exploit{}).Add(feed, r.Data) == nil
+	}
+	var a Advisory
+	return json.Unmarshal(r.Data, &a) == nil && a.ID != ""
+}
+
+// checked refuses the rows that are not valid.
+func checked[T any](rows iter.Seq2[T, error], valid func(T) bool) iter.Seq2[T, error] {
+	return func(yield func(T, error) bool) {
+		for v, err := range rows {
+			if err == nil && !valid(v) {
+				err = errors.New("a record is not valid")
 			}
-			if !yield(e, err) || err != nil {
+			if !yield(v, err) || err != nil {
 				return
 			}
 		}

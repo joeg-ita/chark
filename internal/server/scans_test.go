@@ -184,7 +184,7 @@ func TestInvalidScans(t *testing.T) {
 		`{}`, `{"git":{"url":"http://github.com/a"}}`, `{"git":{"url":"file:///etc/passwd"}}`, `{"git":{"url":"https://u:hunter2@github.com/a"}}`,
 		`{"git":{"url":"https://github.com/a","ref":"-x"}}`, `{"git":{"url":"https://github.com/.."}}`,
 		`{"git":{"url":"https://github.com/a"},"options":{"maxDepth":9}}`, `{"git":{"url":"https://github.com/a"},"options":{"exclude":["["]}}`,
-		`{"git":{"url":"https://github.com/a"},"options":{"maxFileSize":-1}}`, `{"git":{"url":"https://github.com/a"},"options":{"timeoutSeconds":999999}}`,
+		`{"git":{"url":"https://github.com/a"},"options":{"maxFileSize":-1}}`, `{"git":{"url":"https://github.com/a"},"options":{"timeoutSeconds":999999}}`, `{"git":{"url":"https://github.com/a"},"options":{"asOf":"2999-01-01T00:00:00Z"}}`,
 		`{"git":{"url":"https://github.com/a"},"path":"/etc"}`, `{"target":"A","git":{"url":"https://github.com/a"}}`,
 	} {
 		if p := call[api.Problem](f, ada, "POST", scans, body, 400); strings.Contains(p.Detail, "hunter2") {

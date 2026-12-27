@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/joeg-ita/chark/internal/testutil"
+	"github.com/joeg-ita/chark/pkg/model"
 	"github.com/joeg-ita/chark/pkg/plugin"
 )
 
@@ -104,4 +105,13 @@ func TestValidateFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	testutil.ValidateJSON(t, "testdata/schema", schema17, b)
+}
+
+// Who gave the score and the identifiers is not always OSV.
+func TestSources(t *testing.T) {
+	v := vulnerability(&model.Vulnerability{ID: "CVE-1", Aliases: []string{"GHSA-1", "EUVD-1"}, Severity: "high", SeveritySource: "nvd", CVSS: []model.CVSS{{Version: "3.1", Score: 8, Source: "nvd"}, {Version: "3.0", Score: 7}}})
+	rs, refs := *v.Ratings, *v.References
+	if rs[0].Source.Name != "NVD" || rs[1].Source.Name != "NVD" || rs[2].Source.Name != "OSV" || refs[0].Source.Name != "OSV" || refs[1].Source.URL != "https://euvd.enisa.europa.eu/vulnerability/EUVD-1" {
+		t.Errorf("%+v %+v", rs, refs)
+	}
 }

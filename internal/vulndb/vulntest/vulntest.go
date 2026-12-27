@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"embed"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"maps"
@@ -24,6 +25,17 @@ import (
 
 //go:embed osv
 var records embed.FS
+
+// Records of the NVD: one with everything, one rejected and one without a rating.
+const (
+	nvd     = `{"resultsPerPage":1,"format":"NVD_CVE","version":"2.0","vulnerabilities":[%s]}`
+	nvd2021 = `{"cve":{"id":"CVE-2021-35042","vulnStatus":"Modified","metrics":{"ssvcV203":[{"source":"x"}],
+		"cvssMetricV31":[{"type":"Secondary","cvssData":{"vectorString":"CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N"}},{"type":"Primary","cvssData":{"vectorString":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"}}],
+		"cvssMetricV2":[{"type":"Primary","cvssData":{"vectorString":"AV:N/AC:L/Au:N/C:P/I:P/A:P"}}]},
+		"weaknesses":[{"description":[{"value":"CWE-89"}]},{"description":[{"value":"NVD-CWE-Other"},{"value":"CWE-89"}]}]}},
+		{"cve":{"id":"CVE-2021-1","vulnStatus":"Rejected","weaknesses":[{"description":[{"value":"CWE-1"}]}]}},
+		{"cve":{"id":"CVE-2021-2","vulnStatus":"Received","metrics":{},"weaknesses":[]}}`
+)
 
 // Date of the feeds.
 var Date = time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
@@ -61,6 +73,11 @@ func New(t testing.TB) *Server {
 		{"cveID":"CVE-2021-44228","dateAdded":"2021-12-10","dueDate":"2021-12-24","knownRansomwareCampaignUse":"Known"},
 		{"cveID":"CVE-2022-22965","dateAdded":"2022-04-04","dueDate":"2022-04-25","knownRansomwareCampaignUse":"Unknown"}]}`)
 	s.Files["/epss.csv.gz"] = Gzip(t, "#model_version:v2026.06.15,score_date:2026-12-20T00:00:00Z\ncve,epss,percentile\nCVE-2021-44228,0.99999,1\nCVE-2021-35042,0.44,0.98\n")
+	s.Files["/euvd.csv"] = []byte("euvd_id,cve_id\nEUVD-2021-34768,CVE-2021-44228\nEUVD-2026-1,\n")
+	for y := 2002; y <= time.Now().UTC().Year(); y++ {
+		s.Files[fmt.Sprintf("/nvdcve-2.0-%d.json.gz", y)] = Gzip(t, fmt.Sprintf(nvd, fmt.Sprintf(`{"cve":{"id":"CVE-%d-0","vulnStatus":"Analyzed","weaknesses":[{"description":[{"value":"CWE-1"}]}]}}`, y)))
+	}
+	s.Files["/nvdcve-2.0-2021.json.gz"] = Gzip(t, fmt.Sprintf(nvd, nvd2021))
 	ts := httptest.NewServer(s)
 	t.Cleanup(ts.Close)
 	s.URL = ts.URL
@@ -91,13 +108,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // Config is the vulndb section of chark-server.yml for this server.
 func (s *Server) Config() string {
-	return "vulndb: {osv_url: '" + s.URL + "', kev_url: '" + s.URL + "/kev.json', epss_url: '" + s.URL + "/epss.csv.gz'}\n"
+	return "vulndb: {osv_url: '" + s.URL + "', kev_url: '" + s.URL + "/kev.json', epss_url: '" + s.URL + "/epss.csv.gz', nvd_url: '" + s.URL + "', euvd_url: '" + s.URL + "/euvd.csv'}\n"
 }
 
 // Updater loads every feed of this server.
 func (s *Server) Updater(t testing.TB, db vulndb.DB) *vulndb.Updater {
 	return &vulndb.Updater{DB: db, Dir: t.TempDir(), Logger: slog.New(slog.DiscardHandler), Client: vulndb.NewClient(), Pause: time.Millisecond, Now: time.Now,
-		Sources: vulndb.Sources{OSV: s.URL, KEV: s.URL + "/kev.json", EPSS: s.URL + "/epss.csv.gz", Ecosystems: slices.Sorted(maps.Keys(vulndb.Ecosystems))}}
+		Sources: vulndb.Sources{OSV: s.URL, KEV: s.URL + "/kev.json", EPSS: s.URL + "/epss.csv.gz", NVD: s.URL, EUVD: s.URL + "/euvd.csv", Ecosystems: slices.Sorted(maps.Keys(vulndb.Ecosystems))}}
 }
 
 // Zip returns an archive with the files.

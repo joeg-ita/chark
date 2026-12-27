@@ -32,7 +32,7 @@ func TestImport(t *testing.T) {
 	const (
 		header = `{"format":"chark-vulndb/1","feeds":1}`
 		npm    = `{"feed":"npm","updatedAt":"%s","checkedAt":"2026-12-20T00:00:00Z","records":1}`
-		record = `{"package":"p","data":{"id":"%s"}}`
+		record = `{"key":"p","data":{"id":"%s"}}`
 	)
 	at := func(day, id string) []string {
 		return []string{header, strings.Replace(npm, "%s", "2026-12-"+day+"T00:00:00Z", 1), strings.Replace(record, "%s", id, 1)}
@@ -62,7 +62,10 @@ func TestImport(t *testing.T) {
 		"cut":             at("11", "new")[:2],
 		"cut and skipped": at("01", "older")[:2],
 		"not JSON":        append(at("11", "new")[:2], "x"),
-		"incomplete kev":  {header, `{"feed":"kev","records":1}`, `{"cve":"CVE-1"}`},
+		"incomplete kev":  {header, `{"feed":"kev","records":1}`, `{"data":{}}`},
+		"another kev":     {header, `{"feed":"kev","records":1}`, `{"key":"CVE-1","data":[]}`},
+		"another euvd":    {header, `{"feed":"euvd","records":1}`, `{"key":"CVE-1","data":{}}`},
+		"no id":           {header, `{"feed":"npm","updatedAt":"2027-01-01T00:00:00Z","records":1}`, `{"key":"p","data":{}}`},
 		"incomplete epss": {header, `{"feed":"epss","records":1}`, `{"kev":{}}`},
 	} {
 		if _, _, err := vulndb.Import(ctx, st, zipped(t, lines...), false); err == nil {

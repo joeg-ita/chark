@@ -39,8 +39,14 @@ const (
 // Sources of the data. A URL that is empty turns its feed off.
 type Sources struct {
 	OSV, KEV, EPSS string // OSV is the parent of <ecosystem>/all.zip
+	NVD, EUVD      string // NVD is the parent of nvdcve-2.0-<year>.json.gz
 	Ecosystems     []string
 }
+
+// firstNVD is the first yearly feed of the NVD: it has the previous years too.
+const firstNVD = 2002
+
+var errNotFound = errors.New("not found")
 
 // Updater downloads the feeds.
 type Updater struct {
@@ -109,6 +115,14 @@ func (u *Updater) Update(ctx context.Context, olderThan time.Duration) error {
 	if u.Sources.EPSS != "" {
 		todo = append(todo, job{EPSS, u.Sources.EPSS, u.loadEPSS})
 	}
+	if u.Sources.EUVD != "" {
+		todo = append(todo, job{EUVD, u.Sources.EUVD, u.loadEUVD})
+	}
+	if u.Sources.NVD != "" {
+		for y := firstNVD; y <= u.Now().UTC().Year(); y++ {
+			todo = append(todo, job{fmt.Sprint(NVD, "-", y), fmt.Sprintf("%s/nvdcve-2.0-%d.json.gz", strings.TrimRight(u.Sources.NVD, "/"), y), u.loadNVD})
+		}
+	}
 	if u.Sources.OSV != "" {
 		for _, eco := range u.Sources.Ecosystems {
 			todo = append(todo, job{eco, strings.TrimRight(u.Sources.OSV, "/") + "/" + Ecosystems[eco] + "/all.zip", u.loadOSV})
@@ -128,6 +142,8 @@ func (u *Updater) Update(ctx context.Context, olderThan time.Duration) error {
 		f.Name = j.name
 		changed, err := u.refresh(ctx, &f, j.url, j.load)
 		switch {
+		case errors.Is(err, errNotFound) && j.name == fmt.Sprint(NVD, "-", u.Now().UTC().Year()):
+			u.Logger.Info("the NVD has not published this year yet", "feed", j.name)
 		case err != nil:
 			errs = append(errs, fmt.Errorf("feed %s: %w", j.name, err))
 		case changed:
@@ -206,6 +222,9 @@ func (u *Updater) download(ctx context.Context, f *Feed, rawURL string, tmp *os.
 		return false, nil
 	case resp.StatusCode != http.StatusOK:
 		err := fmt.Errorf("the source answered %s", resp.Status)
+		if resp.StatusCode == http.StatusNotFound {
+			err = fmt.Errorf("%w: %w", errNotFound, err)
+		}
 		if resp.StatusCode < 500 && resp.StatusCode != http.StatusTooManyRequests {
 			err = plugin.Permanent(err)
 		}
@@ -247,7 +266,7 @@ func (u *Updater) loadOSV(ctx context.Context, f *Feed, file *os.File) error {
 		return err
 	}
 	skipped := 0
-	if err := u.DB.ReplaceAdvisories(ctx, f, readOSV(ctx, f.Name, zr.File, &skipped)); err != nil {
+	if err := u.DB.ReplaceRecords(ctx, f, readOSV(ctx, f.Name, zr.File, &skipped)); err != nil {
 		return err
 	}
 	if skipped > 0 {
@@ -349,18 +368,19 @@ func (u *Updater) loadKEV(ctx context.Context, f *Feed, file *os.File) error {
 	if !doc.DateReleased.IsZero() {
 		f.UpdatedAt = doc.DateReleased
 	}
-	all := map[string]Exploit{}
+	all := map[string]model.Exploited{}
 	for _, v := range doc.Vulnerabilities {
 		if v.CVE != "" {
-			all[v.CVE] = Exploit{CVE: v.CVE, KEV: &model.Exploited{Added: v.Added, Due: v.Due, Ransomware: v.Ransomware == "Known"}}
+			all[v.CVE] = model.Exploited{Added: v.Added, Due: v.Due, Ransomware: v.Ransomware == "Known"}
 		}
 	}
 	if len(all) == 0 {
 		return errors.New("the catalog is empty")
 	}
-	return u.DB.ReplaceExploits(ctx, f, func(yield func(Exploit, error) bool) {
+	return u.DB.ReplaceRecords(ctx, f, func(yield func(Record, error) bool) {
 		for _, k := range slices.Sorted(maps.Keys(all)) {
-			if !yield(all[k], nil) {
+			b, err := json.Marshal(all[k])
+			if !yield(Record{Key: k, Data: b}, err) || err != nil {
 				return
 			}
 		}
@@ -382,7 +402,7 @@ func (u *Updater) loadEPSS(ctx context.Context, f *Feed, file *os.File) error {
 	if !slices.Equal(head, []string{"cve", "epss", "percentile"}) {
 		return fmt.Errorf("unexpected header %q", head)
 	}
-	return u.DB.ReplaceExploits(ctx, f, func(yield func(Exploit, error) bool) {
+	return u.DB.ReplaceScores(ctx, f, func(yield func(Exploit, error) bool) {
 		for n := 0; ; n++ {
 			row, err := r.Read()
 			if err == io.EOF && n > 0 {

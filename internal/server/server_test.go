@@ -18,6 +18,10 @@ import (
 
 	"github.com/joeg-ita/chark/internal/authn"
 	"github.com/joeg-ita/chark/internal/authz"
+	"github.com/joeg-ita/chark/internal/config"
+	"github.com/joeg-ita/chark/internal/gitfetch"
+	"github.com/joeg-ita/chark/internal/jobs"
+	"github.com/joeg-ita/chark/internal/secrets"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/internal/store/pgtest"
 	"github.com/joeg-ita/chark/pkg/api"
@@ -49,7 +53,16 @@ func newServer(t *testing.T, st store.Store, log io.Writer) *Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := New(Options{Store: st, Auth: auth, Logger: logger, MaxDepth: 8, LoginWindow: 15 * time.Minute,
+	box, err := secrets.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, err := jobs.New(st, jobs.Config{DataDir: t.TempDir(), MaxUpload: 1000, MaxTotal: 10_000, Queue: 3, Timeout: time.Minute,
+		Engine: config.Default(), Git: gitfetch.Config{Enabled: true}, Secrets: box}, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := New(Options{Store: st, Auth: auth, Jobs: js, Logger: logger, MaxDepth: 8, LoginWindow: 15 * time.Minute,
 		Plugins:        []api.Plugin{{Name: "java", Kinds: []string{"cataloger"}, Active: true}},
 		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
 		Ready:          func(context.Context) error { return nil }})

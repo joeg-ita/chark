@@ -1,0 +1,293 @@
+package postgres_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/joeg-ita/chark/internal/authz"
+	"github.com/joeg-ita/chark/internal/store"
+	"github.com/joeg-ita/chark/internal/store/pgtest"
+)
+
+type scanFixture struct {
+	t *testing.T
+	store.Store
+	project store.Project
+	now     time.Time
+}
+
+func scans(t *testing.T) *scanFixture {
+	t.Helper()
+	t.Parallel()
+	f := &scanFixture{t: t, Store: pgtest.Store(t), now: time.Now().Truncate(time.Microsecond)}
+	p, err := f.CreateProject(context.Background(), store.Project{Slug: "web", Name: "Web", CreatedAt: f.now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.project = p
+	return f
+}
+
+func (f *scanFixture) add(target string) store.Scan {
+	f.t.Helper()
+	s, err := f.CreateScan(context.Background(), store.Scan{ProjectID: f.project.ID, CreatedByKind: authz.KindUser, CreatedByID: "u", CreatedByName: "ada",
+		CreatedAt: f.now, Target: target, Kind: store.KindFile, Upload: "up-" + target, SHA256: "ab", Size: 3}, 100)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return s
+}
+
+func (f *scanFixture) claim(lease string) store.Scan {
+	f.t.Helper()
+	s, err := f.ClaimScan(context.Background(), lease, f.now.Add(time.Minute), f.now)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return s
+}
+
+func (f *scanFixture) status(id string, want store.Status) store.Scan {
+	f.t.Helper()
+	s, err := f.Scan(context.Background(), f.project.ID, id)
+	if err != nil || s.Status != want {
+		f.t.Errorf("scan %s: %s, %v, want %s", s.Target, s.Status, err, want)
+	}
+	if s.Status.Finished() != (s.FinishedAt != nil) || (s.Status == store.Running) != (s.Lease != "") {
+		f.t.Errorf("inconsistent scan: %+v", s)
+	}
+	return s
+}
+
+func TestScanLifecycle(t *testing.T) {
+	f := scans(t)
+	ctx := context.Background()
+	if _, err := f.ClaimScan(ctx, "l", f.now, f.now); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("empty queue: %v", err)
+	}
+	a, b := f.add("a"), f.add("b")
+	if a.Status != store.Queued || b.Seq <= a.Seq || string(a.Options) != "{}" {
+		t.Errorf("a = %+v", a)
+	}
+	if got := f.claim("l1"); got.ID != a.ID || got.Status != store.Running || got.Attempts != 1 || !got.StartedAt.Equal(f.now) {
+		t.Errorf("claimed %+v", got)
+	}
+	if n, err := f.CountQueued(ctx); n != 1 || err != nil {
+		t.Errorf("queued: %d, %v", n, err)
+	}
+	if as, err := f.ActiveScans(ctx); len(as) != 2 || err != nil {
+		t.Errorf("active: %+v, %v", as, err)
+	}
+	if err := f.DeleteScan(ctx, f.project.ID, a.ID); !errors.Is(err, store.ErrActive) {
+		t.Errorf("deleting a running scan: %v", err)
+	}
+	if cancel, err := f.RenewScan(ctx, "l1", f.now.Add(time.Hour)); cancel || err != nil {
+		t.Errorf("renew: %v, %v", cancel, err)
+	}
+	if err := f.FinishScan(ctx, "l1", store.ScanOutcome{Status: store.Succeeded, GitCommit: "c", Result: []byte("data")}, f.now); err != nil {
+		t.Fatal(err)
+	}
+	if s := f.status(a.ID, store.Succeeded); s.GitCommit != "c" {
+		t.Errorf("finished: %+v", s)
+	}
+	if d, err := f.ScanResult(ctx, a.ID); string(d) != "data" || err != nil {
+		t.Errorf("result: %q, %v", d, err)
+	}
+	// The worker has nothing left; neither does who has no lease.
+	for _, lease := range []string{"l1", ""} {
+		if _, err := f.RenewScan(ctx, lease, f.now); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("renew with %q: %v", lease, err)
+		}
+		if err := f.FinishScan(ctx, lease, store.ScanOutcome{Status: store.Failed}, f.now); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("finish with %q: %v", lease, err)
+		}
+		if err := f.ReleaseScan(ctx, lease, f.now); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("release with %q: %v", lease, err)
+		}
+	}
+	if _, err := f.CancelScan(ctx, f.project.ID, a.ID, f.now); !errors.Is(err, store.ErrFinished) {
+		t.Errorf("canceling a finished scan: %v", err)
+	}
+	if s, err := f.CancelScan(ctx, f.project.ID, b.ID, f.now); err != nil || s.Status != store.Canceled {
+		t.Errorf("canceling a waiting scan: %+v, %v", s, err)
+	}
+	if l, err := f.ListScans(ctx, f.project.ID, 0, 1); err != nil || len(l) != 1 || l[0].ID != b.ID {
+		t.Errorf("list: %+v, %v", l, err)
+	}
+	if l, err := f.ListScans(ctx, f.project.ID, b.Seq, 10); err != nil || len(l) != 1 || l[0].ID != a.ID {
+		t.Errorf("second page: %+v, %v", l, err)
+	}
+	if err := f.DeleteScan(ctx, f.project.ID, a.ID); err != nil {
+		t.Error(err)
+	}
+	if _, err := f.ScanResult(ctx, a.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("result of a deleted scan: %v", err)
+	}
+	other, err := f.CreateProject(ctx, store.Project{Slug: "other", Name: "o", CreatedAt: f.now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{a.ID, "not a uuid"} {
+		_, err1 := f.Scan(ctx, f.project.ID, id)
+		_, err2 := f.CancelScan(ctx, f.project.ID, id, f.now)
+		if err := f.DeleteScan(ctx, f.project.ID, id); !errors.Is(err, store.ErrNotFound) || !errors.Is(err1, store.ErrNotFound) || !errors.Is(err2, store.ErrNotFound) {
+			t.Errorf("missing scan %q: %v, %v, %v", id, err, err1, err2)
+		}
+	}
+	if _, err := f.Scan(ctx, other.ID, b.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("scan of another project: %v", err)
+	}
+}
+
+func TestReleaseAndExpire(t *testing.T) {
+	f := scans(t)
+	ctx := context.Background()
+	s := f.add("a")
+	f.claim("l1")
+	if err := f.ReleaseScan(ctx, "l1", f.now); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.status(s.ID, store.Queued); got.Attempts != 0 || got.StartedAt != nil {
+		t.Errorf("released: %+v", got)
+	}
+	late := f.now.Add(2 * time.Minute)
+	f.claim("l2")
+	if n, err := f.ExpireScans(ctx, f.now); n != 0 || err != nil {
+		t.Errorf("valid lease: %d, %v", n, err)
+	}
+	if n, err := f.ExpireScans(ctx, late); n != 1 || err != nil {
+		t.Errorf("first expiry: %d, %v", n, err)
+	}
+	f.status(s.ID, store.Queued)
+	f.claim("l3")
+	if n, err := f.ExpireScans(ctx, late); n != 1 || err != nil {
+		t.Errorf("second expiry: %d, %v", n, err)
+	}
+	if got := f.status(s.ID, store.Failed); got.Error == "" {
+		t.Errorf("failed without an error: %+v", got)
+	}
+
+	// A scan that was being canceled does not go back in the queue.
+	for i, end := range []func(lease string) error{
+		func(l string) error { return f.ReleaseScan(ctx, l, f.now) },
+		func(string) error { _, err := f.ExpireScans(ctx, late); return err },
+	} {
+		s := f.add(fmt.Sprint(i))
+		lease := fmt.Sprint("c", i)
+		f.claim(lease)
+		if got, err := f.CancelScan(ctx, f.project.ID, s.ID, f.now); err != nil || got.Status != store.Running {
+			t.Errorf("canceling a running scan: %+v, %v", got, err)
+		}
+		if cancel, err := f.RenewScan(ctx, lease, f.now); !cancel || err != nil {
+			t.Errorf("the worker is not told: %v, %v", cancel, err)
+		}
+		if err := end(lease); err != nil {
+			t.Error(err)
+		}
+		f.status(s.ID, store.Canceled)
+	}
+}
+
+// Many workers and few scans: each one is taken once.
+func TestConcurrentClaims(t *testing.T) {
+	f := scans(t)
+	for i := range 10 {
+		f.add(fmt.Sprint(i))
+	}
+	var mu sync.Mutex
+	taken := map[string]int{}
+	var wg sync.WaitGroup
+	for w := range 6 {
+		wg.Go(func() {
+			for i := 0; ; i++ {
+				s, err := f.ClaimScan(context.Background(), fmt.Sprint(w, "-", i), f.now.Add(time.Hour), f.now)
+				if errors.Is(err, store.ErrNotFound) {
+					return
+				}
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				mu.Lock()
+				taken[s.ID]++
+				mu.Unlock()
+			}
+		})
+	}
+	wg.Wait()
+	if len(taken) != 10 {
+		t.Errorf("%d scans taken", len(taken))
+	}
+	for id, n := range taken {
+		if n != 1 {
+			t.Errorf("%s taken %d times", id, n)
+		}
+	}
+}
+
+func TestQueueLimit(t *testing.T) {
+	f := scans(t)
+	var wg sync.WaitGroup
+	errs := make([]error, 8)
+	for i := range errs {
+		wg.Go(func() {
+			_, errs[i] = f.CreateScan(context.Background(), store.Scan{ProjectID: f.project.ID, CreatedAt: f.now, Target: "x",
+				Kind: store.KindGit, GitURL: "https://h/x", Options: []byte(`{"maxDepth":1}`)}, 3)
+		})
+	}
+	wg.Wait()
+	ok, full := 0, 0
+	for _, err := range errs {
+		switch {
+		case err == nil:
+			ok++
+		case errors.Is(err, store.ErrQueueFull):
+			full++
+		default:
+			t.Error(err)
+		}
+	}
+	if ok != 3 || full != 5 {
+		t.Errorf("%d accepted, %d refused", ok, full)
+	}
+	if _, err := f.CreateScan(context.Background(), store.Scan{ProjectID: f.project.ID, CreatedAt: f.now, Target: "x", Kind: store.KindFile}, 10); !errors.Is(err, store.ErrInvalid) {
+		t.Errorf("file without an upload: %v", err)
+	}
+}
+
+func TestGitCredentials(t *testing.T) {
+	f := scans(t)
+	ctx := context.Background()
+	u, err := f.CreateUser(ctx, store.User{Username: "ada", PasswordHash: "x", CreatedAt: f.now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := store.GitCredential{ProjectID: f.project.ID, Host: "github.com", Username: "git", Token: []byte{1}, CreatedBy: u.ID, UpdatedAt: f.now}
+	if err := f.SetGitCredential(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	c.Username, c.Token = "bot", []byte{2}
+	if err := f.SetGitCredential(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	c.Host = "a.example"
+	if err := f.SetGitCredential(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.GitCredential(ctx, f.project.ID, "github.com")
+	if err != nil || got.Username != "bot" || got.Token[0] != 2 || got.CreatedByName != "ada" {
+		t.Errorf("credential: %+v, %v", got, err)
+	}
+	if l, err := f.ListGitCredentials(ctx, f.project.ID); err != nil || len(l) != 2 || l[0].Host != "a.example" {
+		t.Errorf("list: %+v, %v", l, err)
+	}
+	for _, want := range []error{nil, store.ErrNotFound} {
+		if err := f.DeleteGitCredential(ctx, f.project.ID, "github.com"); !errors.Is(err, want) {
+			t.Errorf("delete: %v, want %v", err, want)
+		}
+	}
+}

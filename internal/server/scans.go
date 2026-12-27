@@ -1,0 +1,335 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+	"path"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/joeg-ita/chark/internal/authz"
+	"github.com/joeg-ita/chark/internal/gitfetch"
+	"github.com/joeg-ita/chark/internal/jobs"
+	"github.com/joeg-ita/chark/internal/store"
+	"github.com/joeg-ita/chark/pkg/api"
+)
+
+// progressTimeout is how long a large upload or download can stay without progress.
+const progressTimeout = time.Minute
+
+// raw is an answer that is not JSON of the API.
+type raw struct {
+	contentType, filename string
+	body                  []byte
+}
+
+func toGitCredential(c store.GitCredential) api.GitCredential {
+	return api.GitCredential{Host: c.Host, Username: c.Username, CreatedBy: c.CreatedByName, UpdatedAt: c.UpdatedAt}
+}
+
+func (s *Server) listGitCredentials(q *request) (any, error) {
+	cs, err := s.Store.ListGitCredentials(q.Context(), q.project.ID)
+	return api.GitCredentialList{Items: convert(cs, toGitCredential)}, err
+}
+
+func (s *Server) setGitCredential(q *request) (any, error) {
+	var in api.SetGitCredentialRequest
+	if err := q.decode(&in); err != nil {
+		return nil, err
+	}
+	host, err := gitfetch.Host(q.PathValue("host"))
+	if err != nil {
+		return nil, err
+	}
+	if in.Username == "" {
+		in.Username = "git"
+	}
+	if in.Token == "" || len(in.Token) > 4096 || strings.ContainsFunc(in.Username+in.Token, unicode.IsControl) || strings.Contains(in.Username, ":") {
+		return nil, invalid("the token is empty or too long, or username and token contain characters that are not allowed")
+	}
+	if s.Jobs.Secrets == nil {
+		return nil, fail(http.StatusConflict, api.CodeNotConfigured, "this server has no key to encrypt the credentials (secrets_key_file)")
+	}
+	c := store.GitCredential{ProjectID: q.project.ID, Host: host, Username: in.Username, CreatedBy: q.principal.ID, CreatedByName: q.principal.Name,
+		Token: s.Jobs.Secrets.Seal(in.Token, jobs.CredentialContext(q.project.ID, host)), UpdatedAt: s.now()}
+	err = s.change(q, func(ctx context.Context, tx store.Store) (store.AuditEvent, error) {
+		ev := s.event(q, "git-credential.set", "git-credential", host)
+		ev.Details = map[string]string{"username": in.Username}
+		return ev, tx.SetGitCredential(ctx, c)
+	})
+	return toGitCredential(c), err
+}
+
+func (s *Server) removeGitCredential(q *request) (any, error) {
+	host, err := gitfetch.Host(q.PathValue("host"))
+	if err != nil {
+		return nil, err
+	}
+	return nil, s.change(q, func(ctx context.Context, tx store.Store) (store.AuditEvent, error) {
+		return s.event(q, "git-credential.remove", "git-credential", host), tx.DeleteGitCredential(ctx, q.project.ID, host)
+	})
+}
+
+func toScan(sc store.Scan) (api.Scan, error) {
+	out := api.Scan{ID: sc.ID, Target: sc.Target, Kind: sc.Kind, SHA256: sc.SHA256, Size: sc.Size,
+		CreatedBy: api.Actor{Kind: string(sc.CreatedByKind), ID: sc.CreatedByID, Name: sc.CreatedByName}, CreatedAt: sc.CreatedAt,
+		Status: string(sc.Status), StartedAt: sc.StartedAt, FinishedAt: sc.FinishedAt, Error: sc.Error}
+	if sc.Kind == store.KindGit {
+		out.Git = &api.ScannedRepo{URL: sc.GitURL, Ref: sc.GitRef, Commit: sc.GitCommit}
+	}
+	return out, json.Unmarshal(sc.Options, &out.Options)
+}
+
+func (s *Server) listScans(q *request) (any, error) {
+	p, before, err := q.pageBefore()
+	if err != nil {
+		return nil, err
+	}
+	scs, err := s.Store.ListScans(q.Context(), q.project.ID, before, p.Limit)
+	if err != nil {
+		return nil, err
+	}
+	out := api.ScanList{Items: []api.Scan{}, NextCursor: next(p, len(scs), func() string { return strconv.FormatInt(scs[len(scs)-1].Seq, 10) })}
+	for _, sc := range scs {
+		v, err := toScan(sc)
+		if err != nil {
+			return nil, err
+		}
+		out.Items = append(out.Items, v)
+	}
+	return out, nil
+}
+
+func (s *Server) getScan(q *request) (any, error) {
+	sc, err := s.Store.Scan(q.Context(), q.project.ID, q.PathValue("scan"))
+	if err != nil {
+		return nil, err
+	}
+	return toScan(sc)
+}
+
+// createScan accepts a git repository as JSON, or an upload as multipart/form-data.
+func (s *Server) createScan(q *request) (any, error) {
+	// Before receiving gigabytes that would be refused. The exact check is in CreateScan.
+	n, err := s.Store.CountQueued(q.Context())
+	if err != nil {
+		return nil, err
+	}
+	if n >= s.Jobs.Queue {
+		return nil, store.ErrQueueFull
+	}
+	sc := store.Scan{ProjectID: q.project.ID, CreatedByKind: q.principal.Kind, CreatedByID: q.principal.ID, CreatedByName: q.principal.Name}
+	var opts *api.ScanOptions
+	if mt, _, _ := mime.ParseMediaType(q.Header.Get("Content-Type")); mt == "multipart/form-data" {
+		opts, err = s.receive(q, &sc)
+	} else {
+		var in api.GitScanRequest
+		if err = q.decode(&in); err == nil {
+			_, err = s.Jobs.Git.Check(in.Git.URL, in.Git.Ref)
+		}
+		opts = in.Options
+		sc.Kind, sc.GitURL, sc.GitRef, sc.Target = store.KindGit, in.Git.URL, in.Git.Ref, gitfetch.Name(in.Git.URL)
+		if err == nil {
+			err = checkTarget(sc.Target)
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	if opts == nil {
+		opts = &api.ScanOptions{}
+	}
+	err = s.checkOptions(*opts)
+	if err == nil {
+		sc.Options, err = json.Marshal(opts)
+	}
+	if err == nil {
+		sc.CreatedAt = s.now()
+		err = s.change(q, func(ctx context.Context, tx store.Store) (store.AuditEvent, error) {
+			var err error
+			if sc, err = tx.CreateScan(ctx, sc, s.Jobs.Queue); err != nil {
+				return store.AuditEvent{}, err
+			}
+			ev := s.event(q, "scan.create", "scan", sc.ID)
+			ev.Details = map[string]string{"kind": sc.Kind, "target": sc.Target}
+			if sc.GitURL != "" {
+				ev.Details["url"], ev.Details["ref"] = sc.GitURL, sc.GitRef
+			}
+			return ev, nil
+		})
+	}
+	if err != nil {
+		s.Jobs.Discard(sc.Upload)
+		return nil, err
+	}
+	s.Jobs.Wake()
+	q.w.Header().Set("Location", api.Prefix+"/projects/"+q.project.Slug+"/scans/"+sc.ID)
+	return toScan(sc)
+}
+
+// receive reads the two parts of an upload. If it succeeds sc.Upload is on the disk.
+func (s *Server) receive(q *request, sc *store.Scan) (*api.ScanOptions, error) {
+	// The limits of the other requests do not apply: what counts is that data keeps coming.
+	q.Body = &progress{ReadCloser: http.MaxBytesReader(q.w, q.original, s.Jobs.MaxUpload+2*maxBody), rc: http.NewResponseController(q.w)}
+	mr, err := q.MultipartReader()
+	if err != nil {
+		return nil, invalid("invalid multipart body")
+	}
+	part, err := mr.NextPart()
+	if err != nil || part.FormName() != "request" {
+		return nil, invalid(`the first part must be "request"`)
+	}
+	var in api.UploadScanRequest
+	if err := decodeJSON(io.LimitReader(part, maxBody), &in); err != nil {
+		return nil, err
+	}
+	if in.Kind != store.KindFile && in.Kind != store.KindDirectory {
+		return nil, invalid("kind must be file or directory")
+	}
+	if err := checkTarget(in.Target); err != nil {
+		return nil, err
+	}
+	if in.Options != nil {
+		if err := s.checkOptions(*in.Options); err != nil {
+			return nil, err
+		}
+	}
+	if part, err = mr.NextPart(); err != nil || part.FormName() != "artifact" {
+		return nil, invalid(`the second part must be "artifact"`)
+	}
+	up, err := s.Jobs.Receive(part)
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			err = jobs.ErrUploadTooLarge
+		}
+		return nil, err
+	}
+	if _, err := mr.NextPart(); err != io.EOF {
+		s.Jobs.Discard(up.Name)
+		return nil, invalid("the body must end after the artifact")
+	}
+	sc.Target, sc.Kind, sc.Upload, sc.SHA256, sc.Size = in.Target, in.Kind, up.Name, up.SHA256, up.Size
+	return in.Options, nil
+}
+
+// checkTarget accepts the name of a file: it becomes one in the working directory.
+func checkTarget(name string) error {
+	if name == "" || name == "." || name == ".." || len(name) > 255 || strings.ContainsAny(name, `/\`) || strings.ContainsFunc(name, unicode.IsControl) {
+		return invalid("target must be the name of a file or directory, without a path")
+	}
+	return nil
+}
+
+func (s *Server) checkOptions(o api.ScanOptions) error {
+	if err := s.checkSettings(api.ProjectSettings{Exclude: o.Exclude, MaxDepth: o.MaxDepth}); err != nil {
+		return err
+	}
+	if m := int64(s.Jobs.Engine.Scan.MaxFileSize); o.MaxFileSize < 0 || o.MaxFileSize > m {
+		return invalid("maxFileSize must be between 1 and %d", m)
+	}
+	if m := int64(s.Jobs.Timeout.Seconds()); o.TimeoutSeconds < 0 || o.TimeoutSeconds > m {
+		return invalid("timeoutSeconds must be between 1 and %d", m)
+	}
+	return nil
+}
+
+func (s *Server) cancelScan(q *request) (any, error) {
+	id := q.PathValue("scan")
+	sc, err := s.Store.Scan(q.Context(), q.project.ID, id)
+	if err != nil {
+		return nil, err
+	}
+	own := sc.CreatedByKind == q.principal.Kind && sc.CreatedByID == q.principal.ID
+	if !own && !authz.Can(q.principal, authz.ScansManage, q.project.Authz()) {
+		return nil, fail(http.StatusForbidden, api.CodeForbidden, "you can only cancel your own scans")
+	}
+	err = s.change(q, func(ctx context.Context, tx store.Store) (store.AuditEvent, error) {
+		var err error
+		sc, err = tx.CancelScan(ctx, q.project.ID, id, s.now())
+		return s.event(q, "scan.cancel", "scan", id), err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if sc.Status.Finished() { // no worker had it
+		s.Jobs.Discard(sc.Upload)
+	}
+	return toScan(sc)
+}
+
+func (s *Server) deleteScan(q *request) (any, error) {
+	id := q.PathValue("scan")
+	return nil, s.change(q, func(ctx context.Context, tx store.Store) (store.AuditEvent, error) {
+		return s.event(q, "scan.delete", "scan", id), tx.DeleteScan(ctx, q.project.ID, id)
+	})
+}
+
+func (s *Server) getReport(q *request) (any, error) {
+	sc, err := s.Store.Scan(q.Context(), q.project.ID, q.PathValue("scan"))
+	if err != nil {
+		return nil, err
+	}
+	if !sc.Status.Finished() {
+		return nil, store.ErrActive
+	}
+	if sc.Status != store.Succeeded {
+		return nil, fail(http.StatusConflict, api.CodeNoResult, "the scan did not succeed: it has no reports")
+	}
+	pr, err := toProject(q.project)
+	if err != nil {
+		return nil, err
+	}
+	result, err := s.Store.ScanResult(q.Context(), sc.ID)
+	if err != nil {
+		return nil, err
+	}
+	format := q.PathValue("format")
+	b, err := s.Jobs.Report(q.Context(), result, pr.Settings.DisabledPlugins, format)
+	if err != nil {
+		return nil, err
+	}
+	out := raw{contentType: "text/plain; charset=utf-8", filename: sc.ID + "-" + format + ".txt", body: b}
+	for ext, ct := range map[string]string{"json": "application/json", "xml": "application/xml"} {
+		if strings.HasSuffix(format, "-"+ext) {
+			out.contentType, out.filename = ct, sc.ID+"-"+format+"."+ext
+		}
+	}
+	return out, nil
+}
+
+// raw writes an answer that may be large, as long as the client keeps reading it.
+func (s *Server) raw(w http.ResponseWriter, status int, r raw) {
+	h := w.Header()
+	h.Set("Content-Type", r.contentType)
+	h.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(r.filename)}))
+	h.Set("Content-Length", strconv.Itoa(len(r.body)))
+	w.WriteHeader(status)
+	rc := http.NewResponseController(w)
+	for b := r.body; len(b) > 0; {
+		_ = rc.SetWriteDeadline(time.Now().Add(progressTimeout)) // not supported in the tests
+		n := min(len(b), 1<<20)
+		if _, err := w.Write(b[:n]); err != nil {
+			return // the client is gone
+		}
+		b = b[n:]
+	}
+}
+
+// progress moves the deadlines of the connection forward while a body is read.
+type progress struct {
+	io.ReadCloser
+	rc *http.ResponseController
+}
+
+func (p *progress) Read(b []byte) (int, error) {
+	_ = p.rc.SetReadDeadline(time.Now().Add(progressTimeout)) // not supported in the tests
+	_ = p.rc.SetWriteDeadline(time.Now().Add(2 * progressTimeout))
+	return p.ReadCloser.Read(b)
+}

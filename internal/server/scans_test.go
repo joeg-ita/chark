@@ -1,0 +1,321 @@
+package server
+
+import (
+	"bytes"
+	"compress/gzip"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/joeg-ita/chark/internal/authz"
+	"github.com/joeg-ita/chark/internal/store"
+	"github.com/joeg-ita/chark/internal/testutil"
+	"github.com/joeg-ita/chark/pkg/api"
+)
+
+const gitScan = `{"git":{"url":"https://github.com/a/demo.git","ref":"main"}}`
+
+// member creates a user with a role on the project and returns a session.
+func (f *fixture) member(p store.Project, name string, role authz.ProjectRole) string {
+	f.t.Helper()
+	if err := f.store.SetMember(ctx, p.ID, f.user(name, "").ID, role); err != nil {
+		f.t.Fatal(err)
+	}
+	return f.login(name)
+}
+
+// finish makes the oldest waiting scan succeed, or fail without a result.
+func finish(t *testing.T, st store.Store, result bool) {
+	t.Helper()
+	now := time.Now()
+	if _, err := st.ClaimScan(ctx, "lease", now.Add(time.Hour), now); err != nil {
+		t.Fatal(err)
+	}
+	o := store.ScanOutcome{Status: store.Failed, Error: "it went wrong"}
+	if result {
+		var buf bytes.Buffer
+		gz := gzip.NewWriter(&buf)
+		if err := errors.Join(json.NewEncoder(gz).Encode(testutil.SampleScan()), gz.Close()); err != nil {
+			t.Fatal(err)
+		}
+		o = store.ScanOutcome{Status: store.Succeeded, Result: buf.Bytes(), GitCommit: strings.Repeat("a", 40)}
+	}
+	if err := st.FinishScan(ctx, "lease", o, now); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type part struct{ name, content string }
+
+func (f *fixture) post(token, path string, body io.Reader, contentType string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest("POST", path, body)
+	r.Header.Set("Authorization", "Bearer "+token)
+	r.Header.Set("Content-Type", contentType)
+	w := httptest.NewRecorder()
+	f.srv.ServeHTTP(w, r)
+	return w
+}
+
+func (f *fixture) upload(token string, parts ...part) *httptest.ResponseRecorder {
+	f.t.Helper()
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	for _, p := range parts {
+		w, err := mw.CreateFormFile(p.name, "x")
+		if err != nil {
+			f.t.Fatal(err)
+		}
+		if _, err := io.WriteString(w, p.content); err != nil {
+			f.t.Fatal(err)
+		}
+	}
+	if err := mw.Close(); err != nil {
+		f.t.Fatal(err)
+	}
+	return f.post(token, "/api/v1/projects/web/scans", &buf, mw.FormDataContentType())
+}
+
+func (f *fixture) uploads() int {
+	f.t.Helper()
+	es, err := os.ReadDir(filepath.Join(f.srv.Jobs.DataDir, "uploads"))
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return len(es)
+}
+
+func decode[T any](t *testing.T, w *httptest.ResponseRecorder, status int) T {
+	t.Helper()
+	var out T
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || w.Code != status {
+		t.Fatalf("%d, want %d: %v\n%s", w.Code, status, err, w.Body)
+	}
+	return out
+}
+
+func TestGitScan(t *testing.T) {
+	f := setup(t)
+	p := f.project("web")
+	ada, bob, boss := f.member(p, "ada", authz.Scanner), f.member(p, "bob", authz.Scanner), f.member(p, "boss", authz.ProjectAdmin)
+	const scans = "/api/v1/projects/web/scans"
+
+	w := send(f.srv, ada, "POST", scans, `{"git":{"url":"https://github.com/a/demo.git","ref":"main"},"options":{"maxDepth":2,"exclude":["x"]}}`)
+	sc := decode[api.Scan](t, w, 202)
+	if sc.Status != "queued" || sc.Target != "demo" || sc.Git.Ref != "main" || *sc.Options.MaxDepth != 2 || sc.CreatedBy.Name != "ada" ||
+		w.Header().Get("Location") != scans+"/"+sc.ID {
+		t.Errorf("scan %+v, headers %v", sc, w.Header())
+	}
+	one := scans + "/" + sc.ID
+	f.refused(ada, "GET", one+"/reports/table", "", 409, "scan_active")
+	f.refused(boss, "DELETE", one, "", 409, "scan_active")
+	f.refused(bob, "POST", one+"/cancel", "", 403, "forbidden") // not theirs
+	if got := call[api.Scan](f, ada, "POST", one+"/cancel", "", 200); got.Status != "canceled" {
+		t.Errorf("canceled: %+v", got)
+	}
+	f.refused(boss, "POST", one+"/cancel", "", 409, "scan_finished")
+	f.refused(ada, "GET", one+"/reports/table", "", 409, "no_result")
+
+	second := call[api.Scan](f, bob, "POST", scans, gitScan, 202)
+	call[api.Scan](f, boss, "POST", scans+"/"+second.ID+"/cancel", "", 200)
+
+	third := call[api.Scan](f, ada, "POST", scans, gitScan, 202)
+	finish(t, f.store, true)
+	if got := call[api.Scan](f, bob, "GET", scans+"/"+third.ID, "", 200); got.Status != "succeeded" || got.Git.Commit == "" || got.FinishedAt == nil {
+		t.Errorf("finished: %+v", got)
+	}
+	for format, ct := range map[string]string{"cyclonedx-json": "application/json", "cyclonedx-xml": "application/xml", "table": "text/plain; charset=utf-8"} {
+		w := send(f.srv, ada, "GET", scans+"/"+third.ID+"/reports/"+format, "")
+		if w.Code != 200 || w.Header().Get("Content-Type") != ct || !strings.Contains(w.Body.String(), "log4j-core") ||
+			!strings.HasPrefix(w.Header().Get("Content-Disposition"), "attachment") {
+			t.Errorf("%s: %d %v", format, w.Code, w.Header())
+		}
+	}
+	f.refused(ada, "GET", scans+"/"+third.ID+"/reports/nope", "", 404, "not_found")
+
+	page := call[api.ScanList](f, ada, "GET", scans+"?limit=2", "", 200)
+	if len(page.Items) != 2 || page.Items[0].ID != third.ID || page.NextCursor == "" {
+		t.Errorf("page = %+v", page)
+	}
+	if last := call[api.ScanList](f, ada, "GET", scans+"?limit=2&cursor="+page.NextCursor, "", 200); len(last.Items) != 1 || last.Items[0].ID != sc.ID {
+		t.Errorf("last page = %+v", last)
+	}
+	f.refused(ada, "GET", scans+"?cursor=eA", "", 400, "invalid_request")
+	call[none](f, boss, "DELETE", scans+"/"+third.ID, "", 204)
+	f.refused(ada, "GET", scans+"/"+third.ID, "", 404, "not_found")
+
+	es, err := f.store.ListAudit(ctx, p.ID, 0, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := map[string]int{}
+	for _, e := range es {
+		count[e.Action]++
+	}
+	if count["scan.create"] != 3 || count["scan.cancel"] != 2 || count["scan.delete"] != 1 || count["request.denied"] != 1 {
+		t.Errorf("audit = %v", count)
+	}
+}
+
+func TestInvalidScans(t *testing.T) {
+	f := setup(t)
+	ada := f.member(f.project("web"), "ada", authz.Scanner)
+	const scans = "/api/v1/projects/web/scans"
+	for _, body := range []string{
+		`{}`, `{"git":{"url":"http://github.com/a"}}`, `{"git":{"url":"file:///etc/passwd"}}`, `{"git":{"url":"https://u:hunter2@github.com/a"}}`,
+		`{"git":{"url":"https://github.com/a","ref":"-x"}}`, `{"git":{"url":"https://github.com/.."}}`,
+		`{"git":{"url":"https://github.com/a"},"options":{"maxDepth":9}}`, `{"git":{"url":"https://github.com/a"},"options":{"exclude":["["]}}`,
+		`{"git":{"url":"https://github.com/a"},"options":{"maxFileSize":-1}}`, `{"git":{"url":"https://github.com/a"},"options":{"timeoutSeconds":999999}}`,
+		`{"git":{"url":"https://github.com/a"},"path":"/etc"}`,
+	} {
+		if p := call[api.Problem](f, ada, "POST", scans, body, 400); strings.Contains(p.Detail, "hunter2") {
+			t.Errorf("%s: %+v", body, p)
+		}
+	}
+	if w := f.post(ada, scans, strings.NewReader("x"), "text/plain"); w.Code != 415 {
+		t.Errorf("text: %d", w.Code)
+	}
+	for range 3 { // the queue of the test server
+		call[api.Scan](f, ada, "POST", scans, gitScan, 202)
+	}
+	w := send(f.srv, ada, "POST", scans, gitScan)
+	if p := decode[api.Problem](t, w, 429); p.Code != "queue_full" || w.Header().Get("Retry-After") != "30" {
+		t.Errorf("full queue: %+v %v", p, w.Header())
+	}
+}
+
+func TestUploadScan(t *testing.T) {
+	f := setup(t)
+	ada := f.member(f.project("web"), "ada", authz.Scanner)
+	request := part{"request", `{"target":"app.jar","kind":"file","options":{"timeoutSeconds":5}}`}
+	sc := decode[api.Scan](t, f.upload(ada, request, part{"artifact", "hello"}), 202)
+	if sc.Size != 5 || sc.SHA256 != "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824" || sc.Kind != "file" || sc.Git != nil || f.uploads() != 1 {
+		t.Errorf("scan = %+v, %d uploads", sc, f.uploads())
+	}
+	call[api.Scan](f, ada, "POST", "/api/v1/projects/web/scans/"+sc.ID+"/cancel", "", 200)
+	if f.uploads() != 0 {
+		t.Error("the upload of a canceled scan was left")
+	}
+	artifact := part{"artifact", "hello"}
+	for name, c := range map[string]struct {
+		parts  []part
+		status int
+	}{
+		"nothing":         {nil, 400},
+		"artifact first":  {[]part{artifact, request}, 400},
+		"no artifact":     {[]part{request}, 400},
+		"one part more":   {[]part{request, artifact, artifact}, 400},
+		"not JSON":        {[]part{{"request", "x"}, artifact}, 400},
+		"unknown field":   {[]part{{"request", `{"target":"a","kind":"file","path":"/etc"}`}, artifact}, 400},
+		"path":            {[]part{{"request", `{"target":"../a","kind":"file"}`}, artifact}, 400},
+		"no target":       {[]part{{"request", `{"kind":"file"}`}, artifact}, 400},
+		"unknown kind":    {[]part{{"request", `{"target":"a","kind":"git"}`}, artifact}, 400},
+		"invalid options": {[]part{{"request", `{"target":"a","kind":"file","options":{"maxDepth":99}}`}, artifact}, 400},
+		"too large":       {[]part{request, {"artifact", strings.Repeat("x", 1001)}}, 413},
+		"much too large":  {[]part{request, {"artifact", strings.Repeat("x", 3<<20)}}, 413},
+	} {
+		if w := f.upload(ada, c.parts...); w.Code != c.status {
+			t.Errorf("%s: %d %s", name, w.Code, w.Body)
+		}
+	}
+	const scans = "/api/v1/projects/web/scans"
+	cut := "--b\r\nContent-Disposition: form-data; name=\"request\"\r\n\r\n" + `{"target":"a","kind":"file"}` +
+		"\r\n--b\r\nContent-Disposition: form-data; name=\"artifact\"\r\n\r\nhel"
+	if w := f.post(ada, scans, strings.NewReader(cut), "multipart/form-data; boundary=b"); w.Code != 400 {
+		t.Errorf("interrupted: %d %s", w.Code, w.Body)
+	}
+	if w := f.post(ada, scans, strings.NewReader(cut), "multipart/form-data"); w.Code != 400 {
+		t.Errorf("no boundary: %d %s", w.Code, w.Body)
+	}
+	if f.uploads() != 0 {
+		t.Errorf("%d refused uploads were left", f.uploads())
+	}
+	f.srv.Jobs.MaxTotal = 0
+	w := f.upload(ada, request, artifact)
+	if p := decode[api.Problem](t, w, 503); p.Code != "storage_full" || w.Header().Get("Retry-After") == "" {
+		t.Errorf("full disk: %+v", p)
+	}
+}
+
+func TestGitCredentials(t *testing.T) {
+	f := setup(t)
+	p := f.project("web")
+	boss := f.member(p, "boss", authz.ProjectAdmin)
+	const creds, token = "/api/v1/projects/web/git-credentials", "ghp_topsecret"
+	c := call[api.GitCredential](f, boss, "PUT", creds+"/GitHub.com", `{"token":"`+token+`"}`, 200)
+	if c.Host != "github.com" || c.Username != "git" || c.CreatedBy != "boss" {
+		t.Errorf("credential = %+v", c)
+	}
+	call[api.GitCredential](f, boss, "PUT", creds+"/git.corp:8443", `{"username":"bot","token":"`+token+`"}`, 200)
+	w := send(f.srv, boss, "GET", creds, "")
+	if l := decode[api.GitCredentialList](t, w, 200); len(l.Items) != 2 || l.Items[0].Host != "git.corp:8443" || strings.Contains(w.Body.String(), token) {
+		t.Errorf("list = %s", w.Body)
+	}
+	for _, body := range []string{`{}`, `{"token":"a\nb"}`, `{"username":"a:b","token":"x"}`} {
+		f.refused(boss, "PUT", creds+"/github.com", body, 400, "invalid_request")
+	}
+	f.refused(boss, "PUT", creds+"/a%20b", `{"token":"x"}`, 400, "invalid_request")
+	f.refused(boss, "DELETE", creds+"/a%20b", "", 400, "invalid_request")
+	call[none](f, boss, "DELETE", creds+"/GITHUB.com", "", 204)
+	f.refused(boss, "DELETE", creds+"/github.com", "", 404, "not_found")
+
+	stored, err := f.store.ListGitCredentials(ctx, p.ID)
+	if err != nil || bytes.Contains(stored[0].Token, []byte(token)) {
+		t.Errorf("stored in clear: %v", err)
+	}
+	es, err := f.store.ListAudit(context.Background(), p.ID, 0, 100)
+	if err != nil || len(es) != 3 {
+		t.Errorf("audit: %+v, %v", es, err)
+	}
+	if b, _ := json.Marshal(es); bytes.Contains(b, []byte(token)) || strings.Contains(f.log.String(), token) {
+		t.Error("the token is in the audit or in the log")
+	}
+	f.srv.Jobs.Secrets = nil
+	f.refused(boss, "PUT", creds+"/github.com", `{"token":"x"}`, 409, "not_configured")
+}
+
+// An upload can last longer than the timeouts of the server, as long as data keeps coming.
+func TestSlowUpload(t *testing.T) {
+	f := setup(t)
+	ada := f.member(f.project("web"), "ada", authz.Scanner)
+	srv := httptest.NewUnstartedServer(f.srv)
+	srv.Config.ReadTimeout, srv.Config.WriteTimeout = 300*time.Millisecond, 300*time.Millisecond
+	srv.Start()
+	t.Cleanup(srv.Close)
+	pr, pw := io.Pipe()
+	mw := multipart.NewWriter(pw)
+	go func() {
+		err := mw.WriteField("request", `{"target":"a","kind":"file"}`)
+		w, werr := mw.CreateFormFile("artifact", "a")
+		for range 6 {
+			if werr == nil {
+				_, werr = io.WriteString(w, "x")
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		pw.CloseWithError(errors.Join(err, werr, mw.Close()))
+	}()
+	req, err := http.NewRequest("POST", srv.URL+"/api/v1/projects/web/scans", pr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+ada)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var sc api.Scan
+	if err := json.NewDecoder(resp.Body).Decode(&sc); err != nil || resp.StatusCode != 202 || sc.Size != 6 {
+		t.Errorf("%d %+v %v", resp.StatusCode, sc, err)
+	}
+}

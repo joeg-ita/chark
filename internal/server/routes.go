@@ -16,6 +16,8 @@ func (s *Server) table() []route {
 		project = v1 + "/projects/{project}"
 		member  = project + "/members/{user}"
 		key     = project + "/keys/{key}"
+		cred    = project + "/git-credentials/{host}"
+		scan    = project + "/scans/{scan}"
 	)
 	page := []string{"limit", "cursor"}
 	const created, empty = http.StatusCreated, http.StatusNoContent
@@ -55,6 +57,17 @@ func (s *Server) table() []route {
 		{method: "POST", path: project + "/keys", access: accessProject, perm: authz.KeysWrite, summary: "Issue an API key", in: api.CreateAPIKeyRequest{}, out: api.NewAPIKey{}, status: created, handle: s.createKey},
 		{method: "POST", path: key + "/rotate", access: accessProject, perm: authz.KeysWrite, summary: "Replace an API key", in: api.RotateAPIKeyRequest{}, out: api.NewAPIKey{}, status: created, handle: s.rotateKey},
 		{method: "DELETE", path: key, access: accessProject, perm: authz.KeysRevoke, summary: "Revoke an API key", status: empty, handle: s.revokeKey},
+
+		{method: "GET", path: project + "/git-credentials", access: accessProject, perm: authz.GitCredentialsRead, summary: "List the git credentials", out: api.GitCredentialList{}, handle: s.listGitCredentials},
+		{method: "PUT", path: cred, access: accessProject, perm: authz.GitCredentialsWrite, summary: "Set the credential of a git host", in: api.SetGitCredentialRequest{}, out: api.GitCredential{}, handle: s.setGitCredential},
+		{method: "DELETE", path: cred, access: accessProject, perm: authz.GitCredentialsWrite, summary: "Remove the credential of a git host", status: empty, handle: s.removeGitCredential},
+
+		{method: "GET", path: project + "/scans", access: accessProject, perm: authz.ScansRead, summary: "List the scans, the newest first", query: page, out: api.ScanList{}, handle: s.listScans},
+		{method: "POST", path: project + "/scans", access: accessProject, perm: authz.ScansCreate, summary: "Scan a git repository or an upload", in: api.GitScanRequest{}, upload: api.UploadScanRequest{}, out: api.Scan{}, status: http.StatusAccepted, handle: s.createScan},
+		{method: "GET", path: scan, access: accessProject, perm: authz.ScansRead, summary: "Read a scan", out: api.Scan{}, handle: s.getScan},
+		{method: "POST", path: scan + "/cancel", access: accessProject, perm: authz.ScansCreate, summary: "Cancel a scan, one's own unless project-admin", out: api.Scan{}, handle: s.cancelScan},
+		{method: "DELETE", path: scan, access: accessProject, perm: authz.ScansManage, summary: "Delete a finished scan", status: empty, handle: s.deleteScan},
+		{method: "GET", path: scan + "/reports/{format}", access: accessProject, perm: authz.ScansRead, summary: "Download a report; the formats are in GET /plugins", report: true, handle: s.getReport},
 
 		{method: "GET", path: v1 + "/audit", access: accessServer, perm: authz.AuditRead, summary: "Audit events, the newest first", query: append(page, "project"), out: api.AuditList{}, handle: s.listAudit},
 	}

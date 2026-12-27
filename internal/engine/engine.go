@@ -34,6 +34,11 @@ type Options struct {
 	Target string
 	// Source forces a source plugin by name ("" = automatic choice).
 	Source string
+	// Name and Input, if set, are reported instead of those of the target, which may be a
+	// temporary path.
+	Name, Input string
+	// TempDir is where the temporary files are created ("" = the default of the system).
+	TempDir string
 }
 
 // Engine runs scans with the active plugins of a registry.
@@ -63,11 +68,18 @@ func (e *Engine) Run(ctx context.Context, opts Options) (*model.Scan, error) {
 		return nil, fmt.Errorf("opening %s with source %q: %w", opts.Target, src.Name(), err)
 	}
 	defer tree.Close()
+	input := opts.Target
+	if opts.Name != "" {
+		name = opts.Name
+	}
+	if opts.Input != "" {
+		input = opts.Input
+	}
 
 	scan := model.New()
 	scan.Metadata.StartedAt = start.UTC().Truncate(time.Second)
 	scan.Metadata.Tool = model.Tool{Name: "chark", Version: version.Version}
-	scan.Metadata.Target = model.Target{Input: opts.Target, Source: src.Name(), Name: name, Root: RootID}
+	scan.Metadata.Target = model.Target{Input: input, Source: src.Name(), Name: name, Root: RootID}
 	if h, err := fileSHA256(opts.Target); err == nil {
 		scan.Metadata.Target.Hashes = map[string]string{"SHA-256": h}
 	}
@@ -81,6 +93,7 @@ func (e *Engine) Run(ctx context.Context, opts Options) (*model.Scan, error) {
 		cfg:        e.cfg,
 		logger:     e.logger,
 		scan:       scan,
+		tempDir:    opts.TempDir,
 		catalogers: plugin.Of[plugin.Cataloger](e.reg),
 		detectors:  plugin.Of[plugin.CryptoDetector](e.reg),
 		sem:        make(chan struct{}, e.cfg.Parallelism),
@@ -307,6 +320,7 @@ type visitor struct {
 	cfg        config.Scan
 	logger     *slog.Logger
 	scan       *model.Scan
+	tempDir    string
 	catalogers []plugin.Cataloger
 	detectors  []plugin.CryptoDetector
 	sem        chan struct{}

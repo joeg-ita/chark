@@ -57,6 +57,17 @@ func (q *request) page() (store.Page, error) {
 	return p, nil
 }
 
+// pageBefore is page for the lists from the newest, whose cursor is a number (0 = the start).
+func (q *request) pageBefore() (p store.Page, before int64, err error) {
+	if p, err = q.page(); err != nil || p.After == "" {
+		return p, 0, err
+	}
+	if before, err = strconv.ParseInt(p.After, 10, 64); err != nil || before < 1 {
+		return p, 0, invalid("invalid cursor")
+	}
+	return p, before, nil
+}
+
 // next returns the cursor of the page after one of n items, "" if it was the last.
 func next(p store.Page, n int, last func() string) string {
 	if n < p.Limit {
@@ -549,15 +560,9 @@ func (s *Server) revokeKey(q *request) (any, error) {
 }
 
 func (s *Server) listAudit(q *request) (any, error) {
-	p, err := q.page()
+	p, before, err := q.pageBefore()
 	if err != nil {
 		return nil, err
-	}
-	var before int64
-	if p.After != "" {
-		if before, err = strconv.ParseInt(p.After, 10, 64); err != nil || before < 1 {
-			return nil, invalid("invalid cursor")
-		}
 	}
 	project := ""
 	if slug := q.URL.Query().Get("project"); slug != "" {

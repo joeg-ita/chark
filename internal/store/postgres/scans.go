@@ -1,0 +1,165 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/joeg-ita/chark/internal/store"
+)
+
+const credentialCols = `project_id::text, host, username, token, coalesce(created_by::text, '') AS created_by,
+	coalesce((SELECT username FROM users WHERE users.id = created_by), '') AS created_by_name, updated_at`
+
+func (q queries) SetGitCredential(ctx context.Context, c store.GitCredential) error {
+	return q.exec(ctx, `INSERT INTO git_credentials (project_id, host, username, token, created_by, updated_at)
+		VALUES ($1, $2, $3, $4, nullif($5, '')::uuid, $6)
+		ON CONFLICT (project_id, host) DO UPDATE SET username = excluded.username, token = excluded.token,
+			created_by = excluded.created_by, updated_at = excluded.updated_at`,
+		c.ProjectID, c.Host, c.Username, c.Token, c.CreatedBy, c.UpdatedAt)
+}
+
+func (q queries) GitCredential(ctx context.Context, projectID, host string) (store.GitCredential, error) {
+	return one[store.GitCredential](ctx, q, `SELECT `+credentialCols+` FROM git_credentials WHERE project_id = $1 AND host = $2`, projectID, host)
+}
+
+func (q queries) ListGitCredentials(ctx context.Context, projectID string) ([]store.GitCredential, error) {
+	return many[store.GitCredential](ctx, q, `SELECT `+credentialCols+` FROM git_credentials WHERE project_id = $1 ORDER BY host COLLATE "C"`, projectID)
+}
+
+func (q queries) DeleteGitCredential(ctx context.Context, projectID, host string) error {
+	return q.exec(ctx, `DELETE FROM git_credentials WHERE project_id = $1 AND host = $2`, projectID, host)
+}
+
+const scanCols = `id::text, seq, project_id::text, created_by_kind, created_by_id, created_by_name, created_at, target, kind,
+	upload, sha256, size, git_url, git_ref, git_commit, options, status, error, started_at, finished_at, attempts, lease,
+	lease_until, cancel_requested`
+
+func (q queries) CreateScan(ctx context.Context, s store.Scan, maxQueued int) (store.Scan, error) {
+	if s.Options == nil {
+		s.Options = []byte("{}")
+	}
+	var out store.Scan
+	err := q.tx(ctx, func(q queries) error {
+		// Serializes the insertions, so that the limit is exact.
+		if _, err := q.db.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, int64(lockQueue)); err != nil {
+			return err
+		}
+		n, err := q.CountQueued(ctx)
+		if err != nil {
+			return err
+		}
+		if n >= maxQueued {
+			return store.ErrQueueFull
+		}
+		out, err = one[store.Scan](ctx, q, `INSERT INTO scans (project_id, created_by_kind, created_by_id, created_by_name, created_at,
+				target, kind, upload, sha256, size, git_url, git_ref, options)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING `+scanCols,
+			s.ProjectID, string(s.CreatedByKind), s.CreatedByID, s.CreatedByName, s.CreatedAt,
+			s.Target, s.Kind, s.Upload, s.SHA256, s.Size, s.GitURL, s.GitRef, s.Options)
+		return err
+	})
+	return out, err
+}
+
+func (q queries) CountQueued(ctx context.Context) (n int, err error) {
+	err = q.db.QueryRow(ctx, `SELECT count(*) FROM scans WHERE status = 'queued'`).Scan(&n)
+	return n, err
+}
+
+func (q queries) Scan(ctx context.Context, projectID, id string) (store.Scan, error) {
+	return one[store.Scan](ctx, q, `SELECT `+scanCols+` FROM scans WHERE project_id = $1 AND id = $2`, projectID, id)
+}
+
+func (q queries) ListScans(ctx context.Context, projectID string, before int64, limit int) ([]store.Scan, error) {
+	return many[store.Scan](ctx, q, `SELECT `+scanCols+` FROM scans WHERE project_id = $1 AND ($2::bigint <= 0 OR seq < $2)
+		ORDER BY seq DESC LIMIT $3`, projectID, before, store.Page{Limit: limit}.Size())
+}
+
+func (q queries) ScanResult(ctx context.Context, id string) (data []byte, err error) {
+	err = q.db.QueryRow(ctx, `SELECT data FROM scan_results WHERE scan_id = $1`, id).Scan(&data)
+	return data, translate(err)
+}
+
+func (q queries) CancelScan(ctx context.Context, projectID, id string, now time.Time) (store.Scan, error) {
+	s, err := one[store.Scan](ctx, q, `UPDATE scans SET cancel_requested = true,
+			status = CASE status WHEN 'queued' THEN 'canceled' ELSE status END,
+			finished_at = CASE status WHEN 'queued' THEN $3::timestamptz END
+		WHERE project_id = $1 AND id = $2 AND status IN ('queued', 'running') RETURNING `+scanCols, projectID, id, now)
+	if errors.Is(err, store.ErrNotFound) {
+		if _, err := q.Scan(ctx, projectID, id); err != nil {
+			return s, err
+		}
+		return s, store.ErrFinished
+	}
+	return s, err
+}
+
+func (q queries) DeleteScan(ctx context.Context, projectID, id string) error {
+	err := q.exec(ctx, `DELETE FROM scans WHERE project_id = $1 AND id = $2 AND status NOT IN ('queued', 'running')`, projectID, id)
+	if errors.Is(err, store.ErrNotFound) {
+		if _, err := q.Scan(ctx, projectID, id); err != nil {
+			return err
+		}
+		return store.ErrActive
+	}
+	return err
+}
+
+func (q queries) ClaimScan(ctx context.Context, lease string, until, now time.Time) (store.Scan, error) {
+	return one[store.Scan](ctx, q, `UPDATE scans SET status = 'running', lease = $1, lease_until = $2, started_at = $3, attempts = attempts + 1
+		WHERE id = (SELECT id FROM scans WHERE status = 'queued' ORDER BY seq LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING `+scanCols,
+		lease, until, now)
+}
+
+// held selects the scan of a worker; an empty lease must not match those nobody holds.
+const held = ` WHERE lease = $1 AND $1 <> ''`
+
+func (q queries) RenewScan(ctx context.Context, lease string, until time.Time) (cancel bool, err error) {
+	err = q.db.QueryRow(ctx, `UPDATE scans SET lease_until = $2`+held+` RETURNING cancel_requested`, lease, until).Scan(&cancel)
+	return cancel, translate(err)
+}
+
+func (q queries) FinishScan(ctx context.Context, lease string, o store.ScanOutcome, now time.Time) error {
+	return q.tx(ctx, func(q queries) error {
+		var id string
+		if err := q.db.QueryRow(ctx, `UPDATE scans SET status = $2, error = $3, git_commit = $4, finished_at = $5, lease = '', lease_until = NULL`+
+			held+` RETURNING id::text`, lease, string(o.Status), o.Error, o.GitCommit, now).Scan(&id); err != nil {
+			return translate(err)
+		}
+		if o.Status != store.Succeeded {
+			return nil
+		}
+		return q.exec(ctx, `INSERT INTO scan_results (scan_id, data) VALUES ($1, $2)`, id, o.Result)
+	})
+}
+
+// requeue is the SET clause for a scan that lost its worker. $2 is the current time.
+const requeue = ` SET lease = '', lease_until = NULL,
+	status = CASE WHEN cancel_requested THEN 'canceled' ELSE 'queued' END,
+	started_at = CASE WHEN cancel_requested THEN started_at END,
+	finished_at = CASE WHEN cancel_requested THEN $2::timestamptz END`
+
+func (q queries) ReleaseScan(ctx context.Context, lease string, now time.Time) error {
+	return q.exec(ctx, `UPDATE scans`+requeue+`, attempts = attempts - 1`+held, lease, now)
+}
+
+func (q queries) ExpireScans(ctx context.Context, now time.Time) (n int, err error) {
+	err = q.tx(ctx, func(q queries) error {
+		const expired = ` WHERE status = 'running' AND lease_until < $2`
+		tag, err := q.db.Exec(ctx, `UPDATE scans SET lease = '', lease_until = NULL, status = 'failed', finished_at = $2, error = $1`+
+			expired+` AND attempts > 1 AND NOT cancel_requested`, "the server stopped twice during the scan", now)
+		if err != nil {
+			return err
+		}
+		n = int(tag.RowsAffected())
+		tag, err = q.db.Exec(ctx, `UPDATE scans`+requeue+expired+` AND $1 = ''`, "", now)
+		n += int(tag.RowsAffected())
+		return err
+	})
+	return n, err
+}
+
+func (q queries) ActiveScans(ctx context.Context) ([]store.Scan, error) {
+	return many[store.Scan](ctx, q, `SELECT `+scanCols+` FROM scans WHERE status IN ('queued', 'running') ORDER BY seq`)
+}

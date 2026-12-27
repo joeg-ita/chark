@@ -19,6 +19,7 @@ import (
 const (
 	lockMigrations = 0x636861726b01 // "chark" 1
 	lockAdmins     = 0x636861726b02
+	lockQueue      = 0x636861726b03
 )
 
 // db is satisfied by the pool and by a transaction (where Begin is a savepoint).

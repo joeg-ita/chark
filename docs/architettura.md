@@ -218,7 +218,7 @@ docs/
 
 ## 9. Roadmap
 
-Stato al 27/12/2026: **M0, M1, S0, S1 e S2 completate.** `chark-server` gestisce utenti, progetti, membri, API key e audit; le scansioni via API arrivano con S3. Comandi disponibili: `scan`, `sbom`, `report`, `plugin list`, `config init|validate`, `version`. Sono comandi della CLI locale attuale: le fasi S0–S5 la trasformano in server e client e precedono M2.
+Stato al 27/12/2026: **M0, M1, S0, S1, S2 e S3 completate.** `chark-server` gestisce utenti, progetti, membri, API key e audit, e scansiona upload e repository git. Comandi disponibili: `scan`, `sbom`, `report`, `plugin list`, `config init|validate`, `version`. Sono comandi della CLI locale attuale: le fasi S0–S5 la trasformano in server e client e precedono M2.
 
 | Fase | Contenuto | Risultato verificabile |
 |---|---|---|
@@ -227,7 +227,7 @@ Stato al 27/12/2026: **M0, M1, S0, S1 e S2 completate.** `chark-server` gestisce
 | **S0 base di test** ✅ | `make check` con soglia di copertura; test per i package che non ne avevano (`app`, `license`, `version`, `model`, `plugin`, `native`, `table`, `dir`, `file`); `cli` ed `engine` sopra soglia | `make check` verde |
 | **S1 dati e identità** ✅ | `store` PostgreSQL con migrazioni, container per i test, `authn`, `authz`, audit | Suite dello store e regole dei ruoli verdi |
 | **S2 API di amministrazione** ✅ | `chark-server`, login, utenti, progetti, membri, API key, OpenAPI | Matrice di autorizzazione completa |
-| **S3 API di scansione** | Upload, URL git (pubblici e privati), coda, worker, report, limiti | Scansione via HTTP con una API key, da upload e da URL git |
+| **S3 API di scansione** ✅ | Upload, URL git (pubblici e privati), coda, worker, report, limiti | Scansione via HTTP con una API key, da upload e da URL git |
 | **S4 CLI client** | Client HTTP, nuovi comandi, rimozione della scansione locale, README | Test end-to-end; `cmd/chark` non dipende dal motore |
 | **S5 esercizio** | Conservazione, metriche, immagine container, OIDC | Accesso OIDC con un provider di prova |
 | **M2 vulnerabilità** | Feed OSV, KEV, EPSS; vulndb; matcher maven, semver, go, pep440; SARIF; `--fail-on`; identificazione dei jar senza metadati per SHA-1 (indice Maven); rilevamento dei package rilocati (es. `io/grpc/netty/shaded/io/netty`) | CVE noti trovati su artefatti di test (log4j 2.14, spring4shell) |

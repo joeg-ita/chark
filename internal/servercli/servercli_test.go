@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
+	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -15,6 +18,7 @@ import (
 
 	"github.com/joeg-ita/chark/internal/config"
 	"github.com/joeg-ita/chark/internal/store/pgtest"
+	"github.com/joeg-ita/chark/pkg/api"
 )
 
 // buffer can be read while the server writes the log.
@@ -58,7 +62,7 @@ func TestServe(t *testing.T) {
 	if code, _, errs := run(t, password+"\n", "admin", "create", "Root"); code != 0 || strings.Contains(errs, password) {
 		t.Fatalf("admin create: %d %s", code, errs)
 	}
-	if err := os.WriteFile("chark-server.yml", []byte("listen: 127.0.0.1:0\n"), 0o600); err != nil {
+	if err := os.WriteFile("chark-server.yml", []byte("listen: 127.0.0.1:0\ndata_dir: data\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -103,6 +107,8 @@ func TestServe(t *testing.T) {
 		t.Errorf("plugins: %d %s", resp.StatusCode, body.String())
 	}
 
+	scanWithKey(t, "http://"+addr, token)
+
 	if code, _, errs := run(t, "another long password", "admin", "reset-password", "root"); code != 0 {
 		t.Errorf("reset: %d %s", code, errs)
 	}
@@ -123,6 +129,59 @@ func TestServe(t *testing.T) {
 	}
 	if strings.Contains(log.String(), password) || strings.Contains(log.String(), token) {
 		t.Errorf("secrets in the log:\n%s", log.String())
+	}
+}
+
+// scanWithKey goes from a new project to the SBOM of an upload, using an API key.
+func scanWithKey(t *testing.T, base, admin string) {
+	t.Helper()
+	do := func(token, method, path, contentType string, body io.Reader, out any) string {
+		t.Helper()
+		req, err := http.NewRequest(method, base+"/api/v1"+path, body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", contentType)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, err := io.ReadAll(resp.Body)
+		if err != nil || resp.StatusCode >= 300 {
+			t.Fatalf("%s %s: %d %s %v", method, path, resp.StatusCode, b, err)
+		}
+		if out != nil {
+			if err := json.Unmarshal(b, out); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return string(b)
+	}
+	do(admin, "POST", "/projects", "application/json", strings.NewReader(`{"slug":"web","name":"Web"}`), nil)
+	var key api.NewAPIKey
+	do(admin, "POST", "/projects/web/keys", "application/json", strings.NewReader(`{"name":"ci","role":"scanner"}`), &key)
+
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	if err := errors.Join(mw.WriteField("request", `{"target":"requirements.txt","kind":"file"}`),
+		mw.WriteField("artifact", "flask==3.0.0\n"), mw.Close()); err != nil {
+		t.Fatal(err)
+	}
+	var sc api.Scan
+	do(key.Token, "POST", "/projects/web/scans", mw.FormDataContentType(), &buf, &sc)
+	for deadline := time.Now().Add(15 * time.Second); sc.FinishedAt == nil; time.Sleep(20 * time.Millisecond) {
+		do(key.Token, "GET", "/projects/web/scans/"+sc.ID, "", nil, &sc)
+		if time.Now().After(deadline) {
+			t.Fatalf("still %s", sc.Status)
+		}
+	}
+	if sc.Status != "succeeded" {
+		t.Fatalf("%+v", sc)
+	}
+	if sbom := do(key.Token, "GET", "/projects/web/scans/"+sc.ID+"/reports/cyclonedx-json", "", nil, nil); !strings.Contains(sbom, "pkg:pypi/flask@3.0.0") {
+		t.Errorf("SBOM: %s", sbom)
 	}
 }
 
@@ -172,9 +231,11 @@ func TestMigrateAndDatabaseErrors(t *testing.T) {
 func TestServeErrors(t *testing.T) {
 	database(t)
 	for content, msg := range map[string]string{
-		"listen: 192.0.2.1:1\ninsecure_http: true":              "listen",
-		"plugins: {nope: {}}":                                   "nope",
-		"listen: 127.0.0.1:0\ntls: {cert: no.pem, key: no.pem}": "no.pem",
+		"data_dir: d\nlisten: 192.0.2.1:1\ninsecure_http: true": "listen",
+		"plugins: {nope: {}}": "nope",
+		"data_dir: d\nlisten: 127.0.0.1:0\ntls: {cert: no.pem, key: no.pem}": "no.pem",
+		"secrets_key_file: no.key": "no.key",
+		"data_dir: /dev/null/x":    "data_dir",
 	} {
 		p := filepath.Join(t.TempDir(), "s.yml")
 		if err := os.WriteFile(p, []byte(content), 0o600); err != nil {

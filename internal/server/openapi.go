@@ -33,9 +33,17 @@ func openAPI(routes []route) object {
 		if rt.out != nil {
 			ok["content"] = object{"application/json": object{"schema": g.schema(reflect.TypeOf(rt.out))}}
 		}
+		if rt.report {
+			ok["content"] = object{"*/*": object{"schema": object{}}}
+		}
 		op["responses"] = object{strconv.Itoa(status): ok, "default": problem}
 		if rt.in != nil {
-			op["requestBody"] = object{"required": true, "content": object{"application/json": object{"schema": g.schema(reflect.TypeOf(rt.in))}}}
+			content := object{"application/json": object{"schema": g.schema(reflect.TypeOf(rt.in))}}
+			if rt.upload != nil {
+				content["multipart/form-data"] = object{"schema": object{"type": "object", "required": []any{"request", "artifact"}, "properties": object{
+					"request": g.schema(reflect.TypeOf(rt.upload)), "artifact": object{"type": "string", "contentMediaType": "application/octet-stream"}}}}
+			}
+			op["requestBody"] = object{"required": true, "content": content}
 		}
 		if rt.access == accessPublic {
 			op["security"] = []any{}

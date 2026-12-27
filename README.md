@@ -40,13 +40,24 @@ The visit is a single pass with bounded parallelism. Nested archives are opened 
 
 ## Server (work in progress)
 
-`chark-server` is becoming the way to run chark: an API server with projects, roles and API keys, on PostgreSQL. Administration works today; scans through the API and the CLI as a client come next (see [the specification](docs/server.md), in Italian).
+`chark-server` is becoming the way to run chark: an API server with projects, roles and API keys, on PostgreSQL. Administration and scans work through the API; the CLI as a client comes next (see [the specification](docs/server.md), in Italian).
 
 ```sh
 export CHARK_DATABASE_URL=postgres://chark:...@localhost/chark
 bin/chark-server admin create alice      # asks for the password
 bin/chark-server serve                   # http://127.0.0.1:8080, API described in /api/v1/openapi.json
 ```
+
+With an API key of the project (role `scanner`), a repository or a file is scanned like this:
+
+```sh
+api=http://127.0.0.1:8080/api/v1/projects/web/scans
+curl -H "Authorization: Bearer $CHARK_API_KEY" --json '{"git": {"url": "https://github.com/joeg-ita/chark", "ref": "master"}}' $api
+curl -H "Authorization: Bearer $CHARK_API_KEY" -F 'request={"target": "app.jar", "kind": "file"}' -F artifact=@app.jar $api
+curl -H "Authorization: Bearer $CHARK_API_KEY" $api/$SCAN_ID/reports/cyclonedx-json
+```
+
+The server needs a writable `data_dir` (default `/var/lib/chark`).
 
 ## Plugins
 

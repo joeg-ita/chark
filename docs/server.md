@@ -1,6 +1,6 @@
 # chark server: API, progetti, credenziali e ruoli
 
-Stato: **S1 e S2 completate** (identità, ruoli, API di amministrazione, `chark-server`). Scansioni, credenziali git e nuova CLI sono ancora specifica (fasi S3–S5 della [roadmap](architettura.md#9-roadmap)).
+Stato: **S1, S2 e S3 completate** (identità, ruoli, API di amministrazione e di scansione, `chark-server`). La nuova CLI e le funzioni di esercizio sono ancora specifica (fasi S4–S5 della [roadmap](architettura.md#9-roadmap)).
 
 chark diventa un server API. Il motore di scansione gira solo nel server; la CLI è un client che invia l'artefatto, segue la scansione e scarica i report.
 
@@ -118,7 +118,7 @@ Convenzioni: errori `application/problem+json` (RFC 9457) con un `code` stabile 
 3. Stati: `queued` → `running` → `succeeded` | `failed` | `canceled`. I worker sono limitati da `scan.workers`; con la coda piena la risposta è `429` con `Retry-After`.
 4. Un worker rinnova periodicamente il possesso della scansione. Se l'istanza si ferma, alla scadenza la scansione torna in coda una sola volta, poi diventa `failed`.
 5. Si salva il grafo `chark-json`; ogni report è generato su richiesta dai reporter attivi. Un formato sconosciuto risponde `404`, una scansione non conclusa `409`.
-6. L'artefatto, o il clone, è eliminato al termine della scansione. I risultati seguono la conservazione del progetto (predefinita: nessuna scadenza).
+6. L'artefatto, o il clone, è eliminato al termine della scansione. I file lasciati da un'istanza interrotta sono rimossi dalle altre, o al riavvio. I risultati seguono la conservazione del progetto (predefinita: nessuna scadenza).
 
 ### Repository git
 
@@ -130,6 +130,8 @@ Convenzioni: errori `application/problem+json` (RFC 9457) con un `code` stabile 
 - **Protezione da SSRF**: il server si connette solo a indirizzi pubblici. Il controllo avviene sull'indirizzo IP al momento della connessione, quindi vale anche per redirect e DNS rebinding. Loopback, reti private, link-local e metadata cloud sono bloccati, salvo gli host elencati in `git.private_hosts`. Con `git.allowed_hosts` non vuoto sono ammessi solo quegli host.
 - Le credenziali dei repository privati si configurano per progetto e host, e vengono inviate solo a quell'host, mai dopo un redirect verso un altro. Il token deve essere riutilizzabile, quindi non può essere un hash: è cifrato con AES-256-GCM e una chiave letta da `secrets_key_file`, fuori dal database. L'API non lo restituisce mai. Senza chiave configurata la funzione è disabilitata.
 - Il clone rispetta durata massima e `git.max_size`; superato il limite è interrotto ed eliminato.
+- I link simbolici non vengono creati. Submodule, file LFS e link sono contati nei warning della scansione.
+- Il server si collega direttamente: le variabili `HTTPS_PROXY` sono ignorate, perché un proxy aggirerebbe il controllo degli indirizzi. Una CA aziendale si aggiunge con `SSL_CERT_FILE`.
 - È l'unica fase della scansione che usa la rete, e può essere spenta con `git.enabled: false`.
 
 ### Vincoli di sicurezza
@@ -174,7 +176,7 @@ plugins: {}
 
 L'URL del database può contenere una password: non è ammesso nel file di configurazione e non compare nei log.
 
-`data_dir`, `secrets_key_file`, `uploads`, `git`, `scan.workers`, `scan.queue` e `scan.timeout` arrivano con S3: fino ad allora sono chiavi sconosciute, quindi un errore.
+`secrets_key_file` contiene 64 cifre esadecimali (`openssl rand -hex 32`). Cambiare la chiave rende illeggibili le credenziali git già salvate, che vanno reinserite. `uploads.max_total` conta solo gli upload in attesa: estrazioni e cloni in corso occupano altro spazio, al massimo `scan.max_total_bytes` per un upload e circa due volte `git.max_size` per un clone, per ogni worker.
 
 Dietro un reverse proxy va impostato `trusted_proxies`, altrimenti tutti i client condividono lo stesso limite di tentativi di login per indirizzo.
 
@@ -220,6 +222,7 @@ internal/authn/      password, sessioni, API key
 internal/authz/      ruoli, permessi, Can
 internal/store/      interfaccia Store e tipi; store/postgres
 internal/gitfetch/   clone, controllo degli host e degli indirizzi
+internal/unpack/     scrittura di file non fidati in una directory, con limiti
 internal/secrets/    cifratura delle credenziali git
 internal/jobs/       coda e worker, usa app ed engine
 internal/client/     client HTTP
@@ -238,7 +241,7 @@ Ogni funzionalità arriva insieme ai suoi test; un task è concluso solo quando 
 - **Contratto**: le rotte registrate coincidono con l'OpenAPI e le risposte sono valide sullo schema.
 - **Credenziali**: scadenza, revoca, rotazione, utente disabilitato, segreto assente da database, log e audit, ultimo `system-admin`.
 - **Store**: test su un PostgreSQL reale, incluse migrazioni e concorrenza; ogni test usa un proprio schema. `make db-up` avvia il database in un container (podman o docker), `CHARK_TEST_DATABASE_URL` ne indica uno esistente. Senza database `make check` **fallisce**: i test non vengono saltati in silenzio.
-- **Git**: branch, tag, commit, repository privato, host non ammesso, redirect verso un indirizzo privato, DNS rebinding, limite di dimensione, URL con credenziali. Si usa un server git HTTPS locale, senza rete esterna.
+- **Git**: branch, tag, commit, repository privato, host non ammesso, redirect verso un indirizzo privato, DNS rebinding, limite di dimensione, URL con credenziali. Si usa un server git HTTPS locale (`gitfetch/gittest`, richiede il programma `git`), senza rete esterna.
 - **Job**: coda piena, annullamento, timeout, istanza interrotta, due worker sulla stessa coda, pulizia dei file temporanei.
 - **Upload**: oltre il limite, interrotto, tar con `..` o link, zip bomb.
 - **End-to-end**: server reale su porta effimera e CLI reale, da `admin create` al report scaricato con una API key. La SBOM di una directory ha gli stessi componenti e percorsi della scansione diretta del motore.

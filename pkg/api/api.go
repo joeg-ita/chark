@@ -31,6 +31,12 @@ const (
 	CodeTooManyAttempts = "too_many_attempts"
 	CodeTooLarge        = "too_large"
 	CodeMediaType       = "unsupported_media_type"
+	CodeQueueFull       = "queue_full"
+	CodeStorageFull     = "storage_full"
+	CodeScanActive      = "scan_active"
+	CodeScanFinished    = "scan_finished"
+	CodeNoResult        = "no_result"
+	CodeNotConfigured   = "not_configured"
 	CodeInternal        = "internal"
 	CodeUnavailable     = "unavailable"
 )
@@ -219,6 +225,91 @@ type RotateAPIKeyRequest struct {
 type NewAPIKey struct {
 	Token string `json:"token"`
 	Key   APIKey `json:"key"`
+}
+
+// GitCredential gives access to the private repositories of a host. The token is never shown.
+type GitCredential struct {
+	Host      string    `json:"host"`
+	Username  string    `json:"username"`
+	CreatedBy string    `json:"createdBy,omitempty"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// GitCredentialList lists the credentials of a project.
+type GitCredentialList struct {
+	Items []GitCredential `json:"items"`
+}
+
+// SetGitCredentialRequest adds or replaces a credential. Most servers ignore the username of
+// a token; the default is "git".
+type SetGitCredentialRequest struct {
+	Username string `json:"username,omitempty"`
+	Token    string `json:"token"`
+}
+
+// ScanOptions can only restrict what the server allows; Exclude adds to the other patterns.
+type ScanOptions struct {
+	Exclude        []string `json:"exclude,omitempty"`
+	MaxDepth       *int     `json:"maxDepth,omitempty"`
+	MaxFileSize    int64    `json:"maxFileSize,omitempty"`
+	TimeoutSeconds int64    `json:"timeoutSeconds,omitempty"`
+}
+
+// GitTarget is a repository to clone; without Ref its default branch is used.
+type GitTarget struct {
+	URL string `json:"url"`
+	Ref string `json:"ref,omitempty"`
+}
+
+// GitScanRequest scans a repository (application/json).
+type GitScanRequest struct {
+	Git     GitTarget    `json:"git"`
+	Options *ScanOptions `json:"options,omitempty"`
+}
+
+// UploadScanRequest describes an upload: it is the part "request" of a multipart/form-data
+// body, followed by the part "artifact" with the file. A directory is sent as a tar.gz.
+type UploadScanRequest struct {
+	Target  string       `json:"target"` // name of the file or directory
+	Kind    string       `json:"kind" enum:"file,directory"`
+	Options *ScanOptions `json:"options,omitempty"`
+}
+
+// Scan is a scan and how it went.
+type Scan struct {
+	ID         string       `json:"id"`
+	Target     string       `json:"target"`
+	Kind       string       `json:"kind" enum:"file,directory,git"`
+	SHA256     string       `json:"sha256,omitempty"` // of the upload
+	Size       int64        `json:"size,omitempty"`
+	Git        *ScannedRepo `json:"git,omitempty"`
+	Options    ScanOptions  `json:"options"`
+	CreatedBy  Actor        `json:"createdBy"`
+	CreatedAt  time.Time    `json:"createdAt"`
+	Status     string       `json:"status" enum:"queued,running,succeeded,failed,canceled"`
+	StartedAt  *time.Time   `json:"startedAt,omitempty"`
+	FinishedAt *time.Time   `json:"finishedAt,omitempty"`
+	Error      string       `json:"error,omitempty"`
+}
+
+// ScannedRepo is a repository and the commit that was scanned.
+type ScannedRepo struct {
+	URL    string `json:"url"`
+	Ref    string `json:"ref,omitempty"`
+	Commit string `json:"commit,omitempty"`
+}
+
+// Actor is who asked for something.
+type Actor struct {
+	Kind string `json:"kind" enum:"user,api-key"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// ScanList is a page of scans, the newest first.
+type ScanList struct {
+	Items      []Scan `json:"items"`
+	NextCursor string `json:"nextCursor,omitempty"`
 }
 
 // AuditEvent records who did what.

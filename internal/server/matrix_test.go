@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
@@ -81,6 +82,18 @@ var matrix = map[string]struct {
 	"POST /api/v1/projects/{project}/keys":              {"/api/v1/projects/web/keys", `{"name":"k","role":"viewer"}`, []string{systemAdmin, admin}},
 	"POST /api/v1/projects/{project}/keys/{key}/rotate": {"/api/v1/projects/web/keys/KEY/rotate", `{}`, []string{systemAdmin, admin}},
 	"DELETE /api/v1/projects/{project}/keys/{key}":      {"/api/v1/projects/web/keys/KEY", "", []string{systemAdmin, admin}},
+
+	"GET /api/v1/projects/{project}/git-credentials":           {"/api/v1/projects/web/git-credentials", "", []string{systemAdmin, auditor, admin}},
+	"PUT /api/v1/projects/{project}/git-credentials/{host}":    {"/api/v1/projects/web/git-credentials/gitlab.com", `{"token":"x"}`, []string{systemAdmin, admin}},
+	"DELETE /api/v1/projects/{project}/git-credentials/{host}": {"/api/v1/projects/web/git-credentials/github.com", "", []string{systemAdmin, admin}},
+
+	"GET /api/v1/projects/{project}/scans":        {"/api/v1/projects/web/scans", "", insiders},
+	"POST /api/v1/projects/{project}/scans":       {"/api/v1/projects/web/scans", gitScan, []string{systemAdmin, admin, scanner, scannerKey}},
+	"GET /api/v1/projects/{project}/scans/{scan}": {"/api/v1/projects/web/scans/DONE", "", insiders},
+	// The scan belongs to somebody else: a scanner can cancel only their own (TestGitScan).
+	"POST /api/v1/projects/{project}/scans/{scan}/cancel":          {"/api/v1/projects/web/scans/WAITING/cancel", "", []string{systemAdmin, admin}},
+	"DELETE /api/v1/projects/{project}/scans/{scan}":               {"/api/v1/projects/web/scans/DONE", "", []string{systemAdmin, admin}},
+	"GET /api/v1/projects/{project}/scans/{scan}/reports/{format}": {"/api/v1/projects/web/scans/DONE/reports/spdx-json", "", insiders},
 }
 
 var errRollback = errors.New("rollback")
@@ -128,6 +141,21 @@ func TestAuthorizationMatrix(t *testing.T) {
 		}
 	}
 
+	if err := f.store.SetGitCredential(ctx, store.GitCredential{ProjectID: web.ID, Host: "github.com", Username: "git", Token: []byte{1}, UpdatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	var scans [2]string
+	for i := range scans {
+		sc, err := f.store.CreateScan(ctx, store.Scan{ProjectID: web.ID, CreatedByKind: authz.KindUser, CreatedByID: "gone", CreatedByName: "gone",
+			CreatedAt: time.Now(), Target: "x", Kind: store.KindGit, GitURL: "https://github.com/a/x"}, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		scans[i] = sc.ID
+	}
+	finish(t, f.store, true) // the first one
+	ids := strings.NewReplacer("KEY", keyID, "DONE", scans[0], "WAITING", scans[1])
+
 	seen := 0
 	for _, rt := range f.srv.routes {
 		name := rt.method + " " + rt.path
@@ -138,7 +166,7 @@ func TestAuthorizationMatrix(t *testing.T) {
 		}
 		seen++
 		// The key to change is not the one of the caller.
-		path := strings.Replace(m.path, "KEY", keyID, 1)
+		path := ids.Replace(m.path)
 		for _, who := range callers {
 			// Each call runs in a transaction that is undone, so they do not affect each other.
 			err := f.store.Tx(ctx, func(tx store.Store) error {
@@ -196,6 +224,12 @@ func (f *fixture) checkContract(rt route, status int, contentType string, body [
 	if len(content) == 0 {
 		if len(body) != 0 {
 			f.t.Errorf("%s %s: undocumented body %s", rt.method, rt.path, body)
+		}
+		return
+	}
+	if _, ok := content["*/*"]; ok { // a report: its formats have their own tests
+		if len(body) == 0 || contentType == "" {
+			f.t.Errorf("%s %s: empty report", rt.method, rt.path)
 		}
 		return
 	}

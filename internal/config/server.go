@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -43,14 +44,48 @@ type Server struct {
 		APIKeyDefaultTTL time.Duration `yaml:"api_key_default_ttl"`
 		APIKeyMaxTTL     time.Duration `yaml:"api_key_max_ttl"`
 	} `yaml:"auth"`
-	Scan    Scan                      `yaml:"scan"`
+	// DataDir holds the uploads waiting for a scan and the working files of the scans. The
+	// servers sharing a database must share it too.
+	DataDir string `yaml:"data_dir"`
+	// SecretsKeyFile holds the key that encrypts the git credentials ("" = not available).
+	SecretsKeyFile string `yaml:"secrets_key_file"`
+	Uploads        struct {
+		MaxSize  ByteSize `yaml:"max_size"`
+		MaxTotal ByteSize `yaml:"max_total"`
+	} `yaml:"uploads"`
+	Scan    ServerScan                `yaml:"scan"`
+	Git     Git                       `yaml:"git"`
 	Plugins map[string]map[string]any `yaml:"plugins"`
 	Path    string                    `yaml:"-"`
 }
 
+// ServerScan adds to the options of the visit those of the queue.
+type ServerScan struct {
+	Scan `yaml:",inline"`
+	// Workers is the number of scans run at once by this server.
+	Workers int `yaml:"workers"`
+	// Queue is the number of scans that can wait, for all the servers together.
+	Queue   int           `yaml:"queue"`
+	Timeout time.Duration `yaml:"timeout"`
+}
+
+// Git controls the scans of remote repositories.
+type Git struct {
+	Enabled bool `yaml:"enabled"`
+	// AllowedHosts, if not empty, are the only hosts that can be cloned from.
+	AllowedHosts []string `yaml:"allowed_hosts"`
+	// PrivateHosts can have an address that is not public (loopback, private networks).
+	PrivateHosts []string `yaml:"private_hosts"`
+	// MaxSize limits both the download and the files of a clone.
+	MaxSize ByteSize `yaml:"max_size"`
+}
+
 // DefaultServer returns the configuration used without a file.
 func DefaultServer() *Server {
-	s := &Server{Listen: "127.0.0.1:8080", Scan: Default().Scan, Plugins: map[string]map[string]any{}}
+	s := &Server{Listen: "127.0.0.1:8080", DataDir: "/var/lib/chark", Plugins: map[string]map[string]any{},
+		Scan: ServerScan{Scan: Default().Scan, Workers: 2, Queue: 100, Timeout: 30 * time.Minute},
+		Git:  Git{Enabled: true, AllowedHosts: []string{}, PrivateHosts: []string{}, MaxSize: 2 << 30}}
+	s.Uploads.MaxSize, s.Uploads.MaxTotal = 2<<30, 20<<30
 	s.Database.MaxConns = 10
 	s.Auth.SessionTTL = 12 * time.Hour
 	s.Auth.APIKeyDefaultTTL = 90 * 24 * time.Hour
@@ -107,6 +142,23 @@ func (s *Server) Validate() error {
 	if a.SessionTTL <= 0 || a.APIKeyDefaultTTL <= 0 || a.APIKeyDefaultTTL > a.APIKeyMaxTTL {
 		errs = append(errs, errors.New("auth: the durations must be positive and api_key_default_ttl at most api_key_max_ttl"))
 	}
+	if s.DataDir == "" {
+		errs = append(errs, errors.New("data_dir is required"))
+	}
+	if s.Uploads.MaxSize < 1 || s.Uploads.MaxTotal < s.Uploads.MaxSize {
+		errs = append(errs, errors.New("uploads: max_size must be > 0 and at most max_total"))
+	}
+	if s.Scan.Workers < 1 || s.Scan.Queue < 1 || s.Scan.Timeout < time.Second {
+		errs = append(errs, errors.New("scan: workers and queue must be > 0 and timeout at least 1s"))
+	}
+	if s.Git.MaxSize < 1 {
+		errs = append(errs, errors.New("git.max_size must be > 0"))
+	}
+	for _, h := range slices.Concat(s.Git.AllowedHosts, s.Git.PrivateHosts) {
+		if h == "" || h != strings.ToLower(h) || strings.ContainsAny(h, "/:*@ ") {
+			errs = append(errs, fmt.Errorf("git: %q is not a lower-case host name without scheme and port", h))
+		}
+	}
 	return errors.Join(errs...)
 }
 
@@ -120,7 +172,7 @@ func isLoopback(host string) bool {
 
 // Engine returns the part of the configuration that concerns the scans.
 func (s *Server) Engine() *Config {
-	return &Config{Scan: s.Scan, Plugins: s.Plugins, Path: s.Path}
+	return &Config{Scan: s.Scan.Scan, Plugins: s.Plugins, Path: s.Path}
 }
 
 // DatabaseURL returns the URL from the environment or from database.url_file.
@@ -154,7 +206,17 @@ auth:
   api_key_default_ttl: 2160h  # 90 days
   api_key_max_ttl: 8760h      # one year
 
+data_dir: /var/lib/chark    # pending uploads and working files; shared by the servers of a database
+secrets_key_file: ""        # key for the git credentials of the projects: openssl rand -hex 32
+
+uploads:
+  max_size: 2GiB
+  max_total: 20GiB          # disk space for the uploads waiting for a scan
+
 scan:
+  workers: 2                # scans run at once by this server
+  queue: 100                # scans that can wait
+  timeout: 30m              # longest duration of a scan, clone included
   parallelism: 0            # files analyzed at once in a scan (0 = number of CPUs)
   max_depth: 8              # nesting of archives; projects can only lower it
   max_file_size: 512MiB
@@ -162,6 +224,13 @@ scan:
   max_total_bytes: 8GiB
   exclude: [.git, .hg, .svn]
   archive_extensions: []
+
+# Scans of remote repositories, https only. Private addresses are refused.
+git:
+  enabled: true
+  allowed_hosts: []         # if not empty, the only hosts allowed (e.g. [github.com])
+  private_hosts: []         # hosts that can have a private address (e.g. [git.corp.example])
+  max_size: 2GiB            # of a clone
 
 # plugins.<name>: enabled plus the plugin's own options.
 plugins: {}

@@ -23,6 +23,12 @@ var (
 	ErrProtected = errors.New("the user has a global role")
 	// ErrInactive: the API key is revoked or expired.
 	ErrInactive = errors.New("the API key is revoked or expired")
+	// ErrQueueFull: too many scans are waiting.
+	ErrQueueFull = errors.New("too many scans are waiting: try again later")
+	// ErrFinished: the scan has already ended.
+	ErrFinished = errors.New("the scan has already ended")
+	// ErrActive: the scan has not ended yet.
+	ErrActive = errors.New("the scan has not ended yet")
 )
 
 // User is a person.
@@ -99,6 +105,75 @@ type Session struct {
 	UserID    string
 	CreatedAt time.Time
 	ExpiresAt time.Time
+}
+
+// GitCredential gives access to the private repositories of a host.
+type GitCredential struct {
+	ProjectID     string    `db:"project_id"`
+	Host          string    `db:"host"`
+	Username      string    `db:"username"`
+	Token         []byte    `db:"token"`           // encrypted
+	CreatedBy     string    `db:"created_by"`      // user ID, "" if the user no longer exists
+	CreatedByName string    `db:"created_by_name"` // filled when reading
+	UpdatedAt     time.Time `db:"updated_at"`
+}
+
+// Kinds of scan targets.
+const (
+	KindFile      = "file"
+	KindDirectory = "directory"
+	KindGit       = "git"
+)
+
+// Status of a scan.
+type Status string
+
+// Statuses. The last three are final.
+const (
+	Queued    Status = "queued"
+	Running   Status = "running"
+	Succeeded Status = "succeeded"
+	Failed    Status = "failed"
+	Canceled  Status = "canceled"
+)
+
+// Finished reports whether the status is final.
+func (s Status) Finished() bool { return s == Succeeded || s == Failed || s == Canceled }
+
+// Scan is a request to scan a target, and how it went.
+type Scan struct {
+	ID              string          `db:"id"`
+	Seq             int64           `db:"seq"`
+	ProjectID       string          `db:"project_id"`
+	CreatedByKind   authz.Kind      `db:"created_by_kind"`
+	CreatedByID     string          `db:"created_by_id"`
+	CreatedByName   string          `db:"created_by_name"`
+	CreatedAt       time.Time       `db:"created_at"`
+	Target          string          `db:"target"`
+	Kind            string          `db:"kind"`
+	Upload          string          `db:"upload"`
+	SHA256          string          `db:"sha256"`
+	Size            int64           `db:"size"`
+	GitURL          string          `db:"git_url"`
+	GitRef          string          `db:"git_ref"`
+	GitCommit       string          `db:"git_commit"`
+	Options         json.RawMessage `db:"options"`
+	Status          Status          `db:"status"`
+	Error           string          `db:"error"`
+	StartedAt       *time.Time      `db:"started_at"`
+	FinishedAt      *time.Time      `db:"finished_at"`
+	Attempts        int             `db:"attempts"`
+	Lease           string          `db:"lease"`
+	LeaseUntil      *time.Time      `db:"lease_until"`
+	CancelRequested bool            `db:"cancel_requested"`
+}
+
+// ScanOutcome is how a scan ended.
+type ScanOutcome struct {
+	Status    Status
+	Error     string
+	GitCommit string
+	Result    []byte // only if it succeeded
 }
 
 // Outcomes of an audit event.
@@ -196,6 +271,43 @@ type Store interface {
 
 	// Cleanup deletes expired sessions and the login attempts older than window.
 	Cleanup(ctx context.Context, window time.Duration, now time.Time) error
+
+	// SetGitCredential adds or replaces the credential of a host.
+	SetGitCredential(ctx context.Context, c GitCredential) error
+	GitCredential(ctx context.Context, projectID, host string) (GitCredential, error)
+	ListGitCredentials(ctx context.Context, projectID string) ([]GitCredential, error)
+	DeleteGitCredential(ctx context.Context, projectID, host string) error
+
+	// CreateScan adds a scan to the queue; it fails with ErrQueueFull if maxQueued are waiting.
+	CreateScan(ctx context.Context, s Scan, maxQueued int) (Scan, error)
+	// CountQueued returns how many scans are waiting.
+	CountQueued(ctx context.Context) (int, error)
+	Scan(ctx context.Context, projectID, id string) (Scan, error)
+	// ListScans returns the newest scans of a project first; with before > 0 only those with
+	// a smaller Seq.
+	ListScans(ctx context.Context, projectID string, before int64, limit int) ([]Scan, error)
+	// ScanResult returns the result of a scan that succeeded.
+	ScanResult(ctx context.Context, id string) ([]byte, error)
+	// CancelScan cancels a waiting scan, or asks the worker of a running one to stop.
+	CancelScan(ctx context.Context, projectID, id string, now time.Time) (Scan, error)
+	// DeleteScan deletes a finished scan and its result.
+	DeleteScan(ctx context.Context, projectID, id string) error
+
+	// ClaimScan gives the oldest waiting scan to a worker, which holds it with the given
+	// unique lease until the given time. ErrNotFound means that there is none.
+	ClaimScan(ctx context.Context, lease string, until, now time.Time) (Scan, error)
+	// RenewScan extends the lease and reports whether the scan must stop. ErrNotFound means
+	// that the worker no longer holds it.
+	RenewScan(ctx context.Context, lease string, until time.Time) (cancel bool, err error)
+	// FinishScan records the outcome, if the worker still holds the scan.
+	FinishScan(ctx context.Context, lease string, o ScanOutcome, now time.Time) error
+	// ReleaseScan puts the scan back in the queue, as if the worker had never taken it.
+	ReleaseScan(ctx context.Context, lease string, now time.Time) error
+	// ExpireScans handles the scans whose worker disappeared: they go back in the queue, but
+	// only once; then they fail. It returns how many there were.
+	ExpireScans(ctx context.Context, now time.Time) (int, error)
+	// ActiveScans returns the scans waiting or running, of every project.
+	ActiveScans(ctx context.Context) ([]Scan, error)
 
 	AppendAudit(ctx context.Context, e AuditEvent) error
 	// ListAudit returns the newest events first, optionally of one project; with before > 0

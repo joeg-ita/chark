@@ -22,6 +22,8 @@ import (
 
 	"github.com/joeg-ita/chark/internal/authn"
 	"github.com/joeg-ita/chark/internal/authz"
+	"github.com/joeg-ita/chark/internal/gitfetch"
+	"github.com/joeg-ita/chark/internal/jobs"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/pkg/api"
 )
@@ -33,6 +35,7 @@ const maxBody = 1 << 20
 type Options struct {
 	Store          store.Store
 	Auth           *authn.Service
+	Jobs           *jobs.Service
 	Logger         *slog.Logger
 	Plugins        []api.Plugin
 	MaxDepth       int // the highest maxDepth of a project
@@ -87,7 +90,9 @@ type route struct {
 	access       access
 	perm         authz.Permission
 	summary      string
-	in, out      any // zero values of the body and of the response, nil if none
+	in, out      any  // zero values of the body and of the response, nil if none
+	upload       any  // zero value of the part "request", if a multipart upload is accepted too
+	report       bool // the response is a report, in its own format
 	status       int
 	query        []string
 	handle       func(*request) (any, error)
@@ -118,6 +123,8 @@ func (rt route) check() error {
 // request is what a handler receives, once authorized.
 type request struct {
 	*http.Request
+	w         http.ResponseWriter
+	original  io.ReadCloser // the body without the limit on its size
 	id        string
 	remote    string
 	token     string
@@ -148,6 +155,9 @@ func toAPIError(err error) *apiError {
 	if errors.As(err, &ae) {
 		return ae
 	}
+	if errors.Is(err, gitfetch.ErrURL) { // its text says what is wrong, without quoting the URL
+		return &apiError{http.StatusBadRequest, api.CodeInvalidRequest, err.Error()}
+	}
 	for _, m := range []struct {
 		err    error
 		status int
@@ -164,6 +174,16 @@ func toAPIError(err error) *apiError {
 		{store.ErrLastAdmin, http.StatusConflict, api.CodeLastAdmin},
 		{store.ErrInactive, http.StatusConflict, api.CodeKeyInactive},
 		{store.ErrProtected, http.StatusForbidden, api.CodeForbidden},
+		{store.ErrQueueFull, http.StatusTooManyRequests, api.CodeQueueFull},
+		{store.ErrFinished, http.StatusConflict, api.CodeScanFinished},
+		{store.ErrActive, http.StatusConflict, api.CodeScanActive},
+		{gitfetch.ErrDisabled, http.StatusConflict, api.CodeNotConfigured},
+		{gitfetch.ErrHost, http.StatusBadRequest, api.CodeInvalidRequest},
+		{gitfetch.ErrRef, http.StatusBadRequest, api.CodeInvalidRequest},
+		{jobs.ErrFormat, http.StatusNotFound, api.CodeNotFound},
+		{jobs.ErrUploadTooLarge, http.StatusRequestEntityTooLarge, api.CodeTooLarge},
+		{jobs.ErrStorageFull, http.StatusServiceUnavailable, api.CodeStorageFull},
+		{jobs.ErrInterrupted, http.StatusBadRequest, api.CodeInvalidRequest},
 	} {
 		if errors.Is(err, m.err) {
 			return &apiError{m.status, m.code, m.err.Error()}
@@ -250,7 +270,7 @@ func (r *headerRecorder) WriteHeader(code int)        { r.status = code }
 func (s *Server) handler(rt route) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.Context().Value(ctxKey{}).(*request)
-		q.Request = r // with the path values
+		q.Request, q.w, q.original = r, w, r.Body // with the path values
 		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 		err := s.authorize(rt, q)
 		var out any
@@ -272,8 +292,12 @@ func (s *Server) handler(rt route) http.Handler {
 		if status == 0 {
 			status = http.StatusOK
 		}
-		if out == nil {
+		switch v := out.(type) {
+		case nil:
 			w.WriteHeader(status)
+			return
+		case raw:
+			s.raw(w, status, v)
 			return
 		}
 		s.json(w, q, "application/json", status, out)
@@ -331,10 +355,12 @@ func (s *Server) error(w http.ResponseWriter, q *request, err error) {
 		s.Logger.Error("request failed", "request", q.id, "error", err)
 		ae = &apiError{http.StatusInternalServerError, api.CodeInternal, ""}
 	}
-	switch ae.status {
-	case http.StatusUnauthorized:
+	switch ae.code {
+	case api.CodeUnauthenticated:
 		w.Header().Set("WWW-Authenticate", "Bearer")
-	case http.StatusTooManyRequests:
+	case api.CodeQueueFull, api.CodeStorageFull:
+		w.Header().Set("Retry-After", "30")
+	case api.CodeTooManyAttempts:
 		w.Header().Set("Retry-After", strconv.Itoa(int(s.LoginWindow.Seconds())))
 	}
 	s.problem(w, q, ae)
@@ -362,7 +388,11 @@ func (q *request) decode(v any) error {
 	if mt, _, err := mime.ParseMediaType(q.Header.Get("Content-Type")); err != nil || mt != "application/json" {
 		return fail(http.StatusUnsupportedMediaType, api.CodeMediaType, "the body must be application/json")
 	}
-	dec := json.NewDecoder(q.Body)
+	return decodeJSON(q.Body, v)
+}
+
+func decodeJSON(r io.Reader, v any) error {
+	dec := json.NewDecoder(r)
 	dec.DisallowUnknownFields()
 	err := dec.Decode(v)
 	if err == nil {

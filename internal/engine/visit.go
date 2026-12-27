@@ -267,7 +267,7 @@ func (in *input) materialize() (io.ReaderAt, int64, error) {
 		in.v.nestedBytes.Add(int64(len(b)))
 		return bytes.NewReader(b), int64(len(b)), nil
 	}
-	tmp, err := os.CreateTemp("", "chark-*")
+	tmp, err := os.CreateTemp(in.v.tempDir, "chark-*")
 	if err != nil {
 		return nil, 0, err
 	}
@@ -331,7 +331,7 @@ func (in *input) extractTar() (fs.FS, error) {
 		defer gz.Close()
 		r = gz
 	}
-	dir, err := os.MkdirTemp("", "chark-tar-*")
+	dir, err := os.MkdirTemp(in.v.tempDir, "chark-tar-*")
 	if err != nil {
 		return nil, err
 	}

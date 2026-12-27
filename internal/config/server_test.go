@@ -41,6 +41,10 @@ func TestLoadServer(t *testing.T) {
 	if s.Engine().PluginEnabled("npm", true) || s.Engine().Scan.MaxDepth != 8 {
 		t.Errorf("engine = %+v", s.Engine())
 	}
+	if s, err := loadServer(t, "scan: {workers: 5, max_depth: 2}\ngit: {allowed_hosts: [github.com]}"); err != nil || s.Scan.Workers != 5 ||
+		s.Engine().Scan.MaxDepth != 2 || s.Scan.Queue != 100 || s.Git.AllowedHosts[0] != "github.com" || !s.Git.Enabled {
+		t.Errorf("scan and git: %+v, %v", s, err)
+	}
 	if s, err := loadServer(t, "plugins:"); err != nil || s.Plugins == nil {
 		t.Errorf("empty plugins: %v", err)
 	}
@@ -61,16 +65,25 @@ func TestLoadServer(t *testing.T) {
 
 func TestInvalidServer(t *testing.T) {
 	for content, msg := range map[string]string{
-		"listen: 0.0.0.0:80":                 "without TLS",
-		"listen: :80":                        "without TLS",
-		"listen: nowhere":                    "listen",
-		"tls: {cert: c}":                     "together",
-		"database: {url: postgres://x}":      "url",
-		"database: {max_conns: 0}":           "max_conns",
-		"auth: {session_ttl: 0s}":            "auth",
-		"auth: {api_key_default_ttl: 9999h}": "api_key_max_ttl",
-		"scan: {max_depth: -1}":              "max_depth",
-		"trusted_proxies: [everybody]":       "everybody",
+		"listen: 0.0.0.0:80":                  "without TLS",
+		"listen: :80":                         "without TLS",
+		"listen: nowhere":                     "listen",
+		"tls: {cert: c}":                      "together",
+		"database: {url: postgres://x}":       "url",
+		"database: {max_conns: 0}":            "max_conns",
+		"auth: {session_ttl: 0s}":             "auth",
+		"auth: {api_key_default_ttl: 9999h}":  "api_key_max_ttl",
+		"scan: {max_depth: -1}":               "max_depth",
+		"trusted_proxies: [everybody]":        "everybody",
+		"data_dir: ''":                        "data_dir",
+		"uploads: {max_size: 30GiB}":          "uploads",
+		"scan: {workers: 0}":                  "workers",
+		"scan: {queue: 0}":                    "queue",
+		"scan: {timeout: 1ms}":                "timeout",
+		"scan: {nope: 1}":                     "nope",
+		"git: {max_size: 0}":                  "max_size",
+		"git: {allowed_hosts: ['https://x']}": "https://x",
+		"git: {private_hosts: [GitHub.com]}":  "GitHub.com",
 	} {
 		if _, err := loadServer(t, content); err == nil || !strings.Contains(err.Error(), msg) {
 			t.Errorf("%q: %v, want %q", content, err, msg)

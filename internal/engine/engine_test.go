@@ -270,3 +270,21 @@ func warned(s *model.Scan, sub string) bool {
 	}
 	return false
 }
+
+// The server scans files in temporary directories: their paths must not be in the result.
+func TestReportedTarget(t *testing.T) {
+	target := writeFile(t, t.TempDir(), "x/a.tgz", nil)
+	cfg := config.Default()
+	reg := app.NewPlugins()
+	if err := app.Activate(reg, cfg, app.Selection{}, slog.Default()); err != nil {
+		t.Fatal(err)
+	}
+	s, err := app.NewEngine(reg, cfg, slog.Default()).Run(context.Background(),
+		engine.Options{Target: filepath.Dir(target), Name: "demo", Input: "https://h/demo", TempDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := s.Metadata.Target; m.Name != "demo" || m.Input != "https://h/demo" || byName(s)["demo"] == nil {
+		t.Errorf("target = %+v", m)
+	}
+}

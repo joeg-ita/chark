@@ -33,7 +33,7 @@ Flusso: `cli` → `app.Activate` (plugin da default, `chark.yml`, `--enable`/`--
 - **Reporter**: CycloneDX tramite `cyclonedx-go` (default 1.7, `spec_version` configurabile); SPDX 2.3 scritto a mano. Le licenze diventano ID SPDX solo se note (`internal/license`), altrimenti nome libero in CycloneDX e `NOASSERTION` in SPDX, per non produrre documenti non validi. I test validano l'output sugli schemi ufficiali in `testdata`.
 - I report su file sono scritti su un nome temporaneo e poi rinominati (`writeFile`); al massimo un formato va su stdout.
 
-## Server (S1, S2)
+## Server (S1, S2, S3)
 
 - `internal/authz`: ruoli, permessi e `Can`. Un permesso nuovo va aggiunto alla matrice di `authz_test.go`, che elenca i risultati attesi per esteso.
 - `internal/authn`: password argon2id, sessioni, API key, limite dei tentativi. `CreateKey` e `RotateKey` ricevono lo `Store`, così la chiave e il suo evento di audit stanno nella stessa `Store.Tx`.
@@ -41,6 +41,10 @@ Flusso: `cli` → `app.Activate` (plugin da default, `chark.yml`, `--enable`/`--
 - `internal/store/pgtest`: `pgtest.Store(t)` dà a ogni test uno schema proprio su PostgreSQL reale. Avviare il database con `make db-up` (docker se accessibile, altrimenti podman).
 
 - `internal/server`: `routes.go` è la tabella delle rotte con l'accesso richiesto; `server.go` autorizza prima di chiamare l'handler. Una rotta nuova va aggiunta anche a `matrix_test.go`. Le modifiche passano da `Server.change`, che salva l'audit nella stessa transazione. L'OpenAPI è generata da rotte e tipi di `pkg/api`.
+- `internal/server/scans.go`: rotte di scansioni, report e credenziali git. L'upload è letto in streaming e sposta in avanti le scadenze della connessione.
+- `internal/jobs`: coda e worker. Una scansione appartiene al worker solo finché ne rinnova il lease; ogni aggiornamento passa dal lease, mai dall'ID. File: `data_dir/uploads` (in attesa) e `data_dir/work/<lease>` (in corso).
+- `internal/gitfetch`: scarica un commit e scrive solo directory e file regolari. Ogni connessione passa da `Fetcher.dial`, che controlla host e indirizzo: non aggirarlo (niente proxy, niente client HTTP propri). `gittest` è un server git di prova.
+- `internal/unpack`: unico modo di scrivere file non fidati (tar, cloni). `internal/secrets`: AES-256-GCM legato a progetto e host.
 - `internal/servercli`: comandi di `chark-server`; configurazione in `internal/config/server.go`.
 
 ## Vincoli del server

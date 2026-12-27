@@ -10,7 +10,10 @@ sql() { "$engine" exec chark-test-db psql -q -U chark -c "$1"; }
 sum() { sha256sum "dist/chark_${version#v}_linux_arm64.tar.gz"; }
 ./scripts/release.sh $version
 first=$(sum)
-./scripts/release.sh $version >/dev/null
+./scripts/licenses.sh | grep -E '^[a-z0-9.-]+\.[a-z]+/[^ ]+ v[0-9][^ ]*$' | LC_ALL=C sort -c || { echo "release-test: the licenses are not in the order of C" >&2; exit 1; }
+# Another language, time zone and umask, as on another machine. Without that language installed
+# it is the same as C.
+(umask 077 && LC_ALL=en_US.UTF-8 TZ=Asia/Tokyo ./scripts/release.sh $version >/dev/null)
 [ "$(sum)" = "$first" ] || { echo "release-test: the same sources gave another archive" >&2; exit 1; }
 sql "CREATE DATABASE $db"
 trap 'sql "DROP DATABASE $db WITH (FORCE)"' EXIT

@@ -2,6 +2,7 @@
 # Prints the licenses of what is linked in the programs, for every platform of a release:
 # whoever distributes a program must include them. A module without a license is an error.
 set -eu
+export LC_ALL=C # the order of sort must not depend on the language of the machine
 cd "$(dirname "$0")/.."
 echo "chark contains the Go standard library and the following modules, with their licenses."
 echo "Their sources are at https://proxy.golang.org/<module>/@v/<version>.zip"

@@ -4,6 +4,8 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 
 ## Unreleased
 
+- The archives of a release are the same bytes also when they are built on a machine with another language. To rebuild those of 0.1.0-rc.1 set `LC_ALL=C`.
+
 ## 0.1.0-rc.1 (2026-12-27)
 
 Candidate for the first version, to try the releases: do not use it in production.

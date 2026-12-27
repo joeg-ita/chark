@@ -210,7 +210,7 @@ func TestProjects(t *testing.T) {
 	if got.ArchivedAt == nil || !got.ArchivedAt.Equal(now) || got.Name != "Web" || string(got.Settings) != `{"a": 1}` {
 		t.Errorf("archived = %+v", got)
 	}
-	if got = must[store.Project](t)(s.ProjectBySlug(ctx, "web")); !got.Authz().Archived || got.Authz().ID != web.ID {
+	if got = must[store.Project](t)(s.ProjectBySlug(ctx, "web")); !got.Authz().Archived || got.Authz().ID != web.ID || must[store.Project](t)(s.Project(ctx, web.ID)).Slug != "web" {
 		t.Errorf("read back = %+v", got)
 	}
 	if got = must[store.Project](t)(s.UpdateProject(ctx, web.ID, store.ProjectUpdate{Archived: ptr(false)}, now)); got.ArchivedAt != nil {
@@ -272,7 +272,7 @@ func TestAPIKeys(t *testing.T) {
 
 	ok(t, s.TouchAPIKey(ctx, "k1", now))
 	ok(t, s.TouchAPIKey(ctx, "k1", now.Add(30*time.Second)))
-	if k := must[store.APIKey](t)(s.APIKey(ctx, "k1")); !k.LastUsedAt.Equal(now) || k.CreatedBy != u.ID || !k.Active(now) || k.Active(k.ExpiresAt) {
+	if k := must[store.APIKey](t)(s.APIKey(ctx, "k1")); !k.LastUsedAt.Equal(now) || k.CreatedBy != u.ID || k.CreatedByName != "ada" || !k.Active(now) || k.Active(k.ExpiresAt) {
 		t.Errorf("key = %+v", k)
 	}
 	ok(t, s.TouchAPIKey(ctx, "k1", now.Add(2*time.Minute)))

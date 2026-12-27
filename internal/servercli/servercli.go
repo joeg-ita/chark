@@ -1,0 +1,375 @@
+// Package servercli implements the command line of chark-server.
+package servercli
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/jessevdk/go-flags"
+	"golang.org/x/term"
+
+	"github.com/joeg-ita/chark/internal/app"
+	"github.com/joeg-ita/chark/internal/authn"
+	"github.com/joeg-ita/chark/internal/authz"
+	"github.com/joeg-ita/chark/internal/config"
+	"github.com/joeg-ita/chark/internal/server"
+	"github.com/joeg-ita/chark/internal/store"
+	"github.com/joeg-ita/chark/internal/store/postgres"
+	"github.com/joeg-ita/chark/internal/version"
+	"github.com/joeg-ita/chark/pkg/api"
+	"github.com/joeg-ita/chark/pkg/plugin"
+)
+
+// shutdownTimeout is how long the requests in progress can last after a SIGTERM.
+const shutdownTimeout = 30 * time.Second
+
+// CLI holds the streams and the global options.
+type CLI struct {
+	Stdin          io.Reader
+	Stdout, Stderr io.Writer
+
+	ctx    context.Context
+	logger *slog.Logger
+	global struct {
+		Config    string `short:"c" long:"config" description:"configuration file (default ./chark-server.yml)" env:"CHARK_SERVER_CONFIG"`
+		LogFormat string `long:"log-format" choice:"text" choice:"json" default:"text" description:"log format on stderr"`
+	}
+}
+
+// Main runs the command line and returns the exit code.
+func Main(args []string) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return (&CLI{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr}).Run(ctx, args)
+}
+
+// command adapts a function to go-flags.
+type command struct{ run func() error }
+
+// Execute implements flags.Commander.
+func (c *command) Execute([]string) error { return c.run() }
+
+type userArgs struct {
+	run  func(username string) error
+	Args struct {
+		Username string `positional-arg-name:"username" required:"yes"`
+	} `positional-args:"yes"`
+}
+
+// Execute implements flags.Commander.
+func (u *userArgs) Execute([]string) error { return u.run(authn.NormalizeUsername(u.Args.Username)) }
+
+type initArgs struct {
+	cli  *CLI
+	Args struct {
+		Path string `positional-arg-name:"path" description:"file to write (default ./chark-server.yml)"`
+	} `positional-args:"yes"`
+}
+
+// Run parses the arguments and runs the command: 0 success, 2 error.
+func (c *CLI) Run(ctx context.Context, args []string) int {
+	c.ctx = ctx
+	p := flags.NewNamedParser("chark-server", flags.HelpFlag|flags.PassDoubleDash)
+	p.LongDescription = "The chark API server. The database URL is read from " + config.DatabaseURLEnv + " or from the file in database.url_file."
+	if _, err := p.AddGroup("Global options", "", &c.global); err != nil {
+		panic(err)
+	}
+	add := func(parent *flags.Command, name, short string, cmd any) *flags.Command {
+		pc, err := parent.AddCommand(name, short, "", cmd)
+		if err != nil {
+			panic(err)
+		}
+		return pc
+	}
+	add(p.Command, "serve", "Run the server", &command{c.serve})
+	add(p.Command, "migrate", "Bring the database schema up to date", &command{c.migrate})
+	admin := add(p.Command, "admin", "System administrators", &struct{}{})
+	add(admin, "create", "Create a system-admin; the password is read from the terminal or stdin", &userArgs{run: c.adminCreate})
+	add(admin, "reset-password", "Set a new password for a user, read from the terminal or stdin", &userArgs{run: c.resetPassword})
+	cfg := add(p.Command, "config", "Configuration", &struct{}{})
+	add(cfg, "init", "Write a commented chark-server.yml", &initArgs{cli: c})
+	add(cfg, "validate", "Check the configuration", &command{c.configValidate})
+	add(p.Command, "version", "Print the version", &command{c.version})
+	p.CommandHandler = func(cmd flags.Commander, args []string) error {
+		var h slog.Handler = slog.NewTextHandler(c.Stderr, nil)
+		if c.global.LogFormat == "json" {
+			h = slog.NewJSONHandler(c.Stderr, nil)
+		}
+		c.logger = slog.New(h)
+		return cmd.Execute(args)
+	}
+	_, err := p.ParseArgs(args)
+	var fe *flags.Error
+	switch {
+	case err == nil:
+		return 0
+	case errors.As(err, &fe) && fe.Type == flags.ErrHelp:
+		fmt.Fprintln(c.Stdout, fe.Message)
+		return 0
+	}
+	fmt.Fprintln(c.Stderr, "chark-server:", err)
+	return 2
+}
+
+// open loads the configuration, connects to the database and migrates it.
+func (c *CLI) open() (*config.Server, *postgres.Store, error) {
+	cfg, err := config.LoadServer(c.global.Config)
+	if err != nil {
+		return nil, nil, err
+	}
+	url, err := cfg.DatabaseURL()
+	if err != nil {
+		return nil, nil, err
+	}
+	st, err := postgres.Open(c.ctx, url, cfg.Database.MaxConns)
+	if err != nil {
+		return nil, nil, err
+	}
+	n, err := st.Migrate(c.ctx)
+	if err != nil {
+		st.Close()
+		return nil, nil, fmt.Errorf("migrating the database: %w", err)
+	}
+	if n > 0 {
+		c.logger.Info("database migrated", "applied", n)
+	}
+	return cfg, st, nil
+}
+
+func authConfig(cfg *config.Server) authn.Config {
+	a := authn.DefaultConfig()
+	a.SessionTTL, a.KeyDefaultTTL, a.KeyMaxTTL = cfg.Auth.SessionTTL, cfg.Auth.APIKeyDefaultTTL, cfg.Auth.APIKeyMaxTTL
+	return a
+}
+
+func (c *CLI) serve() error {
+	cfg, st, err := c.open()
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	reg := app.NewPlugins()
+	if err := app.Activate(reg, cfg.Engine(), app.Selection{}, c.logger); err != nil {
+		return err
+	}
+	defer reg.Close()
+	ac := authConfig(cfg)
+	auth, err := authn.New(st, ac, c.logger)
+	if err != nil {
+		return err
+	}
+	h, err := server.New(server.Options{Store: st, Auth: auth, Logger: c.logger, Plugins: plugins(reg), MaxDepth: cfg.Scan.MaxDepth,
+		TrustedProxies: cfg.TrustedProxies, Ready: st.Ping, LoginWindow: ac.LoginWindow})
+	if err != nil {
+		return err
+	}
+	ln, err := net.Listen("tcp", cfg.Listen)
+	if err != nil {
+		return err
+	}
+	go c.cleanup(auth)
+	return c.listen(ln, h, cfg)
+}
+
+// listen serves until the context ends, then lets the requests in progress finish.
+func (c *CLI) listen(ln net.Listener, h http.Handler, cfg *config.Server) error {
+	srv := &http.Server{
+		Handler:           h,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       time.Minute,
+		WriteTimeout:      time.Minute,
+		IdleTimeout:       2 * time.Minute,
+		ErrorLog:          slog.NewLogLogger(c.logger.Handler(), slog.LevelWarn),
+	}
+	done := make(chan error, 1)
+	go func() {
+		if cfg.TLS.Cert != "" {
+			done <- srv.ServeTLS(ln, cfg.TLS.Cert, cfg.TLS.Key)
+		} else {
+			done <- srv.Serve(ln)
+		}
+	}()
+	c.logger.Info("listening", "address", ln.Addr().String(), "tls", cfg.TLS.Cert != "", "version", version.Version)
+	select {
+	case err := <-done:
+		return err
+	case <-c.ctx.Done():
+	}
+	c.logger.Info("shutting down")
+	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	return srv.Shutdown(ctx)
+}
+
+func (c *CLI) cleanup(auth *authn.Service) {
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		if err := auth.Cleanup(c.ctx); err != nil && c.ctx.Err() == nil {
+			c.logger.Error("deleting the expired sessions", "error", err)
+		}
+		select {
+		case <-c.ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+func plugins(reg *plugin.Registry) []api.Plugin {
+	out := []api.Plugin{}
+	for _, n := range reg.Registered() {
+		info, _ := reg.Info(n)
+		v := api.Plugin{Name: n, Description: info.Description, Kinds: []string{}}
+		if p, ok := reg.Get(n); ok {
+			v.Active, v.Kinds = true, plugin.Kinds(p)
+			if r, ok := p.(plugin.Reporter); ok {
+				v.Formats = r.Formats()
+			}
+		}
+		out = append(out, v)
+	}
+	return out
+}
+
+func (c *CLI) migrate() error {
+	_, st, err := c.open()
+	if err != nil {
+		return err
+	}
+	st.Close()
+	fmt.Fprintln(c.Stdout, "the database schema is up to date")
+	return nil
+}
+
+// password asks twice on a terminal, without echo; otherwise it reads one line of stdin.
+func (c *CLI) password() (string, error) {
+	if f, ok := c.Stdin.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
+		var typed [2]string
+		for i, prompt := range []string{"Password: ", "Again: "} {
+			fmt.Fprint(c.Stderr, prompt)
+			b, err := term.ReadPassword(int(f.Fd()))
+			fmt.Fprintln(c.Stderr)
+			if err != nil {
+				return "", err
+			}
+			typed[i] = string(b)
+		}
+		if typed[0] != typed[1] {
+			return "", errors.New("the passwords do not match")
+		}
+		return typed[0], nil
+	}
+	line, err := bufio.NewReader(c.Stdin).ReadString('\n')
+	if err != nil && err != io.EOF {
+		return "", err
+	}
+	return strings.TrimRight(line, "\r\n"), nil
+}
+
+// withPassword reads a password and runs fn in a transaction with the audit event.
+func (c *CLI) withPassword(action string, fn func(tx store.Store, hash string) (store.User, error)) error {
+	cfg, st, err := c.open()
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	auth, err := authn.New(st, authConfig(cfg), c.logger)
+	if err != nil {
+		return err
+	}
+	pw, err := c.password()
+	if err != nil {
+		return err
+	}
+	hash, err := auth.HashPassword(pw)
+	if err != nil {
+		return err
+	}
+	return st.Tx(c.ctx, func(tx store.Store) error {
+		u, err := fn(tx, hash)
+		if err != nil {
+			return err
+		}
+		return tx.AppendAudit(c.ctx, store.AuditEvent{At: time.Now(), ActorKind: "system", ActorName: "chark-server", Action: action,
+			ObjectType: "user", ObjectID: u.ID, Outcome: store.OutcomeSuccess, Details: map[string]string{"username": u.Username}})
+	})
+}
+
+func (c *CLI) adminCreate(username string) error {
+	err := c.withPassword("user.create", func(tx store.Store, hash string) (store.User, error) {
+		return tx.CreateUser(c.ctx, store.User{Username: username, PasswordHash: hash, GlobalRole: authz.SystemAdmin, CreatedAt: time.Now()})
+	})
+	if err != nil {
+		return fmt.Errorf("user %q: %w", username, err)
+	}
+	fmt.Fprintf(c.Stdout, "system-admin %s created\n", username)
+	return nil
+}
+
+func (c *CLI) resetPassword(username string) error {
+	err := c.withPassword("user.password", func(tx store.Store, hash string) (store.User, error) {
+		u, err := tx.UserByName(c.ctx, username)
+		if err != nil {
+			return u, err
+		}
+		return tx.UpdateUser(c.ctx, u.ID, store.UserUpdate{PasswordHash: &hash}, time.Now())
+	})
+	if err != nil {
+		return fmt.Errorf("user %q: %w", username, err)
+	}
+	fmt.Fprintf(c.Stdout, "password of %s changed\n", username)
+	return nil
+}
+
+// Execute writes the sample configuration; it never overwrites a file.
+func (i *initArgs) Execute([]string) error {
+	path := i.Args.Path
+	if path == "" {
+		path = config.ServerFileName
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteString(config.ServerSample)
+	if err := errors.Join(err, f.Close()); err != nil {
+		return err
+	}
+	fmt.Fprintln(i.cli.Stdout, "written", path)
+	return nil
+}
+
+func (c *CLI) configValidate() error {
+	cfg, err := config.LoadServer(c.global.Config)
+	if err != nil {
+		return err
+	}
+	reg := app.NewPlugins()
+	if err := app.Activate(reg, cfg.Engine(), app.Selection{}, c.logger); err != nil {
+		return err
+	}
+	defer reg.Close()
+	src := cfg.Path
+	if src == "" {
+		src = "defaults (no " + config.ServerFileName + " found)"
+	}
+	fmt.Fprintf(c.Stdout, "configuration ok: %s\nactive plugins: %s\n", src, strings.Join(reg.Active(), ", "))
+	return nil
+}
+
+func (c *CLI) version() error {
+	fmt.Fprintln(c.Stdout, strings.TrimSpace("chark-server "+version.Version+" "+version.Commit))
+	return nil
+}

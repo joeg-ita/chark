@@ -1,0 +1,246 @@
+package server
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/joeg-ita/chark/internal/authz"
+	"github.com/joeg-ita/chark/internal/store"
+)
+
+// Callers of the matrix.
+const (
+	anonymous   = "anonymous"
+	badToken    = "bad token"
+	noRole      = "user without roles"
+	systemAdmin = "system-admin"
+	userAdmin   = "user-admin"
+	auditor     = "auditor"
+	admin       = "project-admin"
+	scanner     = "scanner"
+	viewer      = "viewer"
+	scannerKey  = "scanner key"
+	viewerKey   = "viewer key"
+	otherAdmin  = "admin of another project"
+	otherKey    = "key of another project"
+)
+
+var (
+	users    = []string{noRole, systemAdmin, userAdmin, auditor, admin, scanner, viewer, otherAdmin}
+	keys     = []string{scannerKey, viewerKey, otherKey}
+	callers  = slices.Concat([]string{anonymous, badToken}, users, keys)
+	anybody  = callers
+	signedIn = slices.Concat(users, keys)
+	// Who can see the project "web". For the others it does not exist.
+	insiders = []string{systemAdmin, auditor, admin, scanner, viewer, scannerKey, viewerKey}
+)
+
+// matrix says who can call each route. It is written by hand on purpose: the test compares
+// it with what the server does, for every caller.
+var matrix = map[string]struct {
+	path, body string
+	allowed    []string
+}{
+	"GET /healthz":              {"/healthz", "", anybody},
+	"GET /readyz":               {"/readyz", "", anybody},
+	"GET /api/v1/openapi.json":  {"/api/v1/openapi.json", "", anybody},
+	"GET /api/v1/version":       {"/api/v1/version", "", anybody},
+	"POST /api/v1/auth/login":   {"/api/v1/auth/login", `{"username":"target","password":"` + password + `"}`, anybody},
+	"POST /api/v1/auth/logout":  {"/api/v1/auth/logout", "", users},
+	"PUT /api/v1/auth/password": {"/api/v1/auth/password", `{"current":"` + password + `","new":"another long password"}`, users},
+	"GET /api/v1/me":            {"/api/v1/me", "", signedIn},
+	"GET /api/v1/plugins":       {"/api/v1/plugins", "", signedIn},
+
+	"GET /api/v1/users":                                 {"/api/v1/users", "", []string{systemAdmin, userAdmin, auditor}},
+	"POST /api/v1/users":                                {"/api/v1/users", `{"username":"new","password":"` + password + `"}`, []string{systemAdmin, userAdmin}},
+	"GET /api/v1/users/{user}":                          {"/api/v1/users/target", "", []string{systemAdmin, userAdmin, auditor}},
+	"PATCH /api/v1/users/{user}":                        {"/api/v1/users/target", `{"disabled":true}`, []string{systemAdmin, userAdmin}},
+	"PUT /api/v1/users/{user}/password":                 {"/api/v1/users/target/password", `{"password":"another long password"}`, []string{systemAdmin, userAdmin}},
+	"PUT /api/v1/users/{user}/role":                     {"/api/v1/users/target/role", `{"role":"auditor"}`, []string{systemAdmin}},
+	"DELETE /api/v1/users/{user}/role":                  {"/api/v1/users/target/role", "", []string{systemAdmin}},
+	"GET /api/v1/projects":                              {"/api/v1/projects", "", signedIn},
+	"POST /api/v1/projects":                             {"/api/v1/projects", `{"slug":"new","name":"New","admin":"target"}`, []string{systemAdmin}},
+	"GET /api/v1/projects/{project}":                    {"/api/v1/projects/web", "", insiders},
+	"PATCH /api/v1/projects/{project}":                  {"/api/v1/projects/web", `{"name":"x"}`, []string{systemAdmin, admin}},
+	"DELETE /api/v1/projects/{project}":                 {"/api/v1/projects/web", "", []string{systemAdmin}},
+	"GET /api/v1/audit":                                 {"/api/v1/audit", "", []string{systemAdmin, auditor}},
+	"POST /api/v1/projects/{project}/archive":           {"/api/v1/projects/web/archive", "", []string{systemAdmin}},
+	"POST /api/v1/projects/{project}/unarchive":         {"/api/v1/projects/web/unarchive", "", []string{systemAdmin}},
+	"GET /api/v1/projects/{project}/members":            {"/api/v1/projects/web/members", "", []string{systemAdmin, auditor, admin}},
+	"PUT /api/v1/projects/{project}/members/{user}":     {"/api/v1/projects/web/members/target", `{"role":"viewer"}`, []string{systemAdmin, admin}},
+	"DELETE /api/v1/projects/{project}/members/{user}":  {"/api/v1/projects/web/members/viewer", "", []string{systemAdmin, admin}},
+	"GET /api/v1/projects/{project}/keys":               {"/api/v1/projects/web/keys", "", []string{systemAdmin, auditor, admin}},
+	"POST /api/v1/projects/{project}/keys":              {"/api/v1/projects/web/keys", `{"name":"k","role":"viewer"}`, []string{systemAdmin, admin}},
+	"POST /api/v1/projects/{project}/keys/{key}/rotate": {"/api/v1/projects/web/keys/KEY/rotate", `{}`, []string{systemAdmin, admin}},
+	"DELETE /api/v1/projects/{project}/keys/{key}":      {"/api/v1/projects/web/keys/KEY", "", []string{systemAdmin, admin}},
+}
+
+var errRollback = errors.New("rollback")
+
+func TestAuthorizationMatrix(t *testing.T) {
+	f := setup(t)
+	web, other := f.project("web"), f.project("other")
+	f.user("target", "")
+	tokens := map[string]string{badToken: "chark_0000000000000000_" + strings.Repeat("0", 64)}
+	for name, u := range map[string]struct {
+		login   string
+		global  authz.GlobalRole
+		project store.Project
+		role    authz.ProjectRole
+	}{
+		noRole:      {login: "plain"},
+		systemAdmin: {login: "root", global: authz.SystemAdmin},
+		userAdmin:   {login: "help", global: authz.UserAdmin},
+		auditor:     {login: "audit", global: authz.Auditor},
+		admin:       {login: "admin", project: web, role: authz.ProjectAdmin},
+		scanner:     {login: "scanner", project: web, role: authz.Scanner},
+		viewer:      {login: "viewer", project: web, role: authz.Viewer},
+		otherAdmin:  {login: "other", project: other, role: authz.ProjectAdmin},
+	} {
+		id := f.user(u.login, u.global).ID
+		if u.role != "" {
+			if err := f.store.SetMember(ctx, u.project.ID, id, u.role); err != nil {
+				t.Fatal(err)
+			}
+		}
+		tokens[name] = f.login(u.login)
+	}
+	var keyID string
+	for name, k := range map[string]struct {
+		project store.Project
+		role    authz.ProjectRole
+	}{scannerKey: {web, authz.Scanner}, viewerKey: {web, authz.Viewer}, otherKey: {other, authz.Scanner}} {
+		token, key, err := f.srv.Auth.CreateKey(ctx, f.store, k.project.ID, name, k.role, 0, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		tokens[name] = token
+		if name == viewerKey {
+			keyID = key.ID
+		}
+	}
+
+	seen := 0
+	for _, rt := range f.srv.routes {
+		name := rt.method + " " + rt.path
+		m, ok := matrix[name]
+		if !ok {
+			t.Errorf("%s is not in the matrix", name)
+			continue
+		}
+		seen++
+		// The key to change is not the one of the caller.
+		path := strings.Replace(m.path, "KEY", keyID, 1)
+		for _, who := range callers {
+			// Each call runs in a transaction that is undone, so they do not affect each other.
+			err := f.store.Tx(ctx, func(tx store.Store) error {
+				w := send(newServer(t, tx, io.Discard), tokens[who], rt.method, path, m.body)
+				want := 403
+				switch {
+				case slices.Contains(m.allowed, who):
+					want = max(rt.status, 200)
+				case who == anonymous || who == badToken:
+					want = 401
+				case rt.access == accessProject && !slices.Contains(insiders, who):
+					want = 404
+				}
+				if w.Code != want {
+					t.Errorf("%s as %s: %d, want %d: %s", name, who, w.Code, want, w.Body)
+				}
+				f.checkContract(rt, w.Code, w.Header().Get("Content-Type"), w.Body.Bytes())
+				return errRollback
+			})
+			if !errors.Is(err, errRollback) {
+				t.Fatal(err)
+			}
+		}
+	}
+	if seen != len(matrix) {
+		t.Errorf("the matrix has %d routes, the server %d", len(matrix), seen)
+	}
+}
+
+// checkContract validates an answer against the OpenAPI document.
+func (f *fixture) checkContract(rt route, status int, contentType string, body []byte) {
+	f.t.Helper()
+	var doc struct {
+		Paths map[string]map[string]struct {
+			Responses map[string]struct {
+				Content map[string]any
+			}
+		}
+	}
+	if err := json.Unmarshal(f.srv.openAPI, &doc); err != nil {
+		f.t.Fatal(err)
+	}
+	method := strings.ToLower(rt.method)
+	op, ok := doc.Paths[rt.path][method]
+	key := fmt.Sprint(status)
+	if _, found := op.Responses[key]; !found {
+		key = "default"
+		ok = ok && status >= 400
+	}
+	if !ok {
+		f.t.Errorf("%s %s: status %d is not documented", rt.method, rt.path, status)
+		return
+	}
+	content := op.Responses[key].Content
+	if len(content) == 0 {
+		if len(body) != 0 {
+			f.t.Errorf("%s %s: undocumented body %s", rt.method, rt.path, body)
+		}
+		return
+	}
+	if _, ok := content[contentType]; !ok {
+		f.t.Errorf("%s %s: content type %q is not documented", rt.method, rt.path, contentType)
+		return
+	}
+	esc := strings.NewReplacer("~", "~0", "/", "~1", "{", "%7B", "}", "%7D")
+	sch, err := f.schema.Compile("mem:///openapi.json#/paths/" + esc.Replace(rt.path) + "/" + method + "/responses/" + key + "/content/" + esc.Replace(contentType) + "/schema")
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	v, err := jsonschema.UnmarshalJSON(bytes.NewReader(body))
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	if err := sch.Validate(v); err != nil {
+		f.t.Errorf("%s %s: %v\n%s", rt.method, rt.path, err, body)
+	}
+}
+
+func TestOpenAPIDocument(t *testing.T) {
+	f := setup(t)
+	ids := map[string]bool{}
+	n := 0
+	var doc struct {
+		OpenAPI    string
+		Paths      map[string]map[string]struct{ OperationID string }
+		Components struct{ Schemas map[string]any }
+	}
+	if err := json.Unmarshal(send(f.srv, "", "GET", "/api/v1/openapi.json", "").Body.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, ops := range doc.Paths {
+		for _, op := range ops {
+			n++
+			ids[op.OperationID] = true
+		}
+	}
+	if doc.OpenAPI != "3.1.0" || n != len(f.srv.routes) || len(ids) != n {
+		t.Errorf("version %s, %d operations with %d IDs, %d routes", doc.OpenAPI, n, len(ids), len(f.srv.routes))
+	}
+	for name := range doc.Components.Schemas {
+		if _, err := f.schema.Compile("mem:///openapi.json#/components/schemas/" + name); err != nil {
+			t.Errorf("schema %s: %v", name, err)
+		}
+	}
+}

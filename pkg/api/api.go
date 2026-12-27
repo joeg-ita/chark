@@ -1,0 +1,244 @@
+// Package api defines the requests and responses of the chark server, version 1. The
+// OpenAPI document is generated from these types.
+package api
+
+import "time"
+
+// Prefix of the paths of this version.
+const Prefix = "/api/v1"
+
+// Problem is an error (RFC 9457, application/problem+json).
+type Problem struct {
+	Type      string `json:"type"`
+	Title     string `json:"title"`
+	Status    int    `json:"status"`
+	Code      string `json:"code"` // stable, for programs
+	Detail    string `json:"detail,omitempty"`
+	RequestID string `json:"requestId"`
+}
+
+// Codes of the problems.
+const (
+	CodeInvalidRequest  = "invalid_request"
+	CodeUnauthenticated = "unauthenticated"
+	CodeForbidden       = "forbidden"
+	CodeNotFound        = "not_found"
+	CodeMethod          = "method_not_allowed"
+	CodeConflict        = "conflict"
+	CodeLastAdmin       = "last_system_admin"
+	CodeArchived        = "project_archived"
+	CodeKeyInactive     = "key_inactive"
+	CodeTooManyAttempts = "too_many_attempts"
+	CodeTooLarge        = "too_large"
+	CodeMediaType       = "unsupported_media_type"
+	CodeInternal        = "internal"
+	CodeUnavailable     = "unavailable"
+)
+
+// Status answers the health checks.
+type Status struct {
+	Status string `json:"status"`
+}
+
+// Version of the server.
+type Version struct {
+	Version string `json:"version"`
+	Commit  string `json:"commit,omitempty"`
+}
+
+// LoginRequest opens a session.
+type LoginRequest struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+// LoginResponse carries the token of the session, shown only here.
+type LoginResponse struct {
+	Token     string    `json:"token"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+// ChangePasswordRequest changes the password of the caller.
+type ChangePasswordRequest struct {
+	Current string `json:"current"`
+	New     string `json:"new"`
+}
+
+// Me describes the caller.
+type Me struct {
+	Kind       string `json:"kind" enum:"user,api-key"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	GlobalRole string `json:"globalRole,omitempty" enum:"system-admin,user-admin,auditor"`
+	// Projects are those on which the caller has a role of its own.
+	Projects []ProjectRole `json:"projects"`
+}
+
+// ProjectRole is a role on a project.
+type ProjectRole struct {
+	Project string `json:"project"`
+	Role    string `json:"role" enum:"project-admin,scanner,viewer"`
+}
+
+// Plugin is a plugin of the server.
+type Plugin struct {
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Kinds       []string `json:"kinds"`
+	Active      bool     `json:"active"`
+	Formats     []string `json:"formats,omitempty"`
+}
+
+// PluginList is the answer of GET /plugins.
+type PluginList struct {
+	Items []Plugin `json:"items"`
+}
+
+// User is a person.
+type User struct {
+	ID         string     `json:"id"`
+	Username   string     `json:"username"`
+	GlobalRole string     `json:"globalRole,omitempty" enum:"system-admin,user-admin,auditor"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	DisabledAt *time.Time `json:"disabledAt,omitempty"`
+}
+
+// UserList is a page of users.
+type UserList struct {
+	Items      []User `json:"items"`
+	NextCursor string `json:"nextCursor,omitempty"`
+}
+
+// CreateUserRequest creates a user; only a system-admin can set GlobalRole.
+type CreateUserRequest struct {
+	Username   string `json:"username"`
+	Password   string `json:"password"`
+	GlobalRole string `json:"globalRole,omitempty" enum:"system-admin,user-admin,auditor"`
+}
+
+// UpdateUserRequest enables or disables a user.
+type UpdateUserRequest struct {
+	Disabled *bool `json:"disabled"`
+}
+
+// SetPasswordRequest resets the password of a user.
+type SetPasswordRequest struct {
+	Password string `json:"password"`
+}
+
+// SetGlobalRoleRequest gives an administrative role.
+type SetGlobalRoleRequest struct {
+	Role string `json:"role" enum:"system-admin,user-admin,auditor"`
+}
+
+// ProjectSettings can only restrict what the server allows.
+type ProjectSettings struct {
+	DisabledPlugins []string `json:"disabledPlugins,omitempty"`
+	Exclude         []string `json:"exclude,omitempty"`
+	MaxDepth        *int     `json:"maxDepth,omitempty"`
+}
+
+// Project groups scans, members and credentials.
+type Project struct {
+	ID         string          `json:"id"`
+	Slug       string          `json:"slug"`
+	Name       string          `json:"name"`
+	Settings   ProjectSettings `json:"settings"`
+	CreatedAt  time.Time       `json:"createdAt"`
+	ArchivedAt *time.Time      `json:"archivedAt,omitempty"`
+}
+
+// ProjectList is a page of projects.
+type ProjectList struct {
+	Items      []Project `json:"items"`
+	NextCursor string    `json:"nextCursor,omitempty"`
+}
+
+// CreateProjectRequest creates a project; Admin is the username of its first project-admin.
+type CreateProjectRequest struct {
+	Slug  string `json:"slug"`
+	Name  string `json:"name"`
+	Admin string `json:"admin,omitempty"`
+}
+
+// UpdateProjectRequest changes the fields that are present; Settings is replaced as a whole.
+type UpdateProjectRequest struct {
+	Name     *string          `json:"name,omitempty"`
+	Settings *ProjectSettings `json:"settings,omitempty"`
+}
+
+// Member is a user with a role on a project.
+type Member struct {
+	UserID   string `json:"userId"`
+	Username string `json:"username"`
+	Role     string `json:"role" enum:"project-admin,scanner,viewer"`
+}
+
+// MemberList lists the members of a project.
+type MemberList struct {
+	Items []Member `json:"items"`
+}
+
+// SetMemberRequest adds a member or changes the role.
+type SetMemberRequest struct {
+	Role string `json:"role" enum:"project-admin,scanner,viewer"`
+}
+
+// APIKey is a credential of a project, without its secret.
+type APIKey struct {
+	ID         string     `json:"id"`
+	Name       string     `json:"name"`
+	Role       string     `json:"role" enum:"scanner,viewer"`
+	CreatedBy  string     `json:"createdBy,omitempty"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	ExpiresAt  time.Time  `json:"expiresAt"`
+	RevokedAt  *time.Time `json:"revokedAt,omitempty"`
+	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
+}
+
+// APIKeyList lists the keys of a project.
+type APIKeyList struct {
+	Items []APIKey `json:"items"`
+}
+
+// CreateAPIKeyRequest issues a key; without TTLSeconds the default of the server applies.
+type CreateAPIKeyRequest struct {
+	Name       string `json:"name"`
+	Role       string `json:"role" enum:"scanner,viewer"`
+	TTLSeconds int64  `json:"ttlSeconds,omitempty"`
+}
+
+// RotateAPIKeyRequest replaces a key. The old one works for GraceSeconds more (default 24
+// hours, 0 to revoke it at once).
+type RotateAPIKeyRequest struct {
+	GraceSeconds *int64 `json:"graceSeconds,omitempty"`
+	TTLSeconds   int64  `json:"ttlSeconds,omitempty"`
+}
+
+// NewAPIKey is a key just issued: Token is shown only here.
+type NewAPIKey struct {
+	Token string `json:"token"`
+	Key   APIKey `json:"key"`
+}
+
+// AuditEvent records who did what.
+type AuditEvent struct {
+	ID         int64             `json:"id"`
+	At         time.Time         `json:"at"`
+	ActorKind  string            `json:"actorKind"`
+	ActorID    string            `json:"actorId"`
+	ActorName  string            `json:"actorName"`
+	Action     string            `json:"action"`
+	ObjectType string            `json:"objectType"`
+	ObjectID   string            `json:"objectId"`
+	ProjectID  string            `json:"projectId,omitempty"`
+	Outcome    string            `json:"outcome" enum:"success,failure,denied"`
+	RemoteAddr string            `json:"remoteAddr"`
+	Details    map[string]string `json:"details,omitempty"`
+}
+
+// AuditList is a page of events, the newest first.
+type AuditList struct {
+	Items      []AuditEvent `json:"items"`
+	NextCursor string       `json:"nextCursor,omitempty"`
+}

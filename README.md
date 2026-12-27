@@ -38,6 +38,16 @@ Every component carries its full location (`app.ear!/web.war!/WEB-INF/lib/x.jar`
 
 The visit is a single pass with bounded parallelism. Nested archives are opened under limits on depth, size and total decompressed bytes, which protect against zip bombs; unsafe entry names and links in archives are ignored.
 
+## Server (work in progress)
+
+`chark-server` is becoming the way to run chark: an API server with projects, roles and API keys, on PostgreSQL. Administration works today; scans through the API and the CLI as a client come next (see [the specification](docs/server.md), in Italian).
+
+```sh
+export CHARK_DATABASE_URL=postgres://chark:...@localhost/chark
+bin/chark-server admin create alice      # asks for the password
+bin/chark-server serve                   # http://127.0.0.1:8080, API described in /api/v1/openapi.json
+```
+
 ## Plugins
 
 A plugin is a Go value implementing one or more interfaces of [`pkg/plugin`](pkg/plugin/plugin.go): `Source`, `Cataloger`, `CryptoDetector`, `Analyzer`, `Reporter`. Built-in plugins are registered in [`internal/app`](internal/app/app.go) and configured under `plugins.<name>` in `chark.yml`:

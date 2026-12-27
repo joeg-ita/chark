@@ -82,10 +82,12 @@ type APIKey struct {
 	Role       authz.ProjectRole `db:"role"`
 	SecretHash []byte            `db:"secret_hash"`
 	CreatedBy  string            `db:"created_by"` // user ID, "" if the user no longer exists
-	CreatedAt  time.Time         `db:"created_at"`
-	ExpiresAt  time.Time         `db:"expires_at"`
-	RevokedAt  *time.Time        `db:"revoked_at"`
-	LastUsedAt *time.Time        `db:"last_used_at"`
+	// CreatedByName is the username of CreatedBy, filled when reading.
+	CreatedByName string     `db:"created_by_name"`
+	CreatedAt     time.Time  `db:"created_at"`
+	ExpiresAt     time.Time  `db:"expires_at"`
+	RevokedAt     *time.Time `db:"revoked_at"`
+	LastUsedAt    *time.Time `db:"last_used_at"`
 }
 
 // Active reports whether the key can be used at the given time.
@@ -155,6 +157,7 @@ type Store interface {
 	UpdateUser(ctx context.Context, id string, up UserUpdate, now time.Time) (User, error)
 
 	CreateProject(ctx context.Context, p Project) (Project, error)
+	Project(ctx context.Context, id string) (Project, error)
 	ProjectBySlug(ctx context.Context, slug string) (Project, error)
 	// ListProjects sorts by slug; Page.After is a slug. With a memberID only the projects
 	// of that user are returned.

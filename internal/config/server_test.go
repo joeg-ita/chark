@@ -1,0 +1,106 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+)
+
+func loadServer(t *testing.T, content string) (*Server, error) {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "server.yml")
+	if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return LoadServer(p)
+}
+
+func TestServerSampleMatchesDefaults(t *testing.T) {
+	got, err := loadServer(t, ServerSample)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := DefaultServer()
+	got.Path, got.TrustedProxies, got.Scan.ArchiveExtensions = "", nil, nil
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("sample %+v\ndefault %+v", got, want)
+	}
+}
+
+func TestLoadServer(t *testing.T) {
+	s, err := loadServer(t, "listen: 0.0.0.0:443\ntls: {cert: c, key: k}\ntrusted_proxies: [10.0.0.0/8]\nauth: {session_ttl: 1h}\nplugins: {npm: {enabled: false}}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Auth.SessionTTL != time.Hour || s.Auth.APIKeyMaxTTL != 365*24*time.Hour || s.TrustedProxies[0].String() != "10.0.0.0/8" {
+		t.Errorf("config = %+v", s)
+	}
+	if s.Engine().PluginEnabled("npm", true) || s.Engine().Scan.MaxDepth != 8 {
+		t.Errorf("engine = %+v", s.Engine())
+	}
+	if s, err := loadServer(t, "plugins:"); err != nil || s.Plugins == nil {
+		t.Errorf("empty plugins: %v", err)
+	}
+	t.Chdir(t.TempDir())
+	if s, err := LoadServer(""); err != nil || s.Path != "" {
+		t.Errorf("without a file: %+v, %v", s, err)
+	}
+	if err := os.WriteFile(ServerFileName, []byte("insecure_http: true\nlisten: :80"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := LoadServer(""); err != nil || s.Path != ServerFileName {
+		t.Errorf("file in the current directory: %+v, %v", s, err)
+	}
+	if _, err := LoadServer("missing.yml"); err == nil {
+		t.Error("missing file accepted")
+	}
+}
+
+func TestInvalidServer(t *testing.T) {
+	for content, msg := range map[string]string{
+		"listen: 0.0.0.0:80":                 "without TLS",
+		"listen: :80":                        "without TLS",
+		"listen: nowhere":                    "listen",
+		"tls: {cert: c}":                     "together",
+		"database: {url: postgres://x}":      "url",
+		"database: {max_conns: 0}":           "max_conns",
+		"auth: {session_ttl: 0s}":            "auth",
+		"auth: {api_key_default_ttl: 9999h}": "api_key_max_ttl",
+		"scan: {max_depth: -1}":              "max_depth",
+		"trusted_proxies: [everybody]":       "everybody",
+	} {
+		if _, err := loadServer(t, content); err == nil || !strings.Contains(err.Error(), msg) {
+			t.Errorf("%q: %v, want %q", content, err, msg)
+		}
+	}
+	for _, l := range []string{"localhost:1", "[::1]:1", "127.0.0.2:1"} {
+		if _, err := loadServer(t, "listen: '"+l+"'"); err != nil {
+			t.Errorf("%s: %v", l, err)
+		}
+	}
+}
+
+func TestDatabaseURL(t *testing.T) {
+	t.Setenv(DatabaseURLEnv, "")
+	s := DefaultServer()
+	if _, err := s.DatabaseURL(); err == nil {
+		t.Error("no URL accepted")
+	}
+	s.Database.URLFile = filepath.Join(t.TempDir(), "url")
+	if _, err := s.DatabaseURL(); err == nil {
+		t.Error("missing file accepted")
+	}
+	if err := os.WriteFile(s.Database.URLFile, []byte("postgres://file\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if u, err := s.DatabaseURL(); u != "postgres://file" || err != nil {
+		t.Errorf("from the file: %q, %v", u, err)
+	}
+	t.Setenv(DatabaseURLEnv, "postgres://env")
+	if u, _ := s.DatabaseURL(); u != "postgres://env" {
+		t.Errorf("from the environment: %q", u)
+	}
+}

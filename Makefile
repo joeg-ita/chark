@@ -7,7 +7,7 @@ export CHARK_TEST_DATABASE_URL ?= postgres://chark:chark@127.0.0.1:55432/chark?s
 .PHONY: db-up db-down build check test race cover lint fmt clean
 
 build:
-	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/chark ./cmd/chark
+	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/ ./cmd/chark ./cmd/chark-server
 
 # Everything a finished task must pass, run side by side. The database must be up.
 check:

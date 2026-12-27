@@ -19,7 +19,7 @@ chark è una CLI Go che scansiona una codebase o un artefatto compilato (jar, wa
 
 Flusso: `cli` → `app.Activate` (plugin da default, `chark.yml`, `--enable`/`--disable`) → `engine.Run` → `Source.Open` → visita unica del `Tree` → `Cataloger`/`CryptoDetector` per ogni file con `Match` → `Analyzer` in ordine topologico → `Reporter`.
 
-- `pkg/plugin` e `pkg/model` sono gli unici package pubblici: i plugin esterni dipendono solo da questi. `pkg/plugin/plugintest` serve a testare un plugin senza il motore. Un cambio incompatibile di `pkg/model` richiede di incrementare `model.SchemaVersion` (formato `chark-json`).
+- `pkg/plugin`, `pkg/model` e `pkg/api` sono gli unici package pubblici: i plugin esterni dipendono solo dai primi due. `pkg/plugin/plugintest` serve a testare un plugin senza il motore. Un cambio incompatibile di `pkg/model` richiede di incrementare `model.SchemaVersion` (formato `chark-json`).
 - `internal/app` è l'unico punto di composizione: un nuovo plugin built-in si aggiunge in `builtin` con `plugin.Info` (`DefaultEnabled` false per i plugin che usano la rete o sono costosi). `Registry.Activate` rifiuta una factory che restituisce un plugin con un nome diverso.
 - Un plugin può implementare più tipi (`plugin.Kinds`). Configurazione: `plugin.DecodeConfig` con campi sconosciuti = errore; la chiave `enabled` è riservata a chark.
 - **Motore** (`internal/engine`):
@@ -33,12 +33,15 @@ Flusso: `cli` → `app.Activate` (plugin da default, `chark.yml`, `--enable`/`--
 - **Reporter**: CycloneDX tramite `cyclonedx-go` (default 1.7, `spec_version` configurabile); SPDX 2.3 scritto a mano. Le licenze diventano ID SPDX solo se note (`internal/license`), altrimenti nome libero in CycloneDX e `NOASSERTION` in SPDX, per non produrre documenti non validi. I test validano l'output sugli schemi ufficiali in `testdata`.
 - I report su file sono scritti su un nome temporaneo e poi rinominati (`writeFile`); al massimo un formato va su stdout.
 
-## Server (S1)
+## Server (S1, S2)
 
 - `internal/authz`: ruoli, permessi e `Can`. Un permesso nuovo va aggiunto alla matrice di `authz_test.go`, che elenca i risultati attesi per esteso.
 - `internal/authn`: password argon2id, sessioni, API key, limite dei tentativi. `CreateKey` e `RotateKey` ricevono lo `Store`, così la chiave e il suo evento di audit stanno nella stessa `Store.Tx`.
 - `internal/store`: interfaccia e tipi; `store/postgres` la implementa. Le migrazioni sono `migrations/NNNN_nome.sql`, numerate senza salti: **non modificare una migrazione già applicata**, aggiungerne una nuova.
 - `internal/store/pgtest`: `pgtest.Store(t)` dà a ogni test uno schema proprio su PostgreSQL reale. Avviare il database con `make db-up` (docker se accessibile, altrimenti podman).
+
+- `internal/server`: `routes.go` è la tabella delle rotte con l'accesso richiesto; `server.go` autorizza prima di chiamare l'handler. Una rotta nuova va aggiunta anche a `matrix_test.go`. Le modifiche passano da `Server.change`, che salva l'audit nella stessa transazione. L'OpenAPI è generata da rotte e tipi di `pkg/api`.
+- `internal/servercli`: comandi di `chark-server`; configurazione in `internal/config/server.go`.
 
 ## Vincoli del server
 

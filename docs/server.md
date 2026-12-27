@@ -1,6 +1,6 @@
 # chark server: API, progetti, credenziali e ruoli
 
-Stato: **S1 completata** (`authz`, `authn`, `store`), il resto è specifica (fasi S2–S5 della [roadmap](architettura.md#9-roadmap)).
+Stato: **S1 e S2 completate** (identità, ruoli, API di amministrazione, `chark-server`). Scansioni, credenziali git e nuova CLI sono ancora specifica (fasi S3–S5 della [roadmap](architettura.md#9-roadmap)).
 
 chark diventa un server API. Il motore di scansione gira solo nel server; la CLI è un client che invia l'artefatto, segue la scansione e scarica i report.
 
@@ -109,7 +109,7 @@ Tutte le richieste usano `Authorization: Bearer <token>`.
 
 `system-admin` ha tutti i permessi; `auditor` ha quelli di lettura su ogni progetto. Il ruolo indicato è il minimo.
 
-Convenzioni: errori `application/problem+json` (RFC 9457) con un `code` stabile e l'ID della richiesta; liste paginate con cursore; campi JSON sconosciuti rifiutati con `400`. Un cambio incompatibile richiede `/api/v2`.
+Convenzioni: errori `application/problem+json` (RFC 9457) con un `code` stabile e l'ID della richiesta; liste paginate con cursore; campi JSON sconosciuti rifiutati con `400`. Un cambio incompatibile richiede `/api/v2`. Ogni modifica e il suo evento di audit sono salvati nella stessa transazione; anche le richieste di modifica rifiutate con `403` sono registrate.
 
 ## 6. Scansione
 
@@ -136,7 +136,7 @@ Convenzioni: errori `application/problem+json` (RFC 9457) con un `code` stabile 
 
 - L'API **non accetta percorsi del server**. L'unico URL ammesso è quello di un repository git, con i limiti qui sopra.
 - Le opzioni per scansione possono solo restringere i limiti del server (`max_depth`, dimensioni, durata). `parallelism` è solo del server.
-- Un progetto può abilitare o disabilitare i plugin consentiti dal server; la configurazione dei plugin, e in particolare `external.command`, sta solo nel file del server.
+- Un progetto può disabilitare i plugin attivi nel server, non attivarne altri; la configurazione dei plugin, e in particolare `external.command`, sta solo nel file del server.
 - Valgono i limiti anti zip bomb del motore, più dimensione massima dell'upload (`413`), durata massima e spazio totale su disco.
 - Ogni scansione usa una propria istanza dei plugin e una propria directory temporanea.
 
@@ -161,6 +161,7 @@ data_dir: /var/lib/chark        # artefatti in attesa e cloni, permessi 0700
 secrets_key_file: ""            # chiave AES per le credenziali git
 tls: {cert: "", key: ""}
 insecure_http: false
+trusted_proxies: []             # reti di cui si accetta X-Forwarded-For
 auth:
   session_ttl: 12h
   api_key_default_ttl: 2160h
@@ -172,6 +173,10 @@ plugins: {}
 ```
 
 L'URL del database può contenere una password: non è ammesso nel file di configurazione e non compare nei log.
+
+`data_dir`, `secrets_key_file`, `uploads`, `git`, `scan.workers`, `scan.queue` e `scan.timeout` arrivano con S3: fino ad allora sono chiavi sconosciute, quindi un errore.
+
+Dietro un reverse proxy va impostato `trusted_proxies`, altrimenti tutti i client condividono lo stesso limite di tentativi di login per indirizzo.
 
 Migrazioni dello schema all'avvio, in transazione e con un advisory lock, perché più istanze possono partire insieme; il server rifiuta un database più recente di sé. Con SIGTERM smette di accettare richieste, attende le scansioni in corso fino a un limite e rimette in coda le altre.
 

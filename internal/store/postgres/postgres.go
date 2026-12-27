@@ -204,6 +204,10 @@ func (q queries) CreateProject(ctx context.Context, p store.Project) (store.Proj
 		VALUES ($1, $2, $3, $4) RETURNING `+projectCols, p.Slug, p.Name, p.Settings, p.CreatedAt)
 }
 
+func (q queries) Project(ctx context.Context, id string) (store.Project, error) {
+	return one[store.Project](ctx, q, `SELECT `+projectCols+` FROM projects WHERE id = $1`, id)
+}
+
 func (q queries) ProjectBySlug(ctx context.Context, slug string) (store.Project, error) {
 	return one[store.Project](ctx, q, `SELECT `+projectCols+` FROM projects WHERE slug = $1`, slug)
 }
@@ -257,6 +261,7 @@ func (q queries) Roles(ctx context.Context, userID string) (map[string]authz.Pro
 }
 
 const keyCols = `id, project_id::text, name, role, secret_hash, coalesce(created_by::text, '') AS created_by,
+	coalesce((SELECT username FROM users WHERE users.id = created_by), '') AS created_by_name,
 	created_at, expires_at, revoked_at, last_used_at`
 
 func (q queries) CreateAPIKey(ctx context.Context, k store.APIKey) error {

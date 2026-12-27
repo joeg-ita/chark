@@ -1,5 +1,5 @@
 /* "Tech" theme of the chark site, on top of Material for MkDocs.
-   Dark by default (slate), cyan/violet accents, background grid, headings in Space Grotesk. */
+   Dark by default (slate), cyan/violet accents, hexagons of the logo in the background, headings in Space Grotesk. */
 
 @import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap");
 
@@ -40,7 +40,8 @@
   --md-footer-bg-color--dark: #05070d;
   --ch-panel: rgba(17, 24, 39, 0.72);
   --ch-border: rgba(148, 163, 184, 0.14);
-  --ch-grid: rgba(148, 163, 184, 0.045);
+  --ch-hexagons: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='150' viewBox='0 0 56 100'%3E%3Cpath d='M28 66L0 50V16L28 0l28 16v34L28 66v34' fill='none' stroke='%2322d3ee' stroke-width='.8'/%3E%3C/svg%3E");
+  --ch-hexagons-opacity: 0.16;
 }
 
 /* ---------- Light palette ---------- */
@@ -55,19 +56,29 @@
   --md-code-bg-color: #f1f5f9;
   --ch-panel: rgba(255, 255, 255, 0.8);
   --ch-border: rgba(15, 23, 42, 0.1);
-  --ch-grid: rgba(15, 23, 42, 0.04);
+  --ch-hexagons: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='150' viewBox='0 0 56 100'%3E%3Cpath d='M28 66L0 50V16L28 0l28 16v34L28 66v34' fill='none' stroke='%230e7490' stroke-width='.8'/%3E%3C/svg%3E");
+  --ch-hexagons-opacity: 0.16;
 }
 
-/* ---------- Background: grid and glow ---------- */
+/* ---------- Background: hexagons that fade out, and glow ---------- */
 body {
   background-color: var(--md-default-bg-color);
   background-image:
-    radial-gradient(1200px 600px at 85% -10%, rgba(167, 139, 250, 0.12), transparent 60%),
-    radial-gradient(900px 500px at -10% 10%, rgba(34, 211, 238, 0.10), transparent 60%),
-    linear-gradient(var(--ch-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--ch-grid) 1px, transparent 1px);
-  background-size: auto, auto, 32px 32px, 32px 32px;
+    radial-gradient(1100px 700px at 100% 0%, rgba(34, 211, 238, 0.10), transparent 65%),
+    radial-gradient(900px 600px at 0% 100%, rgba(167, 139, 250, 0.09), transparent 65%);
   background-attachment: fixed;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--ch-hexagons);
+  opacity: var(--ch-hexagons-opacity);
+  --ch-fade: radial-gradient(60vw 75vh at 100% 0%, #000, transparent), radial-gradient(45vw 60vh at 0% 100%, #000, transparent);
+  -webkit-mask-image: var(--ch-fade);
+  mask-image: var(--ch-fade);
 }
 .md-main, .md-container { background: transparent; }
 

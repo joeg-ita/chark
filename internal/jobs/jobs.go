@@ -33,6 +33,7 @@ import (
 	"github.com/joeg-ita/chark/internal/secrets"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/internal/unpack"
+	"github.com/joeg-ita/chark/internal/vex"
 	"github.com/joeg-ita/chark/internal/vulndb"
 	"github.com/joeg-ita/chark/pkg/api"
 	"github.com/joeg-ita/chark/pkg/model"
@@ -367,6 +368,12 @@ func (s *Service) run(ctx context.Context, sc store.Scan) (out store.ScanOutcome
 	for _, w := range warnings {
 		scan.Warn("", "", w)
 	}
+	docs, err := s.statements(ctx, sc.ProjectID)
+	if err != nil {
+		return out, err
+	}
+	vex.Apply(scan, docs)
+	scan.Normalize() // it may have added warnings
 	if v := summary(scan); v != nil {
 		if out.Vulnerabilities, err = json.Marshal(v); err != nil {
 			return out, err
@@ -375,6 +382,23 @@ func (s *Service) run(ctx context.Context, sc store.Scan) (out store.ScanOutcome
 	out.Result, err = encode(scan)
 	out.Status = store.Succeeded
 	return out, err
+}
+
+// statements reads the VEX documents of a project.
+func (s *Service) statements(ctx context.Context, projectID string) ([]vex.Named, error) {
+	all, err := s.store.ListVEX(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	var out []vex.Named
+	for _, d := range all {
+		doc, err := vex.Parse(d.Data)
+		if err != nil { // checked when it was saved
+			return nil, fmt.Errorf("VEX document %s: %w", d.Name, err)
+		}
+		out = append(out, vex.Named{Name: d.Name, Document: doc})
+	}
+	return out, nil
 }
 
 // summary counts the vulnerabilities; nil if they were not looked for.
@@ -391,7 +415,12 @@ func summary(scan *model.Scan) *api.VulnSummary {
 	count := map[string]*int{model.SeverityCritical: &out.Critical, model.SeverityHigh: &out.High, model.SeverityMedium: &out.Medium,
 		model.SeverityLow: &out.Low, model.SeverityUnknown: &out.Unknown}
 	for _, v := range scan.Vulnerabilities {
-		if !slices.ContainsFunc(v.Affects, func(a model.Affected) bool { return used[a.Component] }) {
+		in := slices.DeleteFunc(slices.Clone(v.Affects), func(a model.Affected) bool { return !used[a.Component] })
+		if len(in) == 0 {
+			continue
+		}
+		if !slices.ContainsFunc(in, func(a model.Affected) bool { return !a.Dismissed() }) {
+			out.NotAffected++
 			continue
 		}
 		*count[v.Severity]++

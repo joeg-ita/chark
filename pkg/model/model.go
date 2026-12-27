@@ -178,6 +178,63 @@ type Affected struct {
 	Fixed     []string `json:"fixed,omitempty"`
 	// Advisories that say so.
 	Advisories []string `json:"advisories"`
+	// Imports is the code with the problem, if an advisory says it.
+	Imports []VulnImport `json:"imports,omitempty"`
+	// Linked are the functions with the problem found in the binary: it could call them.
+	Linked []string `json:"linked,omitempty"`
+	// Assessment is nil if nothing more is known than the version.
+	Assessment *Assessment `json:"assessment,omitempty"`
+}
+
+// VulnImport is a package with a vulnerability.
+type VulnImport struct {
+	Path string `json:"path"`
+	// Symbols are functions, or methods as "Type.Method"; none means the whole package.
+	Symbols []string `json:"symbols,omitempty"`
+	GOOS    []string `json:"goos,omitempty"` // none means all
+	GOARCH  []string `json:"goarch,omitempty"`
+}
+
+// Statuses of an assessment, those of VEX.
+const (
+	StatusNotAffected   = "not_affected"
+	StatusAffected      = "affected"
+	StatusFixed         = "fixed"
+	StatusInvestigating = "under_investigation"
+)
+
+// Assessment says whether a component is really affected.
+type Assessment struct {
+	Status string `json:"status"`
+	// Justification of not_affected, as in OpenVEX: vulnerable_code_not_present, ...
+	Justification string `json:"justification,omitempty"`
+	Statement     string `json:"statement,omitempty"`
+	Source        string `json:"source"` // the plugin or the document that says so
+}
+
+// Dismissed reports whether the component is known not to be affected.
+func (a Affected) Dismissed() bool {
+	return a.Assessment != nil && (a.Assessment.Status == StatusNotAffected || a.Assessment.Status == StatusFixed)
+}
+
+// Dismissed reports whether no component is really affected.
+func (v *Vulnerability) Dismissed() bool {
+	return len(v.Affects) > 0 && !slices.ContainsFunc(v.Affects, func(a Affected) bool { return !a.Dismissed() })
+}
+
+// Describe says for people what is known besides the version; "" for nothing.
+func (a Affected) Describe() string {
+	switch {
+	case a.Assessment != nil:
+		out := strings.ReplaceAll(a.Assessment.Status, "_", " ")
+		if j := a.Assessment.Justification; j != "" {
+			out += ": " + strings.ReplaceAll(j, "_", " ")
+		}
+		return out
+	case len(a.Linked) > 0:
+		return "vulnerable code linked"
+	}
+	return ""
 }
 
 // CVSS is a severity score with its vector.

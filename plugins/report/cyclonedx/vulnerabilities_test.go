@@ -40,6 +40,22 @@ func TestVulnerabilities(t *testing.T) {
 			t.Errorf("%s: %+v", version, v)
 		}
 	}
+	s.Vulnerabilities[1].Affects[0].Assessment = &model.Assessment{Status: "not_affected", Justification: "vulnerable_code_not_present", Statement: "Not there.", Source: "go-reachability"}
+	s.Vulnerabilities[1].Affects[1].Linked = []string{"a.F"}
+	vs := *Convert(s).Vulnerabilities
+	if len(vs) != 3 || vs[0].Analysis != nil || vs[1].Analysis.State != "not_affected" || vs[1].Analysis.Justification != "code_not_present" || len(*vs[1].Affects) != 1 ||
+		vs[2].Analysis.State != "in_triage" || vs[2].BOMRef == vs[1].BOMRef {
+		t.Errorf("%+v", vs)
+	}
+	p, err := Factory(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if err := p.(plugin.Reporter).Write(context.Background(), s, FormatJSON, &buf); err != nil {
+		t.Fatal(err)
+	}
+	testutil.ValidateJSON(t, "testdata/schema", schema17, buf.Bytes())
 	if Convert(testutil.SampleScan()).Vulnerabilities != nil {
 		t.Error("vulnerabilities in a BOM that did not look for them")
 	}

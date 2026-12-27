@@ -62,7 +62,7 @@ type vulnerability struct {
 	Components []affected
 }
 
-type affected struct{ Name, Fixed string }
+type affected struct{ Name, Fixed, Status string }
 
 type library struct {
 	Name     string
@@ -78,6 +78,7 @@ type view struct {
 	Offered            int
 	Libraries          []library
 	Vulns              []vulnerability
+	Dismissed          int
 	Severities         []count
 	Components         []*model.Component
 }
@@ -164,13 +165,17 @@ func build(s *model.Scan) *view {
 	}
 	n := map[string]int{}
 	for _, x := range s.Vulnerabilities {
-		n[x.Severity]++
+		if x.Dismissed() {
+			v.Dismissed++
+		} else {
+			n[x.Severity]++
+		}
 		y := vulnerability{Vulnerability: x}
 		if len(x.CVSS) > 0 {
 			y.Score = x.CVSS[0].Score
 		}
 		for _, a := range x.Affects {
-			y.Components = append(y.Components, affected{comps[a.Component], strings.Join(a.Fixed, ", ")})
+			y.Components = append(y.Components, affected{comps[a.Component], strings.Join(a.Fixed, ", "), a.Describe()})
 		}
 		v.Vulns = append(v.Vulns, y)
 	}

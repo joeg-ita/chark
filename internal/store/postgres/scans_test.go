@@ -296,6 +296,36 @@ func TestGitCredentials(t *testing.T) {
 	}
 }
 
+func TestVEXDocuments(t *testing.T) {
+	f := scans(t)
+	ctx := context.Background()
+	u, err := f.CreateUser(ctx, store.User{Username: "ada", PasswordHash: "x", CreatedAt: f.now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := store.VEXDocument{ProjectID: f.project.ID, Name: "triage", Data: []byte(`{"a":1}`), Statements: 1, CreatedBy: u.ID, UpdatedAt: f.now}
+	for _, change := range []func(){func() {}, func() { d.Data, d.Statements = []byte(`{"a":2}`), 2 }, func() { d.Name = "Another" }} {
+		change()
+		if err := f.SetVEX(ctx, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := f.VEX(ctx, f.project.ID, "triage"); err != nil || string(got.Data) != `{"a":2}` || got.Statements != 2 || got.CreatedByName != "ada" {
+		t.Errorf("document: %+v, %v", got, err)
+	}
+	if l, err := f.ListVEX(ctx, f.project.ID); err != nil || len(l) != 2 || l[0].Name != "Another" {
+		t.Errorf("list: %+v, %v", l, err)
+	}
+	for _, want := range []error{nil, store.ErrNotFound} {
+		if err := f.DeleteVEX(ctx, f.project.ID, "triage"); !errors.Is(err, want) {
+			t.Errorf("delete: %v, want %v", err, want)
+		}
+	}
+	if _, err := f.VEX(ctx, f.project.ID, "triage"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("deleted: %v", err)
+	}
+}
+
 func TestDeleteOldScans(t *testing.T) {
 	f := scans(t)
 	ctx := context.Background()

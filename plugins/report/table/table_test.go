@@ -107,6 +107,18 @@ func TestWriteErrorAndUnknownOption(t *testing.T) {
 	}
 }
 
+func TestStatus(t *testing.T) {
+	s := testutil.AddVulnerabilities(testutil.SampleScan())
+	s.Vulnerabilities[0].Affects[0].Assessment = &model.Assessment{Status: "not_affected", Justification: "vulnerable_code_not_present"}
+	s.Vulnerabilities[1].Affects[0].Linked = []string{"a.F"}
+	out := write(t, s)
+	for _, want := range []string{"not affected: vulnerable code not present", "vulnerable code linked", "1 vulnerabilities: 1 unknown, 1 more that do not affect it"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in:\n%s", want, out)
+		}
+	}
+}
+
 func TestVulnerabilities(t *testing.T) {
 	s := testutil.AddVulnerabilities(testutil.SampleScan())
 	s.Vulnerabilities[1].Affects = append(s.Vulnerabilities[1].Affects, model.Affected{Component: "gone"})

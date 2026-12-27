@@ -153,3 +153,19 @@ func TestMergeAssets(t *testing.T) {
 		t.Error("AddAsset")
 	}
 }
+
+func TestDismissed(t *testing.T) {
+	v := &Vulnerability{Affects: []Affected{{}, {Linked: []string{"a.F"}}, {Assessment: &Assessment{Status: StatusNotAffected, Justification: "vulnerable_code_not_present"}}, {Assessment: &Assessment{Status: StatusAffected}}}}
+	for i, want := range []string{"", "vulnerable code linked", "not affected: vulnerable code not present", "affected"} {
+		if got := v.Affects[i].Describe(); got != want || v.Affects[i].Dismissed() != (i == 2) {
+			t.Errorf("%d: %q", i, got)
+		}
+	}
+	if v.Dismissed() || (&Vulnerability{}).Dismissed() {
+		t.Error("dismissed")
+	}
+	v.Affects = v.Affects[2:3]
+	if !v.Dismissed() {
+		t.Error("not dismissed")
+	}
+}

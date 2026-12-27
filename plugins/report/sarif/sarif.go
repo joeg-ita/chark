@@ -89,6 +89,11 @@ type (
 		Message      text              `json:"message"`
 		Locations    []location        `json:"locations"`
 		Fingerprints map[string]string `json:"partialFingerprints"`
+		Suppressions []suppression     `json:"suppressions,omitempty"`
+	}
+	suppression struct {
+		Kind          string `json:"kind"`
+		Justification string `json:"justification"`
 	}
 	location struct {
 		Physical physical `json:"physicalLocation"`
@@ -162,6 +167,11 @@ func finding(index int, v *model.Vulnerability, a model.Affected, c *model.Compo
 	res := result{RuleID: v.ID, RuleIndex: index, Level: levelOf(v.Severity), Message: text{msg + "."}, Locations: []location{}}
 	if c.Scope == model.ScopeExcluded {
 		res.Level, res.Message.Text = "note", res.Message.Text+" Only used for development."
+	}
+	if d := a.Describe(); a.Dismissed() {
+		res.Suppressions = []suppression{{"external", strings.TrimSpace(d + ". " + a.Assessment.Statement)}}
+	} else if d != "" {
+		res.Message.Text += " Status: " + d + "."
 	}
 	place := ""
 	for i, l := range c.Locations {

@@ -33,6 +33,29 @@ func (q queries) DeleteGitCredential(ctx context.Context, projectID, host string
 	return q.exec(ctx, `DELETE FROM git_credentials WHERE project_id = $1 AND host = $2`, projectID, host)
 }
 
+const vexCols = `project_id::text, name, data, statements, coalesce(created_by::text, '') AS created_by,
+	coalesce((SELECT username FROM users WHERE users.id = created_by), '') AS created_by_name, updated_at`
+
+func (q queries) SetVEX(ctx context.Context, d store.VEXDocument) error {
+	return q.exec(ctx, `INSERT INTO vex_documents (project_id, name, data, statements, created_by, updated_at)
+		VALUES ($1, $2, $3, $4, nullif($5, '')::uuid, $6)
+		ON CONFLICT (project_id, name) DO UPDATE SET data = excluded.data, statements = excluded.statements,
+			created_by = excluded.created_by, updated_at = excluded.updated_at`,
+		d.ProjectID, d.Name, d.Data, d.Statements, d.CreatedBy, d.UpdatedAt)
+}
+
+func (q queries) VEX(ctx context.Context, projectID, name string) (store.VEXDocument, error) {
+	return one[store.VEXDocument](ctx, q, `SELECT `+vexCols+` FROM vex_documents WHERE project_id = $1 AND name = $2`, projectID, name)
+}
+
+func (q queries) ListVEX(ctx context.Context, projectID string) ([]store.VEXDocument, error) {
+	return many[store.VEXDocument](ctx, q, `SELECT `+vexCols+` FROM vex_documents WHERE project_id = $1 ORDER BY name COLLATE "C"`, projectID)
+}
+
+func (q queries) DeleteVEX(ctx context.Context, projectID, name string) error {
+	return q.exec(ctx, `DELETE FROM vex_documents WHERE project_id = $1 AND name = $2`, projectID, name)
+}
+
 const scanCols = `id::text, seq, project_id::text, created_by_kind, created_by_id, created_by_name, created_at, target_id::text,
 	(SELECT slug FROM targets WHERE targets.id = scans.target_id) AS target, name, kind,
 	upload, sha256, size, git_url, git_ref, git_commit, options, status, error, started_at, finished_at, attempts, lease,

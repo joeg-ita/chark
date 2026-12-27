@@ -103,10 +103,16 @@ func vulnerabilities(s *model.Scan, w io.Writer) error {
 	}
 	fmt.Fprintln(w)
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "VULNERABILITY\tSEVERITY\tCVSS\tEPSS\tEXPLOITED\tCOMPONENT\tVERSION\tFIXED IN")
+	fmt.Fprintln(tw, "VULNERABILITY\tSEVERITY\tCVSS\tEPSS\tEXPLOITED\tCOMPONENT\tVERSION\tFIXED IN\tSTATUS")
 	count := map[string]int{}
+	n, dismissed := 0, 0
 	for _, v := range s.Vulnerabilities {
-		count[v.Severity]++
+		if v.Dismissed() {
+			dismissed++
+		} else {
+			n++
+			count[v.Severity]++
+		}
 		score, epss, exploited := "-", "-", "-"
 		if len(v.CVSS) > 0 {
 			score = fmt.Sprintf("%.1f", v.CVSS[0].Score)
@@ -129,7 +135,7 @@ func vulnerabilities(s *model.Scan, w io.Writer) error {
 			if c.Scope == model.ScopeExcluded {
 				name += " (dev)"
 			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", v.ID, v.Severity, score, epss, exploited, name, c.Version, dash(strings.Join(a.Fixed, ", ")))
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", v.ID, v.Severity, score, epss, exploited, name, c.Version, dash(strings.Join(a.Fixed, ", ")), dash(a.Describe()))
 		}
 	}
 	if err := tw.Flush(); err != nil {
@@ -141,7 +147,10 @@ func vulnerabilities(s *model.Scan, w io.Writer) error {
 			parts = append(parts, fmt.Sprintf("%d %s", n, sev))
 		}
 	}
-	_, err := fmt.Fprintf(w, "\n%d vulnerabilities: %s\n", len(s.Vulnerabilities), strings.Join(parts, ", "))
+	if dismissed > 0 {
+		parts = append(parts, fmt.Sprintf("%d more that do not affect it", dismissed))
+	}
+	_, err := fmt.Fprintf(w, "\n%d vulnerabilities: %s\n", n, strings.Join(parts, ", "))
 	return err
 }
 

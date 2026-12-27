@@ -237,3 +237,6 @@ func Permanent(err error) error {
 	}
 	return permanentError{err}
 }
+
+// ErrNoContent is returned by a Reporter if the scan has nothing that its format can say.
+var ErrNoContent = errors.New("the scan has nothing for this format")

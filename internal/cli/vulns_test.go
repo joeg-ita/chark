@@ -92,6 +92,34 @@ func TestFailOnEndToEnd(t *testing.T) {
 	if code, _, errs := run(t, "report", id, "--fail-on", "kev"); code != ExitOK {
 		t.Errorf("report on kev: %d %q", code, errs)
 	}
+	// What the project says it is not affected by does not count, from the next scan.
+	doc := ok(t, "", "report", id, "-f", "openvex-json")
+	if !strings.Contains(doc, "under_investigation") || !strings.Contains(doc, "pkg:pypi/django@3.2.0") {
+		t.Errorf("OpenVEX: %s", doc)
+	}
+	doc = strings.ReplaceAll(doc, `"status": "under_investigation"`, `"status": "not_affected", "impact_statement": "the function is never used"`)
+	refused(t, "not JSON", "vex", "set", "triage", write(t, "bad.json", "{"))
+	refused(t, "no such file", "vex", "set", "triage", "missing.json")
+	refused(t, "not an OpenVEX document", "vex", "set", "triage", write(t, "bad.json", `{"x":1}`))
+	ok(t, "", "vex", "set", "triage", write(t, "vex.json", doc))
+	if out := ok(t, "", "vex", "list"); !strings.Contains(out, "triage") {
+		t.Errorf("list: %s", out)
+	}
+	if out := ok(t, "", "vex", "show", "triage"); !strings.Contains(out, "never used") {
+		t.Errorf("show: %s", out)
+	}
+	if out := ok(t, "", "scan", "requirements.txt", "--fail-on", "low"); !strings.Contains(out, "not affected") || !strings.Contains(out, "0 vulnerabilities: 1 more that do not affect it") {
+		t.Errorf("with VEX: %s", out)
+	}
+	if code, _, _ := run(t, "report", id, "--fail-on", "low"); code != ExitPolicy {
+		t.Error("a past scan changed")
+	}
+	ok(t, "", "vex", "remove", "triage")
+	ok(t, doc, "vex", "set", "triage", "-")
+	ok(t, "", "vex", "remove", "triage")
+	if code, _, errs := run(t, "scan", "requirements.txt", "--fail-on", "low"); code != ExitPolicy {
+		t.Errorf("without VEX: %d %s", code, errs)
+	}
 	refused(t, "--no-wait", "scan", "requirements.txt", "--no-wait", "--fail-on", "low")
 	refused(t, "nvalid", "scan", "requirements.txt", "--fail-on", "awful")
 }

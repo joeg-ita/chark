@@ -78,6 +78,10 @@ func TestMatch(t *testing.T) {
 	if v := got["CVE-2023-39325"]; v == nil || len(v.Affects) != 2 || v.Affects[0].Component != "c4" || v.Affects[1].Component != "c5" || len(v.Affects[0].Advisories) != 2 || v.Severity != model.SeverityHigh {
 		t.Errorf("HTTP/2: %+v", v)
 	}
+	if v := got["CVE-2023-39325"]; v != nil && (len(v.Affects[0].Imports) != 1 || v.Affects[0].Imports[0].Path != "golang.org/x/net/http2" || v.Affects[1].Imports[0].Path != "net/http" ||
+		!slices.Contains(v.Affects[0].Imports[0].Symbols, "Server.ServeConn")) {
+		t.Errorf("vulnerable functions: %+v", v.Affects)
+	}
 	for _, id := range []string{"CVE-2021-4238", "CVE-2021-35042", "CVE-2021-23337"} {
 		if got[id] == nil {
 			t.Errorf("%s not found", id)

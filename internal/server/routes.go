@@ -17,6 +17,7 @@ func (s *Server) table() []route {
 		member  = project + "/members/{user}"
 		key     = project + "/keys/{key}"
 		cred    = project + "/git-credentials/{host}"
+		vexDoc  = project + "/vex/{name}"
 		target  = project + "/targets/{target}"
 		scan    = project + "/scans/{scan}"
 	)
@@ -62,6 +63,11 @@ func (s *Server) table() []route {
 		{method: "GET", path: project + "/git-credentials", access: accessProject, perm: authz.GitCredentialsRead, summary: "List the git credentials", out: api.GitCredentialList{}, handle: s.listGitCredentials},
 		{method: "PUT", path: cred, access: accessProject, perm: authz.GitCredentialsWrite, summary: "Set the credential of a git host", in: api.SetGitCredentialRequest{}, out: api.GitCredential{}, handle: s.setGitCredential},
 		{method: "DELETE", path: cred, access: accessProject, perm: authz.GitCredentialsWrite, summary: "Remove the credential of a git host", status: empty, handle: s.removeGitCredential},
+
+		{method: "GET", path: project + "/vex", access: accessProject, perm: authz.VEXRead, summary: "List the VEX documents", out: api.VEXDocumentList{}, handle: s.listVEX},
+		{method: "GET", path: vexDoc, access: accessProject, perm: authz.VEXRead, summary: "Read a VEX document, in the OpenVEX format", out: map[string]any{}, handle: s.getVEX},
+		{method: "PUT", path: vexDoc, access: accessProject, perm: authz.VEXWrite, summary: "Add or replace a VEX document (OpenVEX 0.2.0); it applies to the scans that start later", in: map[string]any{}, out: api.VEXDocument{}, handle: s.setVEX},
+		{method: "DELETE", path: vexDoc, access: accessProject, perm: authz.VEXWrite, summary: "Remove a VEX document", status: empty, handle: s.removeVEX},
 
 		{method: "GET", path: project + "/targets", access: accessProject, perm: authz.ProjectRead, summary: "List the repositories and artifacts of a project", query: page, out: api.TargetList{}, handle: s.listTargets},
 		{method: "POST", path: project + "/targets", access: accessProject, perm: authz.TargetsWrite, summary: "Add a target to a project", in: api.CreateTargetRequest{}, out: api.Target{}, status: created, handle: s.createTarget},

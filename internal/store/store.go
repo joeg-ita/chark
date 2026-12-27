@@ -118,6 +118,17 @@ type GitCredential struct {
 	UpdatedAt     time.Time `db:"updated_at"`
 }
 
+// VEXDocument is what a project says about its vulnerabilities, in the OpenVEX format.
+type VEXDocument struct {
+	ProjectID     string    `db:"project_id"`
+	Name          string    `db:"name"`
+	Data          []byte    `db:"data"`
+	Statements    int       `db:"statements"`
+	CreatedBy     string    `db:"created_by"`      // user ID, "" if the user no longer exists
+	CreatedByName string    `db:"created_by_name"` // filled when reading
+	UpdatedAt     time.Time `db:"updated_at"`
+}
+
 // Target is something scanned in a project.
 type Target struct {
 	ID        string    `db:"id"`
@@ -298,6 +309,12 @@ type Store interface {
 	GitCredential(ctx context.Context, projectID, host string) (GitCredential, error)
 	ListGitCredentials(ctx context.Context, projectID string) ([]GitCredential, error)
 	DeleteGitCredential(ctx context.Context, projectID, host string) error
+
+	// SetVEX adds or replaces a document.
+	SetVEX(ctx context.Context, d VEXDocument) error
+	VEX(ctx context.Context, projectID, name string) (VEXDocument, error)
+	ListVEX(ctx context.Context, projectID string) ([]VEXDocument, error)
+	DeleteVEX(ctx context.Context, projectID, name string) error
 
 	CreateTarget(ctx context.Context, t Target) (Target, error)
 	// EnsureTarget returns the target with the slug of t, which it creates if missing.

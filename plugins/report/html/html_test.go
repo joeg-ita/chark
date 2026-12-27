@@ -50,6 +50,18 @@ func TestWrite(t *testing.T) {
 	}
 }
 
+func TestStatus(t *testing.T) {
+	s := testutil.AddVulnerabilities(testutil.SampleScan())
+	for i := range s.Vulnerabilities {
+		for j := range s.Vulnerabilities[i].Affects {
+			s.Vulnerabilities[i].Affects[j].Assessment = &model.Assessment{Status: "fixed"}
+		}
+	}
+	if out := write(t, s); !strings.Contains(out, "<small>(fixed)</small>") || !strings.Contains(out, "<p>2 that do not affect it</p>") {
+		t.Errorf("no status in:\n%s", out)
+	}
+}
+
 // The names come from files that anyone can have made.
 func TestEscaping(t *testing.T) {
 	const evil = `<img src=x onerror=alert(1)>"'`

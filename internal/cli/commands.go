@@ -36,7 +36,7 @@ func (c *CLI) addCommands(p *flags.Parser) {
 	add(p.Command, "whoami", "Show who you are for the server", "", &command{c.whoami})
 	add(p.Command, "password", "Change your password", "Reads the current password and the new one, from the terminal or from two lines of stdin.\nIt ends every session of yours.", &command{c.password})
 
-	const formats = "Formats: table, chark-json, cyclonedx-json, cyclonedx-xml, cbom-json, cbom-xml, spdx-json, sarif, pqc, html.\n" +
+	const formats = "Formats: table, chark-json, cyclonedx-json, cyclonedx-xml, cbom-json, cbom-xml, spdx-json, sarif, openvex-json, pqc, html.\n" +
 		"A format followed by =FILE is written to that file: -f cyclonedx-json=bom.json."
 	add(p.Command, "scan", "Scan something and write the reports",
 		"Sends a file or a directory to the server, or asks it to clone a git repository (https URL),\n"+
@@ -92,6 +92,14 @@ func (c *CLI) addCommands(p *flags.Parser) {
 	add(g, "list", "List the credentials", "", &command{c.gitCredentialList})
 	add(g, "set", "Set the token for a host, read from the terminal or stdin", "", &gitCredentialSetCmd{cli: c})
 	add(g, "remove", "Remove the credential of a host", "", &named{run: c.gitCredentialRemove})
+
+	g = group("vex", "VEX documents: which vulnerabilities do not affect the project, and why")
+	add(g, "list", "List the documents", "", &command{c.vexList})
+	add(g, "show", "Write a document", "", &named{run: c.vexShow})
+	add(g, "set", "Add or replace a document",
+		"The format is OpenVEX 0.2.0. It applies to the scans that start later: what it says is not affected\ndoes not count for --fail-on. "+
+			"chark report SCAN_ID -f openvex-json writes a document to start from.", &vexSetCmd{cli: c})
+	add(g, "remove", "Remove a document", "", &named{run: c.vexRemove})
 
 	g = group("user", "Users of the server")
 	add(g, "list", "List the users", "", &command{c.userList})

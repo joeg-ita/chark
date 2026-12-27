@@ -75,6 +75,18 @@ func TestVulnerabilities(t *testing.T) {
 	}
 }
 
+// What does not affect the target is there, but suppressed.
+func TestSuppressions(t *testing.T) {
+	s := testutil.AddVulnerabilities(testutil.SampleScan())
+	s.Vulnerabilities[0].Affects[0].Assessment = &model.Assessment{Status: "not_affected", Justification: "vulnerable_code_not_present", Statement: "Not there."}
+	s.Vulnerabilities[1].Affects[0].Linked = []string{"a.F"}
+	got := write(t, s).Results
+	if len(got[0].Suppressions) != 1 || got[0].Suppressions[0].Justification != "not affected: vulnerable code not present. Not there." ||
+		got[1].Suppressions != nil || !strings.Contains(got[1].Message.Text, "vulnerable code linked") {
+		t.Errorf("%+v", got)
+	}
+}
+
 func TestWithoutDatabase(t *testing.T) {
 	r := write(t, testutil.SampleScan())
 	if len(r.Results) != 0 || len(r.Invocations[0].Notifications) != 1 {

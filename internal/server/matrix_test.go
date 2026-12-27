@@ -44,6 +44,8 @@ var (
 	insiders = []string{systemAdmin, auditor, admin, scanner, viewer, scannerKey, viewerKey}
 )
 
+const vexDocument = `{"@context":"https://openvex.dev/ns/v0.2.0","@id":"https://example.org/1","author":"Ada","timestamp":"2026-12-01T00:00:00Z","version":1,"statements":[{"vulnerability":{"name":"CVE-2021-35042"},"products":[{"@id":"pkg:pypi/django"}],"status":"not_affected","justification":"vulnerable_code_not_in_execute_path"}]}`
+
 // matrix says who can call each route. It is written by hand on purpose: the test compares
 // it with what the server does, for every caller.
 var matrix = map[string]struct {
@@ -92,6 +94,11 @@ var matrix = map[string]struct {
 	"GET /api/v1/projects/{project}/targets/{target}":    {"/api/v1/projects/web/targets/x", "", insiders},
 	"PATCH /api/v1/projects/{project}/targets/{target}":  {"/api/v1/projects/web/targets/x", `{"name":"y"}`, []string{systemAdmin, admin}},
 	"DELETE /api/v1/projects/{project}/targets/{target}": {"/api/v1/projects/web/targets/idle", "", []string{systemAdmin, admin}},
+
+	"GET /api/v1/projects/{project}/vex":           {"/api/v1/projects/web/vex", "", insiders},
+	"GET /api/v1/projects/{project}/vex/{name}":    {"/api/v1/projects/web/vex/triage", "", insiders},
+	"PUT /api/v1/projects/{project}/vex/{name}":    {"/api/v1/projects/web/vex/new", vexDocument, []string{systemAdmin, admin}},
+	"DELETE /api/v1/projects/{project}/vex/{name}": {"/api/v1/projects/web/vex/triage", "", []string{systemAdmin, admin}},
 
 	"GET /api/v1/projects/{project}/scans":        {"/api/v1/projects/web/scans", "", insiders},
 	"POST /api/v1/projects/{project}/scans":       {"/api/v1/projects/web/scans", gitScan, []string{systemAdmin, admin, scanner, scannerKey}},
@@ -149,6 +156,9 @@ func TestAuthorizationMatrix(t *testing.T) {
 	}
 
 	if err := f.store.SetGitCredential(ctx, store.GitCredential{ProjectID: web.ID, Host: "github.com", Username: "git", Token: []byte{1}, UpdatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.SetVEX(ctx, store.VEXDocument{ProjectID: web.ID, Name: "triage", Data: []byte(vexDocument), Statements: 1, UpdatedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	x, err := f.store.CreateTarget(ctx, store.Target{ProjectID: web.ID, Slug: "x", Name: "X", RepoURL: "https://github.com/a/x", RepoKey: "github.com/a/x", CreatedAt: time.Now()})

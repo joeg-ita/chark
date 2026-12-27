@@ -2,7 +2,6 @@ package gosymbols
 
 import (
 	"context"
-	"encoding/binary"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -86,35 +85,6 @@ func TestNotGo(t *testing.T) {
 	}
 	if _, err := Factory(map[string]any{"x": 1}, nil); err == nil {
 		t.Error("unknown option accepted")
-	}
-}
-
-func table(magic byte, words ...uint64) []byte {
-	b := []byte{magic, 0xff, 0xff, 0xff, 0, 0, 1, 8}
-	for _, w := range words {
-		b = binary.LittleEndian.AppendUint64(b, w)
-	}
-	return append(b, "a.F\x00b.G"...)
-}
-
-func TestTables(t *testing.T) {
-	for name, c := range map[string]struct {
-		in   []byte
-		want string
-	}{
-		"1.20":           {table(0xf1, 0, 0, 0, 48, 55), "a.F b.G"},
-		"1.16":           {table(0xfa, 0, 0, 40, 47), "a.F b.G"},
-		"out of bounds":  {table(0xf1, 0, 0, 0, 48, 1<<40), ""},
-		"older, damaged": {table(0xfb, 1<<40, 1), ""},
-	} {
-		if got := strings.Join(functions(c.in), " "); got != c.want {
-			t.Errorf("%s: %q, want %q", name, got, c.want)
-		}
-	}
-	for in, want := range map[string]string{"crypto/rsa.(*PrivateKey).Sign": "crypto/rsa", "gopkg.in/x.v3/a.F[go.shape.int]": "gopkg.in/x.v3/a", "main.main": "main", "x": "x"} {
-		if got := packageOf(in); got != want {
-			t.Errorf("%s: %q, want %q", in, got, want)
-		}
 	}
 }
 

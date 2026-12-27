@@ -242,6 +242,19 @@ type GitCredentialList struct {
 	Items []GitCredential `json:"items"`
 }
 
+// VEXDocument is an OpenVEX document of a project: it says which vulnerabilities affect it.
+type VEXDocument struct {
+	Name       string    `json:"name"`
+	Statements int       `json:"statements"`
+	CreatedBy  string    `json:"createdBy,omitempty"`
+	UpdatedAt  time.Time `json:"updatedAt"`
+}
+
+// VEXDocumentList lists the VEX documents of a project.
+type VEXDocumentList struct {
+	Items []VEXDocument `json:"items"`
+}
+
 // SetGitCredentialRequest adds or replaces a credential. Most servers ignore the username of
 // a token; the default is "git".
 type SetGitCredentialRequest struct {
@@ -347,6 +360,9 @@ type VulnSummary struct {
 	Low       int `json:"low"`
 	Unknown   int `json:"unknown"`
 	Exploited int `json:"exploited"` // those in the CISA KEV catalog, whatever their severity
+	// NotAffected are those in a component that is known not to be affected; they are not in
+	// the other counts.
+	NotAffected int `json:"notAffected,omitempty"`
 	// Unchecked are the ecosystems of the target without data, plus "kev" if that is missing.
 	Unchecked []string `json:"unchecked,omitempty"`
 }

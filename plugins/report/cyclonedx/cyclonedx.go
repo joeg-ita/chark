@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -161,7 +162,7 @@ func Convert(s *model.Scan) *cdx.BOM {
 	if s.Metadata.VulnDB != nil { // an empty list says that they were looked for
 		vulns := []cdx.Vulnerability{}
 		for _, v := range s.Vulnerabilities {
-			vulns = append(vulns, vulnerability(v))
+			vulns = append(vulns, analyzed(v)...)
 		}
 		bom.Vulnerabilities = &vulns
 	}
@@ -169,6 +170,49 @@ func Convert(s *model.Scan) *cdx.BOM {
 }
 
 var methods = map[string]cdx.ScoringMethod{"2.0": cdx.ScoringMethodCVSSv2, "3.0": cdx.ScoringMethodCVSSv3, "3.1": cdx.ScoringMethodCVSSv31, "4.0": cdx.ScoringMethodCVSSv4}
+
+// analyzed writes a vulnerability once for each thing that is known about its components:
+// CycloneDX has one analysis for all of them.
+func analyzed(v *model.Vulnerability) []cdx.Vulnerability {
+	states := map[string]cdx.ImpactAnalysisState{model.StatusNotAffected: cdx.IASNotAffected, model.StatusAffected: cdx.IASExploitable,
+		model.StatusFixed: cdx.IASResolved, model.StatusInvestigating: cdx.IASInTriage}
+	// The others have no equivalent: the detail has them.
+	reasons := map[string]cdx.ImpactAnalysisJustification{"vulnerable_code_not_present": cdx.IAJCodeNotPresent, "component_not_present": cdx.IAJCodeNotPresent,
+		"vulnerable_code_not_in_execute_path": cdx.IAJCodeNotReachable, "inline_mitigations_already_exist": cdx.IAJProtectedByMitigatingControl}
+	var out []cdx.Vulnerability
+	index := map[string]int{}
+	for _, a := range v.Affects {
+		key := ""
+		var an *cdx.VulnerabilityAnalysis
+		if x := a.Assessment; x != nil {
+			an = &cdx.VulnerabilityAnalysis{State: states[x.Status], Detail: strings.TrimSpace(a.Describe() + " (" + x.Source + "). " + x.Statement)}
+			if x.Status == model.StatusNotAffected {
+				an.Justification = reasons[x.Justification]
+			}
+			key = string(an.State) + an.Detail
+		} else if len(a.Linked) > 0 {
+			an = &cdx.VulnerabilityAnalysis{State: cdx.IASInTriage, Detail: "Vulnerable functions in the binary: " + strings.Join(a.Linked, ", ")}
+			key = an.Detail
+		}
+		if _, ok := index[key]; !ok {
+			part := *v
+			part.Affects = nil
+			for _, b := range v.Affects {
+				if reflect.DeepEqual(a.Assessment, b.Assessment) && slices.Equal(a.Linked, b.Linked) {
+					part.Affects = append(part.Affects, b)
+				}
+			}
+			index[key] = len(out)
+			x := vulnerability(&part)
+			x.Analysis = an
+			if len(out) > 0 {
+				x.BOMRef += "-" + strconv.Itoa(len(out)+1)
+			}
+			out = append(out, x)
+		}
+	}
+	return out
+}
 
 func vulnerability(v *model.Vulnerability) cdx.Vulnerability {
 	osv := &cdx.Source{Name: "OSV", URL: v.URL}

@@ -40,6 +40,7 @@ type osv struct {
 		Versions []string `json:"versions"`
 		Specific struct {
 			CustomRanges json.RawMessage `json:"custom_ranges"`
+			Imports      json.RawMessage `json:"imports"`
 		} `json:"ecosystem_specific"`
 	} `json:"affected"`
 	Specific json.RawMessage `json:"database_specific"` // its content depends on the source
@@ -115,6 +116,10 @@ func parseOSV(ecosystem string, b []byte) ([]Record, error) {
 			}
 		}
 		adv.Versions = append(adv.Versions, a.Versions...)
+		var imports []model.VulnImport
+		if ecosystem == "golang" && json.Unmarshal(a.Specific.Imports, &imports) == nil {
+			adv.Imports = append(adv.Imports, slices.DeleteFunc(imports, func(i model.VulnImport) bool { return i.Path == "" })...)
+		}
 		adv.Unmapped = adv.Unmapped || len(a.Specific.CustomRanges) > 0
 	}
 	var out []Record

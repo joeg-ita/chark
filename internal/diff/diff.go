@@ -168,7 +168,7 @@ func (s *side) found(ignore []string) []affected {
 		seen := map[string]int{}
 		for _, a := range v.Affects {
 			c := s.scan.Component(a.Component)
-			if c == nil || slices.Contains(ignore, c.Ecosystem) {
+			if c == nil || a.Dismissed() || slices.Contains(ignore, c.Ecosystem) {
 				continue
 			}
 			key, dev := s.keys[c.ID], c.Scope == model.ScopeExcluded

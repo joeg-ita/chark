@@ -68,7 +68,10 @@ func TestSummary(t *testing.T) {
 		s.Vulnerabilities = append(s.Vulnerabilities, &model.Vulnerability{Severity: sev, Affects: []model.Affected{{Component: "c-war"}}},
 			&model.Vulnerability{Severity: sev, Affects: []model.Affected{{Component: "c-nopurl"}}})
 	}
-	if got := summary(s); !reflect.DeepEqual(got, &api.VulnSummary{Critical: 1, High: 1, Medium: 1, Low: 1, Unknown: 1, Exploited: 1, Unchecked: []string{"npm"}}) {
+	dismissed := *s.Vulnerabilities[0]
+	dismissed.Affects = []model.Affected{{Component: dismissed.Affects[0].Component, Assessment: &model.Assessment{Status: "not_affected"}}}
+	s.Vulnerabilities = append(s.Vulnerabilities, &dismissed)
+	if got := summary(s); !reflect.DeepEqual(got, &api.VulnSummary{NotAffected: 1, Critical: 1, High: 1, Medium: 1, Low: 1, Unknown: 1, Exploited: 1, Unchecked: []string{"npm"}}) {
 		t.Errorf("%+v", got)
 	}
 }

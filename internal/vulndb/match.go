@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -278,6 +279,11 @@ func merge(g []*hit, exploits map[string]Exploit) *model.Vulnerability {
 			}
 			if !slices.Contains(a.Advisories, h.ID) {
 				a.Advisories = append(a.Advisories, h.ID)
+			}
+			for _, i := range h.Imports {
+				if !slices.ContainsFunc(a.Imports, func(o model.VulnImport) bool { return reflect.DeepEqual(i, o) }) {
+					a.Imports = append(a.Imports, i)
+				}
 			}
 			for _, f := range h.fixed {
 				if !slices.ContainsFunc(a.Fixed, func(o string) bool {

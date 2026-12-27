@@ -18,6 +18,7 @@ import (
 	"github.com/joeg-ita/chark/internal/jobs"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/pkg/api"
+	"github.com/joeg-ita/chark/pkg/plugin"
 )
 
 // progressTimeout is how long a large upload or download can stay without progress.
@@ -351,6 +352,9 @@ func (s *Server) getReport(q *request) (any, error) {
 	b, err := s.Jobs.Report(q.Context(), result, pr.Settings.DisabledPlugins, format, profiles...)
 	if errors.Is(err, jobs.ErrProfile) {
 		return nil, fail(http.StatusBadRequest, api.CodeInvalidRequest, err.Error())
+	}
+	if errors.Is(err, plugin.ErrNoContent) {
+		return nil, fail(http.StatusConflict, api.CodeNoResult, err.Error())
 	}
 	if err != nil {
 		return nil, err

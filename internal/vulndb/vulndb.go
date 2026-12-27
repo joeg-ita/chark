@@ -44,6 +44,8 @@ type Advisory struct {
 	Versions []string `json:"versions,omitempty"`
 	// Unmapped: the source says that its ranges are not those of the published versions.
 	Unmapped bool `json:"unmapped,omitempty"`
+	// Imports are the packages and functions with the problem; only the Go database has them.
+	Imports []model.VulnImport `json:"imports,omitempty"`
 }
 
 // Event of a range, as in OSV; one field is set. Introduced "0" is the first version.

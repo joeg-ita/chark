@@ -11,6 +11,7 @@ import (
 	"github.com/joeg-ita/chark/internal/config"
 	"github.com/joeg-ita/chark/internal/engine"
 	"github.com/joeg-ita/chark/pkg/plugin"
+	"github.com/joeg-ita/chark/plugins/analyze/goreach"
 	"github.com/joeg-ita/chark/plugins/analyze/pqc"
 	"github.com/joeg-ita/chark/plugins/catalog/golang"
 	"github.com/joeg-ita/chark/plugins/catalog/java"
@@ -24,6 +25,7 @@ import (
 	"github.com/joeg-ita/chark/plugins/report/cyclonedx"
 	"github.com/joeg-ita/chark/plugins/report/html"
 	"github.com/joeg-ita/chark/plugins/report/native"
+	"github.com/joeg-ita/chark/plugins/report/openvex"
 	"github.com/joeg-ita/chark/plugins/report/sarif"
 	"github.com/joeg-ita/chark/plugins/report/spdx"
 	"github.com/joeg-ita/chark/plugins/report/table"
@@ -49,6 +51,8 @@ var builtin = []struct {
 	{cryptoconfig.Name, cryptoconfig.Factory, plugin.Info{Description: "TLS and SSH settings of servers and applications", DefaultEnabled: true}},
 	{knownlibs.Name, knownlibs.Factory, plugin.Info{Description: "algorithms offered by known cryptographic libraries", DefaultEnabled: true}},
 	{pqc.Name, pqc.Factory, plugin.Info{Description: "readiness for post-quantum cryptography and migration plan", DefaultEnabled: true}},
+	{goreach.Name, goreach.Factory, plugin.Info{Description: "vulnerable functions linked in Go binaries, or not there", DefaultEnabled: true}},
+	{openvex.Name, openvex.Factory, plugin.Info{Description: "OpenVEX document", DefaultEnabled: true}},
 	{html.Name, html.Factory, plugin.Info{Description: "report for people in a single HTML file", DefaultEnabled: true}},
 	{native.Name, native.Factory, plugin.Info{Description: "chark-json: the complete scan graph", DefaultEnabled: true}},
 	{table.Name, table.Factory, plugin.Info{Description: "human-readable table", DefaultEnabled: true}},

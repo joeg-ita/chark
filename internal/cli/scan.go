@@ -1,0 +1,370 @@
+package cli
+
+import (
+	"archive/tar"
+	"compress/gzip"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/joeg-ita/chark/internal/client"
+	"github.com/joeg-ita/chark/internal/glob"
+	"github.com/joeg-ita/chark/pkg/api"
+)
+
+// OutputFlags choose the reports.
+type OutputFlags struct {
+	Format []string `short:"f" long:"format" value-name:"FORMAT[=FILE]" description:"output format, repeatable; =FILE writes to a file instead of stdout"`
+	Output string   `short:"o" long:"output" value-name:"DIR" description:"directory for the relative FILEs of --format"`
+}
+
+type scanCmd struct {
+	cli           *CLI
+	defaultFormat string
+
+	OutputFlags
+	Ref      string        `long:"ref" value-name:"REF" description:"branch, tag or commit of a git repository (default: its main branch)"`
+	MaxDepth *int          `long:"max-depth" value-name:"N" description:"maximum nesting of archives (default: that of the server)"`
+	Exclude  []string      `long:"exclude" value-name:"GLOB" description:"paths not to scan, in addition to those configured (repeatable)"`
+	Timeout  time.Duration `long:"timeout" value-name:"DURATION" description:"longest duration of the scan, e.g. 5m (default: that of the server)"`
+	NoWait   bool          `long:"no-wait" description:"write the ID of the scan and do not wait for it"`
+	Args     struct {
+		Target string `positional-arg-name:"target" description:"directory, artifact, archive or https URL of a git repository" required:"yes"`
+	} `positional-args:"yes"`
+}
+
+// Execute implements flags.Commander.
+func (s *scanCmd) Execute([]string) error {
+	c := s.cli
+	outs, err := parseFormats(s.Format, s.defaultFormat, s.Output)
+	if err != nil {
+		return err
+	}
+	isURL := strings.Contains(s.Args.Target, "://")
+	if s.Ref != "" && !isURL {
+		return errors.New("--ref is only for the URL of a git repository")
+	}
+	if s.NoWait && len(s.Format) > 0 {
+		return errors.New("--no-wait writes no reports: use chark report once the scan has finished")
+	}
+	cl, cfg, err := c.connect()
+	if err != nil {
+		return err
+	}
+	project, err := c.project(cl, cfg)
+	if err != nil {
+		return err
+	}
+	if err := c.checkFormats(cl, outs); err != nil {
+		return err
+	}
+	opts := &api.ScanOptions{Exclude: s.Exclude, MaxDepth: s.MaxDepth, TimeoutSeconds: int64((s.Timeout + time.Second - 1) / time.Second)}
+	var sc api.Scan
+	if isURL {
+		opts.Exclude = slices.Concat(cfg.Exclude, s.Exclude)
+		err = cl.Do(c.ctx, "POST", client.Path("projects", project, "scans"), api.GitScanRequest{Git: api.GitTarget{URL: s.Args.Target, Ref: s.Ref}, Options: opts}, &sc)
+	} else {
+		sc, err = c.upload(cl, project, s.Args.Target, slices.Concat(cfg.Exclude, s.Exclude), opts)
+	}
+	if err != nil {
+		return err
+	}
+	if s.NoWait {
+		return c.show(sc, nil, [][]string{{sc.ID}})
+	}
+	c.logger.Info("scan requested", "id", sc.ID)
+	if sc, err = c.wait(cl, project, sc); err != nil {
+		return err
+	}
+	if len(c.global.Verbose) > 0 {
+		c.logWarnings(cl, project, sc.ID)
+	}
+	return c.writeReports(cl, project, sc.ID, outs)
+}
+
+// upload sends a file as it is, or a directory as a tar.gz.
+func (c *CLI) upload(cl *client.Client, project, target string, exclude []string, opts *api.ScanOptions) (sc api.Scan, err error) {
+	abs, err := filepath.Abs(target)
+	if err != nil {
+		return sc, err
+	}
+	st, err := os.Stat(abs)
+	if err != nil {
+		return sc, err
+	}
+	in := api.UploadScanRequest{Target: filepath.Base(abs), Kind: "file", Options: opts}
+	switch {
+	case st.IsDir():
+		in.Kind, opts.Exclude = "directory", exclude // it also applies inside the archives
+		if in.Target == string(filepath.Separator) {
+			in.Target = "root"
+		}
+		return cl.Upload(c.ctx, project, in, func(w io.Writer) error { return pack(c.ctx, w, abs, exclude, c.logger) })
+	case !st.Mode().IsRegular():
+		return sc, fmt.Errorf("%s is neither a file nor a directory", target)
+	}
+	return cl.Upload(c.ctx, project, in, func(w io.Writer) error {
+		f, err := os.Open(abs)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		_, err = io.Copy(w, f)
+		return err
+	})
+}
+
+// pack writes a directory as a tar.gz. Links are not followed: they may lead outside of it.
+func pack(ctx context.Context, w io.Writer, dir string, exclude []string, log *slog.Logger) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	gz, _ := gzip.NewWriterLevel(w, gzip.BestSpeed) // the level is valid
+	tw := tar.NewWriter(gz)
+	skipped := 0
+	err = fs.WalkDir(root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
+		switch {
+		case ctx.Err() != nil:
+			return ctx.Err()
+		case p == ".":
+			return err
+		case glob.Match(exclude, p):
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		case err != nil:
+			log.Warn("not sent", "path", p, "error", err)
+			return nil
+		case d.IsDir():
+			return nil
+		case !d.Type().IsRegular() || !fs.ValidPath(p): // ValidPath also refuses names that are not UTF-8
+			skipped++
+			return nil
+		}
+		f, err := root.Open(p)
+		if err != nil {
+			log.Warn("not sent", "path", p, "error", err)
+			return nil
+		}
+		defer f.Close()
+		st, err := f.Stat()
+		if err != nil {
+			return err
+		}
+		if err := tw.WriteHeader(&tar.Header{Name: p, Typeflag: tar.TypeReg, Mode: int64(st.Mode().Perm()), Size: st.Size()}); err != nil {
+			return err
+		}
+		n, err := io.Copy(tw, io.LimitReader(f, st.Size()))
+		if err == nil && n < st.Size() {
+			err = errors.New("the file changed while it was being read")
+		}
+		if err != nil {
+			return fmt.Errorf("%s: %w", p, err)
+		}
+		return nil
+	})
+	if skipped > 0 {
+		log.Info("links and special files are not sent", "count", skipped)
+	}
+	if err != nil {
+		return err
+	}
+	return errors.Join(tw.Close(), gz.Close())
+}
+
+const (
+	pollMin = 200 * time.Millisecond
+	pollMax = 3 * time.Second
+	// maxFailures is how many times in a row the server may not answer while waiting.
+	maxFailures = 5
+)
+
+// wait follows a scan until it succeeds. Ctrl-C cancels the scan too.
+func (c *CLI) wait(cl *client.Client, project string, sc api.Scan) (api.Scan, error) {
+	path := client.Path("projects", project, "scans", sc.ID)
+	failures := 0
+	for pause := pollMin; sc.FinishedAt == nil; pause = min(pause*3/2, pollMax) {
+		select {
+		case <-c.ctx.Done():
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(c.ctx), 10*time.Second)
+			defer cancel()
+			if err := cl.Do(ctx, "POST", path+"/cancel", nil, nil); err != nil {
+				return sc, fmt.Errorf("interrupted, but scan %s was not canceled: %w", sc.ID, err)
+			}
+			return sc, fmt.Errorf("interrupted: scan %s was canceled", sc.ID)
+		case <-time.After(pause):
+		}
+		var next api.Scan
+		err := cl.Do(c.ctx, "GET", path, nil, &next)
+		var answer *client.Error
+		switch {
+		case err == nil:
+			sc, failures = next, 0
+		case c.ctx.Err() != nil: // handled above
+		case errors.As(err, &answer) && answer.Status < 500:
+			return sc, err
+		default:
+			if failures++; failures >= maxFailures {
+				return sc, fmt.Errorf("waiting for scan %s: %w", sc.ID, err)
+			}
+			c.logger.Warn("the server does not answer, trying again", "error", err)
+		}
+	}
+	switch sc.Status {
+	case "succeeded":
+		return sc, nil
+	case "failed":
+		return sc, fmt.Errorf("scan %s failed: %s", sc.ID, printable(sc.Error))
+	}
+	return sc, fmt.Errorf("scan %s was %s", sc.ID, sc.Status)
+}
+
+// logWarnings shows what the scan could not read.
+func (c *CLI) logWarnings(cl *client.Client, project, id string) {
+	pr, pw := io.Pipe()
+	go func() { pw.CloseWithError(cl.Download(c.ctx, reportPath(project, id, "chark-json"), pw)) }()
+	defer pr.Close()
+	var doc struct {
+		Metadata struct {
+			Warnings []struct{ Plugin, Location, Message string }
+		}
+	}
+	if err := json.NewDecoder(pr).Decode(&doc); err != nil {
+		c.logger.Warn("reading the warnings of the scan", "error", err)
+		return
+	}
+	for _, w := range doc.Metadata.Warnings {
+		c.logger.Info("warning", "plugin", w.Plugin, "location", w.Location, "message", w.Message)
+	}
+}
+
+type reportCmd struct {
+	cli *CLI
+	OutputFlags
+	Args struct {
+		Scan string `positional-arg-name:"scan-id" required:"yes"`
+	} `positional-args:"yes"`
+}
+
+// Execute implements flags.Commander.
+func (r *reportCmd) Execute([]string) error {
+	c := r.cli
+	outs, err := parseFormats(r.Format, "table", r.Output)
+	if err != nil {
+		return err
+	}
+	cl, cfg, err := c.connect()
+	if err != nil {
+		return err
+	}
+	project, err := c.project(cl, cfg)
+	if err != nil {
+		return err
+	}
+	if err := c.checkFormats(cl, outs); err != nil {
+		return err
+	}
+	return c.writeReports(cl, project, r.Args.Scan, outs)
+}
+
+func reportPath(project, id, format string) string {
+	return client.Path("projects", project, "scans", id, "reports", format)
+}
+
+type output struct{ format, path string }
+
+// parseFormats reads "-f fmt" and "-f fmt=file". At most one format can go to stdout.
+func parseFormats(specs []string, def, dir string) ([]output, error) {
+	if len(specs) == 0 {
+		specs = []string{def}
+	}
+	var outs []output
+	stdout := 0
+	for _, s := range specs {
+		for _, part := range strings.Split(s, ",") {
+			f, p, _ := strings.Cut(strings.TrimSpace(part), "=")
+			if f == "" {
+				return nil, fmt.Errorf("empty format in %q", s)
+			}
+			if p == "" || p == "-" {
+				stdout++
+				p = ""
+			} else if dir != "" && !filepath.IsAbs(p) {
+				p = filepath.Join(dir, p)
+			}
+			outs = append(outs, output{format: f, path: p})
+		}
+	}
+	if stdout > 1 {
+		return nil, errors.New("only one format can be written to stdout: give the others a file (-f FORMAT=FILE)")
+	}
+	return outs, nil
+}
+
+// checkFormats fails before the scan if the server does not write a format.
+func (c *CLI) checkFormats(cl *client.Client, outs []output) error {
+	var l api.PluginList
+	if err := cl.Do(c.ctx, "GET", client.Path("plugins"), nil, &l); err != nil {
+		return err
+	}
+	var all []string
+	for _, p := range l.Items {
+		if p.Active {
+			all = append(all, p.Formats...)
+		}
+	}
+	slices.Sort(all)
+	for _, o := range outs {
+		if !slices.Contains(all, o.format) {
+			return fmt.Errorf("unknown format %q (available: %s)", o.format, strings.Join(all, ", "))
+		}
+	}
+	return nil
+}
+
+func (c *CLI) writeReports(cl *client.Client, project, id string, outs []output) error {
+	for _, o := range outs {
+		get := func(w io.Writer) error { return cl.Download(c.ctx, reportPath(project, id, o.format), w) }
+		if o.path == "" {
+			if err := get(c.Stdout); err != nil {
+				return fmt.Errorf("format %s: %w", o.format, err)
+			}
+			continue
+		}
+		if err := writeFile(o.path, 0o644, get); err != nil {
+			return fmt.Errorf("format %s: %w", o.format, err)
+		}
+		c.logger.Info("report written", "format", o.format, "path", o.path)
+	}
+	return nil
+}
+
+// writeFile writes to a temporary name and then renames, so a failure never leaves a
+// truncated file.
+func writeFile(path string, mode fs.FileMode, fn func(io.Writer) error) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, ".chark-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if err := errors.Join(fn(tmp), tmp.Chmod(mode), tmp.Close()); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
+}

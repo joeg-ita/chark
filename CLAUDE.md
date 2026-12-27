@@ -4,20 +4,20 @@ Guida per Claude Code (claude.ai/code) quando lavora su questo repository.
 
 # Progetto chark
 
-chark è una CLI Go che scansiona una codebase o un artefatto compilato (jar, war, ear, wheel, binari Go, archivi) e produce SBOM, CBOM, vulnerabilità, VEX e readiness post-quantum da un unico grafo. Analisi di mercato in [docs/analisi-mercato.md](docs/analisi-mercato.md), architettura e roadmap in [docs/architettura.md](docs/architettura.md), server API, progetti, credenziali e ruoli in [docs/server.md](docs/server.md). L'architettura a plugin riprende quella di [manent](https://github.com/manent-deployer/manent).
+chark è un server API Go (`chark-server`), interrogato da una CLI (`chark`), che scansiona una codebase o un artefatto compilato (jar, war, ear, wheel, binari Go, archivi) e produce SBOM, CBOM, vulnerabilità, VEX e readiness post-quantum da un unico grafo. Analisi di mercato in [docs/analisi-mercato.md](docs/analisi-mercato.md), architettura e roadmap in [docs/architettura.md](docs/architettura.md), server API, progetti, credenziali e ruoli in [docs/server.md](docs/server.md). L'architettura a plugin riprende quella di [manent](https://github.com/manent-deployer/manent).
 
-**Direzione**: chark diventa un server API (`chark-server`) e la CLI (`chark`) un client che lo interroga. Le fasi S0–S5 della roadmap precedono M2. Finché non sono completate, il codice è ancora la CLI locale descritta sotto in "Architettura": aggiornare questo file a ogni fase conclusa.
+**Stato**: le fasi S0–S4 della roadmap sono completate, S5 precede M2. Aggiornare questo file a ogni fase conclusa.
 
 ## Requisiti tecnici
 
 - Go >= 1.27, modulo `github.com/joeg-ita/chark`, licenza Apache 2.0.
-- CLI: `github.com/jessevdk/go-flags` (`internal/cli`); configurazione YAML `chark.yml` (`internal/config`, chiavi sconosciute = errore).
+- Righe di comando: `github.com/jessevdk/go-flags` (`internal/cli`, `internal/servercli`); configurazione YAML in `internal/config`: `chark-server.yml` (server, motore, plugin) e `chark.yml` (client). Chiavi sconosciute = errore.
 - Binario statico: niente cgo (`CGO_ENABLED=0`). Le dipendenze nuove devono essere in Go puro.
 - Codice, commenti, messaggi e README in inglese; `docs/` e questo file in italiano.
 
 ## Architettura
 
-Flusso: `cli` → `app.Activate` (plugin da default, `chark.yml`, `--enable`/`--disable`) → `engine.Run` → `Source.Open` → visita unica del `Tree` → `Cataloger`/`CryptoDetector` per ogni file con `Match` → `Analyzer` in ordine topologico → `Reporter`.
+Flusso: `cli` → API → `jobs` → `app.Activate` (plugin da default, `chark-server.yml`, disabilitati dal progetto) → `engine.Run` → `Source.Open` → visita unica del `Tree` → `Cataloger`/`CryptoDetector` per ogni file con `Match` → `Analyzer` in ordine topologico → `Reporter`.
 
 - `pkg/plugin`, `pkg/model` e `pkg/api` sono gli unici package pubblici: i plugin esterni dipendono solo dai primi due. `pkg/plugin/plugintest` serve a testare un plugin senza il motore. Un cambio incompatibile di `pkg/model` richiede di incrementare `model.SchemaVersion` (formato `chark-json`).
 - `internal/app` è l'unico punto di composizione: un nuovo plugin built-in si aggiunge in `builtin` con `plugin.Info` (`DefaultEnabled` false per i plugin che usano la rete o sono costosi). `Registry.Activate` rifiuta una factory che restituisce un plugin con un nome diverso.
@@ -31,7 +31,13 @@ Flusso: `cli` → `app.Activate` (plugin da default, `chark.yml`, `--enable`/`--
 - **ID stabili**: `model.ComponentID` = hash di purl (o ecosistema/gruppo/nome@versione), prima location e plugin. Stesso input → stessi ID e stesso ordine (`TestDeterministic`): serve per `diff` e per i `bom-ref`.
 - **Cataloger**: `Match` deve essere economico e non leggere il contenuto (c'è `FileInfo.Header`, 512 byte). Ogni componente riporta `Identified` (metodo e confidenza). Non inventare purl: senza groupId Maven il purl resta vuoto. La tabella `plugins/catalog/java/groups.go` è un ripiego curato (regole più specifiche prima, `MinMajor` per i progetti che hanno cambiato groupId); la soluzione definitiva è la ricerca per SHA-1 (M2).
 - **Reporter**: CycloneDX tramite `cyclonedx-go` (default 1.7, `spec_version` configurabile); SPDX 2.3 scritto a mano. Le licenze diventano ID SPDX solo se note (`internal/license`), altrimenti nome libero in CycloneDX e `NOASSERTION` in SPDX, per non produrre documenti non validi. I test validano l'output sugli schemi ufficiali in `testdata`.
-- I report su file sono scritti su un nome temporaneo e poi rinominati (`writeFile`); al massimo un formato va su stdout.
+- I report su file sono scritti dal client su un nome temporaneo e poi rinominati (`writeFile`); al massimo un formato va su stdout.
+
+## Client (S4)
+
+- `internal/cli`: `commands.go` è l'elenco dei comandi; `scan.go` scansioni e report, `admin.go` amministrazione, `session.go` credenziali. Un comando nuovo va provato in `cli_test.go`, che usa un server reale.
+- `internal/client`: client HTTP. Non segue redirect e rifiuta `http` verso host non loopback. `CHARK_API_KEY` non va mai inviata a un server indicato solo da `./chark.yml` (`connect`).
+- Il testo che arriva dal server passa da `printable` prima del terminale.
 
 ## Server (S1, S2, S3)
 

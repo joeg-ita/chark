@@ -1,6 +1,6 @@
 # chark server: API, progetti, credenziali e ruoli
 
-Stato: **S1, S2 e S3 completate** (identità, ruoli, API di amministrazione e di scansione, `chark-server`). La nuova CLI e le funzioni di esercizio sono ancora specifica (fasi S4–S5 della [roadmap](architettura.md#9-roadmap)).
+Stato: **S1, S2, S3 e S4 completate** (identità, ruoli, API di amministrazione e di scansione, `chark-server`, CLI client). Le funzioni di esercizio sono ancora specifica (fase S5 della [roadmap](architettura.md#9-roadmap)).
 
 chark diventa un server API. Il motore di scansione gira solo nel server; la CLI è un client che invia l'artefatto, segue la scansione e scarica i report.
 
@@ -187,7 +187,7 @@ Più istanze possono condividere lo stesso database se condividono anche `data_d
 ## 8. CLI (`cmd/chark`)
 
 ```
-chark login | logout | whoami
+chark login -u USERNAME | logout | whoami | password
 chark scan   <target>       carica, attende e scrive i report   --no-wait
 chark scan   https://host/org/repo.git --ref main   il server clona il repository
 chark sbom   <target>       come scan, CycloneDX JSON su stdout
@@ -197,7 +197,7 @@ chark project list|show|create|update|archive|unarchive|delete
 chark member  list|set|remove
 chark key     list|create|rotate|revoke
 chark git-credential list|set|remove     token da terminale o stdin
-chark user    list|create|update|reset-password|set-role
+chark user    list|create|enable|disable|reset-password|set-role
 chark audit
 chark plugin list
 chark config init|validate
@@ -209,8 +209,12 @@ chark version
 - Un target che contiene `://` è un URL git, ogni altro è un percorso locale. `--ref` vale solo per gli URL.
 - `-f FORMAT[=FILE]`, `-o` e i codici di uscita `0`, `1`, `2` restano invariati.
 - Ctrl-C durante l'attesa annulla la scansione.
+- `--json` scrive liste e oggetti in JSON. `chark key create` scrive su stdout solo la chiave.
+- Senza progetto indicato si usa quello della API key, o l'unico di cui l'utente è membro.
+- **`CHARK_API_KEY` non viene inviata a un server indicato solo da `./chark.yml`**: quel file può arrivare con il codice da scansionare, e chi lo modifica riceverebbe la chiave. Serve anche `CHARK_SERVER` (o `--server`, `--config`).
+- Il client non segue mai i redirect, per lo stesso motivo.
 
-Cambi incompatibili rispetto alla CLI attuale: `scan` e `sbom` richiedono un server; `report` accetta l'ID di una scansione e non un file; `--parallelism` e `--source` spariscono; la configurazione di motore e plugin passa da `chark.yml` a `chark-server.yml`.
+Cambi incompatibili rispetto alla CLI locale precedente: `scan` e `sbom` richiedono un server; `report` accetta l'ID di una scansione e non un file; `--parallelism` e `--source` spariscono; la configurazione di motore e plugin passa da `chark.yml` a `chark-server.yml`.
 
 ## 9. Package
 
@@ -226,6 +230,8 @@ internal/unpack/     scrittura di file non fidati in una directory, con limiti
 internal/secrets/    cifratura delle credenziali git
 internal/jobs/       coda e worker, usa app ed engine
 internal/client/     client HTTP
+internal/glob/       pattern di esclusione, uguali in client e motore
+internal/prompt/     lettura di password e token
 internal/cli/        comandi del client
 internal/servercli/  comandi di chark-server
 ```

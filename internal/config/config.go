@@ -1,28 +1,21 @@
-// Package config reads chark.yml.
+// Package config reads chark.yml, of the client, and chark-server.yml.
 package config
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
-	"io"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 )
 
-// FileName is the default name of the configuration file.
-const FileName = "chark.yml"
-
-// Config is the content of chark.yml.
+// Config is what the engine and the plugins need of the configuration.
 type Config struct {
-	Scan    Scan                      `yaml:"scan"`
-	Plugins map[string]map[string]any `yaml:"plugins"`
+	Scan    Scan
+	Plugins map[string]map[string]any
 	// Path is the file the configuration was read from ("" = defaults only).
-	Path string `yaml:"-"`
+	Path string
 }
 
 // Scan holds the limits and options of the visit.
@@ -58,55 +51,6 @@ func Default() *Config {
 		},
 		Plugins: map[string]map[string]any{},
 	}
-}
-
-// Load reads the configuration. With an explicit path the file must exist; otherwise
-// ./chark.yml and then $XDG_CONFIG_HOME/chark/chark.yml are tried, and without either the
-// defaults are used.
-func Load(path string) (*Config, error) {
-	if path == "" {
-		for _, p := range candidates() {
-			if _, err := os.Stat(p); err == nil {
-				path = p
-				break
-			}
-		}
-		if path == "" {
-			return Default(), nil
-		}
-	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("reading configuration: %w", err)
-	}
-	cfg, err := Parse(b)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-	cfg.Path = path
-	return cfg, nil
-}
-
-func candidates() []string {
-	out := []string{FileName}
-	if dir, err := os.UserConfigDir(); err == nil {
-		out = append(out, filepath.Join(dir, "chark", FileName))
-	}
-	return out
-}
-
-// Parse decodes a configuration over the defaults. Unknown keys are an error.
-func Parse(b []byte) (*Config, error) {
-	cfg := Default()
-	dec := yaml.NewDecoder(bytes.NewReader(b))
-	dec.KnownFields(true)
-	if err := dec.Decode(cfg); err != nil && !errors.Is(err, io.EOF) {
-		return nil, err
-	}
-	if cfg.Plugins == nil {
-		cfg.Plugins = map[string]map[string]any{}
-	}
-	return cfg, cfg.Validate()
 }
 
 // Validate checks the values.
@@ -187,29 +131,3 @@ func ParseByteSize(s string) (ByteSize, error) {
 	}
 	return ByteSize(n * mul), nil
 }
-
-// Sample is the commented configuration written by `chark config init`.
-const Sample = `# chark configuration. Every key is optional: the values shown are the defaults.
-scan:
-  parallelism: 0            # files analyzed at once (0 = number of CPUs)
-  max_depth: 8              # nesting of archives (jar in war in ear = 2)
-  max_file_size: 512MiB     # larger files are skipped
-  max_nested_size: 1GiB     # nested archives larger than this are not opened
-  max_total_bytes: 8GiB     # bytes decompressed in the whole scan (zip bomb protection)
-  exclude: [.git, .hg, .svn]
-  archive_extensions: []    # more extensions to open as zip (e.g. [.kar, .nbm])
-
-# plugins.<name>: enabled plus the plugin's own options. "chark plugin list" shows the names.
-plugins:
-  java:
-    include_test_scope: true  # test dependencies of pom.xml, with scope "excluded"
-    groups: {}                # artifactId -> groupId for jars without Maven metadata ("acme-*": com.acme)
-  python:
-    include_unpinned: true    # requirements without ==, listed without version
-  npm:
-    include_dev: true         # devDependencies, with scope "excluded"
-  cyclonedx:
-    spec_version: "1.7"       # 1.4, 1.5, 1.6 or 1.7
-  # go:
-  #   enabled: false
-`

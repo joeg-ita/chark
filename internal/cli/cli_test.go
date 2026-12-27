@@ -1,128 +1,372 @@
 package cli
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"reflect"
+	"regexp"
 	"strings"
+	"sync"
 	"testing"
+	"time"
+
+	"github.com/joeg-ita/chark/internal/app"
+	"github.com/joeg-ita/chark/internal/config"
+	"github.com/joeg-ita/chark/internal/engine"
+	"github.com/joeg-ita/chark/internal/servercli"
+	"github.com/joeg-ita/chark/internal/store/pgtest"
+	"github.com/joeg-ita/chark/pkg/api"
 )
 
-func run(t *testing.T, args ...string) (int, string, string) {
-	t.Helper()
-	var out, errb bytes.Buffer
-	c := &CLI{Stdout: &out, Stderr: &errb}
-	code := c.Run(context.Background(), args)
-	return code, out.String(), errb.String()
+const password = "correct horse battery"
+
+type buffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
 }
 
-func project(t *testing.T) string {
+func (b *buffer) Write(p []byte) (int, error) { b.mu.Lock(); defer b.mu.Unlock(); return b.b.Write(p) }
+func (b *buffer) String() string              { b.mu.Lock(); defer b.mu.Unlock(); return b.b.String() }
+
+// environment isolates the command from the machine and moves to an empty directory.
+func environment(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "requirements.txt"), []byte("django==4.2.7\nrequests==2.31.0\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("CHARK_CONFIG", "")
-	t.Chdir(dir) // no chark.yml here
+	t.Chdir(dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "xdg"))
+	for _, v := range []string{"CHARK_CONFIG", "CHARK_SERVER", "CHARK_PROJECT", "CHARK_SERVER_CONFIG", apiKeyEnv} {
+		t.Setenv(v, "")
+	}
 	return dir
 }
 
-func TestScanTable(t *testing.T) {
-	dir := project(t)
-	code, out, errs := run(t, "scan", dir)
-	if code != ExitOK {
-		t.Fatalf("exit %d: %s", code, errs)
+// server starts a real one, with the system-admin root, and sets CHARK_SERVER.
+func server(t *testing.T, extra string) *buffer {
+	t.Helper()
+	dir := environment(t)
+	t.Setenv(config.DatabaseURLEnv, pgtest.URL(t))
+	file := filepath.Join(dir, "srv", "s.yml")
+	write(t, file, "listen: 127.0.0.1:0\ndata_dir: "+filepath.Join(dir, "srv", "data")+"\n"+extra)
+	log := &buffer{}
+	if code := (&servercli.CLI{Stdin: strings.NewReader(password), Stdout: io.Discard, Stderr: log}).Run(context.Background(), []string{"-c", file, "admin", "create", "root"}); code != 0 {
+		t.Fatal(log.String())
 	}
-	if !strings.Contains(out, "django") || !strings.Contains(out, "2 components") {
-		t.Errorf("output:\n%s", out)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		(&servercli.CLI{Stdin: strings.NewReader(""), Stdout: log, Stderr: log}).Run(ctx, []string{"-c", file, "serve"})
+		close(done)
+	}()
+	t.Cleanup(func() { cancel(); <-done })
+	listening := regexp.MustCompile(`msg=listening address=(\S+)`)
+	for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if m := listening.FindStringSubmatch(log.String()); m != nil {
+			t.Setenv("CHARK_SERVER", "http://"+m[1])
+			return log
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the server did not start:\n%s", log.String())
+		}
 	}
 }
 
-func TestSBOMDefaultsToCycloneDX(t *testing.T) {
-	dir := project(t)
-	code, out, errs := run(t, "sbom", dir)
-	if code != ExitOK {
-		t.Fatalf("exit %d: %s", code, errs)
+func write(t *testing.T, path, content string) string {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
 	}
-	var bom map[string]any
-	if err := json.Unmarshal([]byte(out), &bom); err != nil || bom["bomFormat"] != "CycloneDX" {
-		t.Errorf("not a CycloneDX BOM: %v\n%s", err, out)
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func runWith(ctx context.Context, stdin string, args ...string) (int, string, string) {
+	var out, errb bytes.Buffer
+	code := (&CLI{Stdin: strings.NewReader(stdin), Stdout: &out, Stderr: &errb}).Run(ctx, args)
+	return code, out.String(), errb.String()
+}
+
+func run(t *testing.T, args ...string) (int, string, string) {
+	t.Helper()
+	return runWith(context.Background(), "", args...)
+}
+
+// ok runs a command that must succeed and returns its output.
+func ok(t *testing.T, stdin string, args ...string) string {
+	t.Helper()
+	code, out, errs := runWith(context.Background(), stdin, args...)
+	if code != ExitOK {
+		t.Fatalf("chark %v: exit %d: %s", args, code, errs)
+	}
+	return out
+}
+
+// refused runs a command that must fail with a message.
+func refused(t *testing.T, msg string, args ...string) {
+	t.Helper()
+	if code, out, errs := run(t, args...); code != ExitError || !strings.Contains(errs, msg) || out != "" {
+		t.Errorf("chark %v: exit %d, %q, %q; want %q", args, code, out, errs, msg)
 	}
 }
 
-func TestFilesAndReportRoundTrip(t *testing.T) {
-	dir := project(t)
-	outDir := t.TempDir()
-	code, _, errs := run(t, "scan", dir, "-o", outDir, "-f", "chark-json=scan.json,spdx-json=sbom.spdx.json", "-f", "cyclonedx-xml=bom.xml")
-	if code != ExitOK {
-		t.Fatalf("exit %d: %s", code, errs)
+// From an empty server to the reports, first as administrators, then with an API key.
+func TestEndToEnd(t *testing.T) {
+	log := server(t, "")
+	refused(t, "run chark login", "whoami")
+	if code, _, errs := runWith(context.Background(), "wrong password", "login", "-u", "root"); code != ExitError || !strings.Contains(errs, "wrong username") {
+		t.Errorf("wrong password: %d %s", code, errs)
+	}
+	ok(t, password+"\n", "login", "-u", "root")
+	path, err := credentialsPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st, err := os.Stat(path); err != nil || st.Mode().Perm() != 0o600 {
+		t.Errorf("credentials: %v, %v", st, err)
+	}
+	if out := ok(t, "", "whoami"); !strings.Contains(out, "system-admin") {
+		t.Errorf("whoami: %s", out)
+	}
+	ok(t, password, "user", "create", "ada")
+	ok(t, "", "project", "create", "web", "--name", "Web site", "--admin", "ada")
+	key := strings.TrimSpace(ok(t, "", "-p", "web", "key", "create", "ci"))
+	if !strings.HasPrefix(key, "chark_") {
+		t.Fatalf("key = %q", key)
+	}
+	ok(t, "", "logout")
+	refused(t, "no session", "logout")
+
+	t.Setenv(apiKeyEnv, key)
+	write(t, "app/requirements.txt", "django==4.2.7\nrequests==2.31.0\n")
+	write(t, "app/vendor/requirements.txt", "flask==1.0\n")
+	write(t, "app/.git/requirements.txt", "secret==1.0\n")
+	write(t, "app/skip/requirements.txt", "old==1.0\n")
+	if err := os.Symlink("/etc/passwd", "app/link"); err != nil {
+		t.Fatal(err)
+	}
+	// The project of the key is found by itself.
+	out := ok(t, "", "scan", "app", "--exclude", "vendor/**", "--exclude", "skip")
+	if !strings.Contains(out, "django") || strings.Contains(out, "flask") || strings.Contains(out, "secret") || strings.Contains(out, "old") {
+		t.Errorf("table:\n%s", out)
+	}
+	var bom struct {
+		BomFormat string
+		Metadata  struct{ Component struct{ Name string } }
+	}
+	t.Chdir("app")
+	if err := json.Unmarshal([]byte(ok(t, "", "sbom", ".")), &bom); err != nil || bom.BomFormat != "CycloneDX" || bom.Metadata.Component.Name != "app" {
+		t.Errorf("sbom: %+v, %v", bom, err)
+	}
+	t.Chdir("..")
+	code, _, errs := run(t, "-v", "scan", "app/requirements.txt", "-o", "out", "-f", "chark-json=scan.json,spdx-json=sbom.spdx.json", "-f", "cyclonedx-xml=bom.xml")
+	if code != ExitOK || strings.Count(errs, "report written") != 3 {
+		t.Errorf("reports: %d %s", code, errs)
 	}
 	for _, f := range []string{"scan.json", "sbom.spdx.json", "bom.xml"} {
-		if st, err := os.Stat(filepath.Join(outDir, f)); err != nil || st.Size() == 0 {
-			t.Errorf("%s not written: %v", f, err)
+		if b, err := os.ReadFile(filepath.Join("out", f)); err != nil || !bytes.Contains(b, []byte("django")) {
+			t.Errorf("%s: %v", f, err)
 		}
 	}
-	code, out, errs := run(t, "report", filepath.Join(outDir, "scan.json"), "-f", "cyclonedx-json")
-	if code != ExitOK || !strings.Contains(out, "pkg:pypi/django@4.2.7") {
-		t.Errorf("report exit %d: %s\n%s", code, errs, out)
+	var sc api.Scan
+	if err := json.Unmarshal([]byte(ok(t, "", "--json", "scan", "--no-wait", "app/requirements.txt", "--timeout", "1500ms", "--max-depth", "1")), &sc); err != nil ||
+		sc.Options.TimeoutSeconds != 2 || *sc.Options.MaxDepth != 1 {
+		t.Errorf("--no-wait: %+v, %v", sc, err)
+	}
+	if id := strings.TrimSpace(ok(t, "", "scan", "--no-wait", "app")); len(id) != 36 {
+		t.Errorf("id = %q", id)
+	}
+	for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		if strings.Contains(ok(t, "", "scans", "show", sc.ID), "succeeded") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the scan did not finish")
+		}
+	}
+	if out := ok(t, "", "report", sc.ID, "-f", "cyclonedx-json"); !strings.Contains(out, "pkg:pypi/django@4.2.7") {
+		t.Errorf("report: %s", out)
+	}
+	if out := ok(t, "", "scans", "list", "-n", "2"); strings.Count(out, "\n") != 3 {
+		t.Errorf("list: %s", out)
+	}
+	refused(t, "does not allow", "scans", "delete", sc.ID)
+	refused(t, "already ended", "scans", "cancel", sc.ID)
+	refused(t, "does not have a public address", "scan", "https://localhost/x/demo.git", "--ref", "main")
+	refused(t, "not found", "report", "nope")
+	refused(t, "unknown format", "scan", "app", "-f", "nope")
+	refused(t, "no such file", "scan", "missing")
+	refused(t, "neither a file", "scan", "/dev/null")
+	if strings.Contains(log.String(), key) || strings.Contains(log.String(), password) {
+		t.Error("secrets in the log of the server")
 	}
 }
 
-func TestErrors(t *testing.T) {
-	dir := project(t)
-	cases := []struct {
-		args []string
-		msg  string
+func TestAdministration(t *testing.T) {
+	key := strings.Repeat("0a", 32)
+	server(t, "secrets_key_file: "+write(t, filepath.Join(t.TempDir(), "key"), key)+"\n")
+	ok(t, password, "login", "-u", "root")
+	t.Setenv("CHARK_PROJECT", "web")
+	const next = "another long password"
+
+	ok(t, "", "project", "create", "web")
+	ok(t, "", "project", "create", "old")
+	for _, u := range []string{"ada", "bob"} {
+		ok(t, password, "user", "create", u)
+	}
+	// Each command, and what it writes.
+	for _, c := range []struct {
+		stdin, want string
+		args        []string
 	}{
-		{[]string{"scan", dir, "-f", "nope"}, "unknown format"},
-		{[]string{"scan", dir, "-f", "table", "-f", "spdx-json"}, "only one format"},
-		{[]string{"scan", dir, "--disable", "nope"}, "unknown plugin"},
-		{[]string{"scan", filepath.Join(dir, "missing")}, "no active source"},
-		{[]string{"scan"}, "target"},
-		{[]string{"-c", filepath.Join(dir, "missing.yml"), "scan", dir}, "missing.yml"},
-	}
-	for _, c := range cases {
-		code, _, errs := run(t, c.args...)
-		if code != ExitError || !strings.Contains(errs, c.msg) {
-			t.Errorf("%v: exit %d, stderr %q; want %d with %q", c.args, code, errs, ExitError, c.msg)
+		{"", "vendor", []string{"project", "update", "web", "--name", "Site", "--exclude", "vendor", "--max-depth", "3", "--disable-plugin", "npm"}},
+		{"", "server default", []string{"project", "update", "web", "--max-depth", "-1", "--exclude="}},
+		{"", "npm", []string{"project", "show", "web"}},
+		{"", "archived", []string{"project", "archive", "old"}},
+		{"", "old      old   archived", []string{"project", "list"}},
+		{"", "unarchived", []string{"project", "unarchive", "old"}},
+		{"", "deleted", []string{"project", "delete", "old", "--yes"}},
+		{"", "ada is now project-admin", []string{"member", "set", "ada", "project-admin"}},
+		{"", "project-admin", []string{"member", "list"}},
+		{"", "no longer", []string{"member", "remove", "ada"}},
+		{"ghp_secret\n", "saved", []string{"git-credential", "set", "GitHub.com"}},
+		{"", "github.com", []string{"git-credential", "list"}},
+		{"", "removed", []string{"git-credential", "remove", "github.com"}},
+		{"", "ada is now auditor", []string{"user", "set-role", "ada", "auditor"}},
+		{"", "auditor", []string{"user", "list"}},
+		{"", "no administrative role", []string{"user", "set-role", "ada", "none"}},
+		{"", "disabled", []string{"user", "disable", "ada"}},
+		{"", "enabled", []string{"user", "enable", "ada"}},
+		{next, "changed", []string{"user", "reset-password", "bob"}},
+		{"", "project.archive", []string{"-p", "", "audit"}},
+		{"", "git-credential github.com", []string{"audit", "--limit", "0"}},
+		{"", "cyclonedx-json", []string{"plugin", "list"}},
+	} {
+		if out := ok(t, c.stdin, c.args...); !strings.Contains(out, c.want) || strings.Contains(out, "ghp_secret") {
+			t.Errorf("chark %v:\n%s\nwant %q", c.args, out, c.want)
 		}
 	}
+	if out := ok(t, "", "--json", "member", "set", "bob", "viewer"); out != "" {
+		t.Errorf("message with --json: %s", out)
+	}
+
+	var created api.NewAPIKey
+	if err := json.Unmarshal([]byte(ok(t, "", "--json", "key", "create", "ci", "--role", "viewer", "--ttl", "1h")), &created); err != nil || created.Key.Role != "viewer" {
+		t.Errorf("key: %+v, %v", created, err)
+	}
+	rotated := strings.TrimSpace(ok(t, "", "key", "rotate", created.Key.ID, "--grace", "0s"))
+	ok(t, "", "key", "revoke", strings.Split(rotated, "_")[1])
+	if out := ok(t, "", "key", "list"); strings.Count(out, "revoked") != 2 {
+		t.Errorf("keys: %s", out)
+	}
+
+	refused(t, "--yes", "project", "delete", "web")
+	refused(t, "nothing to change", "project", "update", "web")
+	refused(t, "unknown project role", "member", "set", "bob", "king")
+	refused(t, "no such user", "member", "remove", "nobody")
+	refused(t, "no such project", "project", "show", "missing")
+
+	if code, _, errs := runWith(context.Background(), "wrong\n"+next+"\n", "password"); code != ExitError || !strings.Contains(errs, "current password") {
+		t.Errorf("password: %d %s", code, errs)
+	}
+	ok(t, password+"\n"+next+"\n", "password")
+	refused(t, "run chark login", "whoami") // every session was ended
+	ok(t, "", "logout")                     // forgets it here too
+	ok(t, next, "login", "-u", "root")
 }
 
-func TestDisablePlugin(t *testing.T) {
-	dir := project(t)
-	code, out, _ := run(t, "scan", dir, "--disable", "python")
-	if code != ExitOK || strings.Contains(out, "django") {
-		t.Errorf("python still active: %s", out)
+// Ctrl-C while waiting cancels the scan on the server.
+func TestInterrupt(t *testing.T) {
+	server(t, "scan: {workers: 1}\ngit: {private_hosts: [127.0.0.1]}\n")
+	ok(t, password, "login", "-u", "root")
+	t.Setenv("CHARK_PROJECT", "web")
+	ok(t, "", "project", "create", "web")
+	url, asked := silentServer(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() { <-asked; cancel() }()
+	code, _, errs := runWith(ctx, "", "scan", url)
+	if code != ExitError || !strings.Contains(errs, "was canceled") {
+		t.Errorf("%d %s", code, errs)
+	}
+	id := regexp.MustCompile(`scan (\S+) was`).FindStringSubmatch(errs)[1]
+	for deadline := time.Now().Add(20 * time.Second); !strings.Contains(ok(t, "", "scans", "show", id), "canceled"); time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the scan goes on")
+		}
+	}
+	ok(t, "", "scans", "delete", id)
+}
+
+// The trip through the server does not change what is found.
+func TestSameResultAsTheEngine(t *testing.T) {
+	server(t, "")
+	ok(t, password, "login", "-u", "root")
+	ok(t, "", "project", "create", "web")
+	write(t, "app/requirements.txt", "django==4.2.7\n")
+	write(t, "app/svc/go.mod", "module example.com/svc\n\ngo 1.27\n\nrequire github.com/a/b v1.2.3\n")
+	write(t, "app/svc/ui/package-lock.json", `{"name":"ui","version":"1.0.0","lockfileVersion":3,"packages":{"":{"name":"ui","version":"1.0.0"},"node_modules/left-pad":{"version":"1.3.0"}}}`)
+	jar, err := os.Create("app/svc/lib.jar")
+	if err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(jar)
+	w, err := zw.Create("META-INF/maven/org.acme/lib/pom.properties")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(w, "groupId=org.acme\nartifactId=lib\nversion=2.0\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(zw.Close(), jar.Close()); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, logger := config.Default(), slog.New(slog.DiscardHandler)
+	reg := app.NewPlugins()
+	if err := app.Activate(reg, cfg, app.Selection{}, logger); err != nil {
+		t.Fatal(err)
+	}
+	scan, err := app.NewEngine(reg, cfg, logger).Run(context.Background(), engine.Options{Target: "app"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	direct, err := json.Marshal(scan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	components := func(b []byte) (c []any) {
+		var doc map[string]any
+		if err := json.Unmarshal(b, &doc); err != nil {
+			t.Fatal(err)
+		}
+		c, _ = doc["components"].([]any)
+		return c
+	}
+	want, got := components(direct), components([]byte(ok(t, "", "-p", "web", "scan", "app", "-f", "chark-json")))
+	if len(want) < 4 || !reflect.DeepEqual(got, want) {
+		t.Errorf("through the server:\n%v\nthe engine:\n%v", got, want)
 	}
 }
 
-func TestConfigInitAndValidate(t *testing.T) {
-	dir := project(t)
-	p := filepath.Join(dir, "chark.yml")
-	if code, _, errs := run(t, "config", "init", p); code != ExitOK {
-		t.Fatalf("init: %s", errs)
+// The client must not contain the engine: it would be possible to use it without the server.
+func TestDependencies(t *testing.T) {
+	out, err := exec.Command("go", "list", "-deps", "github.com/joeg-ita/chark/cmd/chark").Output()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if code, _, errs := run(t, "config", "init", p); code != ExitError || !strings.Contains(errs, "already exists") {
-		t.Errorf("second init: %d %s", code, errs)
-	}
-	code, out, errs := run(t, "-c", p, "config", "validate")
-	if code != ExitOK || !strings.Contains(out, "configuration ok") {
-		t.Errorf("validate: %d %s %s", code, out, errs)
-	}
-}
-
-func TestHelpAndVersion(t *testing.T) {
-	if code, out, _ := run(t, "--help"); code != ExitOK || !strings.Contains(out, "scan") {
-		t.Errorf("help: %d %s", code, out)
-	}
-	if code, out, _ := run(t, "version"); code != ExitOK || !strings.HasPrefix(out, "chark ") {
-		t.Errorf("version: %d %s", code, out)
-	}
-	if code, out, _ := run(t, "plugin", "list"); code != ExitOK || !strings.Contains(out, "cyclonedx-json") {
-		t.Errorf("plugin list: %d %s", code, out)
+	for _, p := range strings.Fields(string(out)) {
+		for _, bad := range []string{"chark/internal/app", "chark/internal/engine", "chark/internal/jobs", "chark/internal/server", "chark/internal/store", "chark/plugins/", "jackc/pgx", "go-git"} {
+			if strings.Contains(p, bad) {
+				t.Errorf("cmd/chark depends on %s", p)
+			}
+		}
 	}
 }

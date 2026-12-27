@@ -4,7 +4,7 @@
 // A plugin is a value with a Name that implements one or more kind interfaces: Source,
 // Cataloger, CryptoDetector, Feed, Analyzer, Reporter. A single plugin may implement several
 // kinds (e.g. a Java plugin that is both a Cataloger and a CryptoDetector). Plugins are
-// created by a Factory registered in a Registry, with their configuration from chark.yml.
+// created by a Factory registered in a Registry, with their configuration from chark-server.yml.
 package plugin
 
 import (
@@ -38,15 +38,15 @@ type Plugin interface {
 	Name() string
 }
 
-// Factory creates a plugin from its configuration (plugins.<name> in chark.yml, without the
+// Factory creates a plugin from its configuration (plugins.<name> in chark-server.yml, without the
 // keys reserved to chark such as "enabled").
 type Factory func(cfg map[string]any, logger *slog.Logger) (Plugin, error)
 
 // Info describes a registered factory.
 type Info struct {
 	Description string
-	// DefaultEnabled: the plugin is active unless disabled in the configuration or with
-	// --disable. Plugins that need the network or are expensive should be false.
+	// DefaultEnabled: the plugin is active unless disabled in the configuration or by the
+	// project. Plugins that need the network or are expensive should be false.
 	DefaultEnabled bool
 }
 
@@ -184,7 +184,7 @@ func IsOffline(p Plugin) bool {
 }
 
 // DecodeConfig decodes a plugin configuration into out (a pointer to a struct with yaml
-// tags). Unknown keys are an error, so typos in chark.yml do not go unnoticed.
+// tags). Unknown keys are an error, so typos in chark-server.yml do not go unnoticed.
 func DecodeConfig(cfg map[string]any, out any) error {
 	if len(cfg) == 0 {
 		return nil

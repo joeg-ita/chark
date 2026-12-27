@@ -1,297 +1,95 @@
 package cli
 
 import (
-	"errors"
-	"fmt"
-	"os"
-	"path/filepath"
-	"slices"
-	"strings"
-	"text/tabwriter"
-
-	"github.com/joeg-ita/chark/internal/app"
-	"github.com/joeg-ita/chark/internal/config"
-	"github.com/joeg-ita/chark/internal/engine"
-	"github.com/joeg-ita/chark/internal/version"
-	"github.com/joeg-ita/chark/pkg/model"
-	"github.com/joeg-ita/chark/pkg/plugin"
-	"github.com/joeg-ita/chark/plugins/report/native"
+	"github.com/jessevdk/go-flags"
 )
 
-// OutputFlags choose the reports.
-type OutputFlags struct {
-	Format []string `short:"f" long:"format" value-name:"FORMAT[=FILE]" description:"output format, repeatable; =FILE writes to a file instead of stdout"`
-	Output string   `short:"o" long:"output" value-name:"DIR" description:"directory for the relative FILEs of --format"`
-}
+// command adapts a function to go-flags.
+type command struct{ run func() error }
 
-type scanCmd struct {
-	cli           *CLI
-	defaultFormat string
+// Execute implements flags.Commander.
+func (c *command) Execute([]string) error { return c.run() }
 
-	PluginFlags
-	OutputFlags
-	Source      string   `long:"source" value-name:"PLUGIN" description:"source to open the target with (default: automatic)"`
-	Parallelism int      `long:"parallelism" value-name:"N" description:"files analyzed at once (default: scan.parallelism, 0 = CPUs)"`
-	MaxDepth    *int     `long:"max-depth" value-name:"N" description:"maximum nesting of archives (default: scan.max_depth)"`
-	Exclude     []string `long:"exclude" value-name:"GLOB" description:"paths not to visit, in addition to scan.exclude (repeatable)"`
-	Args        struct {
-		Target string `positional-arg-name:"target" description:"directory, artifact or archive" required:"yes"`
-	} `positional-args:"yes"`
-}
-
-func (s *scanCmd) Execute([]string) error {
-	c := s.cli
-	cfg, reg, err := c.setup(s.PluginFlags)
-	if err != nil {
-		return err
-	}
-	defer reg.Close()
-	if s.Parallelism > 0 {
-		cfg.Scan.Parallelism = s.Parallelism
-	}
-	if s.MaxDepth != nil {
-		cfg.Scan.MaxDepth = *s.MaxDepth
-	}
-	cfg.Scan.Exclude = append(cfg.Scan.Exclude, s.Exclude...)
-	outs, err := parseFormats(s.Format, s.defaultFormat, s.Output)
-	if err != nil {
-		return err
-	}
-	if err := checkFormats(reg, outs); err != nil {
-		return err
-	}
-	eng := app.NewEngine(reg, cfg, c.logger)
-	scan, err := eng.Run(c.ctx, engine.Options{Target: s.Args.Target, Source: s.Source})
-	if err != nil {
-		return err
-	}
-	for _, w := range scan.Metadata.Warnings {
-		c.logger.Info("warning", "plugin", w.Plugin, "location", w.Location, "message", w.Message)
-	}
-	return c.writeReports(reg, scan, outs)
-}
-
-type reportCmd struct {
-	cli *CLI
-	PluginFlags
-	OutputFlags
+// named is a command on one object.
+type named struct {
+	run  func(name string) error
 	Args struct {
-		Scan string `positional-arg-name:"scan.json" description:"chark-json file" required:"yes"`
+		Name string `positional-arg-name:"name" required:"yes"`
 	} `positional-args:"yes"`
 }
 
-func (r *reportCmd) Execute([]string) error {
-	c := r.cli
-	_, reg, err := c.setup(r.PluginFlags)
-	if err != nil {
-		return err
-	}
-	defer reg.Close()
-	outs, err := parseFormats(r.Format, "table", r.Output)
-	if err != nil {
-		return err
-	}
-	if err := checkFormats(reg, outs); err != nil {
-		return err
-	}
-	f, err := os.Open(r.Args.Scan)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	scan, err := native.Read(f)
-	if err != nil {
-		return err
-	}
-	return c.writeReports(reg, scan, outs)
-}
+// Execute implements flags.Commander.
+func (n *named) Execute([]string) error { return n.run(n.Args.Name) }
 
-type output struct{ format, path string }
-
-// parseFormats reads "-f fmt" and "-f fmt=file". At most one format can go to stdout.
-func parseFormats(specs []string, def, dir string) ([]output, error) {
-	if len(specs) == 0 {
-		specs = []string{def}
-	}
-	var outs []output
-	stdout := 0
-	for _, s := range specs {
-		for _, part := range strings.Split(s, ",") {
-			f, p, _ := strings.Cut(strings.TrimSpace(part), "=")
-			if f == "" {
-				return nil, fmt.Errorf("empty format in %q", s)
-			}
-			if p == "" || p == "-" {
-				stdout++
-				p = ""
-			} else if dir != "" && !filepath.IsAbs(p) {
-				p = filepath.Join(dir, p)
-			}
-			outs = append(outs, output{format: f, path: p})
+func (c *CLI) addCommands(p *flags.Parser) {
+	add := func(parent *flags.Command, name, short, long string, cmd any) *flags.Command {
+		pc, err := parent.AddCommand(name, short, long, cmd)
+		if err != nil {
+			panic(err)
 		}
+		return pc
 	}
-	if stdout > 1 {
-		return nil, errors.New("only one format can be written to stdout: give the others a file (-f FORMAT=FILE)")
-	}
-	return outs, nil
-}
+	group := func(name, short string) *flags.Command { return add(p.Command, name, short, "", &struct{}{}) }
 
-func reporterFor(reg *plugin.Registry, format string) (plugin.Reporter, bool) {
-	for _, r := range plugin.Of[plugin.Reporter](reg) {
-		if slices.Contains(r.Formats(), format) {
-			return r, true
-		}
-	}
-	return nil, false
-}
+	add(p.Command, "login", "Open a session on the server", "Asks for the password on the terminal, or reads it from stdin.\nFor automation use an API key instead: CHARK_API_KEY.", &loginCmd{cli: c})
+	add(p.Command, "logout", "End the session", "", &command{c.logout})
+	add(p.Command, "whoami", "Show who you are for the server", "", &command{c.whoami})
+	add(p.Command, "password", "Change your password", "Reads the current password and the new one, from the terminal or from two lines of stdin.\nIt ends every session of yours.", &command{c.password})
 
-// checkFormats fails before the scan if a format has no active reporter.
-func checkFormats(reg *plugin.Registry, outs []output) error {
-	for _, o := range outs {
-		if _, ok := reporterFor(reg, o.format); !ok {
-			var all []string
-			for _, r := range plugin.Of[plugin.Reporter](reg) {
-				all = append(all, r.Formats()...)
-			}
-			slices.Sort(all)
-			return fmt.Errorf("unknown format %q (available: %s)", o.format, strings.Join(all, ", "))
-		}
-	}
-	return nil
-}
+	const formats = "Formats: table, chark-json, cyclonedx-json, cyclonedx-xml, spdx-json.\n" +
+		"A format followed by =FILE is written to that file: -f cyclonedx-json=bom.json."
+	add(p.Command, "scan", "Scan a target and write the reports",
+		"Sends a file or a directory to the server, or asks it to clone a git repository (https URL),\n"+
+			"waits for the scan and writes the reports. Without --format the result is a table on stdout.\n"+formats,
+		&scanCmd{cli: c, defaultFormat: "table"})
+	add(p.Command, "sbom", "Write the SBOM of a target (CycloneDX JSON on stdout by default)",
+		"Same as scan, with cyclonedx-json as the default format.", &scanCmd{cli: c, defaultFormat: "cyclonedx-json"})
+	add(p.Command, "report", "Write the reports of a past scan", "Downloads the reports of a scan, without scanning again.\n"+formats, &reportCmd{cli: c})
 
-// writeReports writes every output; files are written to a temporary name and renamed, so a
-// failed run never leaves a truncated report.
-func (c *CLI) writeReports(reg *plugin.Registry, scan *model.Scan, outs []output) error {
-	for _, o := range outs {
-		r, _ := reporterFor(reg, o.format)
-		if o.path == "" {
-			if err := r.Write(c.ctx, scan, o.format, c.Stdout); err != nil {
-				return fmt.Errorf("format %s: %w", o.format, err)
-			}
-			continue
-		}
-		if err := writeFile(o.path, func(f *os.File) error { return r.Write(c.ctx, scan, o.format, f) }); err != nil {
-			return fmt.Errorf("format %s: %w", o.format, err)
-		}
-		c.logger.Info("report written", "format", o.format, "path", o.path)
-	}
-	return nil
-}
+	g := group("scans", "Scans of the project")
+	add(g, "list", "List the scans, the newest first", "", &listCmd{run: c.scansList})
+	add(g, "show", "Show a scan", "", &named{run: c.scansShow})
+	add(g, "cancel", "Cancel a scan", "", &named{run: c.scansCancel})
+	add(g, "delete", "Delete a finished scan and its reports", "", &named{run: c.scansDelete})
 
-func writeFile(path string, fn func(*os.File) error) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, ".chark-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if err := fn(tmp); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
-}
+	g = group("project", "Projects")
+	add(g, "list", "List the projects you can see", "", &command{c.projectList})
+	add(g, "show", "Show a project", "", &named{run: c.projectShow})
+	add(g, "create", "Create a project", "", &projectCreateCmd{cli: c})
+	add(g, "update", "Change the name or the settings of a project", "The settings not mentioned stay as they are. An empty value removes a list: --exclude=", &projectUpdateCmd{cli: c})
+	add(g, "archive", "Make a project read-only", "", &named{run: c.projectArchive("archive")})
+	add(g, "unarchive", "Make a project writable again", "", &named{run: c.projectArchive("unarchive")})
+	add(g, "delete", "Delete a project, with its scans and credentials", "", &projectDeleteCmd{cli: c})
 
-type pluginListCmd struct {
-	cli *CLI
-	PluginFlags
-}
+	g = group("member", "Members of the project")
+	add(g, "list", "List the members", "", &command{c.memberList})
+	add(g, "set", "Add a member or change the role", "", &memberSetCmd{cli: c})
+	add(g, "remove", "Remove a member", "", &named{run: c.memberRemove})
 
-func (p *pluginListCmd) Execute([]string) error {
-	c := p.cli
-	_, reg, err := c.setup(p.PluginFlags)
-	if err != nil {
-		return err
-	}
-	defer reg.Close()
-	tw := tabwriter.NewWriter(c.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "NAME\tKINDS\tACTIVE\tFORMATS\tDESCRIPTION")
-	for _, n := range reg.Registered() {
-		info, _ := reg.Info(n)
-		kinds, active, formats := "-", "no", ""
-		if pl, ok := reg.Get(n); ok {
-			active = "yes"
-			kinds = strings.Join(plugin.Kinds(pl), ",")
-			if r, ok := pl.(plugin.Reporter); ok {
-				formats = strings.Join(r.Formats(), ",")
-			}
-		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", n, kinds, active, formats, info.Description)
-	}
-	return tw.Flush()
-}
+	g = group("key", "API keys of the project")
+	add(g, "list", "List the keys", "", &command{c.keyList})
+	add(g, "create", "Issue a key; its value is shown only now", "", &keyCreateCmd{cli: c})
+	add(g, "rotate", "Replace a key; the old one works for a while", "", &keyRotateCmd{cli: c})
+	add(g, "revoke", "Revoke a key at once", "", &named{run: c.keyRevoke})
 
-type configInitCmd struct {
-	cli   *CLI
-	Force bool `long:"force" description:"overwrite an existing file"`
-	Args  struct {
-		Path string `positional-arg-name:"path" description:"file to write (default ./chark.yml)"`
-	} `positional-args:"yes"`
-}
+	g = group("git-credential", "Credentials of the project for private git repositories")
+	add(g, "list", "List the credentials", "", &command{c.gitCredentialList})
+	add(g, "set", "Set the token for a host, read from the terminal or stdin", "", &gitCredentialSetCmd{cli: c})
+	add(g, "remove", "Remove the credential of a host", "", &named{run: c.gitCredentialRemove})
 
-func (i *configInitCmd) Execute([]string) error {
-	path := i.Args.Path
-	if path == "" {
-		path = config.FileName
-	}
-	flag := os.O_CREATE | os.O_WRONLY | os.O_EXCL
-	if i.Force {
-		flag = os.O_CREATE | os.O_WRONLY | os.O_TRUNC
-	}
-	f, err := os.OpenFile(path, flag, 0o644)
-	if errors.Is(err, os.ErrExist) {
-		return fmt.Errorf("%s already exists (use --force to overwrite it)", path)
-	}
-	if err != nil {
-		return err
-	}
-	if _, err := f.WriteString(config.Sample); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	fmt.Fprintln(i.cli.Stdout, "written", path)
-	return nil
-}
+	g = group("user", "Users of the server")
+	add(g, "list", "List the users", "", &command{c.userList})
+	add(g, "create", "Create a user; the password is read from the terminal or stdin", "", &userCreateCmd{cli: c})
+	add(g, "enable", "Enable a user", "", &named{run: c.userDisabled(false)})
+	add(g, "disable", "Disable a user, ending the sessions", "", &named{run: c.userDisabled(true)})
+	add(g, "reset-password", "Set a new password for a user, read from the terminal or stdin", "", &named{run: c.userResetPassword})
+	add(g, "set-role", "Give an administrative role, or remove it with none", "", &userSetRoleCmd{cli: c})
 
-type configValidateCmd struct {
-	cli *CLI
-	PluginFlags
-}
-
-func (v *configValidateCmd) Execute([]string) error {
-	cfg, reg, err := v.cli.setup(v.PluginFlags)
-	if err != nil {
-		return err
-	}
-	defer reg.Close()
-	src := cfg.Path
-	if src == "" {
-		src = "defaults (no chark.yml found)"
-	}
-	fmt.Fprintf(v.cli.Stdout, "configuration ok: %s\nactive plugins: %s\n", src, strings.Join(reg.Active(), ", "))
-	return nil
-}
-
-type versionCmd struct{ cli *CLI }
-
-func (v *versionCmd) Execute([]string) error {
-	out := "chark " + version.Version
-	if version.Commit != "" {
-		out += " (" + version.Commit + ")"
-	}
-	fmt.Fprintln(v.cli.Stdout, out)
-	return nil
+	add(p.Command, "audit", "Audit events, the newest first", "Events of every project, or of the one given with --project.", &listCmd{run: c.audit})
+	g = group("plugin", "Plugins of the server")
+	add(g, "list", "List the plugins", "Lists the plugins of the server, their kinds and whether they are active.", &command{c.pluginList})
+	g = group("config", "Configuration of this command")
+	add(g, "init", "Write a commented chark.yml", "", &configInitCmd{cli: c})
+	add(g, "validate", "Check the configuration", "", &command{c.configValidate})
+	add(p.Command, "version", "Print the version", "", &command{c.version})
 }

@@ -232,6 +232,9 @@ git:
   private_hosts: []         # hosts that can have a private address (e.g. [git.corp.example])
   max_size: 2GiB            # of a clone
 
-# plugins.<name>: enabled plus the plugin's own options.
+# plugins.<name>: enabled plus the plugin's own options. For example:
+#   java: {groups: {"acme-*": com.acme}}   # groupId of the jars without Maven metadata
+#   npm: {include_dev: false}              # default true: devDependencies have the scope "excluded"
+#   cyclonedx: {spec_version: "1.6"}
 plugins: {}
 `

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"github.com/joeg-ita/chark/internal/glob"
 	"testing"
 
 	"github.com/joeg-ita/chark/pkg/model"
@@ -54,7 +55,7 @@ func TestExcluded(t *testing.T) {
 		".git": true, "a/.git": true, "node_modules": true, "node_modules/x/y.js": true,
 		"src/app.min.js": true, "docs/readme.md": true, "docs/sub/readme.md": false, "src/main.go": false,
 	} {
-		if got := excluded(pats, p); got != want {
+		if got := glob.Match(pats, p); got != want {
 			t.Errorf("excluded(%q) = %v, want %v", p, got, want)
 		}
 	}

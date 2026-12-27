@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/joeg-ita/chark/internal/glob"
 	"github.com/joeg-ita/chark/pkg/model"
 	"github.com/joeg-ita/chark/pkg/plugin"
 )
@@ -44,7 +45,7 @@ func (v *visitor) walk(tree fs.FS, prefix string, depth int) {
 			}
 			return nil
 		}
-		if p != "." && excluded(v.cfg.Exclude, p) {
+		if p != "." && glob.Match(v.cfg.Exclude, p) {
 			if d.IsDir() {
 				return fs.SkipDir
 			}
@@ -169,29 +170,6 @@ func readHeader(tree fs.FS, p string) []byte {
 	buf := make([]byte, headerSize)
 	n, _ := io.ReadFull(f, buf)
 	return buf[:n]
-}
-
-// excluded reports whether p matches an exclude pattern.
-func excluded(patterns []string, p string) bool {
-	base := path.Base(p)
-	for _, pat := range patterns {
-		switch {
-		case strings.HasSuffix(pat, "/**"):
-			dir := strings.TrimSuffix(pat, "/**")
-			if p == dir || strings.HasPrefix(p, dir+"/") {
-				return true
-			}
-		case strings.Contains(pat, "/"):
-			if ok, _ := path.Match(pat, p); ok {
-				return true
-			}
-		default:
-			if ok, _ := path.Match(pat, base); ok {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // input implements plugin.Input with lazy materialization of the content.

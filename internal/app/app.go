@@ -1,5 +1,5 @@
 // Package app is the only composition point: it registers the built-in plugins and
-// activates them according to the configuration and the command line.
+// activates them according to the configuration.
 package app
 
 import (
@@ -52,7 +52,7 @@ func NewPlugins() *plugin.Registry {
 	return reg
 }
 
-// Selection is the choice of plugins from the command line.
+// Selection is the choice of plugins that overrides the configuration, such as that of a project.
 type Selection struct {
 	// Enable activates plugins disabled by default or in the configuration.
 	Enable []string
@@ -61,7 +61,7 @@ type Selection struct {
 }
 
 // Activate activates the plugins: the default of each plugin, then plugins.<name>.enabled
-// of the configuration, then --enable and --disable.
+// of the configuration, then the selection.
 func Activate(reg *plugin.Registry, cfg *config.Config, sel Selection, logger *slog.Logger) error {
 	var errs []error
 	registered := reg.Registered()

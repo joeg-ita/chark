@@ -2,7 +2,6 @@
 package servercli
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -17,13 +16,13 @@ import (
 	"time"
 
 	"github.com/jessevdk/go-flags"
-	"golang.org/x/term"
 
 	"github.com/joeg-ita/chark/internal/app"
 	"github.com/joeg-ita/chark/internal/authn"
 	"github.com/joeg-ita/chark/internal/authz"
 	"github.com/joeg-ita/chark/internal/config"
 	"github.com/joeg-ita/chark/internal/jobs"
+	"github.com/joeg-ita/chark/internal/prompt"
 	"github.com/joeg-ita/chark/internal/server"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/internal/store/postgres"
@@ -269,31 +268,6 @@ func (c *CLI) migrate() error {
 	return nil
 }
 
-// password asks twice on a terminal, without echo; otherwise it reads one line of stdin.
-func (c *CLI) password() (string, error) {
-	if f, ok := c.Stdin.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
-		var typed [2]string
-		for i, prompt := range []string{"Password: ", "Again: "} {
-			fmt.Fprint(c.Stderr, prompt)
-			b, err := term.ReadPassword(int(f.Fd()))
-			fmt.Fprintln(c.Stderr)
-			if err != nil {
-				return "", err
-			}
-			typed[i] = string(b)
-		}
-		if typed[0] != typed[1] {
-			return "", errors.New("the passwords do not match")
-		}
-		return typed[0], nil
-	}
-	line, err := bufio.NewReader(c.Stdin).ReadString('\n')
-	if err != nil && err != io.EOF {
-		return "", err
-	}
-	return strings.TrimRight(line, "\r\n"), nil
-}
-
 // withPassword reads a password and runs fn in a transaction with the audit event.
 func (c *CLI) withPassword(action string, fn func(tx store.Store, hash string) (store.User, error)) error {
 	cfg, st, err := c.open()
@@ -305,7 +279,7 @@ func (c *CLI) withPassword(action string, fn func(tx store.Store, hash string) (
 	if err != nil {
 		return err
 	}
-	pw, err := c.password()
+	pw, err := prompt.Secret(c.Stdin, c.Stderr, "Password", true)
 	if err != nil {
 		return err
 	}

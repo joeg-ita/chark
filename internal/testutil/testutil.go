@@ -103,3 +103,34 @@ func AddVulnerabilities(s *model.Scan) *model.Scan {
 	}
 	return s
 }
+
+// AddCrypto adds to SampleScan the crypto assets of every type.
+func AddCrypto(s *model.Scan) *model.Scan {
+	level := func(n int) *int { return &n }
+	at := func(symbol string, line int, context string) []model.Evidence {
+		return []model.Evidence{{Location: "app.ear!/web.war!/WEB-INF/classes/A.class", Symbol: symbol, Line: line, Context: context, FoundBy: "test"}}
+	}
+	s.CryptoAssets = []*model.CryptoAsset{
+		{ID: "k-gcm", AssetType: model.AssetAlgorithm, Name: "AES-256-GCM", OID: "2.16.840.1.101.3.4.1.46", Evidence: at("com.acme.A.run", 7, "Cipher AES/GCM/NoPadding"),
+			Algorithm: &model.Algorithm{Primitive: "ae", Family: "AES", Parameter: "256", Mode: "gcm", ClassicalLevel: level(256), QuantumLevel: level(5)}},
+		{ID: "k-kw", AssetType: model.AssetAlgorithm, Name: "SM4-XTS-ISO10126", Evidence: at("com.acme.A.run", 8, ""),
+			Algorithm: &model.Algorithm{Primitive: "block-cipher", Family: "SM4", Mode: "xts", Padding: "iso10126"}},
+		{ID: "k-ec", AssetType: model.AssetAlgorithm, Name: "EC-P-256", Algorithm: &model.Algorithm{Primitive: "other", Family: "EC", Curve: "nist/P-256", ClassicalLevel: level(128), QuantumLevel: level(0)}},
+		{ID: "k-sig", AssetType: model.AssetAlgorithm, Name: "ECDSA-SHA-256", Algorithm: &model.Algorithm{Primitive: "signature", Family: "ECDSA", Hash: "SHA-256", QuantumLevel: level(0)}},
+		{ID: "k-md5", AssetType: model.AssetAlgorithm, Name: "MD5", Algorithm: &model.Algorithm{Primitive: "hash", Family: "MD5", ClassicalLevel: level(0), QuantumLevel: level(0)}},
+		{ID: "k-unknown", AssetType: model.AssetAlgorithm, Name: "Mac chosen at run time", Evidence: at("com.acme.A.mac", 9, ""), Properties: map[string]string{"chark:crypto:unresolved": "true"},
+			Algorithm: &model.Algorithm{Primitive: "unknown"}},
+		{ID: "k-cert", AssetType: model.AssetCertificate, Name: "example.org", Evidence: at("", 1, ""),
+			Certificate: &model.Certificate{Subject: "CN=example.org", Issuer: "CN=ca", Serial: "0a", SHA256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+				NotBefore: time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC), NotAfter: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), Signature: "k-sig", PublicKey: "k-ec"}},
+		{ID: "k-key", AssetType: model.AssetMaterial, Name: "EC-P-256 private key", Evidence: at("server", 0, "opened with the default password"),
+			Material: &model.Material{Type: model.MaterialPrivateKey, Algorithm: "k-ec", Size: 256, Format: "PKCS#12", Encrypted: true, Fingerprint: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}},
+		{ID: "k-tls", AssetType: model.AssetProtocol, Name: "TLS 1.3", Evidence: at("com.acme.A.tls", 12, "SSLContext TLSv1.3"),
+			Protocol: &model.Protocol{Type: "tls", Version: "1.3", CipherSuites: []model.CipherSuite{{Name: "TLS_AES_256_GCM_SHA384", Algorithms: []string{"k-gcm"}}, {Name: "OTHER"}}}},
+	}
+	for _, r := range [][2]string{{"c-war", "k-gcm"}, {"c-war", "k-kw"}, {"c-war", "k-unknown"}, {"c-war", "k-cert"}, {"c-war", "k-key"}, {"c-war", "k-tls"}, {"k-cert", "k-sig"}, {"k-cert", "k-ec"}, {"k-key", "k-ec"}} {
+		s.Relationships = append(s.Relationships, model.Relationship{From: r[0], To: r[1], Type: model.RelUses})
+	}
+	s.Relationships = append(s.Relationships, model.Relationship{From: "c-lib", To: "k-md5", Type: model.RelProvides})
+	return s
+}

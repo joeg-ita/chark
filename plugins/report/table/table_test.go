@@ -49,6 +49,33 @@ func TestWrite(t *testing.T) {
 	}
 }
 
+func TestCrypto(t *testing.T) {
+	s := testutil.AddCrypto(testutil.SampleScan())
+	out := write(t, s)
+	for _, want := range []string{"AES-256-GCM ", "1 certificates, 1 keys", "2026-01-01 (expired)", "PKCS#12", "opened with the default password", "TLS 1.3",
+		"5 algorithms (1 more offered by libraries, use not seen), 1 protocols, 1 certificates (1 expired), 1 private keys"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "\nMD5") {
+		t.Errorf("an algorithm that is only offered is shown as used:\n%s", out)
+	}
+	for i := range 30 {
+		c := *s.Asset("k-cert").Certificate
+		s.CryptoAssets = append(s.CryptoAssets, &model.CryptoAsset{ID: fmt.Sprint(i), AssetType: model.AssetCertificate, Name: "a\x1b[31m\nb", Certificate: &c})
+	}
+	for i := range 5 {
+		id := fmt.Sprint("u", i)
+		s.Components = append(s.Components, &model.Component{ID: id, Name: id})
+		s.Relationships = append(s.Relationships, model.Relationship{From: id, To: "k-gcm", Type: model.RelUses})
+	}
+	out = write(t, s)
+	if !strings.Contains(out, "… 11 more certificates") || !strings.Contains(out, "u0, u1, u2, +3") || strings.Contains(out, "\x1b") {
+		t.Errorf("output:\n%s", out)
+	}
+}
+
 func TestWarningsAreLimited(t *testing.T) {
 	s := testutil.SampleScan()
 	for i := range 12 {

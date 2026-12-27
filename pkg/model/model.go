@@ -42,8 +42,8 @@ const (
 const (
 	RelContains  = "contains"  // an archive or application contains the component
 	RelDependsOn = "dependsOn" // declared dependency
-	RelProvides  = "provides"  // a library provides a crypto asset
-	RelUses      = "uses"      // a component uses a crypto asset
+	RelProvides  = "provides"  // a library implements a crypto asset
+	RelUses      = "uses"      // a component uses a crypto asset, or an asset uses an algorithm
 )
 
 // Scan is the result of a scan.
@@ -56,8 +56,9 @@ type Scan struct {
 	Relationships   []Relationship   `json:"relationships,omitempty"`
 	Findings        []Finding        `json:"findings,omitempty"`
 
-	mu    sync.Mutex
-	index map[string]*Component // ID → component, rebuilt lazily
+	mu     sync.Mutex
+	index  map[string]*Component   // ID → component, rebuilt lazily
+	assets map[string]*CryptoAsset // ID → crypto asset, rebuilt lazily
 }
 
 // Metadata describes how and on what the scan ran.
@@ -134,21 +135,6 @@ type Identification struct {
 	Method     string  `json:"method"`
 	Confidence float64 `json:"confidence"` // 0..1
 	Evidence   string  `json:"evidence,omitempty"`
-}
-
-// CryptoAsset is a cryptographic asset (algorithm, certificate, key material, protocol).
-// Filled from milestone M3.
-type CryptoAsset struct {
-	ID         string            `json:"id"`
-	AssetType  string            `json:"assetType"` // algorithm, certificate, related-crypto-material, protocol
-	Name       string            `json:"name"`
-	Primitive  string            `json:"primitive,omitempty"`
-	Family     string            `json:"family,omitempty"`
-	Parameters map[string]string `json:"parameters,omitempty"`
-	OID        string            `json:"oid,omitempty"`
-	Locations  []string          `json:"locations"`
-	FoundBy    string            `json:"foundBy"`
-	Properties map[string]string `json:"properties,omitempty"`
 }
 
 // Severities, from the highest.
@@ -321,7 +307,9 @@ func (s *Scan) Merge(p *Partial) {
 			s.index[c.ID] = c
 		}
 	}
-	s.CryptoAssets = append(s.CryptoAssets, p.CryptoAssets...)
+	for _, a := range p.CryptoAssets {
+		s.mergeAsset(a)
+	}
 	s.Relationships = append(s.Relationships, p.Relationships...)
 }
 
@@ -366,6 +354,7 @@ func (s *Scan) Normalize() {
 	for _, c := range s.Components {
 		slices.Sort(c.Locations)
 	}
+	s.normalizeAssets()
 	seen := map[Relationship]bool{}
 	rels := s.Relationships[:0]
 	for _, r := range s.Relationships {

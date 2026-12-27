@@ -1,0 +1,111 @@
+# Libraries that implement cryptography, with the algorithms they offer and, where it matters,
+# the first version that has them. "name" may end with *. The lists hold what is worth an
+# inventory, not everything. Versions checked in December 2026 on the release notes of each
+# project.
+libraries:
+  - ecosystem: maven
+    packages: [org.bouncycastle/bcprov-*, org.bouncycastle/bcprov]
+    provides:
+      - algorithms: [AES, 3DES, DES, RC2, RC4, Blowfish, Twofish, Serpent, CAMELLIA, ARIA, SEED, SM4, IDEA, CAST5, ChaCha20, Salsa20,
+          MD2, MD4, MD5, SHA-1, SHA-2, SHA-3, RIPEMD-160, Whirlpool, SM3, BLAKE2b, HMAC, HKDF, PBKDF2, bcrypt, scrypt,
+          RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP, DSA, DH, ECDSA, ECDH, ECIES, ElGamal, SM2]
+      - {since: "1.61", algorithms: [Ed25519, Ed448, X25519, X448, Argon2]}
+      - {since: "1.79", algorithms: [ML-KEM-512, ML-KEM-768, ML-KEM-1024, ML-DSA-44, ML-DSA-65, ML-DSA-87, SLH-DSA]}
+  - ecosystem: maven
+    packages: [org.conscrypt/conscrypt-*, org.conscrypt/conscrypt]
+    provides:
+      - algorithms: [AES, 3DES, RC4, ChaCha20-Poly1305, MD5, SHA-1, SHA-2, HMAC, RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP, ECDSA, ECDH]
+      - {since: "2.6.0", algorithms: [X25519, Ed25519, ML-KEM-768, ML-KEM-1024, ML-DSA-65, ML-DSA-87, SLH-DSA]}
+  - ecosystem: maven
+    packages: [com.google.crypto.tink/tink, com.google.crypto.tink/tink-android]
+    provides:
+      - algorithms: [AES-GCM, AES-EAX, AES-CTR, ChaCha20-Poly1305, XChaCha20-Poly1305, AES-CMAC, HMAC, HKDF, ECDSA, Ed25519, ECIES, RSASSA-PKCS1, RSASSA-PSS]
+      - {since: "1.21.0", algorithms: [ML-DSA-65, ML-DSA-87]}
+      - {since: "1.22.0", algorithms: [ML-DSA-44, SLH-DSA]}
+  - ecosystem: maven
+    packages: [software.amazon.cryptools/AmazonCorrettoCryptoProvider]
+    provides:
+      - algorithms: [AES-GCM, MD5, SHA-1, SHA-2, HMAC, RSASSA-PKCS1, RSASSA-PSS, RSAES-OAEP, ECDSA, ECDH]
+  - ecosystem: maven
+    packages: [org.mindrot/jbcrypt, at.favre.lib/bcrypt, de.svenkubiak/jBCrypt]
+    provides: [{algorithms: [bcrypt]}]
+  - ecosystem: maven
+    packages: [de.mkammerer/argon2-jvm, de.mkammerer/argon2-jvm-nolibs]
+    provides: [{algorithms: [Argon2]}]
+  - ecosystem: pypi
+    packages: [cryptography]
+    provides:
+      - algorithms: [AES, 3DES, CAMELLIA, ChaCha20, ChaCha20-Poly1305, MD5, SHA-1, SHA-2, SHA-3, HMAC, HKDF, PBKDF2, scrypt,
+          RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP, DSA, DH, ECDSA, ECDH, Ed25519, X25519]
+      - {since: "49.0.0", algorithms: [ML-KEM-768, ML-KEM-1024, ML-DSA-44, ML-DSA-65, ML-DSA-87]}
+  - ecosystem: pypi
+    packages: [pycryptodome, pycryptodomex]
+    provides:
+      - algorithms: [AES, 3DES, DES, RC2, RC4, Blowfish, CAST5, ChaCha20, ChaCha20-Poly1305, Salsa20, MD2, MD4, MD5, SHA-1, SHA-2, SHA-3, RIPEMD-160,
+          BLAKE2b, HMAC, AES-CMAC, HKDF, PBKDF2, scrypt, bcrypt, RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP, DSA, ECDSA, ElGamal]
+      - {since: "4.1.0", algorithms: [ML-DSA-44, ML-DSA-65, ML-DSA-87]}
+      - {since: "4.2.0", algorithms: [ML-KEM-512, ML-KEM-768, ML-KEM-1024]}
+  - ecosystem: pypi
+    packages: [pycrypto]
+    provides: [{algorithms: [AES, 3DES, DES, RC2, RC4, Blowfish, CAST5, MD2, MD4, MD5, SHA-1, SHA-2, RIPEMD-160, HMAC, RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP, DSA, ElGamal]}]
+  - ecosystem: pypi
+    packages: [pynacl]
+    provides: [{algorithms: [XSalsa20-Poly1305, X25519, Ed25519, BLAKE2b, Argon2, scrypt]}]
+  - ecosystem: pypi
+    packages: [rsa]
+    provides: [{algorithms: [RSASSA-PKCS1, RSAES-PKCS1]}]
+  - ecosystem: pypi
+    packages: [ecdsa]
+    provides: [{algorithms: [ECDSA, ECDH, Ed25519]}]
+  - ecosystem: pypi
+    packages: [bcrypt]
+    provides: [{algorithms: [bcrypt]}]
+  - ecosystem: pypi
+    packages: [argon2-cffi]
+    provides: [{algorithms: [Argon2]}]
+  - ecosystem: npm
+    packages: [node-forge]
+    provides: [{algorithms: [AES, 3DES, DES, RC2, MD5, SHA-1, SHA-2, HMAC, PBKDF2, RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP, Ed25519]}]
+  - ecosystem: npm
+    packages: [crypto-js]
+    provides: [{algorithms: [AES, 3DES, DES, RC4, MD5, SHA-1, SHA-2, RIPEMD-160, HMAC, PBKDF2]}]
+  - ecosystem: npm
+    packages: [elliptic]
+    provides: [{algorithms: [ECDSA, ECDH, Ed25519]}]
+  - ecosystem: npm
+    packages: [tweetnacl]
+    provides: [{algorithms: [XSalsa20-Poly1305, X25519, Ed25519, SHA-512]}]
+  - ecosystem: npm
+    packages: [libsodium-wrappers, libsodium-wrappers-sumo, sodium-native]
+    provides: [{algorithms: [XSalsa20-Poly1305, XChaCha20-Poly1305, ChaCha20-Poly1305, X25519, Ed25519, BLAKE2b, Argon2]}]
+  - ecosystem: npm
+    packages: ["@noble/curves", "@noble/secp256k1"]
+    provides: [{algorithms: [ECDSA, ECDH]}]
+  - ecosystem: npm
+    packages: ["@noble/ed25519"]
+    provides: [{algorithms: [Ed25519]}]
+  - ecosystem: npm
+    packages: ["@noble/hashes"]
+    provides: [{algorithms: [SHA-1, SHA-2, SHA-3, BLAKE2b, BLAKE3, RIPEMD-160, HMAC, HKDF, PBKDF2, scrypt, Argon2]}]
+  - ecosystem: npm
+    packages: ["@noble/ciphers"]
+    provides: [{algorithms: [AES-GCM, ChaCha20-Poly1305, XChaCha20-Poly1305, XSalsa20-Poly1305]}]
+  - ecosystem: npm
+    packages: ["@noble/post-quantum"]
+    provides: [{algorithms: [ML-KEM-512, ML-KEM-768, ML-KEM-1024, ML-DSA-44, ML-DSA-65, ML-DSA-87, SLH-DSA]}]
+  - ecosystem: npm
+    packages: [bcrypt, bcryptjs]
+    provides: [{algorithms: [bcrypt]}]
+  - ecosystem: npm
+    packages: [argon2]
+    provides: [{algorithms: [Argon2]}]
+
+# Java packages of those libraries: what they call inside is how they work, not a use of
+# cryptography by the application. Copies under another package are recognized too.
+java_packages:
+  - org/bouncycastle/
+  - org/conscrypt/
+  - com/google/crypto/tink/
+  - com/amazon/corretto/crypto/
+  - com/sun/crypto/
+  - sun/security/

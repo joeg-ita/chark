@@ -124,3 +124,32 @@ func TestParentLocation(t *testing.T) {
 		}
 	}
 }
+
+func TestMergeAssets(t *testing.T) {
+	tls := func(loc string, suites ...string) *CryptoAsset {
+		a := &CryptoAsset{ID: "t", AssetType: AssetProtocol, Name: "TLS", Protocol: &Protocol{Type: "tls"}, Evidence: []Evidence{{Location: loc}}}
+		for _, n := range suites {
+			a.Protocol.CipherSuites = append(a.Protocol.CipherSuites, CipherSuite{Name: n})
+		}
+		return a
+	}
+	s := New()
+	s.Merge(&Partial{CryptoAssets: []*CryptoAsset{tls("b", "y", "x")}}) // the first of an empty scan
+	s.Merge(&Partial{CryptoAssets: []*CryptoAsset{tls("a", "x"), {ID: "k", AssetType: AssetAlgorithm, Name: "AES"}, tls("b")}})
+	s.Merge(&Partial{CryptoAssets: []*CryptoAsset{s.Asset("t")}}) // itself
+	s.Normalize()
+	if len(s.CryptoAssets) != 2 || s.CryptoAssets[0].Name != "AES" || s.Asset("missing") != nil {
+		t.Fatalf("assets = %+v", s.CryptoAssets)
+	}
+	a := s.Asset("t")
+	if len(a.Evidence) != 2 || a.Evidence[0].Location != "a" || len(a.Protocol.CipherSuites) != 2 || a.Protocol.CipherSuites[0].Name != "x" {
+		t.Errorf("merged = %+v %+v", a, a.Protocol)
+	}
+	if AssetID("a", "b") != AssetID("a", "b") || AssetID("a", "b") == AssetID("a", "c") {
+		t.Error("asset IDs")
+	}
+	var p Partial
+	if p.AddAsset(a) != a || len(p.CryptoAssets) != 1 {
+		t.Error("AddAsset")
+	}
+}

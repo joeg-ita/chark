@@ -39,7 +39,7 @@ type fakeDetector struct{ err error }
 func (fakeDetector) Name() string                  { return "detector" }
 func (fakeDetector) Match(fi plugin.FileInfo) bool { return fi.Ext() == ".pem" }
 func (f fakeDetector) Detect(_ context.Context, in plugin.Input) (*model.Partial, error) {
-	return &model.Partial{CryptoAssets: []*model.CryptoAsset{{ID: "k", Locations: []string{in.File().Location}}}}, f.err
+	return &model.Partial{CryptoAssets: []*model.CryptoAsset{{ID: "k", Evidence: []model.Evidence{{Location: in.File().Location}}}}}, f.err
 }
 
 type funcAnalyzer struct {
@@ -280,5 +280,32 @@ func TestTemporaryFilesAreRemoved(t *testing.T) {
 	left, err := os.ReadDir(tmp)
 	if err != nil || len(left) != 0 {
 		t.Errorf("left behind: %v, %v", left, err)
+	}
+}
+
+func TestLinkCrypto(t *testing.T) {
+	s := model.New()
+	s.Components = []*model.Component{{ID: RootID, Locations: []string{"."}}, {ID: "jar", Locations: []string{"a.war!/x.jar"}}, {ID: "dep", Locations: []string{"bin"}}, {ID: "main", Locations: []string{"bin"}}, {ID: "z", Locations: []string{"bin"}}}
+	s.Relationships = []model.Relationship{{From: "main", To: "dep", Type: model.RelDependsOn}, {From: "main", To: "z", Type: model.RelDependsOn}}
+	at := func(id string, locations ...string) {
+		a := &model.CryptoAsset{ID: id}
+		for _, l := range locations {
+			a.Evidence = append(a.Evidence, model.Evidence{Location: l})
+		}
+		s.CryptoAssets = append(s.CryptoAssets, a)
+	}
+	at("nested", "a.war!/x.jar!/A.class", "a.war!/x.jar!/B.class")
+	at("go", "bin")
+	at("loose", "conf/a.pem")
+	at("offered")
+	linkCrypto(s)
+	var got []string
+	for _, r := range s.Relationships {
+		if r.Type == model.RelUses {
+			got = append(got, r.From+" "+r.To)
+		}
+	}
+	if strings.Join(got, ", ") != "jar nested, main go, root loose" {
+		t.Errorf("uses = %v", got)
 	}
 }

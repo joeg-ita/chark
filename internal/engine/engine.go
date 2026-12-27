@@ -114,6 +114,7 @@ func (e *Engine) Run(ctx context.Context, opts Options) (*model.Scan, error) {
 
 	addRoot(scan)
 	linkContainment(scan)
+	linkCrypto(scan)
 	if opts.Match != nil {
 		if err := opts.Match(ctx, scan); err != nil {
 			return nil, err
@@ -267,6 +268,47 @@ func linkContainment(scan *model.Scan) {
 			}
 		}
 		scan.Relationships = append(scan.Relationships, model.Relationship{From: parent, To: c.ID, Type: model.RelContains})
+	}
+}
+
+// linkCrypto adds "uses" relationships: a crypto asset is used by the component of the file
+// where it was found, or of the nearest enclosing archive, otherwise by the root.
+func linkCrypto(scan *model.Scan) {
+	if len(scan.CryptoAssets) == 0 {
+		return
+	}
+	dependency := map[string]bool{}
+	for _, r := range scan.Relationships {
+		if r.Type == model.RelDependsOn {
+			dependency[r.To] = true
+		}
+	}
+	// Several components can be in a file, as the modules of a Go binary: the one that the
+	// others are dependencies of is the file itself.
+	at := map[string]*model.Component{}
+	for _, c := range scan.Components {
+		for _, l := range c.Locations {
+			if prev := at[l]; prev == nil || dependency[prev.ID] && !dependency[c.ID] || dependency[prev.ID] == dependency[c.ID] && c.ID < prev.ID {
+				at[l] = c
+			}
+		}
+	}
+	seen := map[model.Relationship]bool{}
+	for _, a := range scan.CryptoAssets {
+		for _, e := range a.Evidence {
+			user := RootID
+			for loc := e.Location; loc != ""; loc = model.ParentLocation(loc) {
+				if c := at[loc]; c != nil {
+					user = c.ID
+					break
+				}
+			}
+			r := model.Relationship{From: user, To: a.ID, Type: model.RelUses}
+			if !seen[r] {
+				seen[r] = true
+				scan.Relationships = append(scan.Relationships, r)
+			}
+		}
 	}
 }
 

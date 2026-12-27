@@ -62,6 +62,9 @@ func (reporter) Write(_ context.Context, s *model.Scan, _ string, w io.Writer) e
 	if err := tw.Flush(); err != nil {
 		return err
 	}
+	if err := crypto(s, w); err != nil {
+		return err
+	}
 	if err := vulnerabilities(s, w); err != nil {
 		return err
 	}

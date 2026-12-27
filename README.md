@@ -2,11 +2,11 @@
 
 **SBOM, CBOM, vulnerabilities and post-quantum readiness of the artifact you actually ship.**
 
-chark is a scanner, written in Go, for codebases and built artifacts: jar, war, ear and fat jars nested at any depth, Python wheels, Go binaries, tarballs and zips. It builds one graph of components, crypto assets and vulnerabilities, and writes standard reports from it: CycloneDX 1.7, SPDX 2.3 and SARIF 2.1.0 today, CBOM, VEX and post-quantum migration plans in the next milestones.
+chark is a scanner, written in Go, for codebases and built artifacts: jar, war, ear and fat jars nested at any depth, Python wheels, Go binaries, tarballs and zips. It builds one graph of components, crypto assets and vulnerabilities, and writes standard reports from it: CycloneDX 1.7 (SBOM and CBOM), SPDX 2.3 and SARIF 2.1.0 today, VEX and post-quantum migration plans in the next milestones.
 
 It is made of an API server, `chark-server`, that runs the scans and manages projects, users and credentials, and of a small client, `chark`.
 
-> Status: milestones **M0** (engine, plugins), **M1** (SBOM) and **S0–S4** (server and client) are done. See [the roadmap](docs/architettura.md#9-roadmap) and the [market analysis](docs/analisi-mercato.md) that motivates it.
+> Status: milestones **M0** (engine, plugins), **M1** (SBOM), **M2** (vulnerabilities), **M3** (CBOM) and **S0–S5** (server and client) are done. See [the roadmap](docs/architettura.md#9-roadmap) and the [market analysis](docs/analisi-mercato.md) that motivates it.
 
 ## Why chark
 
@@ -38,6 +38,7 @@ Then, with a session or with the key in `CHARK_API_KEY`:
 ```sh
 bin/chark scan app.ear                                   # table on stdout
 bin/chark sbom app.ear > bom.json                        # CycloneDX 1.7 JSON
+bin/chark cbom app.ear > cbom.json                       # only the cryptography, CycloneDX 1.7 JSON
 bin/chark scan ./my-repo -o out \
   -f cyclonedx-json=bom.json -f spdx-json=bom.spdx.json -f chark-json=scan.json
 bin/chark scan https://github.com/joeg-ita/chark --ref master    # cloned by the server
@@ -69,6 +70,27 @@ The visit is a single pass with bounded parallelism. Nested archives are opened 
 - `--fail-on critical|high|medium|low|unknown|kev` exits with 1 when something reaches the threshold. Development dependencies do not count. If the server has no data for an ecosystem of the target it exits with 2 instead of passing.
 - A component without an exact version (`flask>=2`, most relocated libraries) cannot be compared: the reports say how many there are.
 - The match is on the module, not on the code: whether the vulnerable function is reachable comes in a later milestone.
+
+## Cryptography
+
+Every scan also makes an inventory of the cryptography: it is in the CycloneDX reports together with the components, and alone in the formats `cbom-json` and `cbom-xml`.
+
+| Plugin | Finds |
+|---|---|
+| `java-crypto` | what compiled classes ask of the Java API (`Cipher.getInstance`, `Signature`, `KeyPairGenerator.initialize`, `SSLContext`, enabled protocols and suites) and the Bouncy Castle classes they create. Names are followed through variables, fields, branches and methods of the same class; if a name is only known at run time, the report says so |
+| `go-crypto` | the cryptographic functions linked in Go binaries, also stripped ones |
+| `key-material` | certificates, public and private keys and keystores: PEM, DER, OpenSSH, PKCS #12, JKS, JCEKS. Keystores are tried with an empty password, `changeit` and those in `keystore_passwords`. The value of a key is never in a report |
+| `crypto-config` | TLS and SSH settings of OpenSSH, OpenSSL, nginx, Apache, HAProxy, Tomcat, and of properties and YAML files |
+| `crypto-libraries` | the algorithms that the version of a known library offers (Bouncy Castle, Conscrypt, Tink, pyca/cryptography, ...) |
+
+Two relationships are kept apart: a component **uses** an algorithm if there is evidence in a file, and **provides** it if its code is there. An algorithm that is only provided is counted, not listed, in the table.
+
+What to know when reading the result:
+
+- A Go program with `crypto/tls` contains most of the standard library's algorithms, old ones included: "linked in the binary" does not mean that they are ever executed.
+- Source code is not analyzed, only what is compiled. Python and JavaScript are covered through their libraries.
+- A name passed between classes, or read from a file, is reported as chosen at run time. Cipher strings such as `HIGH` are not expanded.
+- `.p7b` and BKS files are not read.
 
 ## Server and client
 
@@ -108,7 +130,7 @@ A project can disable some of them (`chark project update web --disable-plugin n
 ```sh
 make db-up    # PostgreSQL for the tests, in a container (docker or podman)
 make check    # everything below, plus an 80% coverage threshold per package
-make test     # unit tests, including schema validation of CycloneDX 1.7 and SPDX 2.3 output
+make test     # unit tests, including schema validation of the CycloneDX and SPDX output
 make race     # with the race detector
 make lint     # go vet and gofmt
 ```

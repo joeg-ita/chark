@@ -15,6 +15,11 @@ import (
 	"github.com/joeg-ita/chark/plugins/catalog/java"
 	"github.com/joeg-ita/chark/plugins/catalog/npm"
 	"github.com/joeg-ita/chark/plugins/catalog/python"
+	"github.com/joeg-ita/chark/plugins/crypto/cryptoconfig"
+	"github.com/joeg-ita/chark/plugins/crypto/gosymbols"
+	"github.com/joeg-ita/chark/plugins/crypto/javabytecode"
+	"github.com/joeg-ita/chark/plugins/crypto/knownlibs"
+	"github.com/joeg-ita/chark/plugins/crypto/material"
 	"github.com/joeg-ita/chark/plugins/report/cyclonedx"
 	"github.com/joeg-ita/chark/plugins/report/native"
 	"github.com/joeg-ita/chark/plugins/report/sarif"
@@ -36,9 +41,14 @@ var builtin = []struct {
 	{golang.Name, golang.Factory, plugin.Info{Description: "Go binaries (buildinfo) and go.mod", DefaultEnabled: true}},
 	{python.Name, python.Factory, plugin.Info{Description: "dist-info/egg-info, wheels, requirements, poetry/uv/Pipfile locks", DefaultEnabled: true}},
 	{npm.Name, npm.Factory, plugin.Info{Description: "package-lock.json, npm-shrinkwrap.json", DefaultEnabled: true}},
+	{javabytecode.Name, javabytecode.Factory, plugin.Info{Description: "cryptography used by compiled Java classes", DefaultEnabled: true}},
+	{gosymbols.Name, gosymbols.Factory, plugin.Info{Description: "cryptography linked in Go binaries", DefaultEnabled: true}},
+	{material.Name, material.Factory, plugin.Info{Description: "certificates, keys and keystores (PEM, DER, SSH, PKCS #12, JKS)", DefaultEnabled: true}},
+	{cryptoconfig.Name, cryptoconfig.Factory, plugin.Info{Description: "TLS and SSH settings of servers and applications", DefaultEnabled: true}},
+	{knownlibs.Name, knownlibs.Factory, plugin.Info{Description: "algorithms offered by known cryptographic libraries", DefaultEnabled: true}},
 	{native.Name, native.Factory, plugin.Info{Description: "chark-json: the complete scan graph", DefaultEnabled: true}},
 	{table.Name, table.Factory, plugin.Info{Description: "human-readable table", DefaultEnabled: true}},
-	{cyclonedx.Name, cyclonedx.Factory, plugin.Info{Description: "CycloneDX 1.7 JSON and XML", DefaultEnabled: true}},
+	{cyclonedx.Name, cyclonedx.Factory, plugin.Info{Description: "CycloneDX 1.7 JSON and XML: the SBOM with the cryptography, or the CBOM alone", DefaultEnabled: true}},
 	{sarif.Name, sarif.Factory, plugin.Info{Description: "SARIF 2.1.0: the vulnerabilities, for code scanning tools", DefaultEnabled: true}},
 	{spdx.Name, spdx.Factory, plugin.Info{Description: "SPDX 2.3 JSON", DefaultEnabled: true}},
 }

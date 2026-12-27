@@ -166,6 +166,10 @@ func TestEndToEnd(t *testing.T) {
 	if err := json.Unmarshal([]byte(ok(t, "", "sbom", ".")), &bom); err != nil || bom.BomFormat != "CycloneDX" || bom.Metadata.Component.Name != "app" {
 		t.Errorf("sbom: %+v, %v", bom, err)
 	}
+	write(t, "sshd_config", "Ciphers aes256-ctr\n")
+	if out := ok(t, "", "cbom", "."); !strings.Contains(out, `"cryptographic-asset"`) || strings.Contains(out, "django") {
+		t.Errorf("cbom: %s", out)
+	}
 	t.Chdir("..")
 	code, _, errs := run(t, "-v", "scan", "app/requirements.txt", "-o", "out", "-f", "chark-json=scan.json,spdx-json=sbom.spdx.json", "-f", "cyclonedx-xml=bom.xml")
 	if code != ExitOK || strings.Count(errs, "report written") != 3 {

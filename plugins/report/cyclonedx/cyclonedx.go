@@ -1,4 +1,5 @@
-// Package cyclonedx writes the scan as a CycloneDX 1.7 BOM (JSON or XML).
+// Package cyclonedx writes the scan as a CycloneDX 1.7 BOM (JSON or XML): everything that was
+// found, or only the cryptography (CBOM).
 package cyclonedx
 
 import (
@@ -26,6 +27,9 @@ const Name = "cyclonedx"
 const (
 	FormatJSON = "cyclonedx-json"
 	FormatXML  = "cyclonedx-xml"
+	// The CBOM: the crypto assets, with the components that use or provide them.
+	FormatCBOMJSON = "cbom-json"
+	FormatCBOMXML  = "cbom-xml"
 )
 
 // Config of the plugin.
@@ -53,23 +57,45 @@ var versions = map[string]cdx.SpecVersion{
 
 type reporter struct{ version cdx.SpecVersion }
 
-func (*reporter) Name() string      { return Name }
-func (*reporter) Offline() bool     { return true }
-func (*reporter) Formats() []string { return []string{FormatJSON, FormatXML} }
+func (*reporter) Name() string  { return Name }
+func (*reporter) Offline() bool { return true }
+func (*reporter) Formats() []string {
+	return []string{FormatJSON, FormatXML, FormatCBOMJSON, FormatCBOMXML}
+}
 
 func (r *reporter) Write(_ context.Context, s *model.Scan, format string, w io.Writer) error {
+	cbom := format == FormatCBOMJSON || format == FormatCBOMXML
+	if r.version < cdx.SpecVersion1_6 { // the first with cryptography
+		if cbom {
+			return fmt.Errorf("a CBOM needs spec_version 1.6 or later, not %s", r.version)
+		}
+		s = withoutCrypto(s)
+	}
+	if cbom {
+		s = onlyCrypto(s)
+	}
 	bom := Convert(s)
 	f := cdx.BOMFileFormatJSON
-	if format == FormatXML {
+	if format == FormatXML || format == FormatCBOMXML {
 		f = cdx.BOMFileFormatXML
 	}
 	enc := cdx.NewBOMEncoder(w, f)
 	enc.SetPretty(true)
+	// The conversion of cyclonedx-go 0.12 turns the crypto assets into applications, and drops
+	// the zeros behind pointers, such as the quantum level of RSA: it is only for the versions
+	// without cryptography.
+	switch r.version {
+	case cdx.SpecVersion1_6:
+		downgrade(bom)
+		fallthrough
+	case cdx.SpecVersion1_7:
+		return enc.Encode(bom)
+	}
 	return enc.EncodeVersion(bom, r.version)
 }
 
 // Convert builds the CycloneDX BOM of a scan. The root component becomes metadata.component,
-// "contains" and "dependsOn" relationships become the dependency graph.
+// "contains", "dependsOn", "uses" and "provides" relationships become the dependency graph.
 func Convert(s *model.Scan) *cdx.BOM {
 	bom := cdx.NewBOM()
 	bom.SerialNumber = "urn:uuid:" + uuid()
@@ -91,24 +117,39 @@ func Convert(s *model.Scan) *cdx.BOM {
 		}
 		comps = append(comps, cc)
 	}
+	for _, a := range s.CryptoAssets {
+		comps = append(comps, asset(a))
+	}
 	bom.Components = &comps
 
-	deps := map[string][]string{}
-	for _, r := range s.Relationships {
-		if r.Type == model.RelContains || r.Type == model.RelDependsOn {
-			if !slices.Contains(deps[r.From], r.To) {
-				deps[r.From] = append(deps[r.From], r.To)
-			}
+	deps, provides := map[string][]string{}, map[string][]string{}
+	for _, r := range s.Relationships { // no duplicates of the same type
+		if r.Type == model.RelProvides {
+			provides[r.From] = append(provides[r.From], r.To)
+		} else {
+			deps[r.From] = append(deps[r.From], r.To)
 		}
 	}
 	var graph []cdx.Dependency
-	for _, c := range s.Components { // every component, also the leaves, as the spec recommends
-		d := cdx.Dependency{Ref: c.ID}
-		if to := deps[c.ID]; len(to) > 0 {
+	node := func(id string) { // every component, also the leaves, as the spec recommends
+		d := cdx.Dependency{Ref: id}
+		if to := deps[id]; len(to) > 0 {
 			slices.Sort(to)
+			to = slices.Compact(to)
 			d.Dependencies = &to
 		}
+		if to := provides[id]; len(to) > 0 {
+			slices.Sort(to)
+			to = slices.Compact(to)
+			d.Provides = &to
+		}
 		graph = append(graph, d)
+	}
+	for _, c := range s.Components {
+		node(c.ID)
+	}
+	for _, a := range s.CryptoAssets {
+		node(a.ID)
 	}
 	bom.Dependencies = &graph
 	if s.Metadata.VulnDB != nil { // an empty list says that they were looked for

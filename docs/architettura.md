@@ -192,7 +192,7 @@ internal/
 plugins/
   source/{dir,archive,oci,sbom}
   catalog/{maven,gomod,gobinary,python,npm,nuget,...}
-  crypto/{knownlibs,javabytecode,gosymbols,native,constants,config,material}
+  crypto/{knownlibs,javabytecode,gosymbols,native,constants,cryptoconfig,material}
   feed/{osv,euvd,nvd,kev,epss}
   analyze/{pqc,reachability-go,reachability-java,cryptovuln,shaded}
   report/{native,table,cyclonedx,spdx,openvex,csaf,sarif,html}
@@ -223,7 +223,7 @@ docs/
 
 ## 9. Roadmap
 
-Stato al 27/12/2026: **M0, M1, M2 e S0–S5 completate.** `chark-server` gestisce utenti, progetti, credenziali e audit, e scansiona upload e repository git; `chark` è il client. Un progetto contiene più repository e artefatti (target). La prossima fase è M3; OIDC è in fondo.
+Stato al 27/12/2026: **M0, M1, M2, M3 e S0–S5 completate.** `chark-server` gestisce utenti, progetti, credenziali e audit, e scansiona upload e repository git; `chark` è il client. Un progetto contiene più repository e artefatti (target). La prossima fase è M4; OIDC è in fondo.
 
 | Fase | Contenuto | Risultato verificabile |
 |---|---|---|
@@ -236,7 +236,7 @@ Stato al 27/12/2026: **M0, M1, M2 e S0–S5 completate.** `chark-server` gestisc
 | **S4 CLI client** ✅ | Client HTTP, nuovi comandi, rimozione della scansione locale, README | Test end-to-end; `cmd/chark` non dipende dal motore |
 | **S5 esercizio** ✅ | Conservazione, metriche, immagine container | `make image-test` |
 | **M2 vulnerabilità** ✅ | Feed OSV, KEV, EPSS; vulndb; matcher maven, semver, go, pep440; SARIF; `--fail-on`; identificazione dei jar senza metadati per SHA-1 (indice Maven); rilevamento dei package rilocati (es. `io/grpc/netty/shaded/io/netty`) | CVE noti trovati su artefatti reali (log4j-core 2.14.1, spring-beans 5.3.17, netty rilocato in grpc-netty-shaded) |
-| **M3 CBOM** | `knownlibs`, `javabytecode`, `gosymbols`, `material` (certificati, chiavi, keystore), `config`; CBOM CycloneDX 1.7 | CBOM valida sullo schema CycloneDX 1.7 |
+| **M3 CBOM** ✅ | `knownlibs`, `javabytecode`, `gosymbols`, `material` (certificati, chiavi, keystore), `cryptoconfig`; CBOM CycloneDX 1.7 e 1.6, `chark cbom` | CBOM valida sugli schemi ufficiali CycloneDX 1.7 e 1.6 |
 | **M4 PQC** | Profili, analyzer `pqc`, crypto-agility per dipendenza, `chark pqc`, report HTML | Piano di migrazione con date per asset |
 | **M5 avanzate** | Reachability Go e VEX, `diff`, plugin esterni gRPC, gate Rego, snapshot firmati, EUVD e NVD, `--as-of` | Il plugin di esempio esterno gira come quello compilato |
 | **S6 OIDC** | Accesso delle persone con un provider OIDC | Accesso con un provider di prova |

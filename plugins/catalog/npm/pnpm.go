@@ -129,17 +129,25 @@ func (l *pnpmLock) key(name, version string) string {
 }
 
 // pnpmKey reads "name@1.2.3(peer@1.0.0)", with a slash before it in version 6, and
-// "/name/1.2.3_peer@1.0.0" of version 5.
+// "/name/1.2.3_peer@1.0.0" of version 5. A name can contain "_".
 func pnpmKey(k string) (name, version string) {
 	k, _, _ = strings.Cut(k, "(")
 	bare, old := strings.CutPrefix(k, "/")
-	if name, version = splitName(bare); version != "" && !strings.Contains(strings.TrimPrefix(name, "@"), "_") && (!old || strings.Count(name, "/") == strings.Count(name, "@")) {
+	slashes := strings.Count(bare[:min(1, len(bare))], "@") // one in the name if it has a scope
+	if name, version = splitName(bare); version != "" && (!old || strings.Count(name, "/") == slashes) {
 		return name, version
 	}
-	i := strings.LastIndex(strings.SplitN(bare, "_", 2)[0], "/")
-	if i < 0 {
+	if !old { // a directory or a repository: host/owner/name/commit
+		i := strings.LastIndex(bare, "/")
+		if i < 0 {
+			return "", ""
+		}
+		return bare[:i], bare[i+1:]
+	}
+	parts := strings.SplitN(bare, "/", slashes+2)
+	if len(parts) < slashes+2 {
 		return "", ""
 	}
-	version, _, _ = strings.Cut(bare[i+1:], "_")
-	return bare[:i], version
+	version, _, _ = strings.Cut(parts[slashes+1], "_")
+	return strings.Join(parts[:slashes+1], "/"), version
 }

@@ -121,9 +121,7 @@ func (s *scanCmd) Execute([]string) error {
 	if sc, err = c.wait(cl, project, sc); err != nil {
 		return err
 	}
-	if len(c.global.Verbose) > 0 {
-		c.logWarnings(cl, project, sc.ID)
-	}
+	c.logWarnings(cl, project, sc.ID)
 	if err := c.writeReports(cl, project, sc.ID, outs, s.Profile); err != nil {
 		return err
 	}
@@ -327,7 +325,8 @@ func (c *CLI) wait(cl *client.Client, project string, sc api.Scan) (api.Scan, er
 	return sc, fmt.Errorf("scan %s was %s", sc.ID, sc.Status)
 }
 
-// logWarnings shows what the scan could not read.
+// logWarnings shows what the scan could not read or check: how much, or all with -v. What was
+// not checked must never look like what is fine.
 func (c *CLI) logWarnings(cl *client.Client, project, id string) {
 	pr, pw := io.Pipe()
 	go func() { pw.CloseWithError(cl.Download(c.ctx, reportPath(project, id, "chark-json"), pw)) }()
@@ -340,6 +339,10 @@ func (c *CLI) logWarnings(cl *client.Client, project, id string) {
 	if err := json.NewDecoder(pr).Decode(&doc); err != nil {
 		c.logger.Warn("reading the warnings of the scan", "error", err)
 		return
+	}
+	n := len(doc.Metadata.Warnings)
+	if n > 0 && len(c.global.Verbose) == 0 {
+		c.logger.Warn("something could not be read or checked: scan with -v, or see the HTML report", "warnings", n)
 	}
 	for _, w := range doc.Metadata.Warnings {
 		c.logger.Info("warning", "plugin", w.Plugin, "location", w.Location, "message", w.Message)

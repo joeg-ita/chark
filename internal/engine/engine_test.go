@@ -288,3 +288,17 @@ func TestReportedTarget(t *testing.T) {
 		t.Errorf("target = %+v", m)
 	}
 }
+
+// The jars that Spring Boot makes executable begin with a script.
+func TestExecutableJar(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "app.jar", append([]byte("#!/bin/bash\nexec java -jar \"$0\"\nexit 0\n"), testEAR()...))
+	writeFile(t, dir, "script.jar", []byte("#!/bin/sh\necho no\n"))
+	s := run(t, dir, nil)
+	if byName(s)["log4j-core"] == nil {
+		t.Errorf("components: %v", names(s))
+	}
+	if !slices.ContainsFunc(s.Metadata.Warnings, func(w model.Warning) bool { return w.Location == "script.jar" }) {
+		t.Errorf("warnings: %v", s.Metadata.Warnings)
+	}
+}

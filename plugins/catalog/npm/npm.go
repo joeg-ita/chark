@@ -52,25 +52,27 @@ func (*cataloger) Match(f plugin.FileInfo) bool {
 }
 
 type lockPackage struct {
-	Name      string            `json:"name"`
-	Version   string            `json:"version"`
-	License   json.RawMessage   `json:"license"`
-	Dev       bool              `json:"dev"`
-	Optional  bool              `json:"optional"`
-	Link      bool              `json:"link"`
-	Integrity string            `json:"integrity"`
-	Resolved  string            `json:"resolved"`
-	Requires  map[string]string `json:"requires"`
+	Name      string          `json:"name"`
+	Version   string          `json:"version"`
+	License   json.RawMessage `json:"license"`
+	Dev       bool            `json:"dev"`
+	Optional  bool            `json:"optional"`
+	Link      bool            `json:"link"`
+	Integrity string          `json:"integrity"`
+}
 
-	Dependencies map[string]*lockPackage `json:"dependencies"` // lockfile v1 only
+// lockPackageV1 has its dependencies inside. In the later versions the same key has only their
+// constraints, which are not read.
+type lockPackageV1 struct {
+	lockPackage
+	Dependencies map[string]*lockPackageV1 `json:"dependencies"`
 }
 
 type lockFile struct {
-	Name            string                  `json:"name"`
-	Version         string                  `json:"version"`
-	LockfileVersion int                     `json:"lockfileVersion"`
-	Packages        map[string]*lockPackage `json:"packages"`
-	Dependencies    map[string]*lockPackage `json:"dependencies"`
+	Name         string                    `json:"name"`
+	Version      string                    `json:"version"`
+	Packages     map[string]*lockPackage   `json:"packages"`
+	Dependencies map[string]*lockPackageV1 `json:"dependencies"`
 }
 
 func (c *cataloger) Catalog(_ context.Context, in plugin.Input) (*model.Partial, error) {
@@ -154,8 +156,8 @@ func (c *cataloger) Catalog(_ context.Context, in plugin.Input) (*model.Partial,
 		}
 		return part, nil
 	}
-	var walk func(prefix string, deps map[string]*lockPackage)
-	walk = func(prefix string, deps map[string]*lockPackage) { // lockfile v1
+	var walk func(prefix string, deps map[string]*lockPackageV1)
+	walk = func(prefix string, deps map[string]*lockPackageV1) { // lockfile v1
 		names := make([]string, 0, len(deps))
 		for n := range deps {
 			names = append(names, n)
@@ -163,7 +165,7 @@ func (c *cataloger) Catalog(_ context.Context, in plugin.Input) (*model.Partial,
 		slices.Sort(names)
 		for _, n := range names {
 			key := prefix + "node_modules/" + n
-			add(key, n, deps[n])
+			add(key, n, &deps[n].lockPackage)
 			walk(key+"/", deps[n].Dependencies)
 		}
 	}

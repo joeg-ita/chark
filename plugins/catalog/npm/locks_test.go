@@ -235,3 +235,17 @@ func TestUsedWins(t *testing.T) {
 		t.Errorf("%+v", p.Components[0])
 	}
 }
+
+func TestPnpmKey(t *testing.T) {
+	for key, want := range map[string][2]string{
+		"foo@1.2.3": {"foo", "1.2.3"}, "@types/babel__core@7.20.5": {"@types/babel__core", "7.20.5"}, "string_decoder@1.3.0(x@1)": {"string_decoder", "1.3.0"},
+		"/string_decoder@1.3.0": {"string_decoder", "1.3.0"}, "/@types/babel__core@7.20.5(p@2)": {"@types/babel__core", "7.20.5"},
+		"/foo/1.2.3": {"foo", "1.2.3"}, "/string_decoder/1.3.0": {"string_decoder", "1.3.0"}, "/@types/babel__core/7.20.5_react@18.0.0": {"@types/babel__core", "7.20.5"},
+		"/foo/1.2.3_@babel+core@7.0.0": {"foo", "1.2.3"}, "/@a/b/1.0.0_@babel+core@7.0.0": {"@a/b", "1.0.0"},
+		"github.com/a/b/0123abc": {"github.com/a/b", "0123abc"}, "nothing": {}, "/nothing": {}, "": {},
+	} {
+		if name, version := pnpmKey(key); name != want[0] || version != want[1] {
+			t.Errorf("%s: %q %q, want %q", key, name, version, want)
+		}
+	}
+}

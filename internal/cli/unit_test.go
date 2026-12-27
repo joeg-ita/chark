@@ -270,3 +270,18 @@ func TestConfigVersionHelp(t *testing.T) {
 		t.Errorf("help: %s", out)
 	}
 }
+
+// What a scan could not read is said also without -v; -q asks for the errors only.
+func TestWarningsOfAScan(t *testing.T) {
+	server(t, "")
+	ok(t, password, "login", "-u", "root")
+	ok(t, "", "project", "create", "web")
+	t.Setenv("CHARK_PROJECT", "web")
+	write(t, "app/package-lock.json", "{")
+	const summary, detail = "something could not be read or checked", "parsing package-lock.json"
+	for flag, want := range map[string][2]bool{"--log-format=text": {true, false}, "-v": {false, true}, "-q": {}} {
+		if code, _, errs := run(t, flag, "scan", "app"); code != ExitOK || strings.Contains(errs, summary) != want[0] || strings.Contains(errs, detail) != want[1] {
+			t.Errorf("%s: %d %q", flag, code, errs)
+		}
+	}
+}

@@ -100,13 +100,13 @@ func TestFatJarRenamedHasNoPrimaryFromPoms(t *testing.T) {
 		"META-INF/maven/io.netty/netty-common/pom.properties": pomProperties("io.netty", "netty-common", "4.1.100.Final"),
 		"META-INF/maven/io.netty/netty-buffer/pom.properties": pomProperties("io.netty", "netty-buffer", "4.1.100.Final"),
 	})
-	part, err := newCataloger(t, nil).Catalog(context.Background(), plugintest.NewInput("grpc-netty-shaded-1.60.0.jar", jar, nil))
+	part, err := newCataloger(t, nil).Catalog(context.Background(), plugintest.NewInput("acme-netty-shaded-1.60.0.jar", jar, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
 	primary := part.Components[0]
-	if primary.Name != "grpc-netty-shaded" || primary.Version != "1.60.0" {
-		t.Errorf("primary = %s %s, want grpc-netty-shaded 1.60.0 (from the file name, not the generic title)", primary.Name, primary.Version)
+	if primary.Name != "acme-netty-shaded" || primary.Version != "1.60.0" {
+		t.Errorf("primary = %s %s, want acme-netty-shaded 1.60.0 (from the file name, not the generic title)", primary.Name, primary.Version)
 	}
 	if primary.PURL != "" {
 		t.Errorf("purl without group = %q, want empty", primary.PURL)
@@ -262,23 +262,28 @@ func TestKnownGroups(t *testing.T) {
 		{"bcprov-jdk18on", "1.78.1", "org.bouncycastle"},
 		{"spring-security-crypto", "5.8.14", "org.springframework.security"},
 		{"spring-core", "5.3.39", "org.springframework"},
+		{"spring-session-core", "2.7.4", "org.springframework.session"},
+		{"spring-of-someone", "1.0", ""},
 		{"tink", "1.10.0", "com.google.crypto.tink"},
 		{"groovy-all", "2.4.21", "org.codehaus.groovy"},
 		{"groovy", "4.0.15", "org.apache.groovy"},
 		{"log4j-core", "2.14.1", "org.apache.logging.log4j"},
 		{"log4j", "1.2.17", "log4j"},
 		{"log4j-over-slf4j", "2.0.13", "org.slf4j"},
+		{"kafka-clients", "3.8.0", "org.apache.kafka"},
+		{"zipkin", "3.4.4", "io.zipkin.zipkin2"},
+		{"zipkin-lens", "3.4.4", "io.zipkin"},
 		{"unknown-lib", "1.0", ""},
 	}
 	for _, c := range cases {
-		if got := guessGroup(c.artifact, c.version, nil); got != c.want {
+		if got, _ := guessGroup(c.artifact, c.version, nil); got != c.want {
 			t.Errorf("guessGroup(%s, %s) = %q, want %q", c.artifact, c.version, got, c.want)
 		}
 	}
-	if got := guessGroup("acme-crypto", "1", map[string]string{"acme-*": "com.acme"}); got != "com.acme" {
+	if got, _ := guessGroup("acme-crypto", "1", map[string]string{"acme-*": "com.acme"}); got != "com.acme" {
 		t.Errorf("user prefix rule = %q", got)
 	}
-	if got := guessGroup("spring-core", "1", map[string]string{"spring-core": "my.fork"}); got != "my.fork" {
+	if got, _ := guessGroup("spring-core", "1", map[string]string{"spring-core": "my.fork"}); got != "my.fork" {
 		t.Errorf("user rules must win over the table: %q", got)
 	}
 }
@@ -292,5 +297,60 @@ func TestArchiveWithoutPomGetsKnownGroup(t *testing.T) {
 	c := part.Components[0]
 	if c.PURL != "pkg:maven/org.bouncycastle/bcprov-jdk18on@1.78.1" || !strings.Contains(c.Identified.Evidence, "known-artifacts") {
 		t.Errorf("bcprov = %s (%s)", c.PURL, c.Identified.Evidence)
+	}
+}
+
+// The only pom.properties can be that of a library shaded in the archive.
+func TestArchiveIsNotTheLibraryInside(t *testing.T) {
+	jar := plugintest.Zip(map[string][]byte{
+		"META-INF/MANIFEST.MF": []byte("Manifest-Version: 1.0\nImplementation-Version: 3.4.4 (b0)\n"),
+		"META-INF/maven/com.google.errorprone/error_prone_annotations/pom.properties": pomProperties("com.google.errorprone", "error_prone_annotations", "2.27.0"),
+	})
+	for file, want := range map[string]string{
+		"zipkin-3.4.4.jar":                       "pkg:maven/io.zipkin.zipkin2/zipkin@3.4.4",
+		"app.jar":                                "pkg:maven/com.google.errorprone/error_prone_annotations@2.27.0", // renamed
+		"error_prone_annotations-2.27.0.jar":     "pkg:maven/com.google.errorprone/error_prone_annotations@2.27.0",
+		"com.google.errorprone-2.27.0-acme1.jar": "pkg:maven/com.google.errorprone/error_prone_annotations@2.27.0",
+	} {
+		part, err := newCataloger(t, nil).Catalog(context.Background(), plugintest.NewInput(file, jar, nil))
+		if err != nil || part.Components[0].PURL != want {
+			t.Errorf("%s: %s, %v; want %s", file, part.Components[0].PURL, err, want)
+		}
+		if n := len(part.Components); (n == 2) != (file == "zipkin-3.4.4.jar") {
+			t.Errorf("%s: %d components", file, n)
+		}
+	}
+}
+
+// The group in the manifest is replaced only by one that is certain.
+func TestGroupOfTheManifest(t *testing.T) {
+	for file, c := range map[string][2]string{
+		"jna-5.13.0.jar":               {"com.sun.jna", "pkg:maven/net.java.dev.jna/jna@5.13.0"},
+		"spring-session-x-1.0.jar":     {"org.acme.spring-session-x", "pkg:maven/org.acme/spring-session-x@1.0"},
+		"tomcat-embed-core-9.0.93.jar": {"org.apache.tomcat-embed-core", "pkg:maven/org.apache.tomcat.embed/tomcat-embed-core@9.0.93"},
+		"unheard-1.0.jar":              {"org.unheard", "pkg:maven/org.unheard/unheard@1.0"},
+		"unheard-of-1.0.jar":           {"org.acme.unheard-of", "pkg:maven/org.acme/unheard-of@1.0"},
+	} {
+		jar := plugintest.Zip(map[string][]byte{"META-INF/MANIFEST.MF": []byte("Manifest-Version: 1.0\nBundle-SymbolicName: " + c[0] + "\n")})
+		part, err := newCataloger(t, nil).Catalog(context.Background(), plugintest.NewInput(file, jar, nil))
+		if err != nil || part.Components[0].PURL != c[1] {
+			t.Errorf("%s: %s, %v; want %s", file, part.Components[0].PURL, err, c[1])
+		}
+	}
+}
+
+func TestVersionOfTheFile(t *testing.T) {
+	for file, c := range map[string][2]string{
+		"kotlin-stdlib-1.6.21.jar":   {"1.6.21-release-334(1.6.21)", "1.6.21"},
+		"mssql-jdbc-10.2.3.jre8.jar": {"10.2.3", "10.2.3.jre8"},
+		"jffi-1.3.13-native.jar":     {"1.3.13", "1.3.13"},
+		"reactor-netty-x-0.0.37.jar": {"1.0.48", "0.0.37"},
+		"renamed.jar":                {"1.2 build 3", "1.2"},
+	} {
+		jar := plugintest.Zip(map[string][]byte{"META-INF/MANIFEST.MF": []byte("Manifest-Version: 1.0\nImplementation-Version: " + c[0] + "\n")})
+		part, err := newCataloger(t, nil).Catalog(context.Background(), plugintest.NewInput(file, jar, nil))
+		if err != nil || part.Components[0].Version != c[1] {
+			t.Errorf("%s: %s, %v; want %s", file, part.Components[0].Version, err, c[1])
+		}
 	}
 }

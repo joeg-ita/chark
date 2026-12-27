@@ -27,8 +27,6 @@ const headerSize = 512
 // memLimit: nested files up to this size are buffered in memory, larger ones in a temp file.
 const memLimit = 64 << 20
 
-var zipMagic = []byte("PK\x03\x04")
-
 // walk visits a tree. Files are processed in parallel while a slot of the semaphore is
 // free, otherwise inline by the calling goroutine: nested walks never wait for a slot,
 // so they cannot deadlock.
@@ -269,7 +267,7 @@ func (in *input) Archive() (fs.FS, error) {
 func (in *input) openArchive() (fs.FS, error) {
 	switch in.v.archiveKind(in.fi) {
 	case "zip":
-		if !in.fi.HasMagic(zipMagic, []byte("PK\x05\x06")) {
+		if !in.fi.IsZip() {
 			return nil, plugin.ErrNotArchive
 		}
 		ra, size, err := in.ReaderAt()

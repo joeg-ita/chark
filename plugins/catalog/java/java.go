@@ -76,7 +76,7 @@ var archiveExt = map[string]string{
 
 func (*cataloger) Match(f plugin.FileInfo) bool {
 	if _, ok := archiveExt[f.Ext()]; ok {
-		return f.HasMagic([]byte("PK\x03\x04"), []byte("PK\x05\x06"))
+		return f.IsZip()
 	}
 	switch f.Name() {
 	case "pom.xml":
@@ -121,7 +121,7 @@ func (c *cataloger) catalogArchive(ctx context.Context, in plugin.Input) (*model
 	stem := strings.TrimSuffix(f.Name(), path.Ext(f.Name()))
 	fnName, fnVersion := splitFilename(stem)
 
-	primary := choosePrimary(poms, fnName, stem)
+	primary := choosePrimary(poms, fnName, fnVersion, stem)
 	part := &model.Partial{}
 	comp := &model.Component{
 		Type:      archiveExt[f.Ext()],
@@ -149,8 +149,11 @@ func (c *cataloger) catalogArchive(ctx context.Context, in plugin.Input) (*model
 		comp.Identified = model.Identification{Method: model.IDMetadata, Confidence: 0.95, Evidence: primary.path}
 	default:
 		fillFromManifest(comp, manifest, fnName, fnVersion, stem)
-		if comp.Group == "" {
-			if g := guessGroup(comp.Name, comp.Version, c.cfg.Groups); g != "" {
+		// A manifest has no groupId, only names that often are not it: com.sun.jna is
+		// net.java.dev.jna, and that of tomcat-embed-core ends at org.apache. An artifact that the
+		// table names exactly is certain.
+		if g, exact := guessGroup(comp.Name, comp.Version, c.cfg.Groups); g != "" && g != comp.Group {
+			if comp.Group == "" || exact || strings.HasPrefix(g, comp.Group+".") {
 				comp.Group = g
 				comp.Identified.Evidence = strings.TrimPrefix(comp.Identified.Evidence+"; groupId from the known-artifacts table", "; ")
 			}
@@ -192,9 +195,10 @@ func (c *cataloger) catalogArchive(ctx context.Context, in plugin.Input) (*model
 
 // choosePrimary returns the pom.properties describing the archive itself: the only one, or
 // the one whose artifactId matches the file name. With several and no match (a fat jar
-// renamed), none: the archive is identified from its manifest.
-func choosePrimary(poms []*pomProps, fnName, stem string) *pomProps {
-	if len(poms) == 1 {
+// renamed), none: the archive is identified from its manifest. The only one is not of the
+// archive either if the file has another name and another version: it is of a library inside.
+func choosePrimary(poms []*pomProps, fnName, fnVersion, stem string) *pomProps {
+	if len(poms) == 1 && (fnVersion == "" || poms[0].artifact == fnName || strings.HasPrefix(fnVersion, poms[0].version)) {
 		return poms[0]
 	}
 	var best *pomProps
@@ -290,7 +294,13 @@ func fillFromManifest(c *model.Component, m map[string]string, fnName, fnVersion
 	symbolic, _, _ := strings.Cut(m["Bundle-SymbolicName"], ";")
 	symbolic = strings.TrimSpace(symbolic)
 	c.Name = name
-	c.Version = firstNonEmpty(m["Implementation-Version"], m["Bundle-Version"], fnVersion)
+	c.Version = firstNonEmpty(firstWord(m["Implementation-Version"]), firstWord(m["Bundle-Version"]), fnVersion)
+	// Maven and Gradle write the published version in the name of the file, and the manifest can
+	// have another (1.6.21-release-334, or that of the parent project). After a dash there can
+	// be a classifier instead: jffi-1.3.13-native.jar.
+	if fnVersion != "" && !strings.HasPrefix(fnVersion, c.Version+"-") {
+		c.Version = fnVersion
+	}
 	c.Group = m["Implementation-Vendor-Id"]
 	method, conf := model.IDManifest, 0.6
 	evidence := "META-INF/MANIFEST.MF"
@@ -301,9 +311,18 @@ func fillFromManifest(c *model.Component, m map[string]string, fnName, fnVersion
 	// the prefix of the symbolic name.
 	if c.Group == "" && symbolic != "" && fnName != "" && strings.HasSuffix(symbolic, "."+fnName) {
 		c.Group = strings.TrimSuffix(symbolic, "."+fnName)
+		if !strings.Contains(c.Group, ".") { // org.objenesis is the group, "org" is not
+			c.Group = symbolic
+		}
 		c.Name = fnName
 	}
 	c.Identified = model.Identification{Method: method, Confidence: conf, Evidence: evidence}
+}
+
+// firstWord leaves out what some projects write after the version: "5.13.0 (b0)".
+func firstWord(s string) string {
+	s, _, _ = strings.Cut(strings.TrimSpace(s), " ")
+	return s
 }
 
 // artifactLike returns s if it can be an artifactId: no spaces and not a generic word.

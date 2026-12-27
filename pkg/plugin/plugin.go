@@ -88,6 +88,13 @@ func (f FileInfo) Name() string { return path.Base(f.Path) }
 // Ext returns the lower-case extension, dot included (".jar").
 func (f FileInfo) Ext() string { return strings.ToLower(path.Ext(f.Path)) }
 
+// IsZip reports whether the header is that of a zip, also of one that can be run because a
+// script comes before it, such as the jars of Spring Boot and the .pyz of Python. That it is
+// really a zip is only known by opening it.
+func (f FileInfo) IsZip() bool {
+	return f.HasMagic([]byte("PK\x03\x04"), []byte("PK\x05\x06"), []byte("#!"))
+}
+
 // HasMagic reports whether the header starts with one of the given prefixes.
 func (f FileInfo) HasMagic(prefixes ...[]byte) bool {
 	for _, p := range prefixes {

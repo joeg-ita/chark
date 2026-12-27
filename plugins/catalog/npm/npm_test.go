@@ -28,7 +28,7 @@ const lockV3 = `{
     "": {"name": "web", "version": "1.0.0"},
     "node_modules/@babel/core": {"version": "7.23.0", "license": "MIT", "dev": true,
       "integrity": "sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="},
-    "node_modules/lodash": {"version": "4.17.20", "license": "MIT"},
+    "node_modules/lodash": {"version": "4.17.20", "license": "MIT", "dependencies": {"a": "^1.0.0"}, "peerDependencies": {"b": "2"}, "engines": {"node": ">=4"}},
     "node_modules/a/node_modules/lodash": {"version": "4.17.21"},
     "node_modules/linked": {"link": true},
     "packages/workspace": {"version": "0.0.1"}

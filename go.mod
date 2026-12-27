@@ -9,6 +9,7 @@ require (
 	github.com/jackc/pgx/v5 v5.14.1
 	github.com/jessevdk/go-flags v1.6.1
 	github.com/package-url/packageurl-go v0.1.7
+	github.com/pandatix/go-cvss v0.6.4
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	golang.org/x/crypto v0.62.0

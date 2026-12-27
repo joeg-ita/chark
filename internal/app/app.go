@@ -17,6 +17,7 @@ import (
 	"github.com/joeg-ita/chark/plugins/catalog/python"
 	"github.com/joeg-ita/chark/plugins/report/cyclonedx"
 	"github.com/joeg-ita/chark/plugins/report/native"
+	"github.com/joeg-ita/chark/plugins/report/sarif"
 	"github.com/joeg-ita/chark/plugins/report/spdx"
 	"github.com/joeg-ita/chark/plugins/report/table"
 	"github.com/joeg-ita/chark/plugins/source/dir"
@@ -38,6 +39,7 @@ var builtin = []struct {
 	{native.Name, native.Factory, plugin.Info{Description: "chark-json: the complete scan graph", DefaultEnabled: true}},
 	{table.Name, table.Factory, plugin.Info{Description: "human-readable table", DefaultEnabled: true}},
 	{cyclonedx.Name, cyclonedx.Factory, plugin.Info{Description: "CycloneDX 1.7 JSON and XML", DefaultEnabled: true}},
+	{sarif.Name, sarif.Factory, plugin.Info{Description: "SARIF 2.1.0: the vulnerabilities, for code scanning tools", DefaultEnabled: true}},
 	{spdx.Name, spdx.Factory, plugin.Info{Description: "SPDX 2.3 JSON", DefaultEnabled: true}},
 }
 

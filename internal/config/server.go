@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -58,6 +59,7 @@ type Server struct {
 	} `yaml:"uploads"`
 	Scan    ServerScan                `yaml:"scan"`
 	Git     Git                       `yaml:"git"`
+	VulnDB  VulnDB                    `yaml:"vulndb"`
 	Plugins map[string]map[string]any `yaml:"plugins"`
 	Path    string                    `yaml:"-"`
 }
@@ -83,11 +85,27 @@ type Git struct {
 	MaxSize ByteSize `yaml:"max_size"`
 }
 
+// VulnDB says from where and how often the vulnerability data is updated.
+type VulnDB struct {
+	// UpdateEvery is 0 if only chark-server vulndb update does it.
+	UpdateEvery time.Duration `yaml:"update_every"`
+	Ecosystems  []string      `yaml:"ecosystems"`
+	// The addresses can be those of a mirror; "" turns a source off. OSVURL is the parent of
+	// <ecosystem>/all.zip.
+	OSVURL  string `yaml:"osv_url"`
+	KEVURL  string `yaml:"kev_url"`
+	EPSSURL string `yaml:"epss_url"`
+}
+
 // DefaultServer returns the configuration used without a file.
 func DefaultServer() *Server {
 	s := &Server{Listen: "127.0.0.1:8080", DataDir: "/var/lib/chark", Plugins: map[string]map[string]any{},
 		Scan: ServerScan{Scan: Default().Scan, Workers: 2, Queue: 100, Timeout: 30 * time.Minute},
-		Git:  Git{Enabled: true, AllowedHosts: []string{}, PrivateHosts: []string{}, MaxSize: 2 << 30}}
+		Git:  Git{Enabled: true, AllowedHosts: []string{}, PrivateHosts: []string{}, MaxSize: 2 << 30},
+		VulnDB: VulnDB{Ecosystems: []string{"maven", "golang", "pypi", "npm"},
+			OSVURL:  "https://osv-vulnerabilities.storage.googleapis.com",
+			KEVURL:  "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+			EPSSURL: "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz"}}
 	s.Uploads.MaxSize, s.Uploads.MaxTotal = 2<<30, 20<<30
 	s.Database.MaxConns = 10
 	s.Auth.SessionTTL = 12 * time.Hour
@@ -167,6 +185,21 @@ func (s *Server) Validate() error {
 			errs = append(errs, fmt.Errorf("git: %q is not a lower-case host name without scheme and port", h))
 		}
 	}
+	if d := s.VulnDB.UpdateEvery; d != 0 && d < time.Hour {
+		errs = append(errs, errors.New("vulndb.update_every must be 0 or at least 1h"))
+	}
+	for _, e := range s.VulnDB.Ecosystems {
+		if !slices.Contains(DefaultServer().VulnDB.Ecosystems, e) {
+			errs = append(errs, fmt.Errorf("vulndb.ecosystems: unknown ecosystem %q", e))
+		}
+	}
+	for _, v := range []string{s.VulnDB.OSVURL, s.VulnDB.KEVURL, s.VulnDB.EPSSURL} {
+		// The value is not shown: it may contain a password.
+		if u, err := url.Parse(v); v != "" && (err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http") {
+			errs = append(errs, errors.New("vulndb: the addresses must be http or https URLs"))
+			break
+		}
+	}
 	return errors.Join(errs...)
 }
 
@@ -241,8 +274,18 @@ git:
   private_hosts: []         # hosts that can have a private address (e.g. [git.corp.example])
   max_size: 2GiB            # of a clone
 
+# Public databases of vulnerabilities, copied in the database. The scans never use the network.
+vulndb:
+  update_every: 0s          # e.g. 24h; 0s = only with chark-server vulndb update
+  ecosystems: [maven, golang, pypi, npm]
+  # The addresses can be those of a mirror; "" turns a source off.
+  osv_url: https://osv-vulnerabilities.storage.googleapis.com
+  kev_url: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
+  epss_url: https://epss.empiricalsecurity.com/epss_scores-current.csv.gz
+
 # plugins.<name>: enabled plus the plugin's own options. For example:
 #   java: {groups: {"acme-*": com.acme}}   # groupId of the jars without Maven metadata
+#   java: {central_lookup: true}           # looks for them by SHA-1 on Maven Central: uses the network
 #   npm: {include_dev: false}              # default true: devDependencies have the scope "excluded"
 #   cyclonedx: {spec_version: "1.6"}
 plugins: {}

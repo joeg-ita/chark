@@ -92,10 +92,10 @@ func TestScanLifecycle(t *testing.T) {
 	if cancel, err := f.RenewScan(ctx, "l1", f.now.Add(time.Hour)); cancel || err != nil {
 		t.Errorf("renew: %v, %v", cancel, err)
 	}
-	if err := f.FinishScan(ctx, "l1", store.ScanOutcome{Status: store.Succeeded, GitCommit: "c", Result: []byte("data")}, f.now); err != nil {
+	if err := f.FinishScan(ctx, "l1", store.ScanOutcome{Status: store.Succeeded, GitCommit: "c", Result: []byte("data"), Vulnerabilities: []byte(`{"high": 1}`)}, f.now); err != nil {
 		t.Fatal(err)
 	}
-	if s := f.status(a.ID, store.Succeeded); s.GitCommit != "c" {
+	if s := f.status(a.ID, store.Succeeded); s.GitCommit != "c" || string(s.Vulnerabilities) != `{"high": 1}` {
 		t.Errorf("finished: %+v", s)
 	}
 	if d, err := f.ScanResult(ctx, a.ID); string(d) != "data" || err != nil {

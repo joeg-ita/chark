@@ -75,3 +75,21 @@ func TestWriteErrorAndUnknownOption(t *testing.T) {
 		t.Error("unknown option accepted")
 	}
 }
+
+func TestVulnerabilities(t *testing.T) {
+	s := testutil.AddVulnerabilities(testutil.SampleScan())
+	s.Vulnerabilities[1].Affects = append(s.Vulnerabilities[1].Affects, model.Affected{Component: "gone"})
+	out := write(t, s)
+	for _, want := range []string{"CVE-2021-44228", "94.5%", "2.15.0", "mystery (dev)", "2 vulnerabilities: 1 critical, 1 unknown"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in:\n%s", want, out)
+		}
+	}
+	s.Vulnerabilities = nil
+	if out := write(t, s); !strings.Contains(out, "no known vulnerabilities (without data for: npm)") {
+		t.Errorf("no vulnerabilities:\n%s", out)
+	}
+	if out := write(t, testutil.SampleScan()); strings.Contains(out, "vulnerabilities") {
+		t.Errorf("not looked for:\n%s", out)
+	}
+}

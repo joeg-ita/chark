@@ -334,6 +334,21 @@ type Scan struct {
 	StartedAt  *time.Time   `json:"startedAt,omitempty"`
 	FinishedAt *time.Time   `json:"finishedAt,omitempty"`
 	Error      string       `json:"error,omitempty"`
+	// Vulnerabilities is missing if they were not looked for.
+	Vulnerabilities *VulnSummary `json:"vulnerabilities,omitempty"`
+}
+
+// VulnSummary counts the vulnerabilities of a scan by severity, without those that are only
+// in components with the scope "excluded" (development dependencies).
+type VulnSummary struct {
+	Critical  int `json:"critical"`
+	High      int `json:"high"`
+	Medium    int `json:"medium"`
+	Low       int `json:"low"`
+	Unknown   int `json:"unknown"`
+	Exploited int `json:"exploited"` // those in the CISA KEV catalog, whatever their severity
+	// Unchecked are the ecosystems of the target without data, plus "kev" if that is missing.
+	Unchecked []string `json:"unchecked,omitempty"`
 }
 
 // ScannedRepo is a repository and the commit that was scanned.

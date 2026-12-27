@@ -32,6 +32,7 @@ import (
 	"github.com/joeg-ita/chark/internal/secrets"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/internal/unpack"
+	"github.com/joeg-ita/chark/internal/vulndb"
 	"github.com/joeg-ita/chark/pkg/api"
 	"github.com/joeg-ita/chark/pkg/model"
 	"github.com/joeg-ita/chark/pkg/plugin"
@@ -53,6 +54,7 @@ type Config struct {
 	Git                 gitfetch.Config
 	Secrets             *secrets.Box     // nil if git credentials are not available
 	Metrics             *metrics.Metrics // can be nil
+	Vulns               vulndb.DB        // nil if the vulnerabilities are not looked for
 
 	// Lease is how long a scan stays with a worker that gives no sign of life.
 	Lease time.Duration
@@ -350,16 +352,50 @@ func (s *Service) run(ctx context.Context, sc store.Scan) (out store.ScanOutcome
 	if err != nil {
 		return out, hidePath(err, s.DataDir)
 	}
-	scan, err := s.scan(ctx, sc, settings, opts, engine.Options{Target: target, Source: source, TempDir: work, Name: sc.Name, Input: input(sc)})
+	eo := engine.Options{Target: target, Source: source, TempDir: work, Name: sc.Name, Input: input(sc)}
+	if s.Vulns != nil {
+		eo.Match = (&vulndb.Matcher{DB: s.Vulns, Now: s.now}).Match
+	}
+	scan, err := s.scan(ctx, sc, settings, opts, eo)
 	if err != nil {
 		return out, hidePath(err, s.DataDir)
 	}
 	for _, w := range warnings {
 		scan.Warn("", "", w)
 	}
+	if v := summary(scan); v != nil {
+		if out.Vulnerabilities, err = json.Marshal(v); err != nil {
+			return out, err
+		}
+	}
 	out.Result, err = encode(scan)
 	out.Status = store.Succeeded
 	return out, err
+}
+
+// summary counts the vulnerabilities; nil if they were not looked for.
+func summary(scan *model.Scan) *api.VulnSummary {
+	db := scan.Metadata.VulnDB
+	if db == nil {
+		return nil
+	}
+	out := &api.VulnSummary{Unchecked: db.Unchecked}
+	used := map[string]bool{}
+	for _, c := range scan.Components {
+		used[c.ID] = c.Scope != model.ScopeExcluded
+	}
+	count := map[string]*int{model.SeverityCritical: &out.Critical, model.SeverityHigh: &out.High, model.SeverityMedium: &out.Medium,
+		model.SeverityLow: &out.Low, model.SeverityUnknown: &out.Unknown}
+	for _, v := range scan.Vulnerabilities {
+		if !slices.ContainsFunc(v.Affects, func(a model.Affected) bool { return used[a.Component] }) {
+			continue
+		}
+		*count[v.Severity]++
+		if v.Exploited != nil {
+			out.Exploited++
+		}
+	}
+	return out
 }
 
 func input(sc store.Scan) string {

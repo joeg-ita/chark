@@ -6,7 +6,7 @@ Guida per Claude Code (claude.ai/code) quando lavora su questo repository.
 
 chark è un server API Go (`chark-server`), interrogato da una CLI (`chark`), che scansiona una codebase o un artefatto compilato (jar, war, ear, wheel, binari Go, archivi) e produce SBOM, CBOM, vulnerabilità, VEX e readiness post-quantum da un unico grafo. Analisi di mercato in [docs/analisi-mercato.md](docs/analisi-mercato.md), architettura e roadmap in [docs/architettura.md](docs/architettura.md), server API, progetti, credenziali e ruoli in [docs/server.md](docs/server.md). L'architettura a plugin riprende quella di [manent](https://github.com/manent-deployer/manent).
 
-**Stato**: le fasi S0–S5 della roadmap sono completate, la prossima è M2; OIDC è l'ultima. Aggiornare questo file a ogni fase conclusa.
+**Stato**: le fasi S0–S5 e M2 della roadmap sono completate, la prossima è M3; OIDC è l'ultima. Aggiornare questo file a ogni fase conclusa.
 
 ## Requisiti tecnici
 
@@ -29,8 +29,9 @@ Flusso: `cli` → API → `jobs` → `app.Activate` (plugin da default, `chark-s
   - Un errore o un panic di un plugin diventa un `Warning`, mai un errore della scansione.
   - Dopo la visita: `addRoot` (componente `root` = target), `linkContainment` (relazione `contains` dall'archivio più vicino che ha un componente, altrimenti dal root; i componenti con un genitore esplicito `contains`/`dependsOn` non vengono ricollegati; i componenti `IDManifest` non fanno da contenitore), poi `Normalize` (ordinamento deterministico e deduplica delle relazioni).
 - **ID stabili**: `model.ComponentID` = hash di purl (o ecosistema/gruppo/nome@versione), prima location e plugin. Stesso input → stessi ID e stesso ordine (`TestDeterministic`): serve per `diff` e per i `bom-ref`.
-- **Cataloger**: `Match` deve essere economico e non leggere il contenuto (c'è `FileInfo.Header`, 512 byte). Ogni componente riporta `Identified` (metodo e confidenza). Non inventare purl: senza groupId Maven il purl resta vuoto. La tabella `plugins/catalog/java/groups.go` è un ripiego curato (regole più specifiche prima, `MinMajor` per i progetti che hanno cambiato groupId); la soluzione definitiva è la ricerca per SHA-1 (M2).
+- **Cataloger**: `Match` deve essere economico e non leggere il contenuto (c'è `FileInfo.Header`, 512 byte). Ogni componente riporta `Identified` (metodo e confidenza). Non inventare purl: senza groupId Maven il purl resta vuoto. La tabella `plugins/catalog/java/groups.go` è un ripiego curato (regole più specifiche prima, `MinMajor` per i progetti che hanno cambiato groupId); con `central_lookup` (spento per default: usa la rete) gli archivi senza metadati si cercano per SHA-1 (`central.go`), scartando le risposte ambigue. `relocated.go` riconosce le librerie copiate sotto un altro package: la versione si scrive solo se è certa.
 - **Reporter**: CycloneDX tramite `cyclonedx-go` (default 1.7, `spec_version` configurabile); SPDX 2.3 scritto a mano. Le licenze diventano ID SPDX solo se note (`internal/license`), altrimenti nome libero in CycloneDX e `NOASSERTION` in SPDX, per non produrre documenti non validi. I test validano l'output sugli schemi ufficiali in `testdata`.
+- **Vulnerabilità** (`internal/vulndb`, M2): `engine.Options.Match` le cerca tra visita e analyzer. `osv.go` legge gli avvisi, `match.go` li confronta e li unisce, `update.go` scarica le fonti; `vulntest` è una copia di prova. Le versioni si confrontano solo in `internal/versions`: una non valida è un errore, mai un'ipotesi. Ciò che non è stato controllato va dichiarato (`VulnDB.Unchecked`) e fa fallire `--fail-on` con 2. Se cambia il formato di `Advisory` la migrazione deve svuotare `vuln_feeds`, altrimenti l'ETag impedisce di ricaricare.
 - I report su file sono scritti dal client su un nome temporaneo e poi rinominati (`writeFile`); al massimo un formato va su stdout.
 
 ## Client (S4)

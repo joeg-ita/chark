@@ -25,6 +25,7 @@ import (
 type OutputFlags struct {
 	Format []string `short:"f" long:"format" value-name:"FORMAT[=FILE]" description:"output format, repeatable; =FILE writes to a file instead of stdout"`
 	Output string   `short:"o" long:"output" value-name:"DIR" description:"directory for the relative FILEs of --format"`
+	FailOn string   `long:"fail-on" choice:"critical" choice:"high" choice:"medium" choice:"low" choice:"unknown" choice:"kev" description:"exit with 1 if there are vulnerabilities at least this severe; kev: known to be exploited. Development dependencies do not count"`
 }
 
 type scanCmd struct {
@@ -57,8 +58,8 @@ func (s *scanCmd) Execute([]string) error {
 	if s.Ref != "" && !isGit {
 		return errors.New("--ref is only for git repositories")
 	}
-	if s.NoWait && len(s.Format) > 0 {
-		return errors.New("--no-wait writes no reports: use chark report once the scan has finished")
+	if s.NoWait && (len(s.Format) > 0 || s.FailOn != "") {
+		return errors.New("--no-wait writes no reports and checks nothing: use chark report once the scan has finished")
 	}
 	cl, cfg, err := c.connect()
 	if err != nil {
@@ -93,7 +94,48 @@ func (s *scanCmd) Execute([]string) error {
 	if len(c.global.Verbose) > 0 {
 		c.logWarnings(cl, project, sc.ID)
 	}
-	return c.writeReports(cl, project, sc.ID, outs)
+	if err := c.writeReports(cl, project, sc.ID, outs); err != nil {
+		return err
+	}
+	return c.failOn(s.FailOn, sc)
+}
+
+// failOn applies --fail-on. What was not checked is an error: it must not look like a pass.
+func (c *CLI) failOn(threshold string, sc api.Scan) error {
+	if threshold == "" {
+		return nil
+	}
+	v := sc.Vulnerabilities
+	if v == nil {
+		return fmt.Errorf("--fail-on: scan %s did not look for vulnerabilities: scan again", sc.ID)
+	}
+	kev := threshold == "kev"
+	n, what := v.Exploited, "known to be exploited"
+	if !kev {
+		n, what = 0, "with severity "+threshold+" or higher"
+		if threshold == "unknown" {
+			what = "of any severity"
+		}
+		for _, l := range []struct {
+			name  string
+			count int
+		}{{"critical", v.Critical}, {"high", v.High}, {"medium", v.Medium}, {"low", v.Low}, {"unknown", v.Unknown}} {
+			n += l.count
+			if l.name == threshold {
+				break
+			}
+		}
+	}
+	if n > 0 {
+		return exitCode{ExitPolicy, fmt.Errorf("--fail-on %s: %d vulnerabilities %s", threshold, n, what)}
+	}
+	if missing := slices.DeleteFunc(slices.Clone(v.Unchecked), func(u string) bool { return u == "kev" && !kev }); len(missing) > 0 {
+		return fmt.Errorf("--fail-on: the server has no vulnerability data for %s: run chark-server vulndb update, then scan again", strings.Join(missing, ", "))
+	}
+	if v.Unknown > 0 && !kev {
+		c.logger.Warn("vulnerabilities with unknown severity do not reach the threshold of --fail-on", "count", v.Unknown)
+	}
+	return nil
 }
 
 // upload sends a file as it is, or a directory as a tar.gz.
@@ -281,7 +323,14 @@ func (r *reportCmd) Execute([]string) error {
 	if err := c.checkFormats(cl, outs); err != nil {
 		return err
 	}
-	return c.writeReports(cl, project, r.Args.Scan, outs)
+	if err := c.writeReports(cl, project, r.Args.Scan, outs); err != nil || r.FailOn == "" {
+		return err
+	}
+	var sc api.Scan
+	if err := cl.Do(c.ctx, "GET", client.Path("projects", project, "scans", r.Args.Scan), nil, &sc); err != nil {
+		return err
+	}
+	return c.failOn(r.FailOn, sc)
 }
 
 func reportPath(project, id, format string) string {

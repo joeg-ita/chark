@@ -4,6 +4,7 @@
 package model
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"slices"
@@ -34,6 +35,7 @@ const (
 	IDManifest    = "manifest"    // a declared manifest without resolution (pom.xml, requirements.txt)
 	IDFilename    = "filename"    // file name only
 	IDFingerprint = "fingerprint" // content hash
+	IDPackage     = "package"     // names of the packages of the code
 )
 
 // Relationship types.
@@ -42,7 +44,6 @@ const (
 	RelDependsOn = "dependsOn" // declared dependency
 	RelProvides  = "provides"  // a library provides a crypto asset
 	RelUses      = "uses"      // a component uses a crypto asset
-	RelAffects   = "affects"   // a vulnerability affects a component
 )
 
 // Scan is the result of a scan.
@@ -68,6 +69,8 @@ type Metadata struct {
 	Plugins   []PluginInfo `json:"plugins"`
 	Stats     Stats        `json:"stats"`
 	Warnings  []Warning    `json:"warnings,omitempty"`
+	// VulnDB is nil if the vulnerabilities were not looked for.
+	VulnDB *VulnDB `json:"vulnDB,omitempty"`
 }
 
 // Target is the scanned object.
@@ -148,12 +151,93 @@ type CryptoAsset struct {
 	Properties map[string]string `json:"properties,omitempty"`
 }
 
-// Vulnerability is a known vulnerability. Filled from milestone M2.
+// Severities, from the highest.
+const (
+	SeverityCritical = "critical"
+	SeverityHigh     = "high"
+	SeverityMedium   = "medium"
+	SeverityLow      = "low"
+	SeverityUnknown  = "unknown"
+)
+
+// Severities in order, from the highest.
+var Severities = []string{SeverityCritical, SeverityHigh, SeverityMedium, SeverityLow, SeverityUnknown}
+
+// ScopeExcluded is the scope of what is only used for development or tests.
+const ScopeExcluded = "excluded"
+
+// Vulnerability is a known vulnerability of some components. The advisories about the same
+// one are merged: ID is the CVE if there is one, Aliases are the other names.
 type Vulnerability struct {
-	ID      string   `json:"id"`
-	Aliases []string `json:"aliases,omitempty"`
-	Summary string   `json:"summary,omitempty"`
-	Source  string   `json:"source"`
+	ID       string   `json:"id"`
+	Aliases  []string `json:"aliases,omitempty"`
+	Summary  string   `json:"summary,omitempty"`
+	Severity string   `json:"severity"`
+	CVSS     []CVSS   `json:"cvss,omitempty"`
+	CWEs     []string `json:"cwes,omitempty"` // "CWE-79"
+	// Exploited is set if CISA knows that it is exploited (KEV).
+	Exploited *Exploited `json:"exploited,omitempty"`
+	EPSS      *EPSS      `json:"epss,omitempty"`
+	URL       string     `json:"url,omitempty"`
+	Published *time.Time `json:"published,omitempty"`
+	Modified  *time.Time `json:"modified,omitempty"`
+	Affects   []Affected `json:"affects"`
+}
+
+// Affected is a component with a vulnerability.
+type Affected struct {
+	Component string   `json:"component"` // ID
+	Fixed     []string `json:"fixed,omitempty"`
+	// Advisories that say so.
+	Advisories []string `json:"advisories"`
+}
+
+// CVSS is a severity score with its vector.
+type CVSS struct {
+	Version string  `json:"version"` // 2.0, 3.0, 3.1, 4.0
+	Vector  string  `json:"vector"`
+	Score   float64 `json:"score"`
+}
+
+// Severity is the rating of the score.
+func (c CVSS) Severity() string {
+	switch s := c.Score; {
+	case s >= 9:
+		return SeverityCritical
+	case s >= 7:
+		return SeverityHigh
+	case s >= 4:
+		return SeverityMedium
+	case s > 0:
+		return SeverityLow
+	}
+	return SeverityUnknown
+}
+
+// Exploited says what the CISA KEV catalog knows. The dates are like "2026-12-31".
+type Exploited struct {
+	Added      string `json:"added"`
+	Due        string `json:"due,omitempty"`
+	Ransomware bool   `json:"ransomware,omitempty"`
+}
+
+// EPSS is the probability of an exploitation in the next 30 days.
+type EPSS struct {
+	Score      float64 `json:"score"`
+	Percentile float64 `json:"percentile"`
+}
+
+// VulnDB says which data the components were compared with.
+type VulnDB struct {
+	Feeds []VulnFeed `json:"feeds"`
+	// Unchecked are the ecosystems of the target without data, plus "kev" if that is missing.
+	Unchecked []string `json:"unchecked,omitempty"`
+}
+
+// VulnFeed is a source of vulnerabilities.
+type VulnFeed struct {
+	Name      string    `json:"name"`
+	UpdatedAt time.Time `json:"updatedAt"` // the date of the data, not of its download
 }
 
 // Relationship links two nodes of the graph by ID.
@@ -295,6 +379,9 @@ func (s *Scan) Normalize() {
 		return strings.Compare(a.From+a.Type+a.To, b.From+b.Type+b.To)
 	})
 	s.Relationships = rels
+	slices.SortFunc(s.Vulnerabilities, func(a, b *Vulnerability) int {
+		return cmp.Or(cmp.Compare(slices.Index(Severities, a.Severity), slices.Index(Severities, b.Severity)), strings.Compare(a.ID, b.ID))
+	})
 	slices.SortFunc(s.Metadata.Warnings, func(a, b Warning) int {
 		return strings.Compare(a.Location+a.Plugin+a.Message, b.Location+b.Plugin+b.Message)
 	})

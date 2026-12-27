@@ -1,0 +1,310 @@
+package vulndb
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/package-url/packageurl-go"
+
+	"github.com/joeg-ita/chark/internal/versions"
+	"github.com/joeg-ita/chark/pkg/model"
+)
+
+// staleAfter is the age of the data that gives a warning.
+const staleAfter = 7 * 24 * time.Hour
+
+// Matcher finds the vulnerabilities of a scan.
+type Matcher struct {
+	DB  DB
+	Now func() time.Time
+}
+
+// pkg is a package at a version, with the components that are it.
+type pkg struct {
+	ecosystem, name, version string
+	components               []string
+}
+
+// hit is an advisory that affects a package.
+type hit struct {
+	Advisory
+	pkg   *pkg
+	fixed []string
+}
+
+// Match adds to the scan the vulnerabilities of its components.
+func (m *Matcher) Match(ctx context.Context, s *model.Scan) error {
+	feeds, err := m.DB.VulnFeeds(ctx)
+	if err != nil {
+		return fmt.Errorf("vulnerability database: %w", err)
+	}
+	info := &model.VulnDB{Feeds: []model.VulnFeed{}}
+	loaded := map[string]Feed{}
+	for _, f := range feeds {
+		loaded[f.Name] = f
+		info.Feeds = append(info.Feeds, model.VulnFeed{Name: f.Name, UpdatedAt: f.UpdatedAt})
+	}
+	if _, ok := loaded[KEV]; !ok {
+		info.Unchecked = append(info.Unchecked, KEV)
+	}
+	s.Metadata.VulnDB = info
+
+	var hits []*hit
+	byEcosystem, unnamed := packages(s)
+	if unnamed > 0 {
+		s.Warn("vulndb", "", fmt.Sprintf("%d components were not checked for vulnerabilities: their exact name or version is not known", unnamed))
+	}
+	for _, eco := range slices.Sorted(maps.Keys(byEcosystem)) {
+		f, ok := loaded[eco]
+		if !ok {
+			info.Unchecked = append(info.Unchecked, eco)
+			s.Warn("vulndb", "", "no vulnerability data for the ecosystem "+eco+": its components were not checked")
+			continue
+		}
+		if age := m.Now().Sub(f.CheckedAt); age > staleAfter {
+			s.Warn("vulndb", "", fmt.Sprintf("the vulnerability data for %s was last updated %d days ago", eco, int(age.Hours()/24)))
+		}
+		found, err := m.advisories(ctx, s, eco, byEcosystem[eco])
+		if err != nil {
+			return fmt.Errorf("vulnerability database: %w", err)
+		}
+		hits = append(hits, found...)
+	}
+	slices.Sort(info.Unchecked)
+	groups := group(hits)
+	exploits, err := m.exploits(ctx, groups)
+	if err != nil {
+		return fmt.Errorf("vulnerability database: %w", err)
+	}
+	for _, g := range groups {
+		s.Vulnerabilities = append(s.Vulnerabilities, merge(g, exploits))
+	}
+	return nil
+}
+
+// packages returns, by ecosystem, the packages with a version among the components, and how
+// many components are not known well enough.
+func packages(s *model.Scan) (out map[string]map[string]*pkg, unnamed int) {
+	out = map[string]map[string]*pkg{}
+	for _, c := range s.Components {
+		if c.ID == s.Metadata.Target.Root || c.Ecosystem == "" || c.Type == model.TypeApplication && c.Version == "" {
+			continue // the project itself
+		}
+		p, err := packageurl.FromString(c.PURL)
+		if err != nil || p.Version == "" || p.Type == "maven" && p.Namespace == "" {
+			unnamed++
+			continue
+		}
+		if Ecosystems[p.Type] == "" {
+			continue
+		}
+		name := p.Name
+		if p.Namespace != "" {
+			sep := "/"
+			if p.Type == "maven" {
+				sep = ":"
+			}
+			name = p.Namespace + sep + name
+		}
+		name = packageName(p.Type, name)
+		if out[p.Type] == nil {
+			out[p.Type] = map[string]*pkg{}
+		}
+		key := name + "@" + p.Version
+		if out[p.Type][key] == nil {
+			out[p.Type][key] = &pkg{ecosystem: p.Type, name: name, version: p.Version}
+		}
+		out[p.Type][key].components = append(out[p.Type][key].components, c.ID)
+	}
+	return out, unnamed
+}
+
+func (m *Matcher) advisories(ctx context.Context, s *model.Scan, eco string, pkgs map[string]*pkg) ([]*hit, error) {
+	byName := map[string][]*pkg{}
+	for _, k := range slices.Sorted(maps.Keys(pkgs)) {
+		byName[pkgs[k].name] = append(byName[pkgs[k].name], pkgs[k])
+	}
+	records, err := m.DB.Advisories(ctx, eco, slices.Sorted(maps.Keys(byName)))
+	if err != nil {
+		return nil, err
+	}
+	about := map[string][]*Advisory{}
+	for _, r := range records {
+		a := &Advisory{}
+		if err := json.Unmarshal(r.Data, a); err != nil {
+			return nil, err
+		}
+		about[r.Package] = append(about[r.Package], a)
+	}
+	var out []*hit
+	for name, ps := range byName {
+		for _, p := range ps {
+			failed := false
+			for _, a := range about[name] {
+				yes, fixed, err := a.affects(eco, p.version)
+				failed = failed || err != nil
+				if yes && !(a.Unmapped && contradicted(a, about[name])) {
+					out = append(out, &hit{Advisory: *a, pkg: p, fixed: fixed})
+				}
+			}
+			if failed {
+				s.Warn("vulndb", "", fmt.Sprintf("%s %s: this version cannot be compared with those of some advisories", name, p.version))
+			}
+		}
+	}
+	return out, nil
+}
+
+// contradicted reports whether another source has the ranges that a could not express. Its
+// own word counts then, whatever it says.
+func contradicted(a *Advisory, all []*Advisory) bool {
+	return slices.ContainsFunc(all, func(b *Advisory) bool {
+		return b != a && !b.Unmapped && slices.ContainsFunc(a.names(), func(n string) bool { return slices.Contains(b.names(), n) })
+	})
+}
+
+func (a *Advisory) names() []string { return append([]string{a.ID}, a.Aliases...) }
+
+// group puts together the advisories about the same vulnerability: those linked by a name.
+func group(hits []*hit) [][]*hit {
+	parent := map[string]string{}
+	var find func(string) string
+	find = func(n string) string {
+		p, ok := parent[n]
+		if !ok || p == n {
+			parent[n] = n
+			return n
+		}
+		root := find(p)
+		parent[n] = root
+		return root
+	}
+	for _, h := range hits {
+		for _, n := range h.Aliases {
+			parent[find(n)] = find(h.ID)
+		}
+	}
+	by := map[string][]*hit{}
+	for _, h := range hits {
+		root := find(h.ID)
+		by[root] = append(by[root], h)
+	}
+	out := make([][]*hit, 0, len(by))
+	for _, k := range slices.Sorted(maps.Keys(by)) {
+		g := by[k]
+		slices.SortFunc(g, func(a, b *hit) int {
+			return cmp.Or(compareNames(a.ID, b.ID), strings.Compare(a.pkg.name, b.pkg.name), strings.Compare(a.pkg.version, b.pkg.version))
+		})
+		out = append(out, g)
+	}
+	return out
+}
+
+// compareNames puts the CVE first, then the names given by GitHub.
+func compareNames(a, b string) int {
+	rank := func(n string) int {
+		if i := slices.IndexFunc([]string{"CVE-", "GHSA-", "GO-", "PYSEC-"}, func(p string) bool { return strings.HasPrefix(n, p) }); i >= 0 {
+			return i
+		}
+		return 9
+	}
+	return cmp.Or(cmp.Compare(rank(a), rank(b)), strings.Compare(a, b))
+}
+
+func names(g []*hit) []string {
+	var out []string
+	for _, h := range g {
+		out = append(out, h.names()...)
+	}
+	slices.SortFunc(out, compareNames)
+	return slices.Compact(out)
+}
+
+func (m *Matcher) exploits(ctx context.Context, groups [][]*hit) (map[string]Exploit, error) {
+	var cves []string
+	for _, g := range groups {
+		for _, n := range names(g) {
+			if strings.HasPrefix(n, "CVE-") {
+				cves = append(cves, n)
+			}
+		}
+	}
+	found, err := m.DB.Exploits(ctx, cves)
+	out := map[string]Exploit{}
+	for _, e := range found {
+		out[e.CVE] = e
+	}
+	return out, err
+}
+
+func merge(g []*hit, exploits map[string]Exploit) *model.Vulnerability {
+	ns := names(g)
+	v := &model.Vulnerability{ID: ns[0], Aliases: ns[1:], Severity: model.SeverityUnknown, URL: "https://osv.dev/vulnerability/" + g[0].ID}
+	affected := map[string]*model.Affected{}
+	for _, h := range g { // sorted: the first with a value wins
+		if v.Summary == "" {
+			v.Summary = h.Summary
+		}
+		if s := h.severity(); slices.Index(model.Severities, s) < slices.Index(model.Severities, v.Severity) {
+			v.Severity = s
+		}
+		for _, c := range h.CVSS {
+			if !slices.Contains(v.CVSS, c) {
+				v.CVSS = append(v.CVSS, c)
+			}
+		}
+		for _, c := range h.CWEs {
+			if !slices.Contains(v.CWEs, c) {
+				v.CWEs = append(v.CWEs, c)
+			}
+		}
+		if h.Published != nil && (v.Published == nil || h.Published.Before(*v.Published)) {
+			v.Published = h.Published
+		}
+		if h.Modified != nil && (v.Modified == nil || h.Modified.After(*v.Modified)) {
+			v.Modified = h.Modified
+		}
+		for _, id := range h.pkg.components {
+			a := affected[id]
+			if a == nil {
+				a = &model.Affected{Component: id}
+				affected[id] = a
+			}
+			if !slices.Contains(a.Advisories, h.ID) {
+				a.Advisories = append(a.Advisories, h.ID)
+			}
+			for _, f := range h.fixed {
+				if !slices.ContainsFunc(a.Fixed, func(o string) bool {
+					c, err := versions.Compare(h.pkg.ecosystem, o, f)
+					return o == f || err == nil && c == 0
+				}) {
+					a.Fixed = append(a.Fixed, f)
+				}
+			}
+			slices.SortFunc(a.Fixed, func(x, y string) int { c, _ := versions.Compare(h.pkg.ecosystem, x, y); return c })
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(affected)) {
+		v.Affects = append(v.Affects, *affected[id])
+	}
+	slices.Sort(v.CWEs)
+	slices.SortFunc(v.CVSS, func(a, b model.CVSS) int {
+		return cmp.Or(strings.Compare(b.Version, a.Version), cmp.Compare(b.Score, a.Score), strings.Compare(a.Vector, b.Vector))
+	})
+	for _, n := range ns {
+		e := exploits[n]
+		if e.KEV != nil && v.Exploited == nil {
+			v.Exploited = e.KEV
+		}
+		if e.Score != nil && (v.EPSS == nil || e.Score.Score > v.EPSS.Score) {
+			v.EPSS = e.Score
+		}
+	}
+	return v
+}

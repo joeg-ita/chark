@@ -35,24 +35,37 @@ type Config struct {
 	// Groups adds artifactId → groupId rules for archives without Maven metadata, before
 	// the built-in table. A key ending with "*" is a prefix: {"acme-*": "com.acme"}.
 	Groups map[string]string `yaml:"groups"`
+	// CentralLookup asks a Maven index for the archives without Maven metadata, by SHA-1. It
+	// is off by default because it uses the network: the index learns the hashes.
+	CentralLookup bool   `yaml:"central_lookup"`
+	CentralURL    string `yaml:"central_url"`
 }
 
 // Factory creates the cataloger.
 func Factory(cfg map[string]any, logger *slog.Logger) (plugin.Plugin, error) {
-	c := Config{IncludeTestScope: true}
+	c := Config{IncludeTestScope: true, CentralURL: defaultCentral}
 	if err := plugin.DecodeConfig(cfg, &c); err != nil {
 		return nil, err
 	}
-	return &cataloger{cfg: c, logger: logger}, nil
+	out := &cataloger{cfg: c, logger: logger}
+	if c.CentralLookup {
+		var err error
+		if out.central, err = newCentral(c.CentralURL); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 type cataloger struct {
 	cfg    Config
 	logger *slog.Logger
+	// central is nil if the lookup is off.
+	central *central
 }
 
-func (*cataloger) Name() string  { return Name }
-func (*cataloger) Offline() bool { return true }
+func (*cataloger) Name() string    { return Name }
+func (c *cataloger) Offline() bool { return c.central == nil }
 
 var archiveExt = map[string]string{
 	".jar": model.TypeLibrary, ".war": model.TypeApplication, ".ear": model.TypeApplication,
@@ -84,7 +97,7 @@ func (c *cataloger) Catalog(ctx context.Context, in plugin.Input) (*model.Partia
 	case "gradle.lockfile":
 		return catalogGradleLock(in)
 	}
-	return c.catalogArchive(in)
+	return c.catalogArchive(ctx, in)
 }
 
 // pomProps is the content of a META-INF/maven/<g>/<a>/pom.properties.
@@ -92,7 +105,8 @@ type pomProps struct {
 	group, artifact, version, path string
 }
 
-func (c *cataloger) catalogArchive(in plugin.Input) (*model.Partial, error) {
+// catalogArchive can return components together with an error, which becomes a warning.
+func (c *cataloger) catalogArchive(ctx context.Context, in plugin.Input) (*model.Partial, error) {
 	f := in.File()
 	zfs, err := in.Archive()
 	if err != nil {
@@ -119,7 +133,17 @@ func (c *cataloger) catalogArchive(in plugin.Input) (*model.Partial, error) {
 	if comp.Type == "" {
 		comp.Type = model.TypeLibrary
 	}
+	var known *artifact
+	var lookupErr error
+	if primary == nil && c.central != nil {
+		var found []artifact
+		found, lookupErr = c.central.lookup(ctx, hashes["SHA-1"])
+		known = choose(found, stem)
+	}
 	switch {
+	case known != nil:
+		comp.Group, comp.Name, comp.Version = known.Group, known.Name, known.Version
+		comp.Identified = model.Identification{Method: model.IDFingerprint, Confidence: 0.99, Evidence: "SHA-1 in the Maven index"}
 	case primary != nil:
 		comp.Group, comp.Name, comp.Version = primary.group, primary.artifact, primary.version
 		comp.Identified = model.Identification{Method: model.IDMetadata, Confidence: 0.95, Evidence: primary.path}
@@ -159,7 +183,11 @@ func (c *cataloger) catalogArchive(in plugin.Input) (*model.Partial, error) {
 		part.AddComponent(emb)
 		part.Relate(comp.ID, emb.ID, model.RelContains)
 	}
-	return part, nil
+	for _, r := range relocated(zfs, f.Location, poms) {
+		part.AddComponent(r)
+		part.Relate(comp.ID, r.ID, model.RelContains)
+	}
+	return part, lookupErr
 }
 
 // choosePrimary returns the pom.properties describing the archive itself: the only one, or

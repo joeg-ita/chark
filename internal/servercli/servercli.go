@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -101,6 +102,9 @@ func (c *CLI) Run(ctx context.Context, args []string) int {
 	cfg := add(p.Command, "config", "Configuration", &struct{}{})
 	add(cfg, "init", "Write a commented chark-server.yml", &initArgs{cli: c})
 	add(cfg, "validate", "Check the configuration", &command{c.configValidate})
+	vulns := add(p.Command, "vulndb", "Vulnerability database", &struct{}{})
+	add(vulns, "update", "Download what changed in the public databases", &command{c.vulnUpdate})
+	add(vulns, "status", "Show the data loaded", &command{c.vulnStatus})
 	add(p.Command, "version", "Print the version", &command{c.version})
 	p.CommandHandler = func(cmd flags.Commander, args []string) error {
 		var h slog.Handler = slog.NewTextHandler(c.Stderr, nil)
@@ -175,7 +179,7 @@ func (c *CLI) serve() error {
 		return err
 	}
 	m := metrics.New(st.CountQueued)
-	jc.Metrics = m
+	jc.Metrics, jc.Vulns = m, st
 	js, err := jobs.New(st, jc, c.logger)
 	if err != nil {
 		return err
@@ -206,7 +210,15 @@ func (c *CLI) serve() error {
 	// The scans stop with the server, also when it is an error that stops it.
 	ctx, stop := context.WithCancel(c.ctx)
 	done := make(chan struct{})
-	go func() { js.Run(ctx); close(done) }()
+	go func() {
+		defer close(done)
+		var wg sync.WaitGroup
+		if every := cfg.VulnDB.UpdateEvery; every > 0 {
+			wg.Go(func() { c.updater(cfg, st).Run(ctx, every) })
+		}
+		js.Run(ctx)
+		wg.Wait()
+	}()
 	err = c.listen(ln, h, cfg)
 	stop()
 	<-done

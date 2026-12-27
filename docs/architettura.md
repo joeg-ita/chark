@@ -137,9 +137,13 @@ Dati, non codice, embedded nel binario e aggiornabili con `chark-server vulndb u
 
 ## 5. Database delle vulnerabilità (`internal/vulndb`)
 
-- PostgreSQL, lo stesso del server, in uno schema separato (`vulndb`) aggiornabile e sostituibile senza toccare i dati applicativi.
-- `chark-server vulndb update` esegue i `Feed` abilitati, deduplica per alias e salva per ogni record la fonte e la data. Ogni fonte resta tracciata: il report dice *chi* afferma cosa.
-- **Snapshot portabili** in JSON Lines compresso, indipendenti dal database (`chark-server vulndb export` / `import`), firmati con una **firma ibrida Ed25519 + ML-DSA-65** (`cloudflare/circl`): uno strumento per la PQC non firma i propri dati con un solo algoritmo vulnerabile al quantum.
+- PostgreSQL, lo stesso del server, in tabelle con prefisso `vuln_` che si possono svuotare e ricaricare senza toccare i dati applicativi.
+- Fonti: OSV per ecosistema (GHSA, Go vulndb, PyPA), CISA KEV, EPSS. Il download usa l'ETag e avviene solo in un aggiornamento: **le scansioni non usano la rete**. Ogni fonte è sostituita in una transazione: se una fallisce restano i suoi dati precedenti e le altre proseguono.
+- Confronto (`Matcher`) per purl e versione esatta, con le regole di ogni ecosistema (`internal/versions`: Maven, PEP 440, SemVer). Gli avvisi collegati da un alias diventano una sola vulnerabilità, con il CVE come ID; la gravità è la più alta tra quelle dichiarate, altrimenti quella del CVSS più recente, altrimenti `unknown`.
+- Ciò che non è stato confrontato è sempre dichiarato (`metadata.vulnDB.unchecked`, warning): un database vuoto non deve sembrare un'assenza di vulnerabilità.
+- Il confronto è per modulo: se il codice vulnerabile è raggiungibile lo dirà la reachability (M5).
+- Il report dice *chi* afferma cosa: `affects[].advisories`.
+- (M5) **Snapshot portabili** in JSON Lines compresso, indipendenti dal database (`chark-server vulndb export` / `import`), firmati con una **firma ibrida Ed25519 + ML-DSA-65** (`cloudflare/circl`): uno strumento per la PQC non firma i propri dati con un solo algoritmo vulnerabile al quantum.
 - Tabella delle *versioni* dei record per la scansione `--as-of <data>`.
 
 ## 6. CLI e server (`cmd/chark`, `cmd/chark-server`)
@@ -205,7 +209,8 @@ docs/
 | SPDX | `github.com/spdx/tools-golang` |
 | VEX | `github.com/openvex/go-vex` |
 | purl | `github.com/package-url/packageurl-go` |
-| SARIF | `github.com/owenrumney/go-sarif` |
+| SARIF | scritto a mano, validato sullo schema ufficiale |
+| CVSS | `github.com/pandatix/go-cvss` |
 | DB (applicativo e vulnerabilità) | PostgreSQL con `github.com/jackc/pgx/v5` |
 | Clone git | `github.com/go-git/go-git/v5` |
 | API | `net/http` (standard library) |
@@ -218,7 +223,7 @@ docs/
 
 ## 9. Roadmap
 
-Stato al 27/12/2026: **M0, M1 e S0–S5 completate.** `chark-server` gestisce utenti, progetti, credenziali e audit, e scansiona upload e repository git; `chark` è il client. Un progetto contiene più repository e artefatti (target). La prossima fase è M2; OIDC è in fondo.
+Stato al 27/12/2026: **M0, M1, M2 e S0–S5 completate.** `chark-server` gestisce utenti, progetti, credenziali e audit, e scansiona upload e repository git; `chark` è il client. Un progetto contiene più repository e artefatti (target). La prossima fase è M3; OIDC è in fondo.
 
 | Fase | Contenuto | Risultato verificabile |
 |---|---|---|
@@ -230,7 +235,7 @@ Stato al 27/12/2026: **M0, M1 e S0–S5 completate.** `chark-server` gestisce ut
 | **S3 API di scansione** ✅ | Upload, URL git (pubblici e privati), coda, worker, report, limiti | Scansione via HTTP con una API key, da upload e da URL git |
 | **S4 CLI client** ✅ | Client HTTP, nuovi comandi, rimozione della scansione locale, README | Test end-to-end; `cmd/chark` non dipende dal motore |
 | **S5 esercizio** ✅ | Conservazione, metriche, immagine container | `make image-test` |
-| **M2 vulnerabilità** | Feed OSV, KEV, EPSS; vulndb; matcher maven, semver, go, pep440; SARIF; `--fail-on`; identificazione dei jar senza metadati per SHA-1 (indice Maven); rilevamento dei package rilocati (es. `io/grpc/netty/shaded/io/netty`) | CVE noti trovati su artefatti di test (log4j 2.14, spring4shell) |
+| **M2 vulnerabilità** ✅ | Feed OSV, KEV, EPSS; vulndb; matcher maven, semver, go, pep440; SARIF; `--fail-on`; identificazione dei jar senza metadati per SHA-1 (indice Maven); rilevamento dei package rilocati (es. `io/grpc/netty/shaded/io/netty`) | CVE noti trovati su artefatti reali (log4j-core 2.14.1, spring-beans 5.3.17, netty rilocato in grpc-netty-shaded) |
 | **M3 CBOM** | `knownlibs`, `javabytecode`, `gosymbols`, `material` (certificati, chiavi, keystore), `config`; CBOM CycloneDX 1.7 | CBOM valida sullo schema CycloneDX 1.7 |
 | **M4 PQC** | Profili, analyzer `pqc`, crypto-agility per dipendenza, `chark pqc`, report HTML | Piano di migrazione con date per asset |
 | **M5 avanzate** | Reachability Go e VEX, `diff`, plugin esterni gRPC, gate Rego, snapshot firmati, EUVD e NVD, `--as-of` | Il plugin di esempio esterno gira come quello compilato |

@@ -84,6 +84,10 @@ func TestInvalidServer(t *testing.T) {
 		"git: {max_size: 0}":                  "max_size",
 		"git: {allowed_hosts: ['https://x']}": "https://x",
 		"git: {private_hosts: [GitHub.com]}":  "GitHub.com",
+		"vulndb: {update_every: 5m}":          "update_every",
+		"vulndb: {ecosystems: [cobol]}":       "cobol",
+		"vulndb: {osv_url: 'ftp://x'}":        "http",
+		"vulndb: {kev_url: 'nowhere'}":        "http",
 	} {
 		if _, err := loadServer(t, content); err == nil || !strings.Contains(err.Error(), msg) {
 			t.Errorf("%q: %v, want %q", content, err, msg)

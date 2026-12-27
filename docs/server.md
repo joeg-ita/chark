@@ -162,7 +162,7 @@ chark-server admin create USERNAME     crea un system-admin
 chark-server admin reset-password USERNAME
 chark-server config init|validate
 chark-server migrate                   applica le migrazioni dello schema
-chark-server vulndb update|status|export|import|verify   (da M2)
+chark-server vulndb update|status      database delle vulnerabilità (export|import|verify da M5)
 chark-server version
 ```
 
@@ -184,8 +184,11 @@ auth:
 uploads: {max_size: 2GiB, max_total: 20GiB}
 scan: {workers: 2, queue: 100, timeout: 30m, max_depth: 8}
 git: {enabled: true, allowed_hosts: [], private_hosts: [], max_size: 2GiB}
+vulndb: {update_every: 0s, ecosystems: [maven, golang, pypi, npm]}   # più osv_url, kev_url, epss_url per un mirror
 plugins: {}
 ```
+
+Il database delle vulnerabilità si carica con `chark-server vulndb update`, oppure da solo con `vulndb.update_every` (24h in `deploy/chark-server.yml`, spento per default perché scarica circa 300 MB la prima volta e contatta servizi esterni). L'ora dell'ultimo controllo è nel database: più istanze si dividono il lavoro. I download rispettano il proxy dell'ambiente (`HTTPS_PROXY`). Una scansione usa i dati presenti in quel momento: per aggiornarne l'esito va ripetuta.
 
 L'URL del database può contenere una password: non è ammesso nel file di configurazione e non compare nei log.
 

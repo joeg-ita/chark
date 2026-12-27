@@ -20,6 +20,7 @@ const (
 	lockMigrations = 0x636861726b01 // "chark" 1
 	lockAdmins     = 0x636861726b02
 	lockQueue      = 0x636861726b03
+	lockVulns      = 0x63680001 // with the name of the feed
 )
 
 // db is satisfied by the pool and by a transaction (where Begin is a savepoint).
@@ -28,6 +29,7 @@ type db interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	CopyFrom(ctx context.Context, table pgx.Identifier, columns []string, src pgx.CopyFromSource) (int64, error)
 }
 
 // Store is a store.Store on PostgreSQL.

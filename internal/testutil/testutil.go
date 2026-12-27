@@ -32,6 +32,9 @@ func ValidateJSON(t *testing.T, dir, id string, doc []byte) {
 			t.Fatalf("%s: %v", f, err)
 		}
 		sid, _ := v.(map[string]any)["$id"].(string)
+		if sid == "" { // before draft 6
+			sid, _ = v.(map[string]any)["id"].(string)
+		}
 		if sid == "" {
 			t.Fatalf("%s: no $id", f)
 		}
@@ -80,6 +83,23 @@ func SampleScan() *model.Scan {
 		{From: "root", To: "c-nopurl", Type: model.RelContains},
 		{From: "c-war", To: "c-lib", Type: model.RelContains},
 		{From: "c-war", To: "c-lib", Type: model.RelDependsOn},
+	}
+	return s
+}
+
+// AddVulnerabilities adds to SampleScan what a scan finds with a vulnerability database.
+func AddVulnerabilities(s *model.Scan) *model.Scan {
+	at := time.Date(2021, 12, 10, 0, 40, 56, 0, time.UTC)
+	s.Metadata.VulnDB = &model.VulnDB{Feeds: []model.VulnFeed{{Name: "maven", UpdatedAt: at}}, Unchecked: []string{"npm"}}
+	s.Warn("vulndb", "", "no vulnerability data for the ecosystem npm")
+	s.Vulnerabilities = []*model.Vulnerability{
+		{ID: "CVE-2021-44228", Aliases: []string{"GHSA-jfh8-c2jp-5v3q"}, Summary: "Remote code injection in Log4j", Severity: model.SeverityCritical,
+			CVSS: []model.CVSS{{Version: "3.1", Vector: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H", Score: 10}}, CWEs: []string{"CWE-20", "CWE-917"},
+			Exploited: &model.Exploited{Added: "2021-12-10", Due: "2021-12-24", Ransomware: true}, EPSS: &model.EPSS{Score: 0.945, Percentile: 0.999},
+			URL: "https://osv.dev/vulnerability/GHSA-jfh8-c2jp-5v3q", Published: &at, Modified: &at,
+			Affects: []model.Affected{{Component: "c-lib", Fixed: []string{"2.15.0"}, Advisories: []string{"GHSA-jfh8-c2jp-5v3q"}}}},
+		{ID: "OSV-2026-1", Severity: model.SeverityUnknown, URL: "https://osv.dev/vulnerability/OSV-2026-1",
+			Affects: []model.Affected{{Component: "c-nopurl", Advisories: []string{"OSV-2026-1"}}, {Component: "c-war", Advisories: []string{"OSV-2026-1"}}}},
 	}
 	return s
 }

@@ -83,6 +83,11 @@ func toScan(sc store.Scan) (api.Scan, error) {
 	if sc.Kind == store.KindGit {
 		out.Git = &api.ScannedRepo{URL: sc.GitURL, Ref: sc.GitRef, Commit: sc.GitCommit}
 	}
+	if sc.Vulnerabilities != nil {
+		if err := json.Unmarshal(sc.Vulnerabilities, &out.Vulnerabilities); err != nil {
+			return out, err
+		}
+	}
 	return out, json.Unmarshal(sc.Options, &out.Options)
 }
 

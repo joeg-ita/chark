@@ -184,6 +184,7 @@ type Scan struct {
 	Lease           string          `db:"lease"`
 	LeaseUntil      *time.Time      `db:"lease_until"`
 	CancelRequested bool            `db:"cancel_requested"`
+	Vulnerabilities json.RawMessage `db:"vulnerabilities"` // an api.VulnSummary, or null
 }
 
 // ScanOutcome is how a scan ended.
@@ -192,6 +193,8 @@ type ScanOutcome struct {
 	Error     string
 	GitCommit string
 	Result    []byte // only if it succeeded
+	// Vulnerabilities is an api.VulnSummary, nil if they were not looked for.
+	Vulnerabilities json.RawMessage
 }
 
 // Outcomes of an audit event.

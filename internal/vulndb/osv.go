@@ -1,0 +1,283 @@
+package vulndb
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	gocvss20 "github.com/pandatix/go-cvss/20"
+	gocvss30 "github.com/pandatix/go-cvss/30"
+	gocvss31 "github.com/pandatix/go-cvss/31"
+	gocvss40 "github.com/pandatix/go-cvss/40"
+
+	"github.com/joeg-ita/chark/internal/versions"
+	"github.com/joeg-ita/chark/pkg/model"
+)
+
+// osv is a record in the format of https://ossf.github.io/osv-schema/, as far as it is used.
+type osv struct {
+	ID        string        `json:"id"`
+	Aliases   []string      `json:"aliases"`
+	Summary   string        `json:"summary"`
+	Published *time.Time    `json:"published"`
+	Modified  *time.Time    `json:"modified"`
+	Withdrawn *time.Time    `json:"withdrawn"`
+	Severity  []osvSeverity `json:"severity"`
+	Affected  []struct {
+		Package struct {
+			Ecosystem string `json:"ecosystem"`
+			Name      string `json:"name"`
+		} `json:"package"`
+		Severity []osvSeverity `json:"severity"`
+		Ranges   []struct {
+			Type   string  `json:"type"`
+			Events []Event `json:"events"`
+		} `json:"ranges"`
+		Versions []string `json:"versions"`
+		Specific struct {
+			CustomRanges json.RawMessage `json:"custom_ranges"`
+		} `json:"ecosystem_specific"`
+	} `json:"affected"`
+	Specific json.RawMessage `json:"database_specific"` // its content depends on the source
+}
+
+type osvSeverity struct {
+	Type  string `json:"type"`
+	Score string `json:"score"`
+}
+
+var pypiSeparators = regexp.MustCompile(`[-_.]+`)
+
+// packageName returns the form used to compare the names. Only those of Maven depend on the
+// case: the purls of the other ecosystems lose it.
+func packageName(ecosystem, name string) string {
+	switch ecosystem {
+	case "maven":
+		return name
+	case "pypi":
+		name = pypiSeparators.ReplaceAllString(name, "-")
+	}
+	return strings.ToLower(name)
+}
+
+// parseOSV returns the advisories of a record for one ecosystem, one for each package; none
+// if it was withdrawn.
+func parseOSV(ecosystem string, b []byte) ([]Record, error) {
+	var o osv
+	if err := json.Unmarshal(b, &o); err != nil {
+		return nil, err
+	}
+	if o.ID == "" {
+		return nil, errors.New("no id")
+	}
+	if o.Withdrawn != nil {
+		return nil, nil
+	}
+	base := Advisory{ID: o.ID, Aliases: o.Aliases, Summary: short(o.Summary), Published: o.Published, Modified: o.Modified}
+	var specific struct {
+		Severity string   `json:"severity"`
+		CWEs     []string `json:"cwe_ids"`
+	}
+	if json.Unmarshal(o.Specific, &specific) == nil { // other sources give these names to other things
+		base.Severity, base.CWEs = label(specific.Severity), specific.CWEs
+	}
+	if strings.HasPrefix(o.ID, "MAL-") { // a malicious package
+		base.Severity = model.SeverityCritical
+	}
+	byName := map[string]*Advisory{}
+	var names []string
+	for _, a := range o.Affected {
+		// "Go", or "Debian:12" for those with releases.
+		if a.Package.Ecosystem != Ecosystems[ecosystem] {
+			continue
+		}
+		name := packageName(ecosystem, a.Package.Name)
+		adv := byName[name]
+		if adv == nil {
+			c := base
+			adv = &c
+			byName[name] = adv
+			names = append(names, name)
+			for _, s := range o.Severity {
+				adv.addCVSS(s)
+			}
+		}
+		for _, s := range a.Severity {
+			adv.addCVSS(s)
+		}
+		for _, r := range a.Ranges {
+			if r.Type != "GIT" && len(r.Events) > 0 {
+				adv.Ranges = append(adv.Ranges, sorted(ecosystem, r.Events))
+			}
+		}
+		adv.Versions = append(adv.Versions, a.Versions...)
+		adv.Unmapped = adv.Unmapped || len(a.Specific.CustomRanges) > 0
+	}
+	var out []Record
+	for _, name := range names {
+		adv := byName[name]
+		// The lists repeat what the ranges say: only the exceptions are kept.
+		adv.Versions = slices.DeleteFunc(adv.Versions, func(v string) bool { hit, _, _ := adv.inRanges(ecosystem, v); return hit })
+		data, err := json.Marshal(adv)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Record{Package: name, Data: data})
+	}
+	return out, nil
+}
+
+func short(s string) string {
+	s = strings.Join(strings.Fields(strings.ReplaceAll(s, "\x00", "")), " ")
+	if r := []rune(s); len(r) > 300 {
+		s = string(r[:300]) + "…"
+	}
+	return s
+}
+
+func label(s string) string {
+	switch s = strings.ToLower(s); s {
+	case "moderate":
+		return model.SeverityMedium
+	case model.SeverityCritical, model.SeverityHigh, model.SeverityMedium, model.SeverityLow:
+		return s
+	}
+	return ""
+}
+
+func (a *Advisory) addCVSS(s osvSeverity) {
+	c, err := parseCVSS(s.Score)
+	if err == nil && !slices.Contains(a.CVSS, c) {
+		a.CVSS = append(slices.Clip(a.CVSS), c)
+	}
+}
+
+func parseCVSS(vector string) (model.CVSS, error) {
+	c := model.CVSS{Vector: vector}
+	version, _, _ := strings.Cut(strings.TrimPrefix(vector, "CVSS:"), "/")
+	switch version {
+	case "3.0":
+		v, err := gocvss30.ParseVector(vector)
+		if err != nil {
+			return c, err
+		}
+		c.Version, c.Score = version, v.BaseScore()
+	case "3.1":
+		v, err := gocvss31.ParseVector(vector)
+		if err != nil {
+			return c, err
+		}
+		c.Version, c.Score = version, v.BaseScore()
+	case "4.0":
+		v, err := gocvss40.ParseVector(vector)
+		if err != nil {
+			return c, err
+		}
+		c.Version, c.Score = version, v.Score()
+	default:
+		v, err := gocvss20.ParseVector(vector)
+		if err != nil {
+			return c, fmt.Errorf("unknown CVSS vector: %w", err)
+		}
+		c.Version, c.Score = "2.0", v.BaseScore()
+	}
+	return c, nil
+}
+
+// severity of an advisory: what it says, otherwise that of its newest CVSS.
+func (a *Advisory) severity() string {
+	if a.Severity != "" {
+		return a.Severity
+	}
+	var best model.CVSS
+	for _, c := range a.CVSS {
+		if c.Version > best.Version {
+			best = c
+		}
+	}
+	return best.Severity()
+}
+
+func (e Event) version() string {
+	switch {
+	case e.Introduced != "":
+		return e.Introduced
+	case e.Fixed != "":
+		return e.Fixed
+	}
+	return e.LastAffected
+}
+
+// sorted orders the events, which OSV does not require. An event with a version that cannot
+// be compared stays where it is.
+func sorted(ecosystem string, events []Event) []Event {
+	events = slices.DeleteFunc(slices.Clone(events), func(e Event) bool { return e.version() == "" }) // "limit" is only for git
+	slices.SortStableFunc(events, func(a, b Event) int {
+		x, y := a.version(), b.version()
+		switch {
+		case x == y:
+			return 0
+		case a.Introduced == "0":
+			return -1
+		case b.Introduced == "0":
+			return 1
+		}
+		c, _ := versions.Compare(ecosystem, x, y)
+		return c
+	})
+	return events
+}
+
+// inRanges reports whether a version is affected and, if so, the versions that fix it.
+func (a *Advisory) inRanges(ecosystem, version string) (hit bool, fixed []string, err error) {
+	for _, events := range a.Ranges {
+		in, closed, fix := false, false, "" // closed: the version is before the end of its interval
+		for _, e := range events {
+			c := 1
+			if e.Introduced != "0" {
+				var cerr error
+				if c, cerr = versions.Compare(ecosystem, version, e.version()); cerr != nil {
+					err = cerr
+					in = false
+					break
+				}
+			}
+			switch {
+			case e.Introduced != "" && c >= 0:
+				in = true
+			case e.Fixed != "" && c >= 0, e.LastAffected != "" && c > 0:
+				in = false
+			case in && !closed && e.Introduced == "":
+				closed, fix = true, e.Fixed
+			}
+		}
+		if in {
+			hit = true
+			if fix != "" && !slices.Contains(fixed, fix) {
+				fixed = append(fixed, fix)
+			}
+		}
+	}
+	return hit, fixed, err
+}
+
+// affects reports whether a version is affected and the versions that fix it.
+func (a *Advisory) affects(ecosystem, version string) (hit bool, fixed []string, err error) {
+	hit, fixed, err = a.inRanges(ecosystem, version)
+	if hit {
+		return hit, fixed, nil
+	}
+	for _, v := range a.Versions {
+		if v == version {
+			return true, nil, nil
+		}
+		if c, cerr := versions.Compare(ecosystem, v, version); cerr == nil && c == 0 {
+			return true, nil, nil
+		}
+	}
+	return false, nil, err
+}

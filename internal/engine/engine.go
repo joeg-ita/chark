@@ -39,6 +39,8 @@ type Options struct {
 	Name, Input string
 	// TempDir is where the temporary files are created ("" = the default of the system).
 	TempDir string
+	// Match, if set, looks for the vulnerabilities of the components, before the analyzers.
+	Match func(context.Context, *model.Scan) error
 }
 
 // Engine runs scans with the active plugins of a registry.
@@ -112,6 +114,11 @@ func (e *Engine) Run(ctx context.Context, opts Options) (*model.Scan, error) {
 
 	addRoot(scan)
 	linkContainment(scan)
+	if opts.Match != nil {
+		if err := opts.Match(ctx, scan); err != nil {
+			return nil, err
+		}
+	}
 	if err := e.analyze(ctx, scan); err != nil {
 		return nil, err
 	}

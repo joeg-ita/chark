@@ -62,6 +62,9 @@ func (reporter) Write(_ context.Context, s *model.Scan, _ string, w io.Writer) e
 	if err := tw.Flush(); err != nil {
 		return err
 	}
+	if err := vulnerabilities(s, w); err != nil {
+		return err
+	}
 	st := s.Metadata.Stats
 	fmt.Fprintf(w, "\n%d components in %s · %d files, %d archives, %d skipped · %.1fs\n",
 		n, s.Metadata.Target.Name, st.Files, st.Archives, st.Skipped, s.Metadata.Duration)
@@ -77,6 +80,66 @@ func (reporter) Write(_ context.Context, s *model.Scan, _ string, w io.Writer) e
 		}
 	}
 	return nil
+}
+
+func vulnerabilities(s *model.Scan, w io.Writer) error {
+	if s.Metadata.VulnDB == nil {
+		return nil
+	}
+	if len(s.Vulnerabilities) == 0 {
+		missing := ""
+		if u := s.Metadata.VulnDB.Unchecked; len(u) > 0 {
+			missing = " (without data for: " + strings.Join(u, ", ") + ")"
+		}
+		_, err := fmt.Fprintf(w, "\nno known vulnerabilities%s\n", missing)
+		return err
+	}
+	comps := map[string]*model.Component{}
+	for _, c := range s.Components {
+		comps[c.ID] = c
+	}
+	fmt.Fprintln(w)
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(tw, "VULNERABILITY\tSEVERITY\tCVSS\tEPSS\tEXPLOITED\tCOMPONENT\tVERSION\tFIXED IN")
+	count := map[string]int{}
+	for _, v := range s.Vulnerabilities {
+		count[v.Severity]++
+		score, epss, exploited := "-", "-", "-"
+		if len(v.CVSS) > 0 {
+			score = fmt.Sprintf("%.1f", v.CVSS[0].Score)
+		}
+		if v.EPSS != nil {
+			epss = fmt.Sprintf("%.1f%%", 100*v.EPSS.Score)
+		}
+		if v.Exploited != nil {
+			exploited = "yes"
+		}
+		for _, a := range v.Affects {
+			c := comps[a.Component]
+			if c == nil {
+				continue
+			}
+			name := c.Name
+			if c.Group != "" {
+				name = c.Group + ":" + name
+			}
+			if c.Scope == model.ScopeExcluded {
+				name += " (dev)"
+			}
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", v.ID, v.Severity, score, epss, exploited, name, c.Version, dash(strings.Join(a.Fixed, ", ")))
+		}
+	}
+	if err := tw.Flush(); err != nil {
+		return err
+	}
+	var parts []string
+	for _, sev := range model.Severities {
+		if n := count[sev]; n > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", n, sev))
+		}
+	}
+	_, err := fmt.Fprintf(w, "\n%d vulnerabilities: %s\n", len(s.Vulnerabilities), strings.Join(parts, ", "))
+	return err
 }
 
 func dash(s string) string {

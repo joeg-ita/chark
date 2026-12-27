@@ -36,7 +36,7 @@ func (q queries) DeleteGitCredential(ctx context.Context, projectID, host string
 const scanCols = `id::text, seq, project_id::text, created_by_kind, created_by_id, created_by_name, created_at, target_id::text,
 	(SELECT slug FROM targets WHERE targets.id = scans.target_id) AS target, name, kind,
 	upload, sha256, size, git_url, git_ref, git_commit, options, status, error, started_at, finished_at, attempts, lease,
-	lease_until, cancel_requested`
+	lease_until, cancel_requested, vulnerabilities`
 
 func (q queries) CreateScan(ctx context.Context, s store.Scan, maxQueued int) (store.Scan, error) {
 	if s.Options == nil {
@@ -146,8 +146,8 @@ func (q queries) RenewScan(ctx context.Context, lease string, until time.Time) (
 func (q queries) FinishScan(ctx context.Context, lease string, o store.ScanOutcome, now time.Time) error {
 	return q.tx(ctx, func(q queries) error {
 		var id string
-		if err := q.db.QueryRow(ctx, `UPDATE scans SET status = $2, error = $3, git_commit = $4, finished_at = $5, lease = '', lease_until = NULL`+
-			held+` RETURNING id::text`, lease, string(o.Status), o.Error, o.GitCommit, now).Scan(&id); err != nil {
+		if err := q.db.QueryRow(ctx, `UPDATE scans SET status = $2, error = $3, git_commit = $4, finished_at = $5, vulnerabilities = $6, lease = '', lease_until = NULL`+
+			held+` RETURNING id::text`, lease, string(o.Status), o.Error, o.GitCommit, now, o.Vulnerabilities).Scan(&id); err != nil {
 			return translate(err)
 		}
 		if o.Status != store.Succeeded {

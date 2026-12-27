@@ -16,8 +16,7 @@ type groupRule struct {
 
 // knownGroups is a curated table of widespread libraries, crypto libraries first because
 // they matter most for the CBOM and the PQC analysis. More specific rules come first: the
-// first match wins. It is a fallback: a SHA-1 lookup against a Maven index (milestone M2)
-// replaces it when available.
+// first match wins. It is a fallback for when central_lookup is off or finds nothing.
 var knownGroups = []groupRule{
 	// Cryptography
 	{"bcprov-*", "org.bouncycastle", 0}, {"bcpkix-*", "org.bouncycastle", 0}, {"bcutil-*", "org.bouncycastle", 0},

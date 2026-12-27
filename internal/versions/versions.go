@@ -1,0 +1,29 @@
+// Package versions compares versions with the rules of their ecosystem.
+package versions
+
+import (
+	"fmt"
+	"strings"
+
+	"golang.org/x/mod/semver"
+)
+
+// Compare returns -1, 0 or 1. The ecosystem is the one of model.Component. A version that the
+// ecosystem does not allow is an error: guessing would hide a vulnerability, or invent one.
+func Compare(ecosystem, a, b string) (int, error) {
+	switch ecosystem {
+	case "maven":
+		return compareMaven(a, b), nil // any string is a version
+	case "pypi":
+		return comparePEP440(a, b)
+	case "golang", "npm":
+		x, y := "v"+strings.TrimPrefix(a, "v"), "v"+strings.TrimPrefix(b, "v")
+		for _, v := range []string{x, y} {
+			if !semver.IsValid(v) {
+				return 0, fmt.Errorf("%q is not a semantic version", v[1:])
+			}
+		}
+		return semver.Compare(x, y), nil
+	}
+	return 0, fmt.Errorf("versions of the ecosystem %q cannot be compared", ecosystem)
+}

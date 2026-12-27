@@ -122,6 +122,12 @@ func (c *CLI) scansShow(id string) error {
 	if s.Error != "" {
 		r = append(r, []string{"error", s.Error})
 	}
+	if v := s.Vulnerabilities; v != nil {
+		r = append(r, []string{"vulnerabilities", fmt.Sprintf("%d critical, %d high, %d medium, %d low, %d unknown; %d known to be exploited", v.Critical, v.High, v.Medium, v.Low, v.Unknown, v.Exploited)})
+		if len(v.Unchecked) > 0 {
+			r = append(r, []string{"not checked", strings.Join(v.Unchecked, ", ")})
+		}
+	}
 	return c.show(s, nil, r)
 }
 

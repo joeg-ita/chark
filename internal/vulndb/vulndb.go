@@ -1,0 +1,83 @@
+// Package vulndb keeps a copy of the public databases of vulnerabilities and compares the
+// components of a scan with it. Scans never use the network: only an update does.
+package vulndb
+
+import (
+	"context"
+	"encoding/json"
+	"iter"
+	"time"
+
+	"github.com/joeg-ita/chark/pkg/model"
+)
+
+// Names of the feeds that are not advisories of an ecosystem.
+const (
+	KEV  = "kev"
+	EPSS = "epss"
+)
+
+// Ecosystems are those of model.Component with their name in OSV.
+var Ecosystems = map[string]string{"maven": "Maven", "golang": "Go", "pypi": "PyPI", "npm": "npm"}
+
+// Feed is the state of a source of data. That of an ecosystem has its name.
+type Feed struct {
+	Name      string    `db:"name"`
+	ETag      string    `db:"etag"`
+	UpdatedAt time.Time `db:"updated_at"` // date of the data
+	CheckedAt time.Time `db:"checked_at"` // last time the source was asked
+	Records   int64     `db:"records"`
+}
+
+// Advisory is what a source says about one package.
+type Advisory struct {
+	ID        string       `json:"id"`
+	Aliases   []string     `json:"aliases,omitempty"`
+	Summary   string       `json:"summary,omitempty"`
+	Severity  string       `json:"severity,omitempty"` // "" if it does not say
+	CVSS      []model.CVSS `json:"cvss,omitempty"`
+	CWEs      []string     `json:"cwes,omitempty"`
+	Published *time.Time   `json:"published,omitempty"`
+	Modified  *time.Time   `json:"modified,omitempty"`
+	Ranges    [][]Event    `json:"ranges,omitempty"`
+	// Versions are the affected ones not in a range.
+	Versions []string `json:"versions,omitempty"`
+	// Unmapped: the source says that its ranges are not those of the published versions.
+	Unmapped bool `json:"unmapped,omitempty"`
+}
+
+// Event of a range, as in OSV; one field is set. Introduced "0" is the first version.
+type Event struct {
+	Introduced   string `json:"introduced,omitempty"`
+	Fixed        string `json:"fixed,omitempty"`
+	LastAffected string `json:"last_affected,omitempty"`
+}
+
+// Record is an advisory as stored.
+type Record struct {
+	Package string          `db:"package"`
+	Data    json.RawMessage `db:"data"` // an Advisory
+}
+
+// Exploit is what is known of the exploitation of a CVE.
+type Exploit struct {
+	CVE   string
+	KEV   *model.Exploited
+	Score *model.EPSS
+}
+
+// DB is where the data is.
+type DB interface {
+	// VulnFeeds returns the feeds loaded at least once.
+	VulnFeeds(ctx context.Context) ([]Feed, error)
+	// Advisories returns the records of the packages of an ecosystem.
+	Advisories(ctx context.Context, ecosystem string, packages []string) ([]Record, error)
+	Exploits(ctx context.Context, cves []string) ([]Exploit, error)
+
+	// TouchFeed records that the source has nothing new.
+	TouchFeed(ctx context.Context, name string, at time.Time) error
+	// The replacements are atomic: a scan sees all the old data or all the new. An error of
+	// the sequence cancels them. They set f.Records.
+	ReplaceAdvisories(ctx context.Context, f *Feed, records iter.Seq2[Record, error]) error
+	ReplaceExploits(ctx context.Context, f *Feed, exploits iter.Seq2[Exploit, error]) error
+}

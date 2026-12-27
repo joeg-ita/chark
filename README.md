@@ -2,7 +2,7 @@
 
 **SBOM, CBOM, vulnerabilities and post-quantum readiness of the artifact you actually ship.**
 
-chark is a scanner, written in Go, for codebases and built artifacts: jar, war, ear and fat jars nested at any depth, Python wheels, Go binaries, tarballs and zips. It builds one graph of components, crypto assets and vulnerabilities, and writes standard reports from it: CycloneDX 1.7 and SPDX 2.3 today, CBOM, VEX, SARIF and post-quantum migration plans in the next milestones.
+chark is a scanner, written in Go, for codebases and built artifacts: jar, war, ear and fat jars nested at any depth, Python wheels, Go binaries, tarballs and zips. It builds one graph of components, crypto assets and vulnerabilities, and writes standard reports from it: CycloneDX 1.7, SPDX 2.3 and SARIF 2.1.0 today, CBOM, VEX and post-quantum migration plans in the next milestones.
 
 It is made of an API server, `chark-server`, that runs the scans and manages projects, users and credentials, and of a small client, `chark`.
 
@@ -43,15 +43,16 @@ bin/chark scan ./my-repo -o out \
 bin/chark scan https://github.com/joeg-ita/chark --ref master    # cloned by the server
 bin/chark target list                                    # what the project contains, with the last scans
 bin/chark report SCAN_ID -f cyclonedx-xml                # render again, without scanning
+bin/chark scan app.ear --fail-on high -f sarif=chark.sarif       # for a pipeline
 ```
 
-Exit codes: `0` success, `1` policy violation (from M2), `2` error.
+Exit codes: `0` success, `1` a `--fail-on` violation, `2` error.
 
 ## What it finds today
 
 | Plugin | Inputs |
 |---|---|
-| `java` | jar, war, ear, sar, hpi/jpi, aar nested at any level; jars shaded into fat jars (one component per embedded `pom.properties`); `MANIFEST.MF`; `pom.xml` with property and dependencyManagement resolution; `gradle.lockfile`. Archives without Maven metadata get their groupId from a curated table (BouncyCastle, Tink, Spring, ...), extendable in `chark-server.yml` |
+| `java` | jar, war, ear, sar, hpi/jpi, aar nested at any level; jars shaded into fat jars (one component per embedded `pom.properties`); `MANIFEST.MF`; `pom.xml` with property and dependencyManagement resolution; `gradle.lockfile`. Archives without Maven metadata get their groupId from a curated table (BouncyCastle, Tink, Spring, ...), extendable in `chark-server.yml`, or are looked up by SHA-1 on Maven Central with `java: {central_lookup: true}`; libraries copied under another package (`io.grpc.netty.shaded.io.netty`) are recognized |
 | `go` | build information of Go binaries (ELF, PE, Mach-O: modules, replacements, standard library version, build settings); `go.mod` |
 | `python` | `*.dist-info/METADATA` and `*.egg-info/PKG-INFO` (also inside wheels), `requirements*.txt`, `poetry.lock`, `uv.lock`, `Pipfile.lock` |
 | `npm` | `package-lock.json` v1–v3, `npm-shrinkwrap.json` |
@@ -59,6 +60,15 @@ Exit codes: `0` success, `1` policy violation (from M2), `2` error.
 Every component carries its full location (`app.ear!/web.war!/WEB-INF/lib/x.jar`), how it was identified and with what confidence, and its hashes. "Contains" and "depends on" relationships become the CycloneDX dependency graph and SPDX relationships.
 
 The visit is a single pass with bounded parallelism. Nested archives are opened under limits on depth, size and total decompressed bytes, which protect against zip bombs; unsafe entry names and links in archives are ignored.
+
+## Vulnerabilities
+
+`chark-server vulndb update` copies the public databases into PostgreSQL: OSV (which includes the GitHub, Go and PyPA advisories) for Maven, Go, PyPI and npm, the CISA catalog of exploited vulnerabilities (KEV) and the EPSS scores. With `vulndb.update_every` the server does it by itself, as in `deploy/chark-server.yml`; it is off by default. Scans compare components with the local copy and never use the network for it.
+
+- Advisories about the same vulnerability are merged, with the CVE as ID. The severity is the highest that a source declares, or that of the CVSS score; it is `unknown` when no source gives one, which is common for Go.
+- `--fail-on critical|high|medium|low|unknown|kev` exits with 1 when something reaches the threshold. Development dependencies do not count. If the server has no data for an ecosystem of the target it exits with 2 instead of passing.
+- A component without an exact version (`flask>=2`, most relocated libraries) cannot be compared: the reports say how many there are.
+- The match is on the module, not on the code: whether the vulnerable function is reachable comes in a later milestone.
 
 ## Server and client
 
@@ -108,6 +118,7 @@ To validate a BOM produced by chark against the official schema:
 ```sh
 CHARK_VALIDATE_CDX=bom.json go test ./plugins/report/cyclonedx -run TestValidateFile
 CHARK_VALIDATE_SPDX=bom.spdx.json go test ./plugins/report/spdx -run TestValidateFile
+CHARK_VALIDATE_SARIF=chark.sarif go test ./plugins/report/sarif -run TestValidateFile
 ```
 
 ## License

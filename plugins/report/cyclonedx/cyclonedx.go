@@ -8,6 +8,8 @@ import (
 	"io"
 	"log/slog"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
@@ -109,7 +111,75 @@ func Convert(s *model.Scan) *cdx.BOM {
 		graph = append(graph, d)
 	}
 	bom.Dependencies = &graph
+	if s.Metadata.VulnDB != nil { // an empty list says that they were looked for
+		vulns := []cdx.Vulnerability{}
+		for _, v := range s.Vulnerabilities {
+			vulns = append(vulns, vulnerability(v))
+		}
+		bom.Vulnerabilities = &vulns
+	}
 	return bom
+}
+
+var methods = map[string]cdx.ScoringMethod{"2.0": cdx.ScoringMethodCVSSv2, "3.0": cdx.ScoringMethodCVSSv3, "3.1": cdx.ScoringMethodCVSSv31, "4.0": cdx.ScoringMethodCVSSv4}
+
+func vulnerability(v *model.Vulnerability) cdx.Vulnerability {
+	osv := &cdx.Source{Name: "OSV", URL: v.URL}
+	out := cdx.Vulnerability{BOMRef: "vuln-" + v.ID, ID: v.ID, Source: osv, Description: v.Summary}
+	var refs []cdx.VulnerabilityReference
+	for _, a := range v.Aliases {
+		refs = append(refs, cdx.VulnerabilityReference{ID: a, Source: &cdx.Source{Name: "OSV", URL: "https://osv.dev/vulnerability/" + a}})
+	}
+	if refs != nil {
+		out.References = &refs
+	}
+	// The overall severity first: it is the one of the other reports.
+	ratings := []cdx.VulnerabilityRating{{Source: osv, Severity: cdx.Severity(v.Severity), Method: cdx.ScoringMethodOther}}
+	for _, c := range v.CVSS {
+		ratings = append(ratings, cdx.VulnerabilityRating{Source: osv, Score: &c.Score, Severity: cdx.Severity(c.Severity()), Method: methods[c.Version], Vector: c.Vector})
+	}
+	out.Ratings = &ratings
+	var cwes []int
+	for _, c := range v.CWEs {
+		if n, err := strconv.Atoi(strings.TrimPrefix(c, "CWE-")); err == nil {
+			cwes = append(cwes, n)
+		}
+	}
+	if cwes != nil {
+		out.CWEs = &cwes
+	}
+	if v.Published != nil {
+		out.Published = v.Published.UTC().Format(time.RFC3339)
+	}
+	if v.Modified != nil {
+		out.Updated = v.Modified.UTC().Format(time.RFC3339)
+	}
+	var affects []cdx.Affects
+	var fixed []string
+	for _, a := range v.Affects {
+		affects = append(affects, cdx.Affects{Ref: a.Component})
+		for _, f := range a.Fixed {
+			if !slices.Contains(fixed, f) {
+				fixed = append(fixed, f)
+			}
+		}
+	}
+	out.Affects = &affects
+	if fixed != nil {
+		out.Recommendation = "Fixed in " + strings.Join(fixed, ", ")
+	}
+	var props []cdx.Property
+	if e := v.Exploited; e != nil {
+		props = append(props, cdx.Property{Name: "chark:kev:added", Value: e.Added}, cdx.Property{Name: "chark:kev:ransomware", Value: strconv.FormatBool(e.Ransomware)})
+	}
+	if e := v.EPSS; e != nil {
+		props = append(props, cdx.Property{Name: "chark:epss:score", Value: strconv.FormatFloat(e.Score, 'f', -1, 64)},
+			cdx.Property{Name: "chark:epss:percentile", Value: strconv.FormatFloat(e.Percentile, 'f', -1, 64)})
+	}
+	if props != nil {
+		out.Properties = &props
+	}
+	return out
 }
 
 func component(c *model.Component) cdx.Component {

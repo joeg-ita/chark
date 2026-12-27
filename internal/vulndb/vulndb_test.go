@@ -1,0 +1,381 @@
+package vulndb_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"iter"
+	"log/slog"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"testing/iotest"
+	"time"
+
+	"github.com/joeg-ita/chark/internal/store/pgtest"
+	"github.com/joeg-ita/chark/internal/vulndb"
+	"github.com/joeg-ita/chark/internal/vulndb/vulntest"
+	"github.com/joeg-ita/chark/pkg/model"
+)
+
+var ctx = context.Background()
+
+func scan(purls ...string) *model.Scan {
+	s := model.New()
+	s.Metadata.Target.Root = "root"
+	s.Components = []*model.Component{{ID: "root", Type: model.TypeApplication, Name: "app"}}
+	for i, p := range purls {
+		eco, _, _ := strings.Cut(strings.TrimPrefix(p, "pkg:"), "/")
+		s.Components = append(s.Components, &model.Component{ID: fmt.Sprintf("c%d", i), Type: model.TypeLibrary, Ecosystem: eco, PURL: p})
+	}
+	return s
+}
+
+func match(t *testing.T, db vulndb.DB, now time.Time, s *model.Scan) map[string]*model.Vulnerability {
+	t.Helper()
+	if err := (&vulndb.Matcher{DB: db, Now: func() time.Time { return now }}).Match(ctx, s); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]*model.Vulnerability{}
+	for _, v := range s.Vulnerabilities {
+		out[v.ID] = v
+	}
+	return out
+}
+
+func TestMatch(t *testing.T) {
+	t.Parallel()
+	st, srv := pgtest.Store(t), vulntest.New(t)
+	if err := srv.Updater(t, st).Update(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	s := scan(
+		"pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1", "pkg:maven/org.apache.logging.log4j/log4j-core@2.17.1", "pkg:maven/org.springframework/spring-beans@5.3.17",
+		"pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1?type=jar",
+		"pkg:golang/golang.org/x/net@v0.10.0", "pkg:golang/stdlib@1.20.0", "pkg:golang/github.com/Masterminds/goutils@v1.1.0",
+		"pkg:pypi/django@3.2.0", "pkg:npm/lodash@4.17.15", "pkg:maven/log4j-core@2.14.1", "pkg:pypi/django", "pkg:deb/debian/openssl@1", "pkg:golang/golang.org/x/net@devel")
+	got := match(t, st, time.Now(), s)
+
+	log4j := got["CVE-2021-44228"]
+	if log4j == nil {
+		t.Fatalf("log4shell not found in %v", got)
+	}
+	if log4j.Severity != model.SeverityCritical || !slices.Contains(log4j.Aliases, "GHSA-jfh8-c2jp-5v3q") || log4j.CVSS[0].Score != 10 || len(log4j.CWEs) == 0 || log4j.Published == nil ||
+		log4j.Exploited == nil || !log4j.Exploited.Ransomware || log4j.EPSS == nil || log4j.EPSS.Score != 0.99999 || log4j.URL != "https://osv.dev/vulnerability/GHSA-jfh8-c2jp-5v3q" {
+		t.Errorf("log4shell: %+v", log4j)
+	}
+	if len(log4j.Affects) != 2 || log4j.Affects[0].Component != "c0" || log4j.Affects[1].Component != "c3" || !slices.Equal(log4j.Affects[0].Fixed, []string{"2.15.0"}) {
+		t.Errorf("affected: %+v", log4j.Affects)
+	}
+	if v := got["CVE-2022-22965"]; v == nil || v.Affects[0].Component != "c2" || v.Exploited == nil || v.Exploited.Ransomware || v.EPSS != nil {
+		t.Errorf("spring4shell: %+v", v)
+	}
+	// The same vulnerability from GitHub and from Go, in two packages.
+	if v := got["CVE-2023-39325"]; v == nil || len(v.Affects) != 2 || v.Affects[0].Component != "c4" || v.Affects[1].Component != "c5" || len(v.Affects[0].Advisories) != 2 || v.Severity != model.SeverityHigh {
+		t.Errorf("HTTP/2: %+v", v)
+	}
+	for _, id := range []string{"CVE-2021-4238", "CVE-2021-35042", "CVE-2021-23337"} {
+		if got[id] == nil {
+			t.Errorf("%s not found", id)
+		}
+	}
+	text := fmt.Sprint(s.Metadata.Warnings)
+	if !strings.Contains(text, "2 components were not checked") || !strings.Contains(text, "devel: this version cannot be compared") || strings.Contains(text, "no vulnerability data") {
+		t.Errorf("warnings: %s", text)
+	}
+	if db := s.Metadata.VulnDB; len(db.Feeds) != 6 || len(db.Unchecked) != 0 {
+		t.Errorf("metadata: %+v", db)
+	}
+
+	s = scan("pkg:maven/a/b@1")
+	if match(t, st, time.Now().Add(10*24*time.Hour), s); len(s.Vulnerabilities) != 0 || !strings.Contains(fmt.Sprint(s.Metadata.Warnings), "10 days ago") {
+		t.Errorf("old data: %+v", s.Metadata.Warnings)
+	}
+}
+
+// A database that was never loaded must be told apart from no vulnerabilities.
+func TestMatchWithoutData(t *testing.T) {
+	t.Parallel()
+	st := pgtest.Store(t)
+	s := scan("pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1")
+	match(t, st, time.Now(), s)
+	if !slices.Equal(s.Metadata.VulnDB.Unchecked, []string{"kev", "maven"}) || len(s.Metadata.Warnings) != 1 {
+		t.Errorf("%+v %+v", s.Metadata.VulnDB, s.Metadata.Warnings)
+	}
+	st.Close()
+	if err := (&vulndb.Matcher{DB: st, Now: time.Now}).Match(ctx, s); err == nil {
+		t.Error("the error of the database was lost")
+	}
+}
+
+// memory is a database that can fail.
+type memory struct {
+	vulndb.DB
+	feeds                []vulndb.Feed
+	records              []vulndb.Record
+	advisories, exploits error
+}
+
+func (m memory) VulnFeeds(context.Context) ([]vulndb.Feed, error) { return m.feeds, nil }
+func (m memory) Advisories(context.Context, string, []string) ([]vulndb.Record, error) {
+	return m.records, m.advisories
+}
+func (m memory) Exploits(context.Context, []string) ([]vulndb.Exploit, error) {
+	return []vulndb.Exploit{{CVE: "CVE-2", Score: &model.EPSS{Score: 0.2}}, {CVE: "CVE-1", Score: &model.EPSS{Score: 0.5}}}, m.exploits
+}
+
+func TestMerge(t *testing.T) {
+	db := memory{feeds: []vulndb.Feed{{Name: "npm", CheckedAt: time.Now()}}, records: []vulndb.Record{
+		{Package: "a", Data: []byte(`{"id":"GHSA-1","aliases":["CVE-2"],"summary":"one","severity":"low","ranges":[[{"introduced":"0"},{"fixed":"2.0.0"}]]}`)},
+		{Package: "a", Data: []byte(`{"id":"OTHER-1","aliases":["GHSA-1","CVE-1"],"severity":"high","ranges":[[{"introduced":"0"},{"fixed":"1.10.0"}],[{"introduced":"1.0.0"},{"fixed":"2.0"}]]}`)},
+		{Package: "a", Data: []byte(`{"id":"SOLO","versions":["1.0.0"]}`)},
+		{Package: "a", Data: []byte(`{"id":"GO-1","aliases":["CVE-9"],"unmapped":true,"ranges":[[{"introduced":"0"}]]}`)},
+		{Package: "a", Data: []byte(`{"id":"GHSA-9","aliases":["CVE-9"],"ranges":[[{"introduced":"0"},{"fixed":"0.9.0"}]]}`)},
+		{Package: "a", Data: []byte(`{"id":"GO-2","unmapped":true,"ranges":[[{"introduced":"0"}]]}`)},
+	}}
+	got := match(t, db, time.Now(), scan("pkg:npm/a@1.0.0"))
+	v := got["CVE-1"]
+	if len(got) != 3 || v == nil || got["SOLO"] == nil || got["SOLO"].Severity != model.SeverityUnknown || got["GO-2"] == nil {
+		t.Fatalf("%v", got)
+	}
+	if !slices.Equal(v.Aliases, []string{"CVE-2", "GHSA-1", "OTHER-1"}) || v.Severity != model.SeverityHigh || v.Summary != "one" || v.EPSS.Score != 0.5 ||
+		!slices.Equal(v.Affects[0].Fixed, []string{"1.10.0", "2.0.0"}) {
+		t.Errorf("%+v", v)
+	}
+
+	broken := errors.New("broken")
+	for _, change := range []func(*memory){
+		func(m *memory) { m.advisories = broken },
+		func(m *memory) { m.exploits = broken },
+		func(m *memory) { m.records = []vulndb.Record{{Package: "a", Data: []byte("x")}} },
+	} {
+		m := db
+		change(&m)
+		if err := (&vulndb.Matcher{DB: m, Now: time.Now}).Match(ctx, scan("pkg:npm/a@1.0.0")); err == nil {
+			t.Error("error lost")
+		}
+	}
+}
+
+func feeds(t *testing.T, db vulndb.DB) map[string]vulndb.Feed {
+	t.Helper()
+	fs, err := db.VulnFeeds(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]vulndb.Feed{}
+	for _, f := range fs {
+		out[f.Name] = f
+	}
+	return out
+}
+
+func TestUpdate(t *testing.T) {
+	t.Parallel()
+	st, srv := pgtest.Store(t), vulntest.New(t)
+	u := srv.Updater(t, st)
+	old := filepath.Join(u.Dir, "feed-old")
+	if err := errors.Join(os.WriteFile(old, nil, 0o600), os.Chtimes(old, time.Time{}, time.Now().Add(-48*time.Hour))); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.Update(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := os.ReadDir(u.Dir); len(left) != 0 {
+		t.Errorf("files left: %v", left)
+	}
+	first := feeds(t, st)
+	if len(first) != 6 || first["maven"].Records == 0 || !first["maven"].UpdatedAt.Equal(vulntest.Date) || first["kev"].Records != 2 || first["kev"].UpdatedAt.Day() != 19 || first["epss"].Records != 2 {
+		t.Errorf("feeds: %+v", first)
+	}
+
+	// Nothing changed: asked again, not downloaded again.
+	if err := u.Update(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	if srv.Asked["/kev.json"] != 2 || srv.Sent["/kev.json"] != 1 || !feeds(t, st)["kev"].CheckedAt.After(first["kev"].CheckedAt) {
+		t.Errorf("asked %v, sent %v", srv.Asked, srv.Sent)
+	}
+	// Checked recently: not even asked.
+	if err := u.Update(ctx, time.Hour); err != nil || srv.Asked["/kev.json"] != 2 {
+		t.Errorf("asked %v, %v", srv.Asked, err)
+	}
+
+	// A feed that fails keeps its data and does not stop the others.
+	srv.Lock()
+	srv.Files["/Maven/all.zip"] = []byte("not a zip")
+	srv.Files["/PyPI/all.zip"] = vulntest.Zip(t, map[string][]byte{"a.json": []byte(`{"id":"A"}`)})
+	srv.Files["/npm/all.zip"] = vulntest.Zip(t, map[string][]byte{"x.txt": nil, "bad.json": []byte("{"), "a.json": []byte(`{"id":"A","affected":[{"package":{"ecosystem":"npm","name":"a"},"versions":["1.0.0"]}]}`)})
+	many := map[string][]byte{}
+	for i := range 20 {
+		many[fmt.Sprintf("%d.json", i)] = []byte("{")
+	}
+	srv.Files["/Go/all.zip"] = vulntest.Zip(t, many)
+	srv.Files["/kev.json"] = []byte("{}")
+	srv.Files["/epss.csv.gz"] = vulntest.Gzip(t, "cve,epss,percentile\nCVE-1,high,1\n")
+	srv.Unlock()
+	err := u.Update(ctx, 0)
+	for _, m := range []string{"feed maven", "feed pypi: no records", "feed golang: too many unreadable", "feed kev: the catalog is empty", "feed epss"} {
+		if err == nil || !strings.Contains(err.Error(), m) {
+			t.Errorf("%v, want %q", err, m)
+		}
+	}
+	now := feeds(t, st)
+	if now["npm"].Records != 1 || now["maven"].Records != first["maven"].Records || now["maven"].ETag != first["maven"].ETag || now["epss"].Records != 2 {
+		t.Errorf("feeds: %+v", now)
+	}
+	if got := match(t, st, time.Now(), scan("pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1", "pkg:npm/a@1.0.0")); got["CVE-2021-44228"] == nil || got["CVE-2021-44228"].EPSS == nil || got["A"] == nil {
+		t.Errorf("after the failures: %v", got)
+	}
+
+	for _, bad := range [][]byte{[]byte("not gzip"), vulntest.Gzip(t, ""), vulntest.Gzip(t, "a,b,c\n1,2,3\n"), vulntest.Gzip(t, "cve,epss,percentile\n")} {
+		srv.Lock()
+		srv.Files["/epss.csv.gz"] = bad
+		srv.Unlock()
+		if err := u.Update(ctx, 0); err == nil || !strings.Contains(err.Error(), "feed epss") {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+	srv.Lock()
+	srv.Files["/kev.json"] = []byte("nope")
+	srv.Unlock()
+	if err := u.Update(ctx, 0); err == nil || !strings.Contains(err.Error(), "feed kev") {
+		t.Errorf("not JSON: %v", err)
+	}
+}
+
+func TestDownloadErrors(t *testing.T) {
+	t.Parallel()
+	st, srv := pgtest.Store(t), vulntest.New(t)
+	u := srv.Updater(t, st)
+	u.Sources = vulndb.Sources{KEV: srv.URL + "/kev.json"}
+	for status, asked := range map[int]int{404: 1, 503: 3, 429: 3} {
+		srv.Lock()
+		srv.Asked["/kev.json"], srv.Fail["/kev.json"] = 0, status
+		srv.Unlock()
+		if err := u.Update(ctx, 0); err == nil || !strings.Contains(err.Error(), fmt.Sprint(status)) || srv.Asked["/kev.json"] != asked {
+			t.Errorf("%d: %v, asked %d times", status, err, srv.Asked["/kev.json"])
+		}
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	u.Client = &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) { cancel(); return nil, errors.New("down") })}
+	u.Pause = time.Hour
+	u.Sources.KEV = "http://user:s3cret@mirror.invalid/kev.json"
+	if err := u.Update(canceled, 0); err == nil || strings.Contains(err.Error(), "s3cret") {
+		t.Errorf("canceled: %v", err)
+	}
+	u.Pause = 0
+	u.Client = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: readCloser{iotest.ErrReader(errors.New("cut"))}, Request: r}, nil
+	})}
+	if err := u.Update(ctx, 0); err == nil || !strings.Contains(err.Error(), "cut") {
+		t.Errorf("interrupted: %v", err)
+	}
+	u.Sources.KEV = "http://[broken"
+	if err := u.Update(ctx, 0); err == nil {
+		t.Error("broken URL accepted")
+	}
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	u.Dir = filepath.Join(file, "x")
+	if err := u.Update(ctx, 0); err == nil {
+		t.Error("no directory, no error")
+	}
+	st.Close()
+	if err := u.Update(ctx, 0); err == nil {
+		t.Error("no database, no error")
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+type readCloser struct {
+	r interface{ Read([]byte) (int, error) }
+}
+
+func (r readCloser) Read(p []byte) (int, error) { return r.r.Read(p) }
+func (readCloser) Close() error                 { return nil }
+
+func TestClientRedirects(t *testing.T) {
+	check := vulndb.NewClient().CheckRedirect
+	req := func(u string) *http.Request { r, _ := http.NewRequest("GET", u, nil); return r }
+	first := []*http.Request{req("https://a")}
+	if check(req("https://b"), first) != nil || check(req("http://b"), first) == nil || check(req("https://b"), slices.Repeat(first, 5)) == nil {
+		t.Error("redirects")
+	}
+}
+
+type log struct {
+	sync.Mutex
+	strings.Builder
+}
+
+func (l *log) Write(p []byte) (int, error) { l.Lock(); defer l.Unlock(); return l.Builder.Write(p) }
+
+func TestRun(t *testing.T) {
+	t.Parallel()
+	st, srv := pgtest.Store(t), vulntest.New(t)
+	u := srv.Updater(t, st)
+	var out log
+	u.Logger = slog.New(slog.NewTextHandler(&out, nil))
+	srv.Fail["/kev.json"] = 404
+	c, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() { u.Run(c, 20*time.Millisecond); close(done) }()
+	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		srv.Lock()
+		n := srv.Asked["/npm/all.zip"]
+		srv.Unlock()
+		if n >= 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no second update")
+		}
+	}
+	cancel()
+	<-done
+	if !strings.Contains(out.String(), "updating the vulnerability database") {
+		t.Errorf("the failure is not in the log: %s", out.String())
+	}
+}
+
+// An update that fails halfway leaves what was there.
+func TestReplaceIsAtomic(t *testing.T) {
+	t.Parallel()
+	st := pgtest.Store(t)
+	seq := func(err error, ids ...string) iter.Seq2[vulndb.Record, error] {
+		return func(yield func(vulndb.Record, error) bool) {
+			for _, id := range ids {
+				if !yield(vulndb.Record{Package: "p", Data: []byte(`{"id":"` + id + `"}`)}, nil) {
+					return
+				}
+			}
+			if err != nil {
+				yield(vulndb.Record{}, err)
+			}
+		}
+	}
+	f := &vulndb.Feed{Name: "npm", UpdatedAt: time.Now(), CheckedAt: time.Now()}
+	if err := st.ReplaceAdvisories(ctx, f, seq(nil, "a", "b")); err != nil || f.Records != 2 {
+		t.Fatal(err, f.Records)
+	}
+	broken := errors.New("broken")
+	if err := st.ReplaceAdvisories(ctx, f, seq(broken, "c")); !errors.Is(err, broken) {
+		t.Errorf("%v", err)
+	}
+	if r, err := st.Advisories(ctx, "npm", []string{"p"}); err != nil || len(r) != 2 {
+		t.Errorf("%v %v", r, err)
+	}
+	if err := st.ReplaceExploits(ctx, f, nil); err == nil {
+		t.Error("exploits of npm accepted")
+	}
+}

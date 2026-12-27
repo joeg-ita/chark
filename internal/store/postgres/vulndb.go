@@ -13,7 +13,10 @@ import (
 	"github.com/joeg-ita/chark/pkg/model"
 )
 
-var _ vulndb.DB = (*Store)(nil)
+var (
+	_ vulndb.DB     = (*Store)(nil)
+	_ vulndb.Reader = (*Store)(nil)
+)
 
 // VulnFeeds implements vulndb.DB.
 func (q queries) VulnFeeds(ctx context.Context) ([]vulndb.Feed, error) {
@@ -115,4 +118,52 @@ func (q queries) ReplaceExploits(ctx context.Context, f *vulndb.Feed, exploits i
 	next, stop := source(exploits, row)
 	defer stop()
 	return q.replace(ctx, f, `DELETE FROM `+table, nil, table, columns, next)
+}
+
+// ReadVulns gives a view of the vulnerability data that an update does not change meanwhile.
+func (s *Store) ReadVulns(ctx context.Context, fn func(vulndb.Reader) error) error {
+	return pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error { return fn(queries{tx}) })
+}
+
+// stream reads the rows one at a time.
+func stream[T any](ctx context.Context, q queries, scan pgx.RowToFunc[T], sql string, args ...any) iter.Seq2[T, error] {
+	return func(yield func(T, error) bool) {
+		var zero T
+		rows, err := q.db.Query(ctx, sql, args...)
+		if err != nil {
+			yield(zero, err)
+			return
+		}
+		defer rows.Close()
+		for rows.Next() {
+			v, err := scan(rows)
+			if !yield(v, err) || err != nil {
+				return
+			}
+		}
+		if err := rows.Err(); err != nil {
+			yield(zero, err)
+		}
+	}
+}
+
+// AllAdvisories implements vulndb.Reader.
+func (q queries) AllAdvisories(ctx context.Context, ecosystem string) iter.Seq2[vulndb.Record, error] {
+	return stream(ctx, q, pgx.RowToStructByName[vulndb.Record], `SELECT package, data FROM vuln_advisories WHERE ecosystem = $1 ORDER BY package, data->>'id'`, ecosystem)
+}
+
+// AllExploits implements vulndb.Reader.
+func (q queries) AllExploits(ctx context.Context, feed string) iter.Seq2[vulndb.Exploit, error] {
+	if feed == vulndb.KEV {
+		return stream(ctx, q, func(row pgx.CollectableRow) (vulndb.Exploit, error) {
+			e := vulndb.Exploit{KEV: &model.Exploited{}}
+			err := row.Scan(&e.CVE, &e.KEV.Added, &e.KEV.Due, &e.KEV.Ransomware)
+			return e, err
+		}, `SELECT cve, added, due, ransomware FROM vuln_kev ORDER BY cve`)
+	}
+	return stream(ctx, q, func(row pgx.CollectableRow) (vulndb.Exploit, error) {
+		e := vulndb.Exploit{Score: &model.EPSS{}}
+		err := row.Scan(&e.CVE, &e.Score.Score, &e.Score.Percentile)
+		return e, err
+	}, `SELECT cve, score, percentile FROM vuln_epss ORDER BY cve`)
 }

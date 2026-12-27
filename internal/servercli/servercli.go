@@ -105,6 +105,10 @@ func (c *CLI) Run(ctx context.Context, args []string) int {
 	vulns := add(p.Command, "vulndb", "Vulnerability database", &struct{}{})
 	add(vulns, "update", "Download what changed in the public databases", &command{c.vulnUpdate})
 	add(vulns, "status", "Show the data loaded", &command{c.vulnStatus})
+	add(vulns, "keygen", "Make the keys that sign the snapshots: FILE and FILE.pub", &fileArgs{run: c.vulnKeygen})
+	add(vulns, "export", "Write a signed snapshot of the data, for a server without the Internet: FILE and FILE.sig", &exportArgs{cli: c})
+	add(vulns, "import", "Load a snapshot, after checking its signature", &importArgs{cli: c})
+	add(vulns, "verify", "Check the signature of a snapshot, without loading it", &verifyArgs{cli: c})
 	add(p.Command, "version", "Print the version", &command{c.version})
 	p.CommandHandler = func(cmd flags.Commander, args []string) error {
 		var h slog.Handler = slog.NewTextHandler(c.Stderr, nil)

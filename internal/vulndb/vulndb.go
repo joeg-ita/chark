@@ -57,15 +57,15 @@ type Event struct {
 
 // Record is an advisory as stored.
 type Record struct {
-	Package string          `db:"package"`
-	Data    json.RawMessage `db:"data"` // an Advisory
+	Package string          `db:"package" json:"package"`
+	Data    json.RawMessage `db:"data" json:"data"` // an Advisory
 }
 
 // Exploit is what is known of the exploitation of a CVE.
 type Exploit struct {
-	CVE   string
-	KEV   *model.Exploited
-	Score *model.EPSS
+	CVE   string           `json:"cve"`
+	KEV   *model.Exploited `json:"kev,omitempty"`
+	Score *model.EPSS      `json:"epss,omitempty"`
 }
 
 // DB is where the data is.

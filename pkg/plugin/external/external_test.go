@@ -37,8 +37,8 @@ var ctx = context.Background()
 func remote(t testing.TB, f plugin.Factory, cfg map[string]any) (plugin.Plugin, error) {
 	t.Helper()
 	log := slog.New(slog.DiscardHandler)
-	c, s := goplugin.TestPluginGRPCConn(t, false, map[string]goplugin.Plugin{"chark": &external.Plugin{Factory: f, Logger: log}})
-	t.Cleanup(func() { _ = c.Close(); s.Stop() })
+	c, _ := goplugin.TestPluginGRPCConn(t, false, map[string]goplugin.Plugin{"chark": &external.Plugin{Factory: f, Logger: log}})
+	t.Cleanup(func() { _ = c.Close() }) // it stops the server too
 	cl, err := external.Dispense(c)
 	if err != nil {
 		t.Fatal(err)

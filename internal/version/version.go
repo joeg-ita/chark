@@ -10,17 +10,24 @@ var (
 )
 
 func init() {
-	if Version != "dev" {
-		return
-	}
 	if bi, ok := debug.ReadBuildInfo(); ok {
-		if v := bi.Main.Version; v != "" && v != "(devel)" {
-			Version = v
-		}
-		for _, s := range bi.Settings {
-			if s.Key == "vcs.revision" && Commit == "" {
-				Commit = s.Value
-			}
+		Version, Commit = resolve(Version, Commit, bi)
+	}
+}
+
+// resolve fills the version and commit from the build information, unless the version was
+// set at link time.
+func resolve(version, commit string, bi *debug.BuildInfo) (string, string) {
+	if version != "dev" {
+		return version, commit
+	}
+	if v := bi.Main.Version; v != "" && v != "(devel)" {
+		version = v
+	}
+	for _, s := range bi.Settings {
+		if s.Key == "vcs.revision" && commit == "" {
+			commit = s.Value
 		}
 	}
+	return version, commit
 }

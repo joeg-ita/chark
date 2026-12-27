@@ -46,5 +46,5 @@ Dettagli in [docs/server.md](docs/server.md). In sintesi:
 ## Test
 
 - **Ogni funzionalità ha i suoi test, scritti nello stesso task**, casi di errore inclusi.
-- **Un task è concluso solo quando tutta la suite è verde**: eseguire `make test`, `make race` e `make lint` (da S0 `make check`, che aggiunge la soglia di copertura dell'80% per package) e riportare l'esito. Non saltare né indebolire un test per farlo passare.
+- **Un task è concluso solo quando tutta la suite è verde**: eseguire `make check` (lint, test, race e soglia di copertura dell'80% per package, `scripts/cover.sh`) e riportare l'esito. Non saltare né indebolire un test per farlo passare.
 - Ogni plugin nuovo ha test con `plugintest`; ogni formato nuovo ha un test di validazione sullo schema ufficiale.

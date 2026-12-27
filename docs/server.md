@@ -1,6 +1,6 @@
 # chark server: API, progetti, credenziali e ruoli
 
-Stato: **specifica, non ancora implementata** (fasi S0–S5 della [roadmap](architettura.md#9-roadmap)).
+Stato: **specifica, non ancora implementata** (fasi S1–S5 della [roadmap](architettura.md#9-roadmap)).
 
 chark diventa un server API. Il motore di scansione gira solo nel server; la CLI è un client che invia l'artefatto, segue la scansione e scarica i report.
 

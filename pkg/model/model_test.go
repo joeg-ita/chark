@@ -1,0 +1,126 @@
+package model
+
+import (
+	"fmt"
+	"slices"
+	"sync"
+	"testing"
+)
+
+func comp(name, version string, locs ...string) *Component {
+	return &Component{Name: name, Version: version, Ecosystem: "npm", Locations: locs, FoundBy: "test"}
+}
+
+func TestComponentID(t *testing.T) {
+	base := ComponentID(comp("a", "1", "x"))
+	if base != ComponentID(comp("a", "1", "x")) {
+		t.Error("the ID is not stable")
+	}
+	purl := comp("a", "1", "x")
+	purl.PURL = "pkg:npm/a@1"
+	other := comp("a", "1", "x")
+	other.FoundBy = "another"
+	seen := map[string]bool{base: true}
+	for _, c := range []*Component{comp("b", "1", "x"), comp("a", "2", "x"), comp("a", "1", "y"), comp("a", "1"), purl, other} {
+		id := ComponentID(c)
+		if seen[id] {
+			t.Errorf("ID collision for %+v", c)
+		}
+		seen[id] = true
+	}
+}
+
+func TestPartial(t *testing.T) {
+	var p Partial
+	a := p.AddComponent(comp("a", "1", "x"))
+	b := p.AddComponent(&Component{ID: "fixed", Name: "b"})
+	p.Relate(a.ID, b.ID, RelDependsOn)
+	if a.ID != ComponentID(a) || b.ID != "fixed" || len(p.Components) != 2 {
+		t.Errorf("components = %+v", p.Components)
+	}
+	if !slices.Equal(p.Relationships, []Relationship{{From: a.ID, To: "fixed", Type: RelDependsOn}}) {
+		t.Errorf("relationships = %v", p.Relationships)
+	}
+}
+
+func TestMergeUnitesLocations(t *testing.T) {
+	s := New()
+	s.Merge(nil)
+	s.Merge(&Partial{Components: []*Component{{ID: "a", Locations: []string{"x"}}}})
+	s.Merge(&Partial{
+		Components:    []*Component{{ID: "a", Locations: []string{"x", "y"}}, {ID: "b"}},
+		CryptoAssets:  []*CryptoAsset{{ID: "k"}},
+		Relationships: []Relationship{{From: "a", To: "b", Type: RelContains}},
+	})
+	if len(s.Components) != 2 || !slices.Equal(s.Component("a").Locations, []string{"x", "y"}) {
+		t.Errorf("components = %+v", s.Components)
+	}
+	if s.Component("b") == nil || s.Component("missing") != nil {
+		t.Error("lookup by ID")
+	}
+	if len(s.CryptoAssets) != 1 || len(s.Relationships) != 1 {
+		t.Errorf("assets %v, relationships %v", s.CryptoAssets, s.Relationships)
+	}
+}
+
+func TestConcurrentMergeAndWarn(t *testing.T) {
+	s := New()
+	var wg sync.WaitGroup
+	for i := range 50 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			s.Merge(&Partial{Components: []*Component{{ID: fmt.Sprint(i % 10), Locations: []string{fmt.Sprint(i)}}}})
+			s.Warn("p", "loc", "msg")
+		}()
+	}
+	wg.Wait()
+	if len(s.Components) != 10 || len(s.Metadata.Warnings) != 50 {
+		t.Errorf("%d components, %d warnings", len(s.Components), len(s.Metadata.Warnings))
+	}
+}
+
+func TestNormalize(t *testing.T) {
+	s := New()
+	s.Components = []*Component{
+		{ID: "4", Locations: []string{"b"}},
+		{ID: "3", PURL: "p2", Locations: []string{"a"}},
+		{ID: "2", PURL: "p1", Locations: []string{"a", "0"}},
+		{ID: "1", PURL: "p1", Locations: []string{"a"}},
+		{ID: "0"},
+	}
+	r := Relationship{From: "2", To: "1", Type: RelContains}
+	s.Relationships = []Relationship{r, {From: "1", To: "1", Type: RelContains}, r, {From: "1", To: "2", Type: RelContains}}
+	s.Warn("p", "z", "m")
+	s.Warn("p", "a", "m")
+	s.Normalize()
+	var ids []string
+	for _, c := range s.Components {
+		ids = append(ids, c.ID)
+	}
+	if !slices.Equal(ids, []string{"0", "1", "2", "3", "4"}) {
+		t.Errorf("order = %v", ids)
+	}
+	if !slices.Equal(s.Component("2").Locations, []string{"0", "a"}) {
+		t.Errorf("locations = %v", s.Component("2").Locations)
+	}
+	if !slices.Equal(s.Relationships, []Relationship{{From: "1", To: "2", Type: RelContains}, r}) {
+		t.Errorf("relationships = %v", s.Relationships)
+	}
+	if s.Metadata.Warnings[0].Location != "a" {
+		t.Errorf("warnings = %v", s.Metadata.Warnings)
+	}
+}
+
+func TestParentLocation(t *testing.T) {
+	for in, want := range map[string]string{
+		"a.ear":                           "",
+		"":                                "",
+		"a.ear!/lib/b.jar":                "a.ear",
+		"a.ear!/lib/b.jar!/META-INF/x.MF": "a.ear!/lib/b.jar",
+	} {
+		if got := ParentLocation(in); got != want {
+			t.Errorf("ParentLocation(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

@@ -56,3 +56,16 @@ func TestValidateFile(t *testing.T) {
 	}
 	testutil.ValidateJSON(t, "testdata", schema23, b)
 }
+
+func TestReporterAndUnknownOption(t *testing.T) {
+	p, err := Factory(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := p.(plugin.Reporter); r.Name() != Name || !plugin.IsOffline(p) || len(r.Formats()) != 1 || r.Formats()[0] != FormatJSON {
+		t.Errorf("name %q, formats %v", r.Name(), r.Formats())
+	}
+	if _, err := Factory(map[string]any{"nope": 1}, nil); err == nil {
+		t.Error("unknown option accepted")
+	}
+}

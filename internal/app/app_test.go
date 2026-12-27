@@ -1,0 +1,80 @@
+package app
+
+import (
+	"context"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/joeg-ita/chark/internal/config"
+	"github.com/joeg-ita/chark/internal/engine"
+	"github.com/joeg-ita/chark/pkg/plugin"
+)
+
+var quiet = slog.New(slog.DiscardHandler)
+
+func TestBuiltinsActivateByDefault(t *testing.T) {
+	reg := NewPlugins()
+	if err := Activate(reg, config.Default(), Selection{}, quiet); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(reg.Active(), reg.Registered()) {
+		t.Errorf("active %v, registered %v", reg.Active(), reg.Registered())
+	}
+	for _, n := range reg.Active() {
+		p, _ := reg.Get(n)
+		info, _ := reg.Info(n)
+		if len(plugin.Kinds(p)) == 0 || info.Description == "" {
+			t.Errorf("%s: no kind or no description", n)
+		}
+	}
+}
+
+func TestSelectionPrecedence(t *testing.T) {
+	cfg := config.Default()
+	cfg.Plugins["java"] = map[string]any{"enabled": false}
+	cfg.Plugins["npm"] = map[string]any{"enabled": false}
+	reg := NewPlugins()
+	if err := Activate(reg, cfg, Selection{Enable: []string{"npm"}, Disable: []string{"python"}}, quiet); err != nil {
+		t.Fatal(err)
+	}
+	active := reg.Active()
+	if slices.Contains(active, "java") || slices.Contains(active, "python") || !slices.Contains(active, "npm") {
+		t.Errorf("active = %v", active)
+	}
+}
+
+func TestActivateErrors(t *testing.T) {
+	cfg := config.Default()
+	cfg.Plugins["ghost"] = map[string]any{}
+	err := Activate(NewPlugins(), cfg, Selection{Enable: []string{"nope"}, Disable: []string{"nada"}}, quiet)
+	for _, n := range []string{"ghost", "nope", "nada"} {
+		if err == nil || !strings.Contains(err.Error(), n) {
+			t.Errorf("%s not reported: %v", n, err)
+		}
+	}
+	cfg = config.Default()
+	cfg.Plugins["npm"] = map[string]any{"wrong_option": true}
+	if err := Activate(NewPlugins(), cfg, Selection{}, quiet); err == nil || !strings.Contains(err.Error(), "wrong_option") {
+		t.Errorf("invalid plugin option: %v", err)
+	}
+}
+
+func TestNewEngineScans(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "requirements.txt"), []byte("django==4.2.7\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	reg := NewPlugins()
+	if err := Activate(reg, cfg, Selection{}, quiet); err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewEngine(reg, cfg, quiet).Run(context.Background(), engine.Options{Target: dir})
+	if err != nil || len(s.Components) != 2 {
+		t.Errorf("scan = %+v, %v", s, err)
+	}
+}

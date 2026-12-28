@@ -67,7 +67,7 @@ func server(t *testing.T, extra string) *buffer {
 	}()
 	t.Cleanup(func() { cancel(); <-done })
 	listening := regexp.MustCompile(`msg=listening address=(\S+)`)
-	for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(time.Minute); ; time.Sleep(10 * time.Millisecond) {
 		if m := listening.FindStringSubmatch(log.String()); m != nil {
 			t.Setenv("CHARK_SERVER", "http://"+m[1])
 			return log

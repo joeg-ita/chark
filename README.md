@@ -21,7 +21,7 @@ make build
 export CHARK_DATABASE_URL=postgres://chark:...@localhost/chark
 bin/chark-server config init                             # commented chark-server.yml: set data_dir
 bin/chark-server admin create alice                      # asks for the password
-bin/chark-server vulndb update                           # about 600 MB the first time
+bin/chark-server vulndb update                           # about 750 MB the first time
 bin/chark-server serve                                   # http://127.0.0.1:8080
 ```
 

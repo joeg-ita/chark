@@ -12,6 +12,7 @@ require (
 	github.com/hashicorp/go-plugin v1.8.0
 	github.com/jackc/pgx/v5 v5.14.1
 	github.com/jessevdk/go-flags v1.6.1
+	github.com/klauspost/compress v1.20.5
 	github.com/open-policy-agent/opa v1.23.3
 	github.com/package-url/packageurl-go v0.1.7
 	github.com/pandatix/go-cvss v0.6.4

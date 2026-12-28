@@ -29,6 +29,8 @@ import (
 	"github.com/joeg-ita/chark/internal/engine"
 	"github.com/joeg-ita/chark/internal/gitfetch"
 	"github.com/joeg-ita/chark/internal/gitfetch/gittest"
+	"github.com/joeg-ita/chark/internal/image"
+	"github.com/joeg-ita/chark/internal/image/imagetest"
 	"github.com/joeg-ita/chark/internal/metrics"
 	"github.com/joeg-ita/chark/internal/policy"
 	"github.com/joeg-ita/chark/internal/secrets"
@@ -71,7 +73,7 @@ func setup(t *testing.T, change func(*Config)) *fixture {
 func (f *fixture) service(dir string, change func(*Config)) *Service {
 	f.t.Helper()
 	cfg := Config{DataDir: dir, MaxUpload: 10 << 20, MaxTotal: 100 << 20, Workers: 2, Queue: 100, Timeout: time.Minute,
-		Engine: config.Default(), Git: gitfetch.Config{Enabled: true, MaxSize: 10 << 20},
+		Engine: config.Default(), Git: gitfetch.Config{Enabled: true, MaxSize: 10 << 20}, Registries: image.Config{Enabled: true, MaxSize: 10 << 20},
 		Lease: 5 * time.Second, Poll: 20 * time.Millisecond, Sweep: 50 * time.Millisecond, Grace: 10 * time.Second}
 	if change != nil {
 		change(&cfg)
@@ -359,6 +361,84 @@ func TestGit(t *testing.T) {
 	}
 }
 
+// files of an image with a package of Debian and one of the application.
+var files = []string{"etc/os-release", "ID=debian\nVERSION_ID=12\n", "var/lib/dpkg/status", "Package: tar\nStatus: install ok installed\nVersion: 1.34\n",
+	"app/old/go.mod", goMod}
+
+func TestImage(t *testing.T) {
+	r := imagetest.New(t)
+	r.Auth = "bearer"
+	base := imagetest.Gzip(t, imagetest.Tar(t, files...))
+	amd := r.Blobs.Image(t, "amd64", base, imagetest.Tar(t, "app/.wh.old", "", "app/requirements.txt", "flask==3.0.0\n"))
+	arm := r.Blobs.Image(t, "arm64", base)
+	r.Tags["acme/shop:1.2"] = r.Blobs.Index(t, "linux/amd64", string(amd), "linux/arm64", string(arm))
+	ref := r.Host + "/acme/shop:1.2"
+	box, err := secrets.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := setup(t, func(c *Config) {
+		c.Registries.PrivateHosts, c.Registries.RootCAs, c.Secrets = []string{"127.0.0.1"}, r.Pool, box
+	})
+	f.start(f.svc)
+	scan := func(options string) store.Scan {
+		return f.add(store.Scan{Kind: store.KindImage, Name: "shop:1.2", ImageRef: ref, Options: []byte(options)})
+	}
+	if s := f.finished(scan("{}").ID, store.Failed); !strings.Contains(s.Error, "credentials") {
+		t.Errorf("without a credential: %s", s.Error)
+	}
+	if err := f.st.SetGitCredential(context.Background(), store.GitCredential{ProjectID: f.project.ID, Host: r.Host, Username: "ada",
+		Token: box.Seal(imagetest.Token, CredentialContext(f.project.ID, r.Host)), UpdatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	sc := f.finished(scan("{}").ID, store.Succeeded)
+	got := f.result(sc.ID)
+	root, found := got.Component(got.Metadata.Target.Root), purls(got)
+	if sc.ImageDigest != imagetest.Digest(amd) || got.Metadata.Target.Input != ref || got.Metadata.Target.Source != "image" || root.Type != model.TypeContainer || root.Name != "shop:1.2" {
+		t.Errorf("scan %+v\n%+v\n%+v", sc, got.Metadata.Target, root)
+	}
+	if found["pkg:deb/debian/tar@1.34?distro=debian-12"] != "var/lib/dpkg/status" || found["pkg:pypi/flask@3.0.0"] != "app/requirements.txt" || found["pkg:golang/golang.org/x/mod@v0.1.0"] != "" {
+		t.Errorf("components %v", found)
+	}
+	b, err := f.st.ScanResult(context.Background(), sc.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for format, want := range map[string]string{"cyclonedx-json": `"type": "container"`, "spdx-json": `"primaryPackagePurpose": "CONTAINER"`} {
+		if out, err := f.svc.Report(context.Background(), b, nil, format); err != nil || !strings.Contains(string(out), want) {
+			t.Errorf("%s: %v\n%.600s", format, err, out)
+		}
+	}
+	other := f.finished(scan(`{"platform":"linux/arm64"}`).ID, store.Succeeded)
+	if found := purls(f.result(other.ID)); other.ImageDigest != imagetest.Digest(arm) || found["pkg:pypi/flask@3.0.0"] != "" || found["pkg:golang/golang.org/x/mod@v0.1.0"] == "" {
+		t.Errorf("another platform: %s %v", other.ImageDigest, found)
+	}
+	if s := f.finished(scan(`{"platform":"linux/s390x"}`).ID, store.Failed); !strings.Contains(s.Error, "linux/arm64") {
+		t.Errorf("missing platform: %s", s.Error)
+	}
+	if strings.Contains(f.log.String(), imagetest.Token) {
+		t.Error("the token is in the log")
+	}
+	f.empty()
+}
+
+func TestImageArchive(t *testing.T) {
+	f := setup(t, nil)
+	f.start(f.svc)
+	archive := imagetest.Docker(t, "acme/shop:1.2", imagetest.Tar(t, files...))
+	sc := f.upload(store.KindFile, "shop.tar.gz", imagetest.Gzip(t, archive), "{}")
+	got := f.result(f.finished(sc.ID, store.Succeeded).ID)
+	if found := purls(got); found["pkg:deb/debian/tar@1.34?distro=debian-12"] == "" || got.Metadata.Target.Source != "image" || got.Metadata.Target.Hashes["SHA-256"] != sc.SHA256 ||
+		got.Component(got.Metadata.Target.Root).Properties["image.reference"] != "docker.io/acme/shop:1.2" {
+		t.Errorf("%v %+v", found, got.Metadata.Target)
+	}
+	broken := imagetest.Tar(t, "a", "{}", "manifest.json", `[{"Config":"a","Layers":["b"]}]`)
+	if s := f.finished(f.upload(store.KindFile, "x.tar", broken, "{}").ID, store.Failed); !strings.Contains(s.Error, "invalid image") {
+		t.Errorf("broken image: %s", s.Error)
+	}
+	f.empty()
+}
+
 func TestFailures(t *testing.T) {
 	f := setup(t, func(c *Config) { c.Engine.Scan.MaxTotalBytes = 1000 })
 	f.start(f.svc)
@@ -548,7 +628,7 @@ func TestReceive(t *testing.T) {
 func TestFromServer(t *testing.T) {
 	c := config.DefaultServer()
 	got, err := FromServer(c)
-	if err != nil || got.Secrets != nil || got.MaxUpload != 2<<30 || got.Workers != 2 || !got.Git.Enabled {
+	if err != nil || got.Secrets != nil || got.MaxUpload != 2<<30 || got.Workers != 2 || !got.Git.Enabled || !got.Registries.Enabled || got.Registries.MaxSize != 2<<30 {
 		t.Errorf("%+v, %v", got, err)
 	}
 	c.SecretsKeyFile = filepath.Join(t.TempDir(), "key")

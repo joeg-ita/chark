@@ -22,9 +22,10 @@ No secret is ever in the logs, in the errors or in the audit, and no command acc
 
 ## The network
 
-- The API does not accept paths of the server, and only two kinds of URL, both `https`: a git repository and a [webhook](../guida/notifiche.md).
+- The API does not accept paths of the server, and only three kinds of address, all `https`: a git repository, an image of a registry and a [webhook](../guida/notifiche.md).
 - Clones and webhooks connect only to public addresses. The check is on the IP at the moment of the connection, so it also covers redirects and DNS rebinding.
-- `git.allowed_hosts` and `webhooks.allowed_hosts` limit the hosts; `git.enabled: false` and `webhooks.enabled: false` turn them off.
+- `git.allowed_hosts`, `images.allowed_hosts` and `webhooks.allowed_hosts` limit the hosts; `enabled: false` in the same sections turns them off. A registry can send to another public host for the token and the layers.
+- The layers of an image are checked against their digests, and written as plain files: no links, devices or owners.
 - **Webhooks send data out**: names of projects and targets, vulnerabilities and components, to the host chosen by a `project-admin`. If that is too much, limit the hosts.
 - TLS 1.3 uses the hybrid key exchange X25519MLKEM768.
 

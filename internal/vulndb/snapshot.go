@@ -184,7 +184,8 @@ func (r Record) valid(feed string) bool {
 		return (&Exploit{}).Add(feed, r.Data) == nil
 	}
 	var a Advisory
-	return json.Unmarshal(r.Data, &a) == nil && a.ID != ""
+	release := distros[feed] != nil && strings.HasSuffix(r.Key, "/") // see releaseKey
+	return json.Unmarshal(r.Data, &a) == nil && (a.ID != "") != release
 }
 
 // checked refuses the rows that are not valid.

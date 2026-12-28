@@ -57,7 +57,7 @@ func TestMatch(t *testing.T) {
 		"pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1", "pkg:maven/org.apache.logging.log4j/log4j-core@2.17.1", "pkg:maven/org.springframework/spring-beans@5.3.17",
 		"pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1?type=jar",
 		"pkg:golang/golang.org/x/net@v0.10.0", "pkg:golang/stdlib@1.20.0", "pkg:golang/github.com/Masterminds/goutils@v1.1.0",
-		"pkg:pypi/django@3.2.0", "pkg:npm/lodash@4.17.15", "pkg:maven/log4j-core@2.14.1", "pkg:pypi/django", "pkg:deb/debian/openssl@1", "pkg:golang/golang.org/x/net@devel",
+		"pkg:pypi/django@3.2.0", "pkg:npm/lodash@4.17.15", "pkg:maven/log4j-core@2.14.1", "pkg:pypi/django", "pkg:deb/devuan/openssl@1", "pkg:golang/golang.org/x/net@devel",
 		"pkg:nuget/Newtonsoft.Json@12.0.3", "pkg:nuget/Newtonsoft.Json@13.0.1", "pkg:composer/phpseclib/phpseclib@v3.0.18", "pkg:cargo/rustls@0.22.3", "pkg:cargo/rustls@0.22.4", "pkg:gem/rexml@3.2.6?platform=java")
 	got := match(t, st, time.Now(), s)
 
@@ -100,10 +100,10 @@ func TestMatch(t *testing.T) {
 	}
 	text := fmt.Sprint(s.Metadata.Warnings)
 	if !strings.Contains(text, "2 components were not checked") || !strings.Contains(text, "devel: this version cannot be compared") || strings.Contains(text, "no vulnerability data") ||
-		!strings.Contains(text, "no source of vulnerabilities covers the ecosystem deb") {
+		!strings.Contains(text, "no source of vulnerabilities covers the ecosystem devuan") {
 		t.Errorf("warnings: %s", text)
 	}
-	if db := s.Metadata.VulnDB; len(db.Feeds) != 12 || !slices.Equal(db.Unchecked, []string{"deb"}) {
+	if db := s.Metadata.VulnDB; len(db.Feeds) != 19 || !slices.Equal(db.Unchecked, []string{"devuan"}) {
 		t.Errorf("metadata: %+v", db)
 	}
 

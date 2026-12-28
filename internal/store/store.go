@@ -186,6 +186,7 @@ const (
 	KindFile      = "file"
 	KindDirectory = "directory"
 	KindGit       = "git"
+	KindImage     = "image"
 )
 
 // Status of a scan.
@@ -222,6 +223,8 @@ type Scan struct {
 	GitURL          string          `db:"git_url"`
 	GitRef          string          `db:"git_ref"`
 	GitCommit       string          `db:"git_commit"`
+	ImageRef        string          `db:"image_ref"`
+	ImageDigest     string          `db:"image_digest"`
 	Options         json.RawMessage `db:"options"`
 	Status          Status          `db:"status"`
 	Error           string          `db:"error"`
@@ -244,7 +247,9 @@ type ScanOutcome struct {
 	Status    Status
 	Error     string
 	GitCommit string
-	Result    []byte // only if it succeeded
+	// ImageDigest is that of the manifest of an image downloaded from a registry.
+	ImageDigest string
+	Result      []byte // only if it succeeded
 	// Vulnerabilities is an api.VulnSummary, nil if they were not looked for.
 	Vulnerabilities json.RawMessage
 	// VulnVersion is that of the vulnerability data, read before using it.

@@ -42,9 +42,10 @@ type scanCmd struct {
 	Exclude  []string      `long:"exclude" value-name:"GLOB" description:"paths not to scan, in addition to those configured (repeatable)"`
 	Timeout  time.Duration `long:"timeout" value-name:"DURATION" description:"longest duration of the scan, e.g. 5m (default: that of the server)"`
 	AsOf     string        `long:"as-of" value-name:"DATE" description:"look for the vulnerabilities that the server knew then: 2026-12-31 (the end of that day, UTC) or 2026-12-31T12:00:00Z"`
+	Platform string        `long:"platform" value-name:"OS/ARCH" description:"which one of an image that has many, e.g. linux/arm64 (default: linux/amd64)"`
 	NoWait   bool          `long:"no-wait" description:"write the ID of the scan and do not wait for it"`
 	Args     struct {
-		Path string `positional-arg-name:"path" description:"directory, artifact, archive or https URL of a git repository"`
+		Path string `positional-arg-name:"path" description:"directory, artifact, archive, https URL of a git repository or docker://IMAGE of a registry"`
 	} `positional-args:"yes"`
 }
 
@@ -80,7 +81,8 @@ func (s *scanCmd) Execute([]string) error {
 	if s.Args.Path == "" && s.Target == "" {
 		return errors.New("nothing to scan: give a path, a URL, or --target for the repository of a target")
 	}
-	isGit := s.Args.Path == "" || strings.Contains(s.Args.Path, "://")
+	image, isImage := strings.CutPrefix(s.Args.Path, "docker://")
+	isGit := !isImage && (s.Args.Path == "" || strings.Contains(s.Args.Path, "://"))
 	if s.Ref != "" && !isGit {
 		return errors.New("--ref is only for git repositories")
 	}
@@ -102,15 +104,19 @@ func (s *scanCmd) Execute([]string) error {
 	if err := c.checkFormats(cl, outs); err != nil {
 		return err
 	}
-	opts := &api.ScanOptions{AsOf: asOf, Exclude: s.Exclude, MaxDepth: s.MaxDepth, TimeoutSeconds: int64((s.Timeout + time.Second - 1) / time.Second)}
+	opts := &api.ScanOptions{AsOf: asOf, Platform: s.Platform, Exclude: s.Exclude, MaxDepth: s.MaxDepth, TimeoutSeconds: int64((s.Timeout + time.Second - 1) / time.Second)}
 	var sc api.Scan
 	ctx, done := lingering(c.ctx, interruptGrace)
 	defer done()
-	if isGit {
+	switch {
+	case isImage:
+		opts.Exclude = slices.Concat(cfg.Exclude, s.Exclude)
+		err = cl.Do(ctx, "POST", client.Path("projects", project, "scans"), api.GitScanRequest{Target: s.Target, Image: &api.ImageRef{Ref: image}, Options: opts}, &sc)
+	case isGit:
 		opts.Exclude = slices.Concat(cfg.Exclude, s.Exclude)
 		err = cl.Do(ctx, "POST", client.Path("projects", project, "scans"),
 			api.GitScanRequest{Target: s.Target, Git: &api.GitRepo{URL: s.Args.Path, Ref: s.Ref}, Options: opts}, &sc)
-	} else {
+	default:
 		sc, err = c.upload(ctx, cl, project, s.Target, s.Args.Path, slices.Concat(cfg.Exclude, s.Exclude), opts)
 	}
 	if err != nil && c.ctx.Err() != nil {

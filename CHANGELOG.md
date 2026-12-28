@@ -4,6 +4,8 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 
 ## Unreleased
 
+- Container images: `chark scan docker://alpine:3.20` downloads one from a registry, and the archives of `docker save` or with the OCI layout are recognized in the uploads. chark reads the packages of the distribution (deb, apk, rpm) and compares them with the advisories of Debian, Alpine, Red Hat, Rocky Linux and AlmaLinux; Ubuntu and Wolfi can be added. New section `images` of the configuration; in the API `image` in the request of a scan, and the kind `image`. After the upgrade run `chark-server vulndb update`, and add the new names if your configuration has `vulndb.ecosystems`.
+
 ## 0.1.0-rc.3 (2026-12-28)
 
 Third candidate for the first version: do not use it in production. Make a backup before the upgrade: the database is migrated. Changes since 0.1.0-rc.2:

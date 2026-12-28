@@ -15,6 +15,7 @@ import (
 
 	"github.com/joeg-ita/chark/internal/authz"
 	"github.com/joeg-ita/chark/internal/gitfetch"
+	"github.com/joeg-ita/chark/internal/image"
 	"github.com/joeg-ita/chark/internal/jobs"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/pkg/api"
@@ -85,6 +86,9 @@ func toScan(sc store.Scan) (api.Scan, error) {
 	if sc.Kind == store.KindGit {
 		out.Git = &api.ScannedRepo{URL: sc.GitURL, Ref: sc.GitRef, Commit: sc.GitCommit}
 	}
+	if sc.Kind == store.KindImage {
+		out.Image = &api.ScannedImage{Ref: sc.ImageRef, Digest: sc.ImageDigest}
+	}
 	if sc.Vulnerabilities != nil {
 		if err := json.Unmarshal(sc.Vulnerabilities, &out.Vulnerabilities); err != nil {
 			return out, err
@@ -129,7 +133,7 @@ func (s *Server) getScan(q *request) (any, error) {
 	return toScan(sc)
 }
 
-// createScan accepts a git repository as JSON, or an upload as multipart/form-data.
+// createScan accepts a git repository or an image of a registry as JSON, or an upload as multipart/form-data.
 func (s *Server) createScan(q *request) (any, error) {
 	// Before receiving gigabytes that would be refused. The exact check is in CreateScan.
 	n, err := s.Store.CountQueued(q.Context())
@@ -146,13 +150,15 @@ func (s *Server) createScan(q *request) (any, error) {
 		opts, target, err = s.receive(q, &sc)
 	} else {
 		var in api.GitScanRequest
-		if err = q.decode(&in); err == nil {
+		if err = q.decode(&in); err == nil && in.Image != nil {
+			opts, target, err = s.fromRegistry(in, &sc)
+		} else if err == nil {
 			err = s.registered(q.Context(), q.project.ID, &in)
 		}
-		if err == nil {
+		if err == nil && in.Image == nil {
 			_, err = s.Jobs.Git.Check(in.Git.URL, in.Git.Ref)
 		}
-		if err == nil {
+		if err == nil && in.Image == nil {
 			opts, target = in.Options, in.Target
 			sc.Kind, sc.GitURL, sc.GitRef, sc.Name = store.KindGit, in.Git.URL, in.Git.Ref, gitfetch.Name(in.Git.URL)
 			err = checkNames(sc.Name, target)
@@ -184,6 +190,9 @@ func (s *Server) createScan(q *request) (any, error) {
 			if sc.GitURL != "" {
 				ev.Details["url"], ev.Details["ref"] = sc.GitURL, sc.GitRef
 			}
+			if sc.ImageRef != "" {
+				ev.Details["image"] = sc.ImageRef
+			}
 			return ev, nil
 		})
 	}
@@ -194,6 +203,23 @@ func (s *Server) createScan(q *request) (any, error) {
 	s.Jobs.Wake()
 	q.w.Header().Set("Location", api.Prefix+"/projects/"+q.project.Slug+"/scans/"+sc.ID)
 	return toScan(sc)
+}
+
+// fromRegistry fills a scan of an image to download.
+func (s *Server) fromRegistry(in api.GitScanRequest, sc *store.Scan) (*api.ScanOptions, string, error) {
+	if in.Git != nil {
+		return nil, "", invalid("git and image cannot be together")
+	}
+	platform := ""
+	if in.Options != nil {
+		platform = in.Options.Platform
+	}
+	ref, err := s.Jobs.Images.Check(in.Image.Ref, platform)
+	if err != nil {
+		return nil, "", err
+	}
+	sc.Kind, sc.ImageRef, sc.Name = store.KindImage, ref.String(), ref.Name()
+	return in.Options, in.Target, checkNames(sc.Name, in.Target)
 }
 
 // receive reads the two parts of an upload. If it succeeds sc.Upload is on the disk.
@@ -263,6 +289,9 @@ func (s *Server) checkOptions(o api.ScanOptions) error {
 	}
 	if m := int64(s.Jobs.Timeout.Seconds()); o.TimeoutSeconds < 0 || o.TimeoutSeconds > m {
 		return invalid("timeoutSeconds must be between 1 and %d", m)
+	}
+	if err := image.CheckPlatform(o.Platform); err != nil {
+		return err
 	}
 	if o.AsOf != nil && o.AsOf.After(s.now()) {
 		return invalid("asOf must not be in the future")

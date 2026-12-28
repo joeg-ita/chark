@@ -31,7 +31,7 @@ make build      # bin/chark (client) e bin/chark-server
     bin/chark-server admin create alice
     ```
 
-3. **Carica i dati sulle vulnerabilità.** La prima volta scarica circa 600 MB. Senza questo passo le scansioni dicono che le vulnerabilità non sono state verificate:
+3. **Carica i dati sulle vulnerabilità.** La prima volta scarica circa 750 MB. Senza questo passo le scansioni dicono che le vulnerabilità non sono state verificate:
 
     ```sh
     bin/chark-server vulndb update

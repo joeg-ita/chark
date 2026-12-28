@@ -22,9 +22,10 @@ Nessun segreto compare mai in log, errori o audit, e nessun comando ne accetta u
 
 ## La rete
 
-- L'API non accetta percorsi del server, e solo due tipi di URL, entrambi `https`: un repository git e un [webhook](../guida/notifiche.md).
+- L'API non accetta percorsi del server, e solo tre tipi di indirizzo, tutti `https`: un repository git, un'immagine di un registro e un [webhook](../guida/notifiche.md).
 - Cloni e webhook si collegano solo a indirizzi pubblici. Il controllo è sull'IP al momento della connessione, quindi vale anche per redirect e DNS rebinding.
-- `git.allowed_hosts` e `webhooks.allowed_hosts` limitano gli host; `git.enabled: false` e `webhooks.enabled: false` li spengono.
+- `git.allowed_hosts`, `images.allowed_hosts` e `webhooks.allowed_hosts` limitano gli host; `enabled: false` nelle stesse sezioni li spegne. Un registro può rimandare a un altro host pubblico per il token e i livelli.
+- I livelli di un'immagine si confrontano con i loro digest, e si scrivono come semplici file: niente link, dispositivi o proprietari.
 - **I webhook portano dati fuori**: nomi di progetti e target, vulnerabilità e componenti, verso l'host scelto da un `project-admin`. Se è troppo, limita gli host.
 - TLS 1.3 usa lo scambio di chiavi ibrido X25519MLKEM768.
 

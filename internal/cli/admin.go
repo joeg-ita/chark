@@ -62,6 +62,9 @@ func (c *CLI) done(err error, format string, args ...any) error {
 
 func scanRow(s api.Scan) []string {
 	what := s.Name
+	if s.Image != nil {
+		what = s.Image.Ref
+	}
 	if s.Git != nil {
 		what = s.Git.URL
 		if s.Git.Ref != "" {
@@ -114,6 +117,9 @@ func (c *CLI) scansShow(id string) error {
 	}
 	r := [][]string{{"id", s.ID}, {"status", s.Status}, {"target", s.Target}, {"name", s.Name}, {"kind", s.Kind}, {"by", s.CreatedBy.Name}, {"created", when(&s.CreatedAt)},
 		{"started", when(s.StartedAt)}, {"finished", when(s.FinishedAt)}}
+	if s.Image != nil {
+		r = append(r, []string{"image", s.Image.Ref}, []string{"digest", s.Image.Digest})
+	}
 	if s.Git != nil {
 		r = append(r, []string{"url", s.Git.URL}, []string{"ref", s.Git.Ref}, []string{"commit", s.Git.Commit})
 	} else {

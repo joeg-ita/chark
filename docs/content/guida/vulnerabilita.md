@@ -6,7 +6,7 @@ The scans compare the components with a copy of the public databases, kept in th
 
 | Source | What it gives |
 |---|---|
-| **OSV** (GitHub, Go, PyPA, RustSec advisories) | Which versions are affected, for Maven, Go, PyPI, npm, NuGet, Packagist, crates.io and RubyGems. |
+| **OSV** (GitHub, Go, PyPA, RustSec advisories) | Which versions are affected, for Maven, Go, PyPI, npm, NuGet, Packagist, crates.io and RubyGems, and for the packages of the [distributions](#distributions). |
 | **CISA KEV** | What is used in real attacks. |
 | **EPSS** | The probability of an attack in the next 30 days. |
 | **NVD** | Severity, CVSS and CWE when no advisory gives them, which is common for Go. The reports say so. For [C and C++](#cpp), also which versions are affected. |
@@ -21,6 +21,18 @@ The libraries of Conan and vcpkg are compared with the versions in the NVD, usin
 - **Libraries not in the list** are not checked. A warning names them, and the ecosystem is `unchecked`. Build tools only give the warning.
 - **CVEs without versions**: the NVD no longer analyzes them all, and for most of those of 2026 it does not say what is affected. If the text of one seems to be about your library, a warning gives its ID, up to five for each library: read those on the site of the NVD. They are not in the results and do not stop `--fail-on`.
 - **Patches** of the package manager are not known: a fixed port with the old version number is still reported. An [assessment](vex.md) can say so.
+
+## Linux distributions { #distributions }
+
+A distribution corrects a vulnerability in the version that it already has, so chark compares its packages with what the distribution itself says, for each release:
+
+| Distribution | Data |
+|---|---|
+| Debian, Alpine | On by default. Debian also says what it has not corrected; what it considers unimportant is `low`. |
+| Red Hat, Rocky Linux, AlmaLinux | On by default. Only what has a correction: a vulnerability that Red Hat has not corrected yet, or never will, is not found. |
+| Ubuntu, Wolfi | To be [added](../operazioni/vulndb.md): their data are large. |
+
+A release without data, as an unstable one, is `unchecked` and a warning names it; so are the other distributions, and the packages of the RPM modules, because the advisories do not say of which stream they are. `--fail-on` exits with `2`.
 
 ## As a gate
 

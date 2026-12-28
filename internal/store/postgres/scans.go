@@ -74,7 +74,7 @@ func (q queries) DeletePolicy(ctx context.Context, projectID, name string) error
 
 const scanCols = `id::text, seq, project_id::text, created_by_kind, created_by_id, created_by_name, created_at, target_id::text,
 	(SELECT slug FROM targets WHERE targets.id = scans.target_id) AS target, name, kind,
-	upload, sha256, size, git_url, git_ref, git_commit, options, status, error, started_at, finished_at, attempts, lease,
+	upload, sha256, size, git_url, git_ref, git_commit, image_ref, image_digest, options, status, error, started_at, finished_at, attempts, lease,
 	lease_until, cancel_requested, vulnerabilities, checked_at, recheck_of`
 
 func (q queries) CreateScan(ctx context.Context, s store.Scan, maxQueued int) (store.Scan, error) {
@@ -95,10 +95,10 @@ func (q queries) CreateScan(ctx context.Context, s store.Scan, maxQueued int) (s
 			return store.ErrQueueFull
 		}
 		out, err = one[store.Scan](ctx, q, `INSERT INTO scans (project_id, created_by_kind, created_by_id, created_by_name, created_at,
-				target_id, name, kind, upload, sha256, size, git_url, git_ref, options)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING `+scanCols,
+				target_id, name, kind, upload, sha256, size, git_url, git_ref, options, image_ref)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING `+scanCols,
 			s.ProjectID, string(s.CreatedByKind), s.CreatedByID, s.CreatedByName, s.CreatedAt,
-			s.TargetID, s.Name, s.Kind, s.Upload, s.SHA256, s.Size, s.GitURL, s.GitRef, s.Options)
+			s.TargetID, s.Name, s.Kind, s.Upload, s.SHA256, s.Size, s.GitURL, s.GitRef, s.Options, s.ImageRef)
 		return err
 	})
 	return out, err
@@ -185,9 +185,9 @@ func (q queries) RenewScan(ctx context.Context, lease string, until time.Time) (
 func (q queries) FinishScan(ctx context.Context, lease string, o store.ScanOutcome, now time.Time) error {
 	return q.tx(ctx, func(q queries) error {
 		var id string
-		if err := q.db.QueryRow(ctx, `UPDATE scans SET status = $2, error = $3, git_commit = $4, finished_at = $5, vulnerabilities = $6, vuln_version = $7,
+		if err := q.db.QueryRow(ctx, `UPDATE scans SET status = $2, error = $3, git_commit = $4, finished_at = $5, vulnerabilities = $6, vuln_version = $7, image_digest = $8,
 			checked_at = CASE WHEN $6::jsonb IS NOT NULL THEN $5::timestamptz END, lease = '', lease_until = NULL`+
-			held+` RETURNING id::text`, lease, string(o.Status), o.Error, o.GitCommit, now, o.Vulnerabilities, o.VulnVersion).Scan(&id); err != nil {
+			held+` RETURNING id::text`, lease, string(o.Status), o.Error, o.GitCommit, now, o.Vulnerabilities, o.VulnVersion, o.ImageDigest).Scan(&id); err != nil {
 			return translate(err)
 		}
 		if o.Status != store.Succeeded {
@@ -252,8 +252,8 @@ func (q queries) FinishRecheck(ctx context.Context, id string, version int64, no
 			return err
 		}
 		out, err = one[store.Scan](ctx, q, `INSERT INTO scans (project_id, created_by_kind, created_by_id, created_by_name, created_at, target_id, name, kind,
-				upload, sha256, size, git_url, git_ref, git_commit, options, status, started_at, finished_at, vulnerabilities, vuln_version, checked_at, recheck_of, recheck_seq)
-			SELECT project_id, 'system', '', $4, $3, target_id, name, kind, upload, sha256, size, git_url, git_ref, git_commit, options, 'succeeded',
+				upload, sha256, size, git_url, git_ref, git_commit, image_ref, image_digest, options, status, started_at, finished_at, vulnerabilities, vuln_version, checked_at, recheck_of, recheck_seq)
+			SELECT project_id, 'system', '', $4, $3, target_id, name, kind, upload, sha256, size, git_url, git_ref, git_commit, image_ref, image_digest, options, 'succeeded',
 				$3, $3, $5, $2, $3, id::text, coalesce(recheck_seq, seq) FROM scans WHERE id = $1 RETURNING `+scanCols, id, version, now, by, o.Vulnerabilities)
 		if err != nil {
 			return err

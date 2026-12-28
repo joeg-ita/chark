@@ -22,7 +22,9 @@ import (
 type osv struct {
 	ID        string        `json:"id"`
 	Aliases   []string      `json:"aliases"`
+	Upstream  []string      `json:"upstream"` // what an advisory of a distribution is about
 	Summary   string        `json:"summary"`
+	Details   string        `json:"details"`
 	Published *time.Time    `json:"published"`
 	Modified  *time.Time    `json:"modified"`
 	Withdrawn *time.Time    `json:"withdrawn"`
@@ -41,6 +43,7 @@ type osv struct {
 		Specific struct {
 			CustomRanges json.RawMessage `json:"custom_ranges"`
 			Imports      json.RawMessage `json:"imports"`
+			Urgency      json.RawMessage `json:"urgency"` // of Debian
 		} `json:"ecosystem_specific"`
 		Database struct {
 			Informational json.RawMessage `json:"informational"` // of RustSec
@@ -92,18 +95,21 @@ func parseOSV(ecosystem string, b []byte) ([]Record, error) {
 	if strings.HasPrefix(o.ID, "MAL-") { // a malicious package
 		base.Severity = model.SeverityCritical
 	}
+	distro := distros[ecosystem] != nil
+	if distro && base.Summary == "" {
+		base.Summary = short(o.Details)
+	}
 	byName := map[string]*Advisory{}
 	var names []string
 	for _, a := range o.Affected {
-		// "Go", or "Debian:12" for those with releases.
-		if a.Package.Ecosystem != Ecosystems[ecosystem] {
+		name, ok := recordKey(ecosystem, a.Package.Ecosystem, a.Package.Name)
+		if !ok {
 			continue
 		}
 		// News about a crate, not a flaw. "unsound" stays: it is a defect in its code.
 		if i := string(a.Database.Informational); i == `"unmaintained"` || i == `"notice"` {
 			continue
 		}
-		name := packageName(ecosystem, a.Package.Name)
 		adv := byName[name]
 		if adv == nil {
 			c := base
@@ -117,9 +123,17 @@ func parseOSV(ecosystem string, b []byte) ([]Record, error) {
 		for _, s := range a.Severity {
 			adv.addCVSS(s)
 		}
+		if distro {
+			adv.Severity = distroSeverity(strings.Trim(string(a.Specific.Urgency), `"`), o.Severity)
+		}
 		for _, r := range a.Ranges {
-			if r.Type != "GIT" && len(r.Events) > 0 {
-				adv.Ranges = append(adv.Ranges, sorted(ecosystem, r.Events))
+			if r.Type == "GIT" || len(r.Events) == 0 {
+				continue
+			}
+			// The repositories of a distribution can have the same package.
+			events := sorted(ecosystem, r.Events)
+			if !slices.ContainsFunc(adv.Ranges, func(o []Event) bool { return slices.Equal(o, events) }) {
+				adv.Ranges = append(adv.Ranges, events)
 			}
 		}
 		adv.Versions = append(adv.Versions, a.Versions...)
@@ -134,11 +148,17 @@ func parseOSV(ecosystem string, b []byte) ([]Record, error) {
 		adv := byName[name]
 		// The lists repeat what the ranges say: only the exceptions are kept.
 		adv.Versions = slices.DeleteFunc(adv.Versions, func(v string) bool { hit, _, _ := adv.inRanges(ecosystem, v); return hit })
-		data, err := json.Marshal(adv)
-		if err != nil {
-			return nil, err
+		all := []Advisory{*adv}
+		if distro {
+			all = byCVE(*adv, slices.Concat(o.Upstream, o.Aliases))
 		}
-		out = append(out, Record{Key: name, Data: data})
+		for _, a := range all {
+			data, err := json.Marshal(a)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, Record{Key: name, Data: data})
+		}
 	}
 	return out, nil
 }

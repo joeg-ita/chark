@@ -12,11 +12,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/joeg-ita/chark/internal/authz"
+	"github.com/joeg-ita/chark/internal/image"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/internal/testutil"
 	"github.com/joeg-ita/chark/pkg/api"
@@ -174,6 +176,38 @@ func TestGitScan(t *testing.T) {
 	if count["scan.create"] != 3 || count["scan.cancel"] != 2 || count["scan.delete"] != 1 || count["request.denied"] != 1 {
 		t.Errorf("audit = %v", count)
 	}
+}
+
+func TestImageScan(t *testing.T) {
+	f := setup(t)
+	f.srv.Jobs.Queue = 100
+	p := f.project("web")
+	ada := f.member(p, "ada", authz.Scanner)
+	const scans = "/api/v1/projects/web/scans"
+	sc := call[api.Scan](f, ada, "POST", scans, `{"image":{"ref":"ghcr.io/acme/shop:1.2"},"options":{"platform":"linux/arm64"}}`, 202)
+	if sc.Kind != "image" || sc.Image == nil || sc.Image.Ref != "ghcr.io/acme/shop:1.2" || sc.Git != nil || sc.Name != "shop:1.2" || sc.Target != "shop-image" || sc.Options.Platform != "linux/arm64" {
+		t.Errorf("scan %+v", sc)
+	}
+	// The next version is the same target.
+	if sc := call[api.Scan](f, ada, "POST", scans, `{"image":{"ref":"ghcr.io/acme/shop:1.3"}}`, 202); sc.Target != "shop-image" {
+		t.Errorf("target %s", sc.Target)
+	}
+	if sc := call[api.Scan](f, ada, "POST", scans, `{"image":{"ref":"alpine"},"target":"base"}`, 202); sc.Target != "base" || sc.Image.Ref != "docker.io/library/alpine:latest" {
+		t.Errorf("scan %+v", sc)
+	}
+	for _, body := range []string{`{"image":{"ref":""}}`, `{"image":{"ref":"https://ghcr.io/a"}}`, `{"image":{"ref":"quay.io/a/b"}}`, `{"image":{"ref":"alpine"},"git":{"url":"https://github.com/a/b"}}`,
+		`{"image":{"ref":"alpine"},"options":{"platform":"arm64"}}`, `{"image":{"ref":"alpine"},"target":"A b"}`, `{"image":{"ref":"alpine"},"options":{"maxDepth":99}}`} {
+		f.refused(ada, "POST", scans, body, 400, "invalid_request")
+	}
+	es, err := f.store.ListAudit(ctx, p.ID, 0, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(es, func(e store.AuditEvent) bool { return e.Details["image"] == "ghcr.io/acme/shop:1.2" }) {
+		t.Errorf("audit %+v", es)
+	}
+	f.srv.Jobs.Images = image.NewFetcher(image.Config{})
+	f.refused(ada, "POST", scans, `{"image":{"ref":"alpine"}}`, 409, "not_configured")
 }
 
 func TestInvalidScans(t *testing.T) {

@@ -21,6 +21,7 @@ import (
 	"github.com/joeg-ita/chark/internal/app"
 	"github.com/joeg-ita/chark/internal/config"
 	"github.com/joeg-ita/chark/internal/engine"
+	"github.com/joeg-ita/chark/internal/image/imagetest"
 	"github.com/joeg-ita/chark/internal/servercli"
 	"github.com/joeg-ita/chark/internal/store/pgtest"
 	"github.com/joeg-ita/chark/pkg/api"
@@ -220,6 +221,15 @@ func TestEndToEnd(t *testing.T) {
 	refused(t, "does not allow", "scans", "delete", sc.ID)
 	refused(t, "already ended", "scans", "cancel", sc.ID)
 	refused(t, "does not have a public address", "scan", "https://localhost/x/demo.git", "--ref", "main")
+	refused(t, "does not have a public address", "scan", "docker://localhost/shop:1", "--platform", "linux/arm64")
+	if out := ok(t, "", "scans", "list", "-n", "1"); !strings.Contains(out, "localhost/shop:1") {
+		t.Errorf("scan of an image: %s", out)
+	}
+	refused(t, "invalid image reference", "scan", "docker://A")
+	write(t, "shop.tar", string(imagetest.Docker(t, "shop:1", imagetest.Tar(t, "app/requirements.txt", "flask==3.0.0\n"))))
+	if out := ok(t, "", "scan", "shop.tar"); !strings.Contains(out, "flask") {
+		t.Errorf("archive of an image: %s", out)
+	}
 	refused(t, "not found", "report", "nope")
 	refused(t, "unknown format", "scan", "app", "-f", "nope")
 	refused(t, "no such file", "scan", "missing")

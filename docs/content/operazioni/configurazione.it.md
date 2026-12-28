@@ -57,6 +57,13 @@ git:
   private_hosts: []         # hosts that can have a private address (e.g. [git.corp.example])
   max_size: 2GiB            # of a clone
 
+# Images of containers in a registry, https only. Private addresses are refused.
+images:
+  enabled: true
+  allowed_hosts: []         # if not empty, the only registries allowed (e.g. [docker.io, ghcr.io])
+  private_hosts: []         # registries that can have a private address (e.g. [registry.corp.example])
+  max_size: 2GiB            # of the compressed layers
+
 # Messages to the services chosen by the projects, https only. Private addresses are refused.
 webhooks:
   enabled: true             # they also need secrets_key_file
@@ -67,7 +74,8 @@ webhooks:
 vulndb:
   update_every: 0s          # e.g. 24h; 0s = only with chark-server vulndb update
   recheck: true             # after an update, compares again the last scan of each target
-  ecosystems: [maven, golang, pypi, npm, nuget, composer, cargo, gem]
+  ecosystems: [maven, golang, pypi, npm, nuget, composer, cargo, gem, debian, alpine, redhat, rocky, almalinux]
+                            # also ubuntu (1 GB to download) and wolfi (350 MB)
   # The addresses can be those of a mirror; "" turns a source off.
   osv_url: https://osv-vulnerabilities.storage.googleapis.com
   kev_url: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json

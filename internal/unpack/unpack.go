@@ -93,6 +93,9 @@ func (d *Dir) File(name string, executable bool, size int64, r io.Reader) error 
 	return err
 }
 
+// Remove deletes a file, to write it again.
+func (d *Dir) Remove(name string) error { return d.root.Remove(name) }
+
 // TarGz extracts a compressed tar. Links and special files are not created: it returns how
 // many there were.
 func TarGz(ctx context.Context, r io.Reader, d *Dir) (skipped int, err error) {

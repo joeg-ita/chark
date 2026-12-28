@@ -6,7 +6,7 @@ Le scansioni confrontano i componenti con una copia dei database pubblici, conse
 
 | Fonte | Cosa dà |
 |---|---|
-| **OSV** (avvisi di GitHub, Go, PyPA, RustSec) | Quali versioni sono affette, per Maven, Go, PyPI, npm, NuGet, Packagist, crates.io e RubyGems. |
+| **OSV** (avvisi di GitHub, Go, PyPA, RustSec) | Quali versioni sono affette, per Maven, Go, PyPI, npm, NuGet, Packagist, crates.io e RubyGems, e per i pacchetti delle [distribuzioni](#distributions). |
 | **CISA KEV** | Ciò che è usato in attacchi reali. |
 | **EPSS** | La probabilità di un attacco nei prossimi 30 giorni. |
 | **NVD** | Gravità, CVSS e CWE quando nessun avviso li dà, cosa comune per Go. I report lo dicono. Per [C e C++](#cpp), anche quali versioni sono colpite. |
@@ -21,6 +21,18 @@ Le librerie di Conan e vcpkg vengono confrontate con le versioni indicate nel NV
 - **Le librerie fuori elenco** non vengono controllate. Un avviso le nomina, e l'ecosistema risulta `unchecked`. Gli strumenti di build danno solo l'avviso.
 - **CVE senza versioni**: il NVD non le analizza più tutte, e per la maggior parte di quelle del 2026 non dice cosa è colpito. Se il testo di una sembra riguardare una tua libreria, un avviso ne riporta l'ID, fino a cinque per libreria: leggile sul sito del NVD. Non sono nei risultati e non fermano `--fail-on`.
 - **Le patch** del gestore di pacchetti non sono note: un port corretto con il vecchio numero di versione viene comunque segnalato. Una [valutazione](vex.md) può dirlo.
+
+## Distribuzioni Linux { #distributions }
+
+Una distribuzione corregge una vulnerabilità nella versione che ha già, quindi chark confronta i suoi pacchetti con ciò che dice la distribuzione stessa, per ogni release:
+
+| Distribuzione | Dati |
+|---|---|
+| Debian, Alpine | Attivi di default. Debian dice anche ciò che non ha corretto; quello che considera non importante è `low`. |
+| Red Hat, Rocky Linux, AlmaLinux | Attivi di default. Solo ciò che ha una correzione: una vulnerabilità che Red Hat non ha ancora corretto, o non correggerà, non viene trovata. |
+| Ubuntu, Wolfi | Da [aggiungere](../operazioni/vulndb.md): i loro dati sono grandi. |
+
+Una release senza dati, come una instabile, è `unchecked` e un avviso la nomina; lo stesso vale per le altre distribuzioni, e per i pacchetti dei moduli RPM, perché gli avvisi non dicono di quale stream sono. `--fail-on` esce con `2`.
 
 ## Come gate
 

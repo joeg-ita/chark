@@ -434,6 +434,8 @@ type ScanOptions struct {
 	TimeoutSeconds int64    `json:"timeoutSeconds,omitempty"`
 	// AsOf compares the components with the vulnerability data that the server had then.
 	AsOf *time.Time `json:"asOf,omitempty"`
+	// Platform chooses among those of an image, like "linux/arm64" (default: linux/amd64).
+	Platform string `json:"platform,omitempty"`
 }
 
 // Target is something scanned in a project: a repository, or the uploads with a name.
@@ -480,11 +482,25 @@ type GitRepo struct {
 
 // GitScanRequest scans a repository (application/json). With only a Target, or a Target and
 // a ref, it is the one registered there; with a URL, Target defaults to the one with that
-// repository, which is added to the project if missing.
+// repository, which is added to the project if missing. With an Image it scans that, and Target
+// defaults to its name followed by "-image".
 type GitScanRequest struct {
 	Target  string       `json:"target,omitempty"`
 	Git     *GitRepo     `json:"git,omitempty"`
+	Image   *ImageRef    `json:"image,omitempty"` // instead of Git
 	Options *ScanOptions `json:"options,omitempty"`
+}
+
+// ImageRef is an image of a container in a registry, as Docker writes it: "alpine:3.20",
+// "ghcr.io/acme/shop@sha256:…".
+type ImageRef struct {
+	Ref string `json:"ref"`
+}
+
+// ScannedImage is an image and the digest of the manifest that was scanned.
+type ScannedImage struct {
+	Ref    string `json:"ref"`
+	Digest string `json:"digest,omitempty"`
 }
 
 // UploadScanRequest describes an upload: it is the part "request" of a multipart/form-data
@@ -499,20 +515,21 @@ type UploadScanRequest struct {
 
 // Scan is a scan and how it went.
 type Scan struct {
-	ID         string       `json:"id"`
-	Target     string       `json:"target"`
-	Name       string       `json:"name"` // of the file, directory or repository
-	Kind       string       `json:"kind" enum:"file,directory,git"`
-	SHA256     string       `json:"sha256,omitempty"` // of the upload
-	Size       int64        `json:"size,omitempty"`
-	Git        *ScannedRepo `json:"git,omitempty"`
-	Options    ScanOptions  `json:"options"`
-	CreatedBy  Actor        `json:"createdBy"`
-	CreatedAt  time.Time    `json:"createdAt"`
-	Status     string       `json:"status" enum:"queued,running,succeeded,failed,canceled"`
-	StartedAt  *time.Time   `json:"startedAt,omitempty"`
-	FinishedAt *time.Time   `json:"finishedAt,omitempty"`
-	Error      string       `json:"error,omitempty"`
+	ID         string        `json:"id"`
+	Target     string        `json:"target"`
+	Name       string        `json:"name"` // of the file, directory, repository or image
+	Kind       string        `json:"kind" enum:"file,directory,git,image"`
+	SHA256     string        `json:"sha256,omitempty"` // of the upload
+	Size       int64         `json:"size,omitempty"`
+	Git        *ScannedRepo  `json:"git,omitempty"`
+	Image      *ScannedImage `json:"image,omitempty"`
+	Options    ScanOptions   `json:"options"`
+	CreatedBy  Actor         `json:"createdBy"`
+	CreatedAt  time.Time     `json:"createdAt"`
+	Status     string        `json:"status" enum:"queued,running,succeeded,failed,canceled"`
+	StartedAt  *time.Time    `json:"startedAt,omitempty"`
+	FinishedAt *time.Time    `json:"finishedAt,omitempty"`
+	Error      string        `json:"error,omitempty"`
 	// Vulnerabilities is missing if they were not looked for.
 	Vulnerabilities *VulnSummary `json:"vulnerabilities,omitempty"`
 	// CheckedAt is the last time that the vulnerabilities were looked for in the result. The

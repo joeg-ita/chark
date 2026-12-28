@@ -16,6 +16,10 @@ AUTH="Authorization: Bearer $CHARK_API_KEY"
 curl -H "$AUTH" -H 'Content-Type: application/json' $API/scans \
   -d '{"git": {"url": "https://github.com/acme/api", "ref": "main"}, "target": "api"}'
 
+# un'immagine di un registro
+curl -H "$AUTH" -H 'Content-Type: application/json' $API/scans \
+  -d '{"image": {"ref": "ghcr.io/acme/shop:1.2"}, "options": {"platform": "linux/amd64"}}'
+
 # un file: la parte "request" viene prima
 curl -H "$AUTH" $API/scans \
   -F 'request={"name": "shop.war", "kind": "file", "target": "shop"};type=application/json' \
@@ -104,7 +108,7 @@ Cercano in ogni progetto che il chiamante può vedere. Vedi [Cercare tra i proge
 | `POST` | `…/keys` | Ne emette una: il valore è solo in questa risposta. | `project-admin` |
 | `POST` | `…/keys/{key}/rotate` | La sostituisce. | `project-admin` |
 | `DELETE` | `…/keys/{key}` | La revoca. | `project-admin` |
-| `GET` | `…/git-credentials` | Gli host git con un token. | `project-admin`, `auditor` |
+| `GET` | `…/git-credentials` | Gli host git e i registri con un token. | `project-admin`, `auditor` |
 | `PUT` | `…/git-credentials/{host}` | Imposta il token. | `project-admin` |
 | `DELETE` | `…/git-credentials/{host}` | Lo toglie. | `project-admin` |
 

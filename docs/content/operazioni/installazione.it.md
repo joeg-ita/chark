@@ -33,7 +33,7 @@ docker compose -f deploy/compose.yml up -d --build
 echo "$ADMIN_PASSWORD" | docker compose -f deploy/compose.yml exec -T server /chark-server admin create alice
 ```
 
-Avvia PostgreSQL e il server, su `127.0.0.1:8080` (`CHARK_PORT` cambia la porta). Le impostazioni sono in `deploy/chark-server.yml`, dove i dati sulle vulnerabilità si aggiornano ogni giorno: il primo download è di circa 600 MB, e finché non termina le scansioni dicono cosa non è stato verificato.
+Avvia PostgreSQL e il server, su `127.0.0.1:8080` (`CHARK_PORT` cambia la porta). Le impostazioni sono in `deploy/chark-server.yml`, dove i dati sulle vulnerabilità si aggiornano ogni giorno: il primo download è di circa 750 MB, e finché non termina le scansioni dicono cosa non è stato verificato.
 
 L'immagine contiene solo il programma, le licenze e i certificati delle autorità: circa 55 MB, senza shell, come utente 65532 su un filesystem in sola lettura. Questo file la costruisce dai sorgenti; per usare una release metti `image: ghcr.io/joeg-ita/chark-server:VERSIONE` al posto di `image` e `build`.
 

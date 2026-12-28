@@ -23,6 +23,8 @@ const (
 var Ecosystems = map[string]string{
 	"maven": "Maven", "golang": "Go", "pypi": "PyPI", "npm": "npm",
 	"nuget": "NuGet", "composer": "Packagist", "cargo": "crates.io", "gem": "RubyGems",
+	"debian": "Debian", "ubuntu": "Ubuntu", "alpine": "Alpine", "wolfi": "Wolfi",
+	"redhat": "Red Hat", "rocky": "Rocky Linux", "almalinux": "AlmaLinux",
 }
 
 // Feed is the state of a source of data. That of an ecosystem has its name.
@@ -37,6 +39,7 @@ type Feed struct {
 // Advisory is what a source says about one package.
 type Advisory struct {
 	ID        string       `json:"id"`
+	By        string       `json:"by,omitempty"` // the advisory, if ID is the vulnerability that it is about
 	Aliases   []string     `json:"aliases,omitempty"`
 	Summary   string       `json:"summary,omitempty"`
 	Severity  string       `json:"severity,omitempty"` // "" if it does not say

@@ -280,6 +280,7 @@ func f() {
 	sum.Sum256(b) // want: SHA-256
 	md5.Sum(b)
 	rsa.GenerateKey(rand.Reader, 4096) // want: RSA-4096
+	rsa.SignPKCS1v15(r, k, h, b) // want: RSA-PKCS1-1.5
 	ecdh.X25519().GenerateKey(r) // want: X25519
 	chacha20poly1305.New(k) // want: ChaCha20-Poly1305
 	jwt.NewWithClaims(jwt.SigningMethodHS256, c) // want: HMAC-SHA-256
@@ -405,10 +406,7 @@ func TestDamaged(t *testing.T) {
 	for lang := range syntaxes {
 		for n := range src {
 			for _, s := range []string{src[:n], src[n:]} {
-				m := &matcher{file: parse(s, lang), rules: catalog[lang], language: lang, out: &model.Partial{}, seen: map[string]bool{}, used: map[token]bool{}}
-				if m.rules != nil {
-					m.run()
-				}
+				newMatcher(s, lang, lang).run()
 			}
 		}
 	}
@@ -418,9 +416,196 @@ func TestDamaged(t *testing.T) {
 func FuzzParse(f *testing.F) {
 	f.Add("import crypto from 'crypto'; crypto.createHash('md5')")
 	f.Fuzz(func(_ *testing.T, src string) {
-		for lang, rs := range catalog {
-			m := &matcher{file: parse(src, lang), rules: rs, language: lang, bouncy: rs.BouncyCastle, out: &model.Partial{}, seen: map[string]bool{}, used: map[token]bool{}}
-			m.run()
+		for lang := range catalog {
+			newMatcher(src, lang, lang).run()
 		}
 	})
+}
+
+func TestPythonLibraries(t *testing.T) {
+	check(t, "libs.py", `import sha3, blake3, pyaes, pyotp, pysodium, asyncssh, paramiko, oqs, web3
+import nacl.bindings as nb
+from Cryptodome.Cipher import AES
+from Cryptodome.Signature import pss
+from Crypto.PublicKey import MLKEM
+from cryptography import x509
+from cryptography.hazmat.decrepit.ciphers.algorithms import TripleDES
+from cryptography.hazmat.primitives import hpke
+from cryptography.x509.oid import SignatureAlgorithmOID as Oid
+from passlib.context import CryptContext
+from passlib.hash import pbkdf2_sha256, sha512_crypt
+from werkzeug.security import generate_password_hash
+from itsdangerous import URLSafeTimedSerializer
+from itsdangerous.signer import Signer
+from django.utils.crypto import salted_hmac
+from M2Crypto import EVP, RSA, EC, SSL
+from OpenSSL import crypto, SSL as ossl
+from oscrypto import symmetric, asymmetric
+from jose import jwe, jwk
+from jose.constants import ALGORITHMS
+from joserfc import jwt, jwk as keys
+from jwcrypto import jwk as jw, jwe as je, jws
+from jwcrypto.common import json_encode
+from tink import aead, signature, jwt as tjwt
+from signxml import XMLSigner, SignatureMethod, DigestAlgorithm
+import xmlsec, hashlib, pkcs11, PyKCS11
+from pyhpke import KEMId, AEADId
+from pgpy.constants import SymmetricKeyAlgorithm, HashAlgorithm, PubKeyAlgorithm
+from kyber_py.ml_kem import ML_KEM_768
+from pqcrypto.sign import ml_dsa_65
+from gmssl import sm3, sm4
+from fastecdsa.curve import P256
+import hkdf
+
+sha3.keccak_256(x)  # want: Keccak-256
+blake3.blake3(x)  # want: BLAKE3
+pyaes.AESModeOfOperationCTR(key)  # want: AES-CTR
+pyotp.TOTP(s)  # want: HMAC-SHA-1
+pyotp.TOTP(s, digest=hashlib.sha256)  # want: HMAC-SHA-256, SHA-256
+pysodium.crypto_aead_xchacha20poly1305_ietf_encrypt(m)  # want: XChaCha20-Poly1305
+nb.crypto_pwhash_scryptsalsa208sha256_str(m)  # want: scrypt
+nb.crypto_scalarmult_ristretto255(m), nb.crypto_secretbox_NONCEBYTES
+asyncssh.generate_private_key("ssh-ed25519")  # want: Ed25519
+paramiko.RSAKey.generate(3072)  # want: RSA-3072
+oqs.KeyEncapsulation("ML-KEM-768")  # want: ML-KEM-768
+web3.Web3.keccak(text="x")  # want: Keccak-256
+AES.new(key, AES.MODE_GCM)  # want: AES-GCM
+pss.new(key)  # want: RSA-PSS
+MLKEM.ML_KEM_768  # want: ML-KEM-768
+TripleDES(key)  # want: 3DES
+hpke.Suite(hpke.KEM.MLKEM768_X25519, hpke.KDF.HKDF_SHA256, hpke.AEAD.AES_128_GCM)  # want: AES-128-GCM, HKDF-SHA-256, HPKE, ML-KEM-768, X25519
+Oid.RSA_WITH_SHA1, Oid.ECDSA_WITH_SHA256, Oid.ML_DSA_65  # want: ECDSA-SHA-256, ML-DSA-65, RSA-PKCS1-1.5-SHA-1
+CryptContext(schemes=["argon2", "bcrypt_sha256", "pbkdf2_sha512"])  # want: Argon2, PBKDF2-HMAC-SHA-512, bcrypt
+pbkdf2_sha256.hash(p), sha512_crypt.verify(p, h)  # want: PBKDF2-HMAC-SHA-256, SHA-512
+generate_password_hash(p)  # want: scrypt
+generate_password_hash(p, method="pbkdf2:sha256:600000")  # want: PBKDF2-HMAC-SHA-256
+URLSafeTimedSerializer(k)  # want: HMAC-SHA-1
+Signer(k, digest_method=hashlib.sha512)  # want: HMAC-SHA-512, SHA-512
+salted_hmac(s, v, algorithm="sha256")  # want: HMAC-SHA-256
+EVP.Cipher(alg="aes_256_cbc", key=k)  # want: AES-256-CBC
+EVP.HMAC(k)  # want: HMAC-SHA-256
+RSA.gen_key(2048, 65537)  # want: RSA-2048
+EC.gen_params(EC.NID_secp384r1)  # want: EC, EC-P-384
+key.generate_key(crypto.TYPE_RSA, 2048)  # want: RSA, RSA-2048
+cert.sign(key, "sha256")  # want: SHA-256
+other.sign(key, digest)
+ossl.Context(ossl.TLSv1_1_METHOD)  # want: TLS 1.1
+symmetric.aes_cbc_pkcs7_encrypt(k, d)  # want: AES-CBC
+asymmetric.generate_pair("ec", curve="secp256r1")  # want: EC-P-256
+jwe.encrypt(p, k, algorithm="RSA-OAEP-256", encryption="A256GCM")  # want: AES-256-GCM, RSA-OAEP-SHA-256
+jwk.construct(k, ALGORITHMS.RS256)  # want: RSA-PKCS1-1.5-SHA-256
+jwt.encode({"alg": "ES384"}, claims, k)  # want: ECDSA-P-384-SHA-384
+keys.generate_key("EC", "P-256"), keys.RSAKey.generate_key(4096)  # want: EC-P-256, RSA-4096
+jw.JWK.generate(kty="oct", size=256)
+jw.JWK.generate(kty="OKP", crv="Ed25519")  # want: Ed25519
+je.JWE(p, json_encode({"alg": "A256KW", "enc": "A128CBC-HS256"}))  # want: AES-128-CBC, AES-256-KW
+token.add_signature(k, None, json_encode({"alg": "HS512"}))  # want: HMAC-SHA-512
+aead.aead_key_templates.AES256_GCM  # want: AES-256-GCM
+signature.signature_key_templates.ML_DSA_65, tjwt.jwt_es256_template()  # want: ECDSA-P-256-SHA-256, ML-DSA-65
+XMLSigner(signature_algorithm="rsa-sha512", digest_algorithm="sha256")  # want: RSA-PKCS1-1.5-SHA-512, SHA-256
+SignatureMethod.ECDSA_SHA3_256, SignatureMethod.SHA256_RSA_MGF1, DigestAlgorithm.SHA1  # want: ECDSA-SHA3-256, RSA-PSS-SHA-256, SHA-1
+xmlsec.constants.TransformRsaSha1, xmlsec.Transform.RSA_SHA256, xmlsec.constants.TransformAes128Cbc  # want: AES-128-CBC, RSA-PKCS1-1.5-SHA-1, RSA-PKCS1-1.5-SHA-256
+pkcs11.Mechanism.AES_CBC_PAD, pkcs11.KeyType.RSA, PyKCS11.CKM_SHA256_RSA_PKCS  # want: AES-CBC, RSA, RSA-PKCS1-1.5-SHA-256
+KEMId.DHKEM_P256_HKDF_SHA256, AEADId.CHACHA20_POLY1305  # want: ChaCha20-Poly1305, ECDH-P-256
+SymmetricKeyAlgorithm.AES256, HashAlgorithm.SHA1, PubKeyAlgorithm.EdDSA  # want: AES-256, Ed25519, SHA-1
+ML_KEM_768.keygen(), ml_dsa_65.keygen()  # want: ML-DSA-65, ML-KEM-768
+sm3.sm3_hash(m), sm4.CryptSM4()  # want: SM3, SM4
+P256.G  # want: EC-P-256
+hkdf.Hkdf(salt, m)  # want: HKDF-SHA-512
+ALG = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"  # want: RSA-PKCS1-1.5-SHA-256
+C14N = "http://www.w3.org/2001/10/xml-exc-c14n#WithComments"
+PASSWORD_HASHERS = ["django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher"]  # want: PBKDF2-HMAC-SHA-1
+`)
+}
+
+func TestJavaScriptLibraries(t *testing.T) {
+	check(t, "libs.ts", `import { SignJWT, EncryptJWT, jwtVerify, generateKeyPair } from 'jose';
+import CryptoES from 'crypto-es';
+import forge from 'node-forge';
+import _sodium from 'libsodium-wrappers';
+import quick from 'react-native-quick-crypto';
+import { pbkdf2Sync } from 'pbkdf2';
+import createHash from 'create-hash/browser.js';
+import jsSHA from 'npm:jssha@3.3.1/sha512';
+import { sha3_256, keccak256 } from 'js-sha3';
+import { createSHA256, argon2id, md5 as wasm } from 'hash-wasm';
+import { gcmsiv, cbc } from '@noble/ciphers/aes.js';
+import { argon2idAsync } from '@noble/hashes/argon2';
+import { slh_dsa_sha2_128f } from '@noble/post-quantum/slh-dsa.js';
+import * as openpgp from 'openpgp';
+import NodeRSA from 'node-rsa';
+import aesjs from 'aes-js';
+import { ethers } from 'ethers';
+import { privateKeyToAccount } from 'viem/accounts';
+import { DhkemP256HkdfSha256, Aes128Gcm, HkdfSha256 } from '@hpke/core';
+import { MlKem768 } from 'mlkem';
+import { createMLDSA65 } from '@oqs/liboqs-js';
+import { createSigner } from 'fast-jwt';
+import nodeJose from 'node-jose';
+import jwtSimple from 'jwt-simple';
+import { expressjwt } from 'express-jwt';
+import { JwtModule } from '@nestjs/jwt';
+import tls from 'node:tls';
+import * as Crypto from 'expo-crypto';
+import * as pkcs11js from 'pkcs11js';
+import Iron from '@hapi/iron';
+import objectHash from 'object-hash';
+import { AES } from '@stablelib/aes';
+import { KJUR, KEYUTIL } from 'jsrsasign';
+import { sm2 } from 'sm-crypto';
+import { aead, signature } from 'tink-crypto';
+import sjcl from 'sjcl';
+
+await new SignJWT(claims) // the header is on another line
+  .setProtectedHeader({ alg: 'ES256' }); // want: ECDSA-P-256-SHA-256
+new EncryptJWT(c).setProtectedHeader({ alg: 'dir', enc: 'A256GCM' }); // want: AES-256-GCM
+new EncryptJWT(c).setProtectedHeader({ alg: 'dir' });
+jwtVerify(t, k, { algorithms: ['RS256'] }); // want: RSA-PKCS1-1.5-SHA-256
+generateKeyPair('PS256', { modulusLength: 3072 }); // want: RSA-PSS-SHA-256-3072
+CryptoES.AES.encrypt(m, k, { mode: CryptoES.mode.CTR }); // want: AES-CTR
+forge.md.sha512.create(); // want: SHA-512
+_sodium.crypto_secretbox_easy(m, n, k); // want: XSalsa20-Poly1305
+this.lib.crypto_sign_detached(m, k); // want: Ed25519
+quick.createCipheriv('aes-128-gcm', k, n); // want: AES-128-GCM
+pbkdf2Sync(p, s, 1, 32, 'sha512'); // want: PBKDF2-HMAC-SHA-512
+createHash('ripemd160'); // want: RIPEMD-160
+new jsSHA("SHA-512", "TEXT"); // want: SHA-512
+sha3_256(m) + keccak256(m); // want: Keccak-256, SHA3-256
+await createSHA256(); await argon2id({}); wasm(m); // want: Argon2, MD5, SHA-256
+gcmsiv(k, n); cbc(k, n); // want: AES-CBC, AES-GCM-SIV
+await argon2idAsync(p, s, {}); // want: Argon2
+slh_dsa_sha2_128f.keygen(); // want: SLH-DSA-SHA2-128f
+openpgp.generateKey({ type: 'rsa', rsaBits: 4096 }); // want: RSA-4096
+openpgp.config.preferredSymmetricAlgorithm = openpgp.enums.symmetric.aes256; // want: AES-256
+new NodeRSA({ b: 2048 }); // want: RSA-2048
+rsa.setOptions({ signingScheme: 'pkcs1-sha256' }); // want: RSA-PKCS1-1.5-SHA-256
+rsa.setOptions({ environment: 'browser' });
+new aesjs.ModeOfOperation.ctr(k); // want: AES-CTR
+ethers.utils.keccak256(m); // want: Keccak-256
+privateKeyToAccount(k); // want: ECDSA-secp256k1
+[new DhkemP256HkdfSha256(), new HkdfSha256(), new Aes128Gcm()]; // want: AES-128-GCM, ECDH-P-256, HKDF-SHA-256
+new MlKem768(); // want: ML-KEM-768
+await createMLDSA65(); // want: ML-DSA-65
+createSigner({ key, algorithm: 'EdDSA' }); // want: Ed25519
+createSigner({ key });
+nodeJose.JWE.createEncrypt({ contentAlg: 'A128GCM', fields: { alg: 'RSA-OAEP' } }, k); // want: AES-128-GCM, RSA-OAEP-SHA-1
+keystore.generate('RSA', 2048); keystore.generate('oct', 256); // want: RSA-2048
+jwtSimple.encode(p, k); // want: HMAC-SHA-256
+expressjwt({ secret, algorithms: ['HS384'] }); // want: HMAC-SHA-384
+JwtModule.register({ signOptions: { algorithm: 'RS512' } }); // want: RSA-PKCS1-1.5-SHA-512
+tls.createServer({ minVersion: 'TLSv1.2', cert }); // want: TLS 1.2
+tls.connect({ host });
+Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, m); // want: SHA-256
+s.C_SignInit(h, { mechanism: pkcs11js.CKM_ECDSA_SHA256 }, k); // want: ECDSA-SHA-256
+Iron.seal(o, p, Iron.defaults); // want: AES-256-CBC, HMAC-SHA-256, PBKDF2-HMAC-SHA-1
+objectHash(o); objectHash(o, { algorithm: 'md5' }); // want: MD5, SHA-1
+new AES(k); // want: AES
+new KJUR.crypto.Signature({ alg: 'SHA256withECDSA' }); // want: ECDSA-SHA-256
+KEYUTIL.generateKeypair('EC', 'secp256r1'); // want: EC-P-256
+aead.aes256GcmNoPrefixKeyTemplate(); signature.ecdsaP384KeyTemplate(); // want: AES-256-GCM, ECDSA-P-384
+sm2.doSignature(m, k); // want: SM2
+sjcl.encrypt(p, m); // want: AES-CCM, PBKDF2-HMAC-SHA-256
+sig.signatureAlgorithm = 'http://www.w3.org/2000/09/xmldsig#rsa-sha1'; // want: RSA-PKCS1-1.5-SHA-1
+`)
+	check(t, "page.js", "CryptoJS.MD5(m); // want: MD5\nnew JSEncrypt(); // want: RSA-PKCS1-1.5\nBun.password.hash(p); // want: Argon2\nwindow.x.MD5(m); foo.crypto_sign(m); a.register({ algorithm: 'HS256' });\n")
 }

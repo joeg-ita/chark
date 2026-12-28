@@ -23,8 +23,7 @@ chark reads the imports of each file, and recognizes the calls to the libraries 
 
 | Language | Libraries |
 |---|---|
-| Python | `hashlib`, `hmac`, `ssl`, pyca/cryptography, PyCryptodome, PyNaCl, bcrypt, argon2, passlib, PyJWT, python-jose, Authlib |
-| JavaScript, TypeScript | `crypto` of Node.js, Web Cryptography, noble, crypto-js, node-forge, TweetNaCl, jsonwebtoken, bcrypt, argon2 |
+| Python, JavaScript, TypeScript | The main libraries, [listed below](#libraries) |
 | C# | `System.Security.Cryptography`, Bouncy Castle, Microsoft.IdentityModel, BCrypt.Net |
 | Java, Kotlin, Scala | Java API, Bouncy Castle, Tink, Guava, Commons Codec, Nimbus, jjwt, Spring Security |
 | Go | Standard library, `golang.org/x/crypto`, golang-jwt |
@@ -40,6 +39,26 @@ chark reads the imports of each file, and recognizes the calls to the libraries 
 plugins:
   source-crypto: {dependencies: true, tests: false}
 ```
+
+### Libraries of Python and JavaScript { #libraries }
+
+| | Python | JavaScript, TypeScript |
+|---|---|---|
+| General | pyca/cryptography, PyCryptodome (`Crypto`, `Cryptodome`), M2Crypto, pyOpenSSL, oscrypto, Tink | crypto-js, crypto-es, node-forge, sjcl, asmcrypto.js, jsrsasign, noble, `@stablelib`, `@oslojs/crypto`, tink-crypto, expo-crypto |
+| Of the platform | `hashlib`, `hmac`, `ssl`, `crypt` | `crypto`, `tls` and `https` of Node.js, react-native-quick-crypto, crypto-browserify and its parts, Web Cryptography, Bun |
+| libsodium | PyNaCl, pysodium, libnacl | libsodium-wrappers, sodium-native, sodium-universal, sodium-plus, TweetNaCl |
+| Passwords and derivation | bcrypt, argon2-cffi, scrypt, passlib, pwdlib, Flask-Bcrypt, Werkzeug, Django, hkdf, pyotp | bcrypt, bcryptjs, argon2, hash-wasm, scrypt-js, secure-password, futoin-hkdf, `@panva/hkdf`, bip39, speakeasy, otpauth |
+| Tokens and sessions | PyJWT, python-jose, joserfc, Authlib, jwcrypto, pyjwkest, itsdangerous | jsonwebtoken, jose, node-jose, jws, fast-jwt, jwt-simple, njwt, express-jwt, koa-jwt, passport-jwt, `@nestjs/jwt`, `@fastify/jwt`, paseto, `@hapi/iron`, iron-session, cookie-signature, keygrip |
+| Hash | pysha3, blake3, siphash24, gmssl | hash.js, sha.js, jsSHA, js-sha3, js-sha256, js-sha512, keccak, blakejs, blake2, blake3, spark-md5, ts-md5, object-hash, hasha |
+| Ciphers and RSA | pyaes, pyDes, tgcrypto, rsa | aes-js, des.js, cryptr, simple-crypto-js, node-rsa, jsencrypt, sm-crypto, gm-crypto |
+| Elliptic curves | ecdsa, fastecdsa, starkbank-ecdsa, coincurve, eth-keys, eth-account, web3, py_ecc | elliptic, secp256k1, eccrypto, eciesjs, ed2curve, curve25519-js, ethers, viem, web3-utils, ethereum-cryptography |
+| Messages, keys and devices | PGPy, paramiko, asyncssh, signxml, xmlsec, python-pkcs11, PyKCS11, AWS Encryption SDK | OpenPGP.js, xml-crypto, pkcs11js |
+| Post-quantum and HPKE | liboqs-python, kyber-py, dilithium-py, pqcrypto, PySPX, pyhpke | `@noble/post-quantum`, mlkem, crystals-kyber, `@oqs/liboqs-js`, liboqs-node, sphincs, `@hpke` |
+
+- **Libraries that a page loads** without an import are recognized by their global name, such as `CryptoJS`, `forge` or `sjcl`.
+- **The identifiers of XML signatures**, such as `http://www.w3.org/2000/09/xmldsig#rsa-sha1`, are recognized in any text.
+- **What a library uses when the code does not say** is reported if it is the same in all the common versions: `jwt.encode(claims, key)` is `HMAC-SHA-256`.
+- A library that uses cryptography inside, such as requests or axios, adds nothing: the call does not say with what.
 
 ## Reading the table
 

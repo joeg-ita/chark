@@ -51,6 +51,9 @@ algorithms:
   - {name: bcrypt, family: bcrypt, primitive: kdf}
   - {name: scrypt, family: scrypt, primitive: kdf}
   - {name: Argon2, family: Argon2, primitive: kdf, aliases: [Argon2id, Argon2i, Argon2d]}
+  - {name: SP800-108, family: SP800-108, primitive: kdf, aliases: [KBKDF]}
+  - {name: ConcatKDF, family: ConcatKDF, primitive: kdf}
+  - {name: X9.63-KDF, family: ANSI-KDF, primitive: kdf}
   - {name: TLS-PRF, family: TLS-PRF, primitive: kdf}
 
   - {name: ChaCha20, family: ChaCha20, primitive: stream-cipher, parameter: "256", levels: [256, 5], aliases: [ChaCha, ChaCha7539]}
@@ -61,6 +64,8 @@ algorithms:
   - {name: XSalsa20-Poly1305, family: Salsa20, primitive: ae, parameter: "256", levels: [256, 5], aliases: [secretbox]}
   - {name: RC4, family: RC4, primitive: stream-cipher, levels: [0, 0], aliases: [ARCFOUR, ARC4, RC4-128, ARCFOUR128, ARCFOUR256], oids: [1.2.840.113549.3.4]}
   - {name: Ascon, family: Ascon, primitive: ae, aliases: [Ascon-128, Ascon-128a, Ascon-AEAD128]}
+  - {name: AEGIS-128L, family: AEGIS, primitive: ae, parameter: "128", levels: [128, 1]}
+  - {name: AEGIS-256, family: AEGIS, primitive: ae, parameter: "256", levels: [256, 5]}
 
   - {name: DRBG, family: DRBG, primitive: drbg}
   - {name: SHA1PRNG, family: SHA1PRNG, primitive: drbg}
@@ -101,6 +106,7 @@ algorithms:
   - {name: Dilithium, family: Dilithium, primitive: signature, aliases: [CRYSTALS-Dilithium, Dilithium2, Dilithium3, Dilithium5]}
   - {name: SPHINCS+, family: SPHINCS+, primitive: signature, aliases: [SPHINCSPlus]}
   - {name: Streamlined-NTRU-Prime-761, family: NTRU-Prime, primitive: kem, aliases: [sntrup761]}
+  - {name: Classic-McEliece, family: McEliece, primitive: kem, aliases: [McEliece]}
   - {name: HQC, family: HQC, primitive: kem}
   - {name: BIKE, family: BIKE, primitive: kem}
 

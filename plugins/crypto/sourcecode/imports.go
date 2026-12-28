@@ -17,6 +17,8 @@ type file struct {
 	// constants are the strings and the numbers given to a name, by its last part.
 	constants map[string][]token
 	skip      []bool // tokens of the imports
+	// globals are the names that mean a library without an import.
+	globals map[string]string
 	// strict is set if a name means a library only after an import.
 	strict bool
 }
@@ -165,7 +167,14 @@ func (f *file) closing(i int) int {
 
 // module is the name of a module of JavaScript without what does not identify it.
 func module(name string) string {
-	name = strings.TrimPrefix(name, "node:")
+	for _, scheme := range []string{"node:", "npm:", "jsr:"} {
+		name = strings.TrimPrefix(name, scheme)
+	}
+	name = strings.TrimPrefix(name, "https://esm.sh/")
+	if i := strings.LastIndexByte(name, '@'); i > 0 { // the version
+		_, rest, _ := strings.Cut(name[i:], "/")
+		name = strings.TrimSuffix(name[:i]+"/"+rest, "/")
+	}
 	for _, ext := range []string{".js", ".mjs", ".cjs"} {
 		name = strings.TrimSuffix(name, ext)
 	}
@@ -396,6 +405,9 @@ func (f *file) resolve(name string) []string {
 			full += "." + rest
 		}
 		return []string{full}
+	}
+	if full, ok := f.globals[first]; ok {
+		return []string{strings.TrimSuffix(full+"."+rest, ".")}
 	}
 	var out []string
 	if !f.strict && (more || len(f.all) == 0) {

@@ -274,7 +274,16 @@ func TestAPI(t *testing.T) {
 		{APICurve, "prime256v1", "EC-P-256"}, {APIECDH, "secp384r1", "ECDH-P-384"}, {APICurve, "plane", ""},
 		{APIJWA, "PS256", "RSA-PSS-SHA-256"}, {APIJWA, "none", ""}, {APISignature, "ES256", "ECDSA-P-256-SHA-256"}, {APISignature, "RSA-SHA256", "RSA-PKCS1-1.5-SHA-256"}, {APISignature, "sha256", "SHA-256"},
 		{APIWeb, "RSASSA-PKCS1-v1_5", "RSA-PKCS1-1.5"}, {APIWeb, "RSAES-PKCS1-v1_5", "RSA-PKCS1-1.5"}, {APIWeb, "AES-GCM", "AES-GCM"},
-		{APIKey, "rsa", "RSA"}, {APIKey, "ML-KEM-768", "ML-KEM-768"}, {APIKey, "rsa-sha2-256", "RSA"}, {APIKey, "sha256", ""}, {APIAny, "AES", "AES"}, {APIAny, "ML-DSA-65", "ML-DSA-65"}, {"other", "AES", ""},
+		{APIKey, "rsa", "RSA"}, {APIKey, "ML-KEM-768", "ML-KEM-768"}, {APIKey, "rsa-sha2-256", "RSA"}, {APIKey, "sha256", ""}, {APIKey, "ecc", "EC"}, {APIJWA, "es256", "ECDSA-P-256-SHA-256"},
+		{APISodium, "crypto_secretbox_open_easy", "XSalsa20-Poly1305"}, {APISodium, "sodium_crypto_box_seal", "X25519"}, {APISodium, "crypto_auth_hmacsha512256_keygen", "HMAC-SHA-512"}, {APISodium, "crypto_auth_hmacsha256", "HMAC-SHA-256"},
+		{APISodium, "crypto_scalarmult_base", "X25519"}, {APISodium, "crypto_scalarmult_ristretto255", ""}, {APISodium, "crypto_box_SEEDBYTES", ""}, {APISodium, "crypto_boxes", ""}, {APISodium, "crypto_stream_xchacha20_xor", "XChaCha20"}, {APISodium, "crypto_aead_aegis256_encrypt", "AEGIS-256"},
+		{APIPKCS11, "CKM_AES_GCM", "AES-GCM"}, {APIPKCS11, "CKM_AES_KEY_WRAP", "AES-KW"}, {APIPKCS11, "DES3_CBC_PAD", "3DES-CBC"}, {APIPKCS11, "SHA_1_HMAC", "HMAC-SHA-1"}, {APIPKCS11, "CKM_SHA384_RSA_PKCS_PSS", "RSA-PSS-SHA-384"},
+		{APIPKCS11, "CKM_ECDSA", "ECDSA"}, {APIPKCS11, "CKM_EC_KEY_PAIR_GEN", "EC"}, {APIPKCS11, "ML_KEM", "ML-KEM"}, {APIPKCS11, "GENERIC_SECRET_KEY_GEN", ""}, {APIPKCS11, "SHA3_256", "SHA3-256"},
+		{APIXML, "http://www.w3.org/2001/04/xmlenc#aes256-cbc", "AES-256-CBC"}, {APIXML, "http://www.w3.org/2001/04/xmlenc#rsa-oaep-mgf1p", "RSA-OAEP"}, {APIXML, "http://www.w3.org/2007/05/xmldsig-more#sha3-256-rsa-MGF1", "RSA-PSS-SHA3-256"},
+		{APIXML, "http://www.w3.org/2000/09/xmldsig#enveloped-signature", ""}, {APIXML, "http://example.com/#sha1", ""}, {APIXML, "ECDSA-SHA256", "ECDSA-SHA-256"},
+		{APIPassword, "bcrypt_sha256", "bcrypt"}, {APIPassword, "django_pbkdf2_sha256", "PBKDF2-HMAC-SHA-256"}, {APIPassword, "pbkdf2:sha1:1000", "PBKDF2-HMAC-SHA-1"}, {APIPassword, "scrypt:32768:8:1", "scrypt"}, {APIPassword, "md5_crypt", "MD5"}, {APIPassword, "plaintext", ""},
+		{APISSH, "ssh-ed25519", "Ed25519"}, {APISSH, "x", ""}, {APIRSAScheme, "pss-sha512", "RSA-PSS-SHA-512"}, {APIRSAScheme, "pkcs1", "RSA-PKCS1-1.5"},
+		{APIAny, "AES", "AES"}, {APIAny, "ML-DSA-65", "ML-DSA-65"}, {"other", "AES", ""},
 	} {
 		if a, ok := API(c.kind, c.name); a.Name != c.want || ok != (c.want != "") {
 			t.Errorf("%s %q: %q, want %q", c.kind, c.name, a.Name, c.want)

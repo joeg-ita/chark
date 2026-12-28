@@ -11,7 +11,7 @@ import (
 
 // Every rule must name something that exists.
 func TestRules(t *testing.T) {
-	kinds := []string{kb.APIHash, kb.APIMAC, kb.APIPBKDF2, kb.APIHKDF, kb.APICipher, kb.APICurve, kb.APIECDH, kb.APIKey, kb.APISignature, kb.APIJWA, kb.APIWeb, kb.APIAny}
+	kinds := []string{kb.APIHash, kb.APIMAC, kb.APIPBKDF2, kb.APIHKDF, kb.APICipher, kb.APICurve, kb.APIECDH, kb.APIKey, kb.APISignature, kb.APIJWA, kb.APIWeb, kb.APIAny, kb.APISodium, kb.APIPKCS11, kb.APIXML, kb.APIPassword, kb.APISSH, kb.APIRSAScheme, asTLS}
 	for lang, rs := range catalog {
 		if _, ok := syntaxes[lang]; !ok {
 			t.Errorf("%s: no syntax", lang)
@@ -20,8 +20,10 @@ func TestRules(t *testing.T) {
 			if r.Alg == "" && r.TLS == "" && r.Mode == "" && r.As == "" && !r.None {
 				t.Errorf("%s: %s means nothing", lang, name)
 			}
-			if _, ok := kb.Find(r.Alg); r.Alg != "" && !ok {
-				t.Errorf("%s: %s: unknown algorithm %q", lang, name, r.Alg)
+			for _, alg := range strings.Fields(r.Alg) {
+				if _, ok := kb.Find(alg); !ok {
+					t.Errorf("%s: %s: unknown algorithm %q", lang, name, alg)
+				}
 			}
 			if _, ok := kb.TLS(r.TLS); r.TLS != "" && !ok {
 				t.Errorf("%s: %s: unknown version of TLS %q", lang, name, r.TLS)
@@ -49,9 +51,20 @@ func TestRules(t *testing.T) {
 		for n, r := range rs.Suffixes {
 			check(n, r)
 		}
-		for _, p := range rs.Patterns {
-			if !slices.Contains(kinds, p.As) || p.re.NumSubexp() != 1 {
+		for n, r := range rs.Methods {
+			check(n, r)
+			if len(rs.MethodsOf[n]) == 0 {
+				t.Errorf("%s: %s is a method of anything", lang, n)
+			}
+		}
+		for _, p := range slices.Concat(rs.Patterns, rs.Strings) {
+			if !slices.Contains(kinds, p.As) || p.re.NumSubexp() < 1 || p.Name == "" && p.re.NumSubexp() > 1 {
 				t.Errorf("%s: pattern %s", lang, p.Match)
+			}
+		}
+		for from := range rs.Modules {
+			if to := rs.module(from); rs.module(to) != to {
+				t.Errorf("%s: module %s: %s has another name", lang, from, to)
 			}
 		}
 	}

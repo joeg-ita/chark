@@ -25,6 +25,13 @@ type fake struct {
 	broken   bool
 }
 
+// setBroken takes the lock: a request that the client gave up can still be running.
+func (f *fake) setBroken(b bool) {
+	f.Lock()
+	defer f.Unlock()
+	f.broken = b
+}
+
 func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.Lock()
 	defer f.Unlock()
@@ -100,6 +107,8 @@ func TestRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	f.Lock()
+	defer f.Unlock()
 	if len(r.Results) != 6 || len(f.scans) != 6 || !f.projects["load-1"] {
 		t.Errorf("%d results, %d scans, projects %v", len(r.Results), len(f.scans), f.projects)
 	}
@@ -119,11 +128,11 @@ func TestErrors(t *testing.T) {
 	if _, err := Run(context.Background(), cl, Options{}); err == nil {
 		t.Error("nothing to do accepted")
 	}
-	f.broken = true
+	f.setBroken(true)
 	if _, err := Run(context.Background(), cl, options(t)); err == nil {
 		t.Error("the errors of the server were ignored")
 	}
-	f.broken = false
+	f.setBroken(false)
 	o := options(t)
 	o.Files = []string{filepath.Join(t.TempDir(), "missing")}
 	if _, err := Run(context.Background(), cl, o); err == nil {

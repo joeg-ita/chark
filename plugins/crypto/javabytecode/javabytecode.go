@@ -1,6 +1,6 @@
 // Package javabytecode finds the cryptography that compiled Java code uses: the names given to
 // the Java API (Cipher.getInstance("AES/GCM/NoPadding")), the sizes and curves of the keys it
-// generates, the versions of TLS it enables, the classes of Bouncy Castle and of Tink it uses.
+// generates, the versions of TLS it enables, what it takes from the libraries for cryptography.
 package javabytecode
 
 import (
@@ -49,7 +49,7 @@ func (detector) Detect(_ context.Context, in plugin.Input) (*model.Partial, erro
 	if err != nil {
 		return nil, err
 	}
-	if !slices.ContainsFunc(hints, func(h []byte) bool { return bytes.Contains(b, h) }) {
+	if !slices.ContainsFunc(hints, func(h []byte) bool { return bytes.Contains(b, h) }) && !kb.HasJavaAPI(b) {
 		return nil, nil
 	}
 	c, err := parseClass(b)
@@ -85,20 +85,24 @@ func report(in *interpreter, location string) *model.Partial {
 			}
 		}
 		if len(o.names) == 0 {
-			if !partial && o.service != suitesService && !(o.byParam && o.method.private && in.called[o.method.name+o.method.desc]) {
+			if !partial && !o.quiet && o.service != suitesService && !(o.byParam && o.method.private && in.called[o.method.name+o.method.desc]) {
 				p.AddAsset(kb.Unresolved(o.service, evidence(o, "")))
 			}
 			continue
 		}
 		for _, name := range o.names {
 			ev := evidence(o, o.service+" "+name)
-			switch o.service {
-			case tlsService:
+			switch {
+			case o.as != "" && o.as != kb.APITLS:
+				for _, a := range kb.Names(o.as, name) {
+					p.AddAsset(a.Asset(ev))
+				}
+			case o.service == tlsService || o.as == kb.APITLS:
 				if a, ok := kb.TLS(name); ok {
 					a.Evidence = []model.Evidence{ev}
 					p.AddAsset(a)
 				}
-			case suitesService:
+			case o.service == suitesService:
 				as, _ := kb.Suite(name)
 				for _, a := range as {
 					p.AddAsset(a.Asset(evidence(o, "cipher suite "+name)))
@@ -114,6 +118,9 @@ func report(in *interpreter, location string) *model.Partial {
 	}
 	for _, key := range slices.Sorted(maps.Keys(in.uses)) {
 		o := in.uses[key]
+		for _, a := range o.algs {
+			p.AddAsset(a.Asset(evidence(o, strings.ReplaceAll(o.names[0], "/", "."))))
+		}
 		if a, ok := kb.JavaClass(o.names[0]); ok {
 			p.AddAsset(a.Asset(evidence(o, strings.ReplaceAll(o.names[0], "/", "."))))
 		}

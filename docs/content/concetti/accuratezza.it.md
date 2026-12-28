@@ -69,7 +69,8 @@ Questi difetti di chark sono emersi da questo lavoro, e ora ognuno ha un test:
 - i gruppi ricavati dal manifest erano sbagliati per librerie come `jna`, `caffeine` e `tomcat-embed-core`;
 - una scansione non diceva, senza `-v`, che qualcosa non era stato letto;
 - l'inventario della crittografia di un progetto Python, JavaScript o C# era vuoto, e nulla diceva che il codice non era stato analizzato: ora il codice viene letto;
-- in Java le classi di Tink e i nomi composti a runtime, come `"PBKDF2With" + …`, non erano riconosciuti.
+- in Java le classi di Tink e i nomi composti a runtime, come `"PBKDF2With" + …`, non erano riconosciuti;
+- in Java e Go erano riconosciute poche librerie oltre a quelle della piattaforma.
 
 ## Limiti
 

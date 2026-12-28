@@ -1,0 +1,556 @@
+# What the packages of Go mean, in the source and in the names of the functions of a binary,
+# where the linker drops what cannot be called. The paths are without the major version of the
+# module (/v2, .v2). Every name was compared with the published modules.
+
+# Modules that are a copy, or have moved: old path and the one used below.
+modules:
+  github.com/dgrijalva/jwt-go: github.com/golang-jwt/jwt
+  github.com/form3tech-oss/jwt-go: github.com/golang-jwt/jwt
+  gopkg.in/square/go-jose: github.com/go-jose/go-jose
+  gopkg.in/go-jose/go-jose: github.com/go-jose/go-jose
+  github.com/square/go-jose: github.com/go-jose/go-jose
+  github.com/google/tink/go: github.com/tink-crypto/tink-go
+  github.com/lukechampine/blake3: lukechampine.com/blake3
+  github.com/ThalesGroup/crypto11: github.com/ThalesIgnite/crypto11
+  github.com/libp2p/go-libp2p-core/crypto: github.com/libp2p/go-libp2p/core/crypto
+  google.golang.org/genproto/googleapis/cloud/kms: cloud.google.com/go/kms/apiv1/kmspb
+  github.com/btcsuite/btcec: github.com/btcsuite/btcd/btcec
+  github.com/xdg/scram: github.com/xdg-go/scram
+  github.com/xdg/pbkdf2: github.com/xdg-go/pbkdf2
+  golang.org/x/crypto/openpgp: github.com/ProtonMail/go-crypto/openpgp
+
+# Packages whose name is not the last part of the path, without "go-" and "-go".
+names:
+  github.com/elithrar/simple-scrypt: scrypt
+  github.com/minio/md5-simd: md5simd
+  github.com/minio/sha256-simd: sha256
+  github.com/russellhaering/goxmldsig: dsig
+  github.com/GoKillers/libsodium-go/cryptogenerichash: generichash
+  github.com/GoKillers/libsodium-go/cryptosecretbox: secretbox
+  github.com/supranational/blst/bindings/go: blst
+
+# Packages with one use: whatever is taken from them.
+packages:
+  filippo.io/edwards25519: Ed25519
+  filippo.io/mlkem768: ML-KEM-768
+  filippo.io/mlkem768/xwing: ML-KEM-768 X25519
+  github.com/aead/chacha20: ChaCha20
+  github.com/aead/chacha20/chacha: ChaCha20
+  github.com/aead/cmac: AES-CMAC
+  github.com/aead/cmac/aes: AES-CMAC
+  github.com/aead/siphash: SipHash
+  github.com/alexedwards/argon2id: Argon2
+  github.com/matthewhartstonge/argon2: Argon2
+  github.com/btcsuite/btcd/btcec: EC-secp256k1
+  github.com/btcsuite/btcd/btcec/ecdsa: ECDSA-secp256k1
+  github.com/btcsuite/btcd/btcec/ellswift: ECDH-secp256k1
+  github.com/btcsuite/btcd/btcec/schnorr: Schnorr
+  github.com/btcsuite/btcd/btcec/schnorr/musig2: Schnorr
+  github.com/btcsuite/btcd/chaincfg/chainhash: SHA-256
+  github.com/decred/dcrd/dcrec/secp256k1: EC-secp256k1
+  github.com/decred/dcrd/dcrec/secp256k1/ecdsa: ECDSA-secp256k1
+  github.com/decred/dcrd/dcrec/secp256k1/schnorr: Schnorr
+  github.com/cloudflare/circl/blindsign/blindrsa: RSASSA-PSS
+  github.com/cloudflare/circl/blindsign/blindrsa/partiallyblindrsa: RSASSA-PSS
+  github.com/cloudflare/circl/dh/x25519: X25519
+  github.com/cloudflare/circl/dh/x448: X448
+  github.com/cloudflare/circl/kem/frodo/frodo640shake: FrodoKEM
+  github.com/cloudflare/circl/kem/kyber/kyber512: Kyber
+  github.com/cloudflare/circl/kem/kyber/kyber768: Kyber
+  github.com/cloudflare/circl/kem/kyber/kyber1024: Kyber
+  github.com/cloudflare/circl/kem/mlkem/mlkem512: ML-KEM-512
+  github.com/cloudflare/circl/kem/mlkem/mlkem768: ML-KEM-768
+  github.com/cloudflare/circl/kem/mlkem/mlkem1024: ML-KEM-1024
+  github.com/cloudflare/circl/kem/xwing: ML-KEM-768 X25519
+  github.com/cloudflare/circl/sign/bls: BLS
+  github.com/cloudflare/circl/sign/dilithium/mode2: Dilithium
+  github.com/cloudflare/circl/sign/dilithium/mode3: Dilithium
+  github.com/cloudflare/circl/sign/dilithium/mode5: Dilithium
+  github.com/cloudflare/circl/sign/ed25519: Ed25519
+  github.com/cloudflare/circl/sign/ed448: Ed448
+  github.com/cloudflare/circl/sign/eddilithium2: Dilithium Ed25519
+  github.com/cloudflare/circl/sign/eddilithium3: Dilithium Ed448
+  github.com/cloudflare/circl/sign/mldsa/mldsa44: ML-DSA-44
+  github.com/cloudflare/circl/sign/mldsa/mldsa65: ML-DSA-65
+  github.com/cloudflare/circl/sign/mldsa/mldsa87: ML-DSA-87
+  github.com/dchest/blake2b: BLAKE2b
+  github.com/dchest/siphash: SipHash
+  github.com/elithrar/simple-scrypt: scrypt
+  github.com/emmansun/gmsm/sm2: SM2
+  github.com/emmansun/gmsm/sm2/sm2ec: SM2
+  github.com/emmansun/gmsm/sm3: SM3
+  github.com/emmansun/gmsm/sm4: SM4
+  github.com/emmansun/gmsm/sm9: SM9
+  github.com/emmansun/gmsm/zuc: ZUC
+  github.com/emmansun/gmsm/slhdsa: SLH-DSA
+  github.com/tjfoc/gmsm/sm2: SM2
+  github.com/tjfoc/gmsm/sm3: SM3
+  github.com/tjfoc/gmsm/sm4: SM4
+  github.com/ethereum/go-ethereum/crypto/blake2b: BLAKE2b
+  github.com/ethereum/go-ethereum/crypto/ecies: ECIES
+  github.com/ethereum/go-ethereum/crypto/secp256k1: ECDSA-secp256k1
+  github.com/ethereum/go-ethereum/crypto/secp256r1: ECDSA-P-256
+  github.com/fernet/fernet-go: AES-128-CBC HMAC-SHA-256
+  github.com/GehirnInc/crypt/apr1_crypt: MD5
+  github.com/GehirnInc/crypt/md5_crypt: MD5
+  github.com/GehirnInc/crypt/sha256_crypt: SHA-256
+  github.com/GehirnInc/crypt/sha512_crypt: SHA-512
+  github.com/GoKillers/libsodium-go/crypto/aead/aes256gcm: AES-256-GCM
+  github.com/GoKillers/libsodium-go/crypto/aead/chacha20poly1305: ChaCha20-Poly1305
+  github.com/GoKillers/libsodium-go/crypto/aead/chacha20poly1305ietf: ChaCha20-Poly1305
+  github.com/GoKillers/libsodium-go/crypto/aead/xchacha20poly1305ietf: XChaCha20-Poly1305
+  github.com/hdevalence/ed25519consensus: Ed25519
+  github.com/jacobsa/crypto/cmac: AES-CMAC
+  github.com/jacobsa/crypto/siv: AES-SIV
+  github.com/jedisct1/go-minisign: Ed25519
+  github.com/kevinburke/nacl/auth: HMAC-SHA-512
+  github.com/kevinburke/nacl/box: X25519 XSalsa20-Poly1305
+  github.com/kevinburke/nacl/onetimeauth: Poly1305
+  github.com/kevinburke/nacl/scalarmult: X25519
+  github.com/kevinburke/nacl/secretbox: XSalsa20-Poly1305
+  github.com/kevinburke/nacl/sign: Ed25519
+  github.com/kevinburke/nacl/stream: XSalsa20
+  github.com/minio/md5-simd: MD5
+  github.com/minio/sha256-simd: SHA-256
+  github.com/miscreant/miscreant.go/cmac: AES-CMAC
+  github.com/oasisprotocol/curve25519-voi/primitives/ed25519: Ed25519
+  github.com/oasisprotocol/curve25519-voi/primitives/ed25519/extra/ecvrf: Ed25519
+  github.com/oasisprotocol/curve25519-voi/primitives/sr25519: Schnorr
+  github.com/oasisprotocol/curve25519-voi/primitives/x25519: X25519
+  github.com/ProtonMail/go-crypto/eax: AES-EAX
+  github.com/ProtonMail/go-crypto/ocb: AES-OCB
+  github.com/ProtonMail/go-crypto/openpgp/aes/keywrap: AES-KW
+  github.com/ProtonMail/go-crypto/openpgp/ecdh: ECDH
+  github.com/ProtonMail/go-crypto/openpgp/ecdsa: ECDSA
+  github.com/ProtonMail/go-crypto/openpgp/ed25519: Ed25519
+  github.com/ProtonMail/go-crypto/openpgp/ed448: Ed448
+  github.com/ProtonMail/go-crypto/openpgp/eddsa: Ed25519
+  github.com/ProtonMail/go-crypto/openpgp/elgamal: ElGamal
+  github.com/ProtonMail/go-crypto/openpgp/mldsa_eddsa: ML-DSA
+  github.com/ProtonMail/go-crypto/openpgp/mlkem_ecdh: ML-KEM
+  github.com/ProtonMail/go-crypto/openpgp/slhdsa: SLH-DSA
+  github.com/ProtonMail/go-crypto/openpgp/x25519: X25519
+  github.com/ProtonMail/go-crypto/openpgp/x448: X448
+  github.com/consensys/gnark-crypto/ecc/secp256k1/ecdsa: ECDSA-secp256k1
+  github.com/consensys/gnark-crypto/ecc/secp256r1/ecdsa: ECDSA-P-256
+  github.com/supranational/blst/bindings/go: BLS
+  github.com/xdg-go/pbkdf2: PBKDF2
+  github.com/zeebo/blake3: BLAKE3
+  go.dedis.ch/kyber/encrypt/ecies: ECIES
+  go.dedis.ch/kyber/group/edwards25519: Ed25519
+  go.dedis.ch/kyber/group/p256: P-256
+  go.dedis.ch/kyber/sign/bdn: BLS
+  go.dedis.ch/kyber/sign/bls: BLS
+  go.dedis.ch/kyber/sign/tbls: BLS
+  go.dedis.ch/kyber/sign/eddsa: Ed25519
+  go.dedis.ch/kyber/sign/dss: Schnorr
+  go.dedis.ch/kyber/sign/schnorr: Schnorr
+  go.dedis.ch/kyber/xof/keccak: SHAKE256
+  golang.org/x/crypto/otr: AES-128-CTR DSA DH
+  lukechampine.com/blake3: BLAKE3
+  lukechampine.com/blake3/bao: BLAKE3
+  github.com/tink-crypto/tink-go/aead/aesctrhmac: AES-CTR HMAC
+  github.com/tink-crypto/tink-go/aead/aesgcm: AES-GCM
+  github.com/tink-crypto/tink-go/aead/aesgcmsiv: AES-GCM-SIV
+  github.com/tink-crypto/tink-go/aead/chacha20poly1305: ChaCha20-Poly1305
+  github.com/tink-crypto/tink-go/aead/xaesgcm: AES-256-GCM
+  github.com/tink-crypto/tink-go/aead/xchacha20poly1305: XChaCha20-Poly1305
+  github.com/tink-crypto/tink-go/daead/aessiv: AES-SIV
+  github.com/tink-crypto/tink-go/hybrid/ecies: ECIES
+  github.com/tink-crypto/tink-go/hybrid/hpke: HPKE
+  github.com/tink-crypto/tink-go/jwt/jwtecdsa: ECDSA
+  github.com/tink-crypto/tink-go/jwt/jwthmac: HMAC
+  github.com/tink-crypto/tink-go/jwt/jwtmldsa: ML-DSA
+  github.com/tink-crypto/tink-go/jwt/jwtrsassapkcs1: RSASSA-PKCS1
+  github.com/tink-crypto/tink-go/jwt/jwtrsassapss: RSASSA-PSS
+  github.com/tink-crypto/tink-go/mac/aescmac: AES-CMAC
+  github.com/tink-crypto/tink-go/mac/hmac: HMAC
+  github.com/tink-crypto/tink-go/prf/aescmacprf: AES-CMAC
+  github.com/tink-crypto/tink-go/prf/hkdfprf: HKDF
+  github.com/tink-crypto/tink-go/prf/hmacprf: HMAC
+  github.com/tink-crypto/tink-go/signature/compositemldsa: ML-DSA
+  github.com/tink-crypto/tink-go/signature/ecdsa: ECDSA
+  github.com/tink-crypto/tink-go/signature/ed25519: Ed25519
+  github.com/tink-crypto/tink-go/signature/mldsa: ML-DSA
+  github.com/tink-crypto/tink-go/signature/rsassapkcs1: RSASSA-PKCS1
+  github.com/tink-crypto/tink-go/signature/rsassapss: RSASSA-PSS
+  github.com/tink-crypto/tink-go/signature/slhdsa: SLH-DSA
+  github.com/tink-crypto/tink-go/signprehash/mldsa: ML-DSA
+  github.com/tink-crypto/tink-go/streamingaead/aesctrhmac: AES-CTR HMAC
+  github.com/tink-crypto/tink-go/streamingaead/aesgcmhkdf: AES-GCM HKDF
+
+# Packages with many: what a name, or a part of it, says. "as" is one of the kinds of names of
+# api.go, "alg" the algorithms; "match" gives the part in the first group, or the full name.
+members:
+  crypto:
+    - {match: '^(MD[45]|SHA\w+|RIPEMD160|BLAKE2\w+)$', as: const}
+  crypto/tls:
+    - {match: '^(TLS_\w+)$', as: suite}
+    - {match: '^(?:Curve)?(P\d+|X25519\w*|SecP\w+)$', as: group}
+    - {match: '^(PKCS1With\w+|PSSWith\w+|ECDSAWith\w+|Ed25519|MLDSA\d+)$', as: const}
+  crypto/x509:
+    - {match: '^(\w+With\w+|PureEd25519|MLDSA\d+)$', as: const}
+  golang.org/x/crypto/ssh:
+    - {match: '^(?:Insecure)?(?:KeyAlgo|CertAlgo|CertSigAlgo|SigAlgo|Cipher|KeyExchange)(\w+)$', as: const}
+    - {match: '^(?:Insecure)?(HMACSHA\w+)$', as: const}
+  github.com/golang-jwt/jwt:
+    - {match: '^SigningMethod(\w+)$', as: jwa}
+  github.com/go-jose/go-jose: [{as: jwa}]
+  github.com/go-jose/go-jose/cipher:
+    - {match: '^DeriveECDHES$', alg: ECDH ConcatKDF}
+    - {match: '^NewConcatKDF$', alg: ConcatKDF}
+    - {match: '^Key(?:Wrap|Unwrap)$', alg: AES-KW}
+    - {match: '^NewCBCHMAC$', alg: AES-CBC}
+  github.com/lestrrat-go/jwx/jwa: [{as: jwa}]
+  github.com/cristalhq/jwt: [{as: jwa}]
+  github.com/kataras/jwt:
+    - {as: jwa}
+    - {match: '^GCM$', alg: AES-GCM}
+    - {match: '^(?:Generate|Load|MustLoad|Parse)\w*EdDSA$', alg: Ed25519}
+  github.com/pascaldekloe/jwt:
+    - {as: jwa}
+    - {match: '^EdDSACheck', alg: Ed25519}
+  github.com/gbrlsnchs/jwt:
+    - {match: '^New((?:HS|RS|PS|ES)\d+|Ed25519)$', as: jwa}
+  aidanwoods.dev/go-paseto:
+    - {match: '^NewV[24]Asymmetric', alg: Ed25519}
+    - {match: '^NewV3Asymmetric', alg: ECDSA-P-384-SHA-384}
+    - {match: '^NewV2Symmetric', alg: XChaCha20-Poly1305}
+    - {match: '^NewV3Symmetric', alg: AES-256-CTR HMAC-SHA-384 HKDF-SHA-384}
+    - {match: '^NewV4Symmetric', alg: XChaCha20 BLAKE2b}
+  github.com/tink-crypto/tink-go/aead: &templates
+    - {match: '^(\w+?)(?:NoPrefix|_Raw|WithoutPrefix)?_?(?:Key_?)?(?:WithoutPrefix)?Template$', as: const}
+  github.com/tink-crypto/tink-go/daead: *templates
+  github.com/tink-crypto/tink-go/hybrid: *templates
+  github.com/tink-crypto/tink-go/mac: *templates
+  github.com/tink-crypto/tink-go/prf: *templates
+  github.com/tink-crypto/tink-go/signature:
+    - {match: '^(\w+?)(?:_RAW|_Raw|Raw)?_?Key_?(?:WithoutPrefix)?Template$', as: const}
+  github.com/tink-crypto/tink-go/streamingaead:
+    - {match: '^(AES\d+(?:GCMHKDF|CTRHMACSHA256))\w+Template$', as: const}
+  github.com/tink-crypto/tink-go/jwt:
+    - {match: '^(?:Raw)?([A-Z]{2}\d{3})\w*Template$', as: jwa}
+  github.com/ProtonMail/go-crypto/openpgp/packet:
+    - {match: '^(?:Cipher|PubKeyAlgo)(\w+)$', as: const}
+    - {match: '^(Curve(?:25519|448))$', as: const}
+    - {match: '^CurveBrainpool(P\d+)$', name: 'brainpool${1}r1', as: curve}
+    - {match: '^Curve(\w+)$', as: curve}
+    - {match: '^AEADModeEAX$', alg: AES-EAX}
+    - {match: '^AEADModeOCB$', alg: AES-OCB}
+    - {match: '^AEADModeGCM$', alg: AES-GCM}
+  github.com/ProtonMail/go-crypto/openpgp/s2k:
+    - {match: '^Argon2$', alg: Argon2}
+  github.com/ProtonMail/gopenpgp/constants:
+    - {match: '^(?:Cipher)?(AES\d+|CAST5|3DES|TripleDES|ThreeDES)$', as: const}
+  github.com/ProtonMail/go-crypto/brainpool:
+    - {match: '^P(\d+)[rt]1$', name: "brainpoolP${1}r1", as: curve}
+  github.com/miekg/pkcs11: [{as: pkcs11}]
+  github.com/ThalesIgnite/crypto11:
+    - {match: '^Cipher(\w+)$', as: const}
+  github.com/aws/aws-sdk-go/service/kms: &kms
+    - {match: '^(?:CustomerMasterKey|DataKeyPair|DataKey|Key|SigningAlgorithm|EncryptionAlgorithm|MacAlgorithm|KeyAgreementAlgorithm|EncapsulationAlgorithm|Algorithm)Spec(\w+)$', as: const}
+  github.com/aws/aws-sdk-go-v2/service/kms/types: *kms
+  cloud.google.com/go/kms/apiv1/kmspb:
+    - {match: '^CryptoKeyVersion_(\w+)$', as: const}
+  github.com/Azure/azure-sdk-for-go/sdk/security/keyvault/azkeys:
+    - {match: '^(?:Signature|Encryption)Algorithm(\w+)$', as: const}
+    - {match: '^SignatureAlgorithm(\w+)$', as: jwa}
+    - {match: '^CurveName(\w+)$', as: const}
+    - {match: '^KeyType(\w+)$', as: const}
+  github.com/cloudflare/circl/hpke:
+    - {match: '^(?:KEM|KDF|AEAD)_(\w+)$', as: const}
+  github.com/cloudflare/circl/kem/hybrid:
+    - {match: '^Kyber\d+X25519$', alg: Kyber X25519}
+    - {match: '^Kyber\d+X448$', alg: Kyber X448}
+    - {match: '^P256Kyber768Draft00$', alg: Kyber ECDH-P-256}
+    - {match: '^X25519MLKEM768$', alg: ML-KEM-768 X25519}
+  github.com/cloudflare/circl/sign/slhdsa:
+    - {as: const}
+    - {match: '^(?:GenerateKey|Sign\w+|Verify)$', alg: SLH-DSA}
+  github.com/minio/sio:
+    - {match: '^(AES_GCM|CHACHA20_POLY1305)$', as: const}
+    - {match: '^(?:Encrypt|Decrypt)', alg: AES-256-GCM ChaCha20-Poly1305}
+  github.com/xdg-go/scram:
+    - {match: '^(SHA\d+)$', as: pbkdf2}
+  github.com/russellhaering/goxmldsig:
+    - {match: '^(\w+)SignatureMethod$', as: const}
+  github.com/crewjam/saml/xmlenc:
+    - {match: '^(AES\w+|TripleDES|SHA\d+|RIPEMD160)$', as: const}
+    - {match: '^OAEP$', alg: RSAES-OAEP}
+    - {match: '^OAEP_(\w+)$', name: RSA_OAEP_$1, as: const}
+    - {match: '^PKCS1v15$', alg: RSAES-PKCS1}
+  github.com/tjfoc/gmsm/x509: &x509
+    - {match: '^(\w+With\w+)$', as: const}
+  github.com/emmansun/gmsm/smx509: *x509
+  github.com/tjfoc/gmsm/gmtls:
+    - {match: '^(TLS_\w+)$', as: suite}
+    - {match: '^(\w+With\w+)$', as: const}
+  github.com/emmansun/gmsm/mldsa:
+    - {match: '^\D+(\d+)$', name: ML-DSA-$1, as: const}
+  github.com/emmansun/gmsm/mlkem:
+    - {match: '^\D+(\d+)$', name: ML-KEM-$1, as: const}
+  filippo.io/mldsa:
+    - {match: '^(MLDSA\d+)$', as: const}
+    - {match: '^(?:GenerateKey|NewPrivateKey|NewPublicKey|Verify)$', alg: ML-DSA}
+  filippo.io/hpke:
+    - {match: '^((?:HKDF|AES|ChaCha|MLKEM)\w+)$', as: const}
+  crypto/hpke:
+    - {match: '^((?:HKDF|AES|ChaCha|MLKEM)\w+)$', as: const}
+  github.com/pquerna/otp:
+    - {match: '^Algorithm(\w+)$', as: mac}
+  github.com/libp2p/go-libp2p/core/crypto:
+    - {match: '^(?:Generate)?(RSA|Ed25519)(?:Key|KeyPair)?$', as: const}
+    - {match: '^(?:Generate)?Secp256k1(?:Key)?$', alg: ECDSA-secp256k1}
+    - {match: '^(?:Generate)?ECDSA(?:KeyPair\w*)?$', alg: ECDSA}
+  github.com/google/go-tpm/tpm2: &tpm
+    - {match: '^(?:TPM)?Alg(SHA\w+|SM\w+|HMAC|KMAC\d+|AES|TDES|Camellia|ECDSA|ECDH|EDDSA|RSA|RSAPSS|MLDSA|MLKEM|LMS|XMSS)$', as: const}
+    - {match: '^(?:TPM)?AlgRSASSA$', alg: RSASSA-PKCS1}
+    - {match: '^(?:TPM)?AlgRSAES$', alg: RSAES-PKCS1}
+    - {match: '^(?:TPM)?AlgOAEP$', alg: RSAES-OAEP}
+  github.com/google/go-tpm/legacy/tpm2: *tpm
+  github.com/GoKillers/libsodium-go/cryptoaead: &sodium [{as: sodium}]
+  github.com/GoKillers/libsodium-go/cryptoauth: *sodium
+  github.com/GoKillers/libsodium-go/cryptobox: *sodium
+  github.com/GoKillers/libsodium-go/cryptogenerichash: *sodium
+  github.com/GoKillers/libsodium-go/cryptohash: *sodium
+  github.com/GoKillers/libsodium-go/cryptokdf: *sodium
+  github.com/GoKillers/libsodium-go/cryptosecretbox: *sodium
+  github.com/GoKillers/libsodium-go/cryptosign: *sodium
+  github.com/GoKillers/libsodium-go/cryptostream: *sodium
+  github.com/GoKillers/libsodium-go/scalarmult: *sodium
+  github.com/jamesruan/sodium:
+    - {match: '^MakeAEADCPKey$', alg: ChaCha20-Poly1305}
+    - {match: '^Make(?:AEADXCPKey|SecretStreamXCP\w+)$', alg: XChaCha20-Poly1305}
+    - {match: '^MakeBoxKP$', alg: X25519 XSalsa20-Poly1305}
+    - {match: '^(?:MakeKXKP|CryptoScalarmult\w*)$', alg: X25519}
+    - {match: '^(?:MakeSignKP|NewSignState)$', alg: Ed25519}
+    - {match: '^(?:MakeMasterKey|NewGenericHash\w*)$', alg: BLAKE2b}
+    - {match: '^PWHashStore\w*$', alg: Argon2}
+  github.com/spacemonkeygo/openssl:
+    - {match: '^(?:New)?(MD4|MD5|SHA1|SHA256)(?:Hash\w*)?$', as: const}
+    - {match: '^EVP_(\w+)$', as: hash}
+    - {match: '^(Prime256v1|Secp\d+r1)$', as: curve}
+    - {match: '^GenerateRSAKey\w*$', alg: RSA}
+    - {match: '^GenerateECKey$', alg: EC}
+    - {match: '^GenerateED25519Key$', alg: Ed25519}
+    - {match: '^NewGCM', alg: AES-GCM}
+  golang.org/x/crypto/sha3:
+    - {match: '^(?:New|Sum)(\d+)$', name: SHA3-$1, as: const}
+    - {match: '^(?:NewC?Shake|ShakeSum)(\d+)$', name: SHAKE$1, as: const}
+  crypto/sha3:
+    - {match: '^(?:New|Sum)(\d+)$', name: SHA3-$1, as: const}
+    - {match: '^(?:New|Sum)C?SHAKE(\d+)$', name: SHAKE$1, as: const}
+
+functions:
+  crypto/aes.NewCipher: AES
+  crypto/internal/fips140/aes.New: AES
+  crypto/internal/fips140/aes.newBlock: AES
+  crypto/cipher.NewGCM: AES-GCM
+  crypto/internal/fips140/aes/gcm.newGCM: AES-GCM
+  crypto/internal/fips140/aes/gcm.New: AES-GCM
+  crypto/des.NewCipher: DES
+  crypto/des.NewTripleDESCipher: 3DES
+  crypto/rc4.NewCipher: RC4
+  crypto/md5.New: MD5
+  crypto/md5.Sum: MD5
+  crypto/sha1.New: SHA-1
+  crypto/sha1.Sum: SHA-1
+  crypto/sha256.New: SHA-256
+  crypto/sha256.Sum256: SHA-256
+  crypto/sha256.New224: SHA-224
+  crypto/sha256.Sum224: SHA-224
+  crypto/sha512.New: SHA-512
+  crypto/sha512.Sum512: SHA-512
+  crypto/sha512.New384: SHA-384
+  crypto/sha512.Sum384: SHA-384
+  crypto/sha512.New512_256: SHA-512/256
+  crypto/sha3.New256: SHA3-256
+  crypto/sha3.New384: SHA3-384
+  crypto/sha3.New512: SHA3-512
+  crypto/sha3.Sum256: SHA3-256
+  crypto/sha3.Sum512: SHA3-512
+  crypto/sha3.NewSHAKE128: SHAKE128
+  crypto/sha3.NewSHAKE256: SHAKE256
+  crypto/hmac.New: HMAC
+  crypto/hkdf.Key: HKDF
+  crypto/hkdf.Extract: HKDF
+  crypto/hkdf.Expand: HKDF
+  crypto/internal/fips140/hkdf.Key: HKDF
+  crypto/pbkdf2.Key: PBKDF2
+  crypto/internal/fips140/pbkdf2.Key: PBKDF2
+  crypto/internal/fips140/tls12.PRF: TLS-PRF
+  crypto/rsa.GenerateKey: RSA
+  crypto/rsa.GenerateMultiPrimeKey: RSA
+  crypto/rsa.SignPKCS1v15: RSASSA-PKCS1
+  crypto/rsa.VerifyPKCS1v15: RSASSA-PKCS1
+  crypto/internal/fips140/rsa.SignPKCS1v15: RSASSA-PKCS1
+  crypto/internal/fips140/rsa.VerifyPKCS1v15: RSASSA-PKCS1
+  crypto/rsa.SignPSS: RSASSA-PSS
+  crypto/rsa.VerifyPSS: RSASSA-PSS
+  crypto/internal/fips140/rsa.SignPSS: RSASSA-PSS
+  crypto/internal/fips140/rsa.VerifyPSS: RSASSA-PSS
+  crypto/rsa.EncryptPKCS1v15: RSAES-PKCS1
+  crypto/rsa.DecryptPKCS1v15: RSAES-PKCS1
+  crypto/rsa.EncryptOAEP: RSAES-OAEP
+  crypto/rsa.DecryptOAEP: RSAES-OAEP
+  crypto/internal/fips140/rsa.DecryptOAEP: RSAES-OAEP
+  crypto/internal/fips140/rsa.EncryptOAEP: RSAES-OAEP
+  crypto/dsa.Sign: DSA
+  crypto/dsa.Verify: DSA
+  crypto/ecdsa.GenerateKey: ECDSA
+  crypto/ecdsa.Sign: ECDSA
+  crypto/ecdsa.SignASN1: ECDSA
+  crypto/ecdsa.Verify: ECDSA
+  crypto/ecdsa.VerifyASN1: ECDSA
+  crypto/internal/fips140/ecdsa.Sign: ECDSA
+  crypto/internal/fips140/ecdsa.Verify: ECDSA
+  crypto/ecdh.(*nistCurve).ecdh: ECDH
+  crypto/ecdh.(*x25519Curve).ecdh: X25519
+  crypto/ecdh.x25519ScalarMult: X25519
+  crypto/ed25519.Sign: Ed25519
+  crypto/ed25519.Verify: Ed25519
+  crypto/ed25519.VerifyWithOptions: Ed25519
+  crypto/ed25519.GenerateKey: Ed25519
+  crypto/internal/fips140/ed25519.sign: Ed25519
+  crypto/internal/fips140/ed25519.Sign: Ed25519
+  crypto/internal/fips140/ed25519.Verify: Ed25519
+  crypto/mlkem.GenerateKey768: ML-KEM-768
+  crypto/mlkem.NewEncapsulationKey768: ML-KEM-768
+  crypto/internal/fips140/mlkem.GenerateKey768: ML-KEM-768
+  crypto/internal/mlkem768.GenerateKey: Kyber
+  crypto/mlkem.GenerateKey1024: ML-KEM-1024
+  crypto/mlkem.NewEncapsulationKey1024: ML-KEM-1024
+  crypto/internal/fips140/mldsa.NewPrivateKey44: ML-DSA-44
+  crypto/internal/fips140/mldsa.NewPrivateKey65: ML-DSA-65
+  crypto/internal/fips140/mldsa.NewPrivateKey87: ML-DSA-87
+  crypto/mldsa.Verify: ML-DSA
+  crypto/hpke.NewSender: HPKE
+  crypto/hpke.NewRecipient: HPKE
+  golang.org/x/crypto/argon2.Key: Argon2
+  golang.org/x/crypto/argon2.IDKey: Argon2
+  golang.org/x/crypto/argon2.deriveKey: Argon2
+  golang.org/x/crypto/bcrypt.bcrypt: bcrypt
+  golang.org/x/crypto/scrypt.Key: scrypt
+  golang.org/x/crypto/pbkdf2.Key: PBKDF2
+  golang.org/x/crypto/hkdf.New: HKDF
+  golang.org/x/crypto/hkdf.Extract: HKDF
+  golang.org/x/crypto/blake2b.New: BLAKE2b
+  golang.org/x/crypto/blake2b.newDigest: BLAKE2b
+  golang.org/x/crypto/blake2b.checkSum: BLAKE2b
+  golang.org/x/crypto/blake2s.newDigest: BLAKE2s
+  golang.org/x/crypto/blowfish.NewCipher: Blowfish
+  golang.org/x/crypto/blowfish.NewSaltedCipher: Blowfish
+  golang.org/x/crypto/cast5.NewCipher: CAST5
+  golang.org/x/crypto/twofish.NewCipher: Twofish
+  golang.org/x/crypto/tea.NewCipher: TEA
+  golang.org/x/crypto/md4.New: MD4
+  golang.org/x/crypto/ripemd160.New: RIPEMD-160
+  golang.org/x/crypto/chacha20.NewUnauthenticatedCipher: ChaCha20
+  golang.org/x/crypto/chacha20.newUnauthenticatedCipher: ChaCha20
+  golang.org/x/crypto/chacha20poly1305.New: ChaCha20-Poly1305
+  golang.org/x/crypto/chacha20poly1305.(*chacha20poly1305).seal: ChaCha20-Poly1305
+  golang.org/x/crypto/chacha20poly1305.(*chacha20poly1305).Seal: ChaCha20-Poly1305
+  golang.org/x/crypto/chacha20poly1305.(*xchacha20poly1305).Seal: XChaCha20-Poly1305
+  golang.org/x/crypto/salsa20.XORKeyStream: Salsa20
+  golang.org/x/crypto/nacl/secretbox.Seal: XSalsa20-Poly1305
+  golang.org/x/crypto/nacl/secretbox.Open: XSalsa20-Poly1305
+  golang.org/x/crypto/sha3.New256: SHA3-256
+  golang.org/x/crypto/sha3.New512: SHA3-512
+  golang.org/x/crypto/sha3.NewLegacyKeccak256: Keccak-256
+  golang.org/x/crypto/bcrypt.GenerateFromPassword: bcrypt
+  golang.org/x/crypto/bcrypt.CompareHashAndPassword: bcrypt
+  golang.org/x/crypto/curve25519.X25519: X25519
+  golang.org/x/crypto/curve25519.ScalarMult: X25519
+  golang.org/x/crypto/curve25519.ScalarBaseMult: X25519
+  golang.org/x/crypto/chacha20poly1305.NewX: XChaCha20-Poly1305
+  golang.org/x/crypto/blake2b.New256: BLAKE2b
+  golang.org/x/crypto/blake2b.New384: BLAKE2b
+  golang.org/x/crypto/blake2b.New512: BLAKE2b
+  golang.org/x/crypto/blake2b.NewXOF: BLAKE2b
+  golang.org/x/crypto/blake2b.Sum256: BLAKE2b
+  golang.org/x/crypto/blake2b.Sum384: BLAKE2b
+  golang.org/x/crypto/blake2b.Sum512: BLAKE2b
+  golang.org/x/crypto/blake2s.New128: BLAKE2s
+  golang.org/x/crypto/blake2s.New256: BLAKE2s
+  golang.org/x/crypto/blake2s.NewXOF: BLAKE2s
+  golang.org/x/crypto/blake2s.Sum256: BLAKE2s
+  golang.org/x/crypto/nacl/auth.Sum: HMAC-SHA-512
+  golang.org/x/crypto/nacl/auth.Verify: HMAC-SHA-512
+  golang.org/x/crypto/nacl/box.Seal: X25519
+  golang.org/x/crypto/nacl/box.Open: X25519
+  golang.org/x/crypto/nacl/box.GenerateKey: X25519
+  golang.org/x/crypto/nacl/box.SealAnonymous: X25519
+  golang.org/x/crypto/nacl/box.OpenAnonymous: X25519
+  golang.org/x/crypto/nacl/box.Precompute: X25519
+  golang.org/x/crypto/nacl/sign.GenerateKey: Ed25519
+  golang.org/x/crypto/nacl/sign.Sign: Ed25519
+  golang.org/x/crypto/nacl/sign.Open: Ed25519
+  golang.org/x/crypto/poly1305.New: Poly1305
+  golang.org/x/crypto/poly1305.Sum: Poly1305
+  golang.org/x/crypto/poly1305.Verify: Poly1305
+  golang.org/x/crypto/xtea.NewCipher: TEA
+  golang.org/x/crypto/xts.NewCipher: AES-XTS
+  golang.org/x/crypto/ed25519.GenerateKey: Ed25519
+  golang.org/x/crypto/ed25519.NewKeyFromSeed: Ed25519
+  golang.org/x/crypto/ed25519.Sign: Ed25519
+  golang.org/x/crypto/ed25519.Verify: Ed25519
+  filippo.io/age.Encrypt: ChaCha20-Poly1305
+  filippo.io/age.Decrypt: ChaCha20-Poly1305
+  filippo.io/age.GenerateX25519Identity: X25519
+  filippo.io/age.ParseX25519Identity: X25519
+  filippo.io/age.ParseX25519Recipient: X25519
+  filippo.io/age.GenerateHybridIdentity: ML-KEM-768 X25519
+  filippo.io/age.ParseHybridIdentity: ML-KEM-768 X25519
+  filippo.io/age.ParseHybridRecipient: ML-KEM-768 X25519
+  filippo.io/age.NewScryptIdentity: scrypt
+  filippo.io/age.NewScryptRecipient: scrypt
+  filippo.io/age/agessh.NewEd25519Identity: X25519
+  filippo.io/age/agessh.NewEd25519Recipient: X25519
+  filippo.io/age/agessh.NewRSAIdentity: RSAES-OAEP-SHA-256
+  filippo.io/age/agessh.NewRSARecipient: RSAES-OAEP-SHA-256
+  github.com/aead/ecdh.X25519: X25519
+  github.com/aead/ecdh.Generic: ECDH
+  github.com/emmansun/gmsm/cipher.NewCCM: SM4-CCM
+  github.com/emmansun/gmsm/shake.NewSHAKE128: SHAKE128
+  github.com/emmansun/gmsm/shake.NewSHAKE256: SHAKE256
+  github.com/ethereum/go-ethereum/accounts/keystore.NewKeyStore: scrypt AES-128-CTR
+  github.com/ethereum/go-ethereum/accounts/keystore.EncryptKey: scrypt AES-128-CTR
+  github.com/ethereum/go-ethereum/accounts/keystore.EncryptDataV3: scrypt AES-128-CTR
+  github.com/ethereum/go-ethereum/accounts/keystore.DecryptKey: AES-128-CTR
+  github.com/ethereum/go-ethereum/crypto.Keccak256: Keccak-256
+  github.com/ethereum/go-ethereum/crypto.Keccak256Hash: Keccak-256
+  github.com/ethereum/go-ethereum/crypto.HashData: Keccak-256
+  github.com/ethereum/go-ethereum/crypto.NewKeccakState: Keccak-256
+  github.com/ethereum/go-ethereum/crypto.GenerateKey: ECDSA-secp256k1
+  github.com/ethereum/go-ethereum/crypto.HexToECDSA: ECDSA-secp256k1
+  github.com/ethereum/go-ethereum/crypto.LoadECDSA: ECDSA-secp256k1
+  github.com/ethereum/go-ethereum/crypto.ToECDSA: ECDSA-secp256k1
+  github.com/ethereum/go-ethereum/crypto.Sign: ECDSA-secp256k1
+  github.com/ethereum/go-ethereum/crypto.SigToPub: ECDSA-secp256k1
+  github.com/ethereum/go-ethereum/crypto.Ecrecover: ECDSA-secp256k1
+  github.com/ethereum/go-ethereum/crypto.VerifySignature: ECDSA-secp256k1
+  github.com/ethereum/go-ethereum/crypto/keccak.NewLegacyKeccak256: Keccak-256
+  github.com/gorilla/securecookie.New: HMAC-SHA-256
+  github.com/gorilla/securecookie.CodecsFromPairs: HMAC-SHA-256
+  github.com/gtank/cryptopasta.Encrypt: AES-256-GCM
+  github.com/gtank/cryptopasta.Decrypt: AES-256-GCM
+  github.com/gtank/cryptopasta.Hash: HMAC-SHA-512/256
+  github.com/gtank/cryptopasta.GenerateHMAC: HMAC-SHA-512/256
+  github.com/gtank/cryptopasta.CheckHMAC: HMAC-SHA-512/256
+  github.com/gtank/cryptopasta.HashPassword: bcrypt
+  github.com/gtank/cryptopasta.CheckPasswordHash: bcrypt
+  github.com/gtank/cryptopasta.NewSigningKey: ECDSA-P-256
+  github.com/gtank/cryptopasta.Sign: ECDSA-P-256-SHA-256
+  github.com/gtank/cryptopasta.Verify: ECDSA-P-256-SHA-256
+  github.com/miscreant/miscreant.go.NewAESCMACSIV: AES-SIV
+  github.com/miscreant/miscreant.go.NewAESPMACSIV: AES-SIV
+  github.com/o1egl/paseto.(*V1).Encrypt: AES-256-CTR HMAC-SHA-384
+  github.com/o1egl/paseto.(*V1).Sign: RSASSA-PSS-SHA-384
+  github.com/o1egl/paseto.(*V2).Encrypt: XChaCha20-Poly1305
+  github.com/o1egl/paseto.(*V2).Sign: Ed25519
+  github.com/pquerna/otp/hotp.GenerateCode: HMAC-SHA-1
+  github.com/pquerna/otp/hotp.Validate: HMAC-SHA-1
+  github.com/pquerna/otp/totp.GenerateCode: HMAC-SHA-1
+  github.com/pquerna/otp/totp.Validate: HMAC-SHA-1
+  github.com/secure-io/siv-go.NewCMAC: AES-SIV
+  github.com/secure-io/siv-go.NewGCM: AES-GCM-SIV

@@ -207,7 +207,7 @@ func javaSecret(name string) []Algorithm {
 }
 
 var tlsVersions = map[string]string{
-	"sslv2": "SSL 2.0", "sslv3": "SSL 3.0", "ssl3": "SSL 3.0", "tlsv1": "1.0", "tlsv10": "1.0", "tls10": "1.0", "tls1": "1.0",
+	"sslv2": "SSL 2.0", "sslv3": "SSL 3.0", "ssl30": "SSL 3.0", "ssl3": "SSL 3.0", "tlsv1": "1.0", "tlsv10": "1.0", "tls10": "1.0", "tls1": "1.0",
 	"tlsv11": "1.1", "tls11": "1.1", "tlsv12": "1.2", "tls12": "1.2", "tlsv13": "1.3", "tls13": "1.3",
 	"tls": "", "ssl": "", "dtlsv10": "1.0", "dtlsv12": "1.2", "dtlsv13": "1.3", "dtls": "",
 }

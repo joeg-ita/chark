@@ -1165,7 +1165,7 @@ JavaScript:
     generate: [node-jose]
     register: ["@fastify/jwt", fastify-jwt]
 
-Java:
+Java: # the rest is in java.yaml of internal/kb, for the names that an import explains
   bouncy_castle: true
   suffixes:
     Cipher.getInstance: {as: "java:Cipher", arg: 0}
@@ -1486,15 +1486,16 @@ C#:
     Argon2i: Argon2
     Argon2d: Argon2
 
-Go:
+Go: # what needs an argument, or is only in the source: the rest is in go.yaml of internal/kb
   names:
     crypto/ed25519.PublicKey: Ed25519
     crypto/ed25519.PrivateKey: Ed25519
+    crypto/ed25519.NewKeyFromSeed: Ed25519
     crypto/rsa.PublicKey: RSA
     crypto/rsa.PrivateKey: RSA
+    crypto/rsa.GenerateKey: {alg: RSA, size: 1}
     crypto/ecdsa.PublicKey: ECDSA
     crypto/ecdsa.PrivateKey: ECDSA
-    crypto/rsa.GenerateKey: {alg: RSA, size: 1}
     crypto/ecdh.P256: ECDH-P-256
     crypto/ecdh.P384: ECDH-P-384
     crypto/ecdh.P521: ECDH-P-521
@@ -1503,98 +1504,51 @@ Go:
     crypto/elliptic.P256: P-256
     crypto/elliptic.P384: P-384
     crypto/elliptic.P521: P-521
-    crypto/sha256.New: SHA-256
     crypto/mlkem.NewDecapsulationKey768: ML-KEM-768
     crypto/mlkem.NewDecapsulationKey1024: ML-KEM-1024
-    crypto/hpke.MLKEM768X25519: ML-KEM-768
-    crypto/hpke.MLKEM768P256: ML-KEM-768
-    crypto/hpke.MLKEM1024P384: ML-KEM-1024
-    crypto/hpke.HKDFSHA256: HKDF-SHA-256
-    crypto/hpke.HKDFSHA384: HKDF-SHA-384
-    crypto/hpke.HKDFSHA512: HKDF-SHA-512
-    crypto/hpke.ChaCha20Poly1305: ChaCha20-Poly1305
-    crypto/hpke.AES128GCM: AES-128-GCM
-    crypto/hpke.AES256GCM: AES-256-GCM
-    crypto/ed25519.NewKeyFromSeed: Ed25519
-    filippo.io/hpke.MLKEM768X25519: ML-KEM-768
-    filippo.io/hpke.MLKEM768P256: ML-KEM-768
-    filippo.io/hpke.MLKEM1024P384: ML-KEM-1024
-    filippo.io/hpke.HKDFSHA256: HKDF-SHA-256
-    filippo.io/hpke.HKDFSHA384: HKDF-SHA-384
-    filippo.io/hpke.HKDFSHA512: HKDF-SHA-512
-    filippo.io/hpke.ChaCha20Poly1305: ChaCha20-Poly1305
-    filippo.io/hpke.AES128GCM: AES-128-GCM
-    filippo.io/hpke.AES256GCM: AES-256-GCM
-    crypto.MD5: MD5
-    crypto.SHA1: SHA-1
-    crypto.SHA224: SHA-224
-    crypto.SHA256: SHA-256
-    crypto.SHA384: SHA-384
-    crypto.SHA512: SHA-512
-    crypto.SHA3_256: SHA3-256
-    crypto.SHA3_512: SHA3-512
     crypto/tls.VersionSSL30: {tls: SSLv3}
     crypto/tls.VersionTLS10: {tls: TLSv1}
     crypto/tls.VersionTLS11: {tls: TLSv1.1}
     crypto/tls.VersionTLS12: {tls: TLSv1.2}
     crypto/tls.VersionTLS13: {tls: TLSv1.3}
-    golang.org/x/crypto/bcrypt.GenerateFromPassword: bcrypt
-    golang.org/x/crypto/bcrypt.CompareHashAndPassword: bcrypt
-    golang.org/x/crypto/curve25519.X25519: X25519
-    golang.org/x/crypto/curve25519.ScalarMult: X25519
-    golang.org/x/crypto/curve25519.ScalarBaseMult: X25519
-    golang.org/x/crypto/chacha20poly1305.NewX: XChaCha20-Poly1305
-    golang.org/x/crypto/blake2b.New256: BLAKE2b
-    golang.org/x/crypto/blake2b.New512: BLAKE2b
-    golang.org/x/crypto/blake2b.Sum256: BLAKE2b
-    golang.org/x/crypto/blake2b.Sum512: BLAKE2b
-    golang.org/x/crypto/blake2s.New256: BLAKE2s
-    golang.org/x/crypto/nacl/box.Seal: X25519
-    golang.org/x/crypto/nacl/box.Open: X25519
-    golang.org/x/crypto/nacl/box.GenerateKey: X25519
-    golang.org/x/crypto/nacl/sign.Sign: Ed25519
-    golang.org/x/crypto/sha3.Sum256: SHA3-256
-    golang.org/x/crypto/sha3.NewShake256: SHAKE256
-    golang.org/x/crypto/xts.NewCipher: AES-XTS
-    github.com/golang-jwt/jwt.SigningMethodHS256: HMAC-SHA-256
-    github.com/golang-jwt/jwt.SigningMethodHS384: HMAC-SHA-384
-    github.com/golang-jwt/jwt.SigningMethodHS512: HMAC-SHA-512
-    github.com/golang-jwt/jwt.SigningMethodRS256: RSASSA-PKCS1-SHA-256
-    github.com/golang-jwt/jwt.SigningMethodRS384: RSASSA-PKCS1-SHA-384
-    github.com/golang-jwt/jwt.SigningMethodRS512: RSASSA-PKCS1-SHA-512
-    github.com/golang-jwt/jwt.SigningMethodPS256: RSASSA-PSS-SHA-256
-    github.com/golang-jwt/jwt.SigningMethodPS384: RSASSA-PSS-SHA-384
-    github.com/golang-jwt/jwt.SigningMethodPS512: RSASSA-PSS-SHA-512
-    github.com/golang-jwt/jwt.SigningMethodES256: ECDSA-P-256-SHA-256
-    github.com/golang-jwt/jwt.SigningMethodES384: ECDSA-P-384-SHA-384
-    github.com/golang-jwt/jwt.SigningMethodES512: ECDSA-P-521-SHA-512
-    github.com/golang-jwt/jwt.SigningMethodEdDSA: Ed25519
-    github.com/golang-jwt/jwt/v4.SigningMethodHS256: HMAC-SHA-256
-    github.com/golang-jwt/jwt/v4.SigningMethodHS384: HMAC-SHA-384
-    github.com/golang-jwt/jwt/v4.SigningMethodHS512: HMAC-SHA-512
-    github.com/golang-jwt/jwt/v4.SigningMethodRS256: RSASSA-PKCS1-SHA-256
-    github.com/golang-jwt/jwt/v4.SigningMethodRS384: RSASSA-PKCS1-SHA-384
-    github.com/golang-jwt/jwt/v4.SigningMethodRS512: RSASSA-PKCS1-SHA-512
-    github.com/golang-jwt/jwt/v4.SigningMethodPS256: RSASSA-PSS-SHA-256
-    github.com/golang-jwt/jwt/v4.SigningMethodPS384: RSASSA-PSS-SHA-384
-    github.com/golang-jwt/jwt/v4.SigningMethodPS512: RSASSA-PSS-SHA-512
-    github.com/golang-jwt/jwt/v4.SigningMethodES256: ECDSA-P-256-SHA-256
-    github.com/golang-jwt/jwt/v4.SigningMethodES384: ECDSA-P-384-SHA-384
-    github.com/golang-jwt/jwt/v4.SigningMethodES512: ECDSA-P-521-SHA-512
-    github.com/golang-jwt/jwt/v4.SigningMethodEdDSA: Ed25519
-    github.com/golang-jwt/jwt/v5.SigningMethodHS256: HMAC-SHA-256
-    github.com/golang-jwt/jwt/v5.SigningMethodHS384: HMAC-SHA-384
-    github.com/golang-jwt/jwt/v5.SigningMethodHS512: HMAC-SHA-512
-    github.com/golang-jwt/jwt/v5.SigningMethodRS256: RSASSA-PKCS1-SHA-256
-    github.com/golang-jwt/jwt/v5.SigningMethodRS384: RSASSA-PKCS1-SHA-384
-    github.com/golang-jwt/jwt/v5.SigningMethodRS512: RSASSA-PKCS1-SHA-512
-    github.com/golang-jwt/jwt/v5.SigningMethodPS256: RSASSA-PSS-SHA-256
-    github.com/golang-jwt/jwt/v5.SigningMethodPS384: RSASSA-PSS-SHA-384
-    github.com/golang-jwt/jwt/v5.SigningMethodPS512: RSASSA-PSS-SHA-512
-    github.com/golang-jwt/jwt/v5.SigningMethodES256: ECDSA-P-256-SHA-256
-    github.com/golang-jwt/jwt/v5.SigningMethodES384: ECDSA-P-384-SHA-384
-    github.com/golang-jwt/jwt/v5.SigningMethodES512: ECDSA-P-521-SHA-512
-    github.com/golang-jwt/jwt/v5.SigningMethodEdDSA: Ed25519
+    github.com/golang-jwt/jwt.GetSigningMethod: {as: jwa, arg: 0}
+    github.com/golang-jwt/jwt.WithValidMethods: {as: jwa, arg: 0, quiet: true}
+    github.com/cloudflare/circl/kem/schemes.ByName: {as: any, arg: 0}
+    github.com/cloudflare/circl/sign/schemes.ByName: {as: any, arg: 0}
+    github.com/miscreant/miscreant.go.NewAEAD: {as: any, arg: 0}
+    github.com/miscreant/miscreant.go.NewStreamEncryptor: {as: any, arg: 0}
+    github.com/miscreant/miscreant.go.NewStreamDecryptor: {as: any, arg: 0}
+    github.com/spacemonkeygo/openssl.GetCipherByName: {as: cipher, arg: 0}
+    github.com/spacemonkeygo/openssl.GetDigestByName: {as: hash, arg: 0}
+    github.com/spacemonkeygo/openssl.GenerateRSAKey: {alg: RSA, size: 0}
+    github.com/spacemonkeygo/openssl.GenerateRSAKeyWithExponent: {alg: RSA, size: 0}
+    github.com/ProtonMail/gopenpgp/crypto.GenerateKey: {as: key, arg: 2, size: 3}
+    github.com/ProtonMail/gopenpgp/helper.GenerateKey: {as: key, arg: 3, size: 4}
+    github.com/libp2p/go-libp2p/core/crypto.GenerateRSAKeyPair: {alg: RSA, size: 0}
+  strings: # not the types of the keys, "ssh-rsa": they do not say how a signature is made
+    - {match: '^((?:aes(?:128|192|256)-(?:ctr|cbc|gcm)|3des-cbc|arcfour(?:128|256)?|chacha20-poly1305|hmac-(?:md5|sha1|sha2-256|sha2-512)(?:-96)?(?:-etm)?|curve25519-sha256|ecdh-sha2-nistp\d+|diffie-hellman-group[\w-]+|mlkem768x25519-sha256|sntrup761x25519-sha512|rsa-sha2-(?:256|512))(?:@[\w.]+)?)$', as: ssh, of: [x/crypto/ssh]}
+  methods:
+    Init: {as: any, arg: 0, quiet: true}
+    GenerateRSAKeyPair: {alg: RSA, size: 1}
+    GenerateRSAKeyPairWithLabel: {alg: RSA, size: 2}
+    GenerateECDSAKeyPair: ECDSA
+    GenerateECDSAKeyPairWithLabel: ECDSA
+    GenerateDSAKeyPair: DSA
+    EdDSASign: Ed25519
+    Encrypt: XChaCha20-Poly1305
+    Decrypt: XChaCha20-Poly1305
+    Sign: Ed25519
+  methods_of:
+    Init: [open-quantum-safe/liboqs-go]
+    GenerateRSAKeyPair: [/crypto11"]
+    GenerateRSAKeyPairWithLabel: [/crypto11"]
+    GenerateECDSAKeyPair: [/crypto11"]
+    GenerateECDSAKeyPairWithLabel: [/crypto11"]
+    GenerateDSAKeyPair: [/crypto11"]
+    EdDSASign: [pascaldekloe/jwt]
+    Encrypt: [paseto.newv2]
+    Decrypt: [paseto.newv2]
+    Sign: [paseto.newv2]
 
 Rust:
   names:

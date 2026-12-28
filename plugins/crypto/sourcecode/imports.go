@@ -1,9 +1,9 @@
 package sourcecode
 
 import (
-	"path"
 	"strings"
 
+	"github.com/joeg-ita/chark/internal/kb"
 	"github.com/joeg-ita/chark/internal/srclang"
 )
 
@@ -57,8 +57,13 @@ func parse(src, language string) *file {
 					end = f.closing(end)
 				}
 			}
-		case srclang.Java, srclang.Kotlin, srclang.CSharp:
-			if f.is(i, "import") || f.is(i, "using") && !f.is(i+1, "(") && !f.is(i+1, "var") || f.is(i, "package") || f.is(i, "namespace") {
+		case srclang.Java, srclang.Kotlin:
+			end = f.jvm(i)
+			if f.is(i, "package") {
+				end = f.line(i)
+			}
+		case srclang.CSharp:
+			if f.is(i, "using") && !f.is(i+1, "(") && !f.is(i+1, "var") || f.is(i, "namespace") {
 				end = f.line(i)
 			}
 		}
@@ -263,7 +268,8 @@ func (f *file) members(from, to int, mod, as string) {
 	}
 }
 
-// golang reads the imports: the name of a package is the last part of its path.
+// golang reads the imports: most often the name of a package is the
+// last part of its path.
 func (f *file) golang(i int) int {
 	if !f.is(i, "import") {
 		return i
@@ -277,14 +283,11 @@ func (f *file) golang(i int) int {
 		if t.kind != str {
 			continue
 		}
-		name := path.Base(t.text)
-		if len(name) > 1 && name[0] == 'v' && strings.Trim(name[1:], "0123456789") == "" {
-			name = path.Base(path.Dir(t.text))
-		}
+		name := kb.GoName(t.text)
 		if p := f.at(k - 1); p.kind == ident && p.text != "import" {
 			name = p.text
 		}
-		f.aliases[strings.TrimPrefix(name, "go-")] = t.text
+		f.aliases[name] = t.text
 	}
 	return end
 }
@@ -364,13 +367,11 @@ func (f *file) assignments() {
 func (f *file) values(i int) []token {
 	var out []token
 	line := f.at(i).line
-	if f.is(i, "[") || f.is(i, "(") { // a list
-		for k := i + 1; k < min(f.closing(i), i+200); k++ {
-			if t := f.tokens[k]; t.kind == str || t.kind == number {
-				out = append(out, t)
-			}
-		}
-		return out
+	if k := f.elements(i); k > 0 {
+		return f.list(k)
+	}
+	if f.is(i, "[") || f.is(i, "(") {
+		return f.list(i)
 	}
 	for end := i + 60; i < min(end, len(f.tokens)); i++ {
 		t := f.tokens[i]
@@ -392,6 +393,26 @@ func (f *file) values(i int) []token {
 		line = t.line
 	}
 	return out
+}
+
+// list returns the strings and numbers in the brackets at i.
+func (f *file) list(i int) []token {
+	var out []token
+	for k := i + 1; k < min(f.closing(i), i+200); k++ {
+		if t := f.tokens[k]; t.kind == str || t.kind == number {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// elements returns the bracket of the elements of a slice of Go, []string{"a"}, that begins at
+// i; 0 if it is something else.
+func (f *file) elements(i int) int {
+	if f.is(i, "[") && f.is(i+1, "]") && f.at(i+2).path != "" && f.is(f.at(i+2).end, "{") {
+		return f.at(i + 2).end
+	}
+	return 0
 }
 
 // resolve returns the full names of a dotted name.

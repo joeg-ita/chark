@@ -10,7 +10,7 @@ chark cbom shop.war > cbom.json
 
 | Plugin | Trova |
 |---|---|
-| `java-crypto` | Ciò che le classi compilate chiedono all'API Java (`Cipher.getInstance`, `Signature`, `KeyPairGenerator`, `SSLContext`, protocolli e suite abilitati) e le classi di Bouncy Castle e Tink che usano. I nomi sono seguiti attraverso variabili, campi, rami e metodi della stessa classe. |
+| `java-crypto` | Ciò che le classi compilate chiedono all'API Java (`Cipher.getInstance`, `Signature`, `KeyPairGenerator`, `SSLContext`, protocolli e suite abilitati) e ciò che prendono dalle [librerie note](#libraries-java-go). I nomi sono seguiti attraverso variabili, campi, rami e metodi della stessa classe. |
 | `go-crypto` | Le funzioni crittografiche collegate nei binari Go, anche stripped. |
 | `source-crypto` | Ciò che il [codice sorgente](#source) chiede alle librerie crittografiche: Python, JavaScript, TypeScript, C#, Java, Kotlin, Scala, Go, PHP, Ruby, Rust, C e C++. |
 | `key-material` | Certificati, chiavi pubbliche e private e keystore: PEM, DER, OpenSSH, PKCS #12, JKS, JCEKS. |
@@ -25,8 +25,7 @@ chark legge gli import di ogni file e riconosce le chiamate alle librerie che co
 |---|---|
 | Python, JavaScript, TypeScript | Le principali librerie, [elencate sotto](#libraries) |
 | C# | `System.Security.Cryptography`, Bouncy Castle, Microsoft.IdentityModel, BCrypt.Net |
-| Java, Kotlin, Scala | API Java, Bouncy Castle, Tink, Guava, Commons Codec, Nimbus, jjwt, Spring Security |
-| Go | Standard library, `golang.org/x/crypto`, golang-jwt |
+| Java, Kotlin, Scala, Go | Le principali librerie, [elencate sotto](#libraries-java-go) |
 | PHP, Ruby | OpenSSL, `hash`, `Digest`, sodium, phpseclib, RbNaCl, JWT |
 | Rust | RustCrypto, ring, aws-lc-rs, dalek, openssl |
 | C, C++ | OpenSSL, Mbed TLS, libsodium, Libgcrypt, CNG, CommonCrypto |
@@ -59,6 +58,26 @@ plugins:
 - **Gli identificatori delle firme XML**, come `http://www.w3.org/2000/09/xmldsig#rsa-sha1`, sono riconosciuti in qualsiasi testo.
 - **Ciò che una libreria usa quando il codice non lo dice** è segnalato se è uguale in tutte le versioni comuni: `jwt.encode(claims, key)` è `HMAC-SHA-256`.
 - Una libreria che usa la crittografia al suo interno, come requests o axios, non aggiunge nulla: la chiamata non dice con che cosa.
+
+### Librerie di Java e Go { #libraries-java-go }
+
+Per Java la tabella vale anche per le classi compilate, e per Go anche per i programmi.
+
+| | Java, Kotlin, Scala | Go |
+|---|---|---|
+| Generali | API Java, Bouncy Castle, Tink, Commons Codec, Commons Crypto, Guava, Okio, Hutool, Cryptacular, cryptography-kotlin, web3j | Standard library, `golang.org/x/crypto`, Tink, CIRCL, `filippo.io`, cryptopasta, openssl |
+| libsodium | lazysodium, Kalium, xsalsa20poly1305 | libsodium-go, sodium, `kevinburke/nacl` |
+| Password e derivazione | jBCrypt, bcrypt e HKDF di `at.favre.lib`, argon2-jvm, Password4j, scrypt, Jasypt, Spring Security, Shiro, java-otp, totp | argon2id, `matthewhartstonge/argon2`, simple-scrypt, `GehirnInc/crypt`, `pquerna/otp`, scram |
+| Token e sessioni | java-jwt, Nimbus JOSE+JWT, jjwt, jose4j, FusionAuth, SmallRye, Vert.x, Keycloak, jwt-scala, jpaseto, Fernet | golang-jwt, go-jose, jwx, `cristalhq/jwt`, `gbrlsnchs/jwt`, `kataras/jwt`, `pascaldekloe/jwt`, paseto, securecookie, fernet-go |
+| Hash e cifrari | BLAKE3, siv-mode | sha256-simd, md5-simd, blake3, blake2b, SipHash, ChaCha20, CMAC, AES-SIV, Miscreant, sio |
+| Curve ellittiche | eddsa, curve25519-java, bitcoinj | edwards25519, ed25519consensus, curve25519-voi, btcec, `decred/dcrd`, go-ethereum, gnark-crypto, blst |
+| Messaggi e certificati | PGPainless, Santuario, OpenSAML, WSS4J, libsignal | go-crypto e gopenpgp di ProtonMail, age, minisign, goxmldsig, saml |
+| Reti | JSch, sshj, Apache MINA SSHD, OkHttp, Netty, Vert.x | `crypto/tls`, `x/crypto/ssh`, go-libp2p |
+| Dispositivi e cloud | AWS KMS ed Encryption SDK, Azure Key Vault, Google Cloud KMS | pkcs11, crypto11, go-tpm, AWS KMS, Azure Key Vault, Google Cloud KMS |
+| Post-quantum e algoritmi nazionali | liboqs-java, Bouncy Castle | CIRCL, `filippo.io/mldsa`, `filippo.io/hpke`, liboqs-go, gmsm |
+
+- **I moduli che hanno cambiato nome**, come `dgrijalva/jwt-go` o `square/go-jose`, sono riconosciuti come quello attuale, e in Java lo sono anche le copie sotto un altro package.
+- **I metodi di una variabile** sono riconosciuti se il file ne dice il tipo.
 
 ## Leggere la tabella
 

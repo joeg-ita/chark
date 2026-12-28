@@ -272,3 +272,29 @@ func TestStack(t *testing.T) {
 		}
 	}
 }
+
+// Libraries.class was compiled with the published jars.
+func TestLibraries(t *testing.T) {
+	p, err := detect(t, "Libraries.class", load(t, "Libraries.class"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := byMethod(p)
+	for m, want := range map[string]string{
+		"constant": "ECDSA-P-521-SHA-512", "method": "HMAC-SHA-256", "create": "ECDSA", "named": "SHA-384", "member": "SHA-512", "enumeration": "HMAC-SHA-224",
+		"argument": "RSA-PSS-SHA-512", "runtime": "Token algorithm chosen at run time", "wrapped": "ECDSA-P-256-SHA-256",
+		"password": "PBES1, 3DES-CBC, MD5", "hash": "bcrypt", "sodium": "XSalsa20-Poly1305", "bouncy": "ZUC",
+	} {
+		if got[m] != want {
+			t.Errorf("%s: %q, want %q", m, got[m], want)
+		}
+		delete(got, m)
+	}
+	if len(got) > 0 {
+		t.Errorf("more than expected: %v", got)
+	}
+	// The class that javac makes for the switch only compares.
+	if p, err := detect(t, "Libraries$1.class", load(t, "Libraries$1.class")); err != nil || p != nil && len(p.CryptoAssets) > 0 {
+		t.Errorf("switch: %v %v", p, err)
+	}
+}

@@ -69,7 +69,8 @@ These defects of chark were found by this work, and each has now a test:
 - groups taken from the manifest were wrong for libraries such as `jna`, `caffeine` and `tomcat-embed-core`;
 - a scan did not say, without `-v`, that something had not been read;
 - the inventory of the cryptography of a Python, JavaScript or C# project was empty, and nothing said that the code had not been analyzed: now the code is read;
-- in Java the classes of Tink, and the names composed at run time such as `"PBKDF2With" + …`, were not recognized.
+- in Java the classes of Tink, and the names composed at run time such as `"PBKDF2With" + …`, were not recognized;
+- in Java and Go few libraries other than those of the platform were recognized.
 
 ## Limits
 

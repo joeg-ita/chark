@@ -1,0 +1,561 @@
+# The libraries for Java, Kotlin and Scala that are not the Java API: what their classes and
+# members mean. It is used for the sources and for the compiled classes.
+#
+# The first level is the package without its first part, which changes when a library is copied
+# into another; then the class, with / also for those inside another; then the member: a
+# method, a constant, "new" for a constructor, "*" for any other. The value is
+#   - the algorithms, with spaces between; at the level of the class, for any use of it;
+#   - or how to read the name: "as" is a kind of names (see API in api.go), "arg" the position
+#     of the argument that has it. Without "arg" the name is that of the member, or "name".
+#     "quiet": nothing is said if the argument is not known, because it can also be of
+#     another type, or the member is also for something else.
+#
+# Every name was read in the published libraries: a test cannot tell if one is wrong.
+
+# Tokens.
+auth0/jwt:
+  algorithms/Algorithm: {"*": {as: const}}
+nimbusds/jose:
+  JWSAlgorithm: &jwa {"*": {as: jwa}, new: {as: jwa, arg: 0, quiet: true}, parse: {as: jwa, arg: 0, quiet: true}}
+  JWEAlgorithm: *jwa
+  EncryptionMethod: *jwa
+  jwk/Curve: {"*": {as: const}, parse: {as: const, arg: 0, quiet: true}}
+  jwk/gen/RSAKeyGenerator: RSA
+  crypto/MACSigner: HMAC
+  crypto/MACVerifier: HMAC
+  crypto/RSASSASigner: RSA
+  crypto/RSASSAVerifier: RSA
+  crypto/RSAEncrypter: RSA
+  crypto/RSADecrypter: RSA
+  crypto/ECDSASigner: ECDSA
+  crypto/ECDSAVerifier: ECDSA
+  crypto/ECDHEncrypter: ECDH
+  crypto/ECDHDecrypter: ECDH
+  crypto/ECDH1PUEncrypter: ECDH
+  crypto/ECDH1PUDecrypter: ECDH
+  crypto/ECDH1PUX25519Encrypter: X25519
+  crypto/ECDH1PUX25519Decrypter: X25519
+  crypto/X25519Encrypter: X25519
+  crypto/X25519Decrypter: X25519
+  crypto/Ed25519Signer: Ed25519
+  crypto/Ed25519Verifier: Ed25519
+  crypto/PasswordBasedEncrypter: PBKDF2
+  crypto/PasswordBasedDecrypter: PBKDF2
+jsonwebtoken:
+  SignatureAlgorithm: {"*": {as: jwa}, forName: {as: jwa, arg: 0, quiet: true}}
+  Jwts/SIG: {"*": {as: jwa}}
+  Jwts/ENC: {"*": {as: jwa}}
+  Jwts/KEY: {"*": {as: jwa}}
+  security/Jwks/CRV: {"*": {as: const}}
+  security/Jwks/HASH: {"*": {as: const}}
+jose4j:
+  jws/AlgorithmIdentifiers: {"*": {as: const}}
+  jws/JsonWebSignature: {setAlgorithmHeaderValue: {as: jwa, arg: 0}}
+  jwe/KeyManagementAlgorithmIdentifiers: {"*": {as: jwa}}
+  jwe/ContentEncryptionAlgorithmIdentifiers: {"*": {as: const}}
+  jwe/JsonWebEncryption: {setAlgorithmHeaderValue: {as: jwa, arg: 0, quiet: true}, setEncryptionMethodHeaderParameter: {as: jwa, arg: 0}}
+  keys/EllipticCurves: {"*": {as: const}}
+  jwk/RsaJwkGenerator: {generateJwk: RSA}
+  jwk/OkpJwkGenerator: {generateJwk: {as: const, arg: 0}}
+fusionauth/jwt:
+  domain/Algorithm: {"*": {as: jwa}, fromName: {as: jwa, arg: 0, quiet: true}}
+  hmac/HMACSigner: {newSHA256Signer: HMAC-SHA-256, newSHA384Signer: HMAC-SHA-384, newSHA512Signer: HMAC-SHA-512}
+  hmac/HMACVerifier: HMAC
+  rsa/RSASigner: {newSHA256Signer: RSASSA-PKCS1-SHA-256, newSHA384Signer: RSASSA-PKCS1-SHA-384, newSHA512Signer: RSASSA-PKCS1-SHA-512}
+  rsa/RSAVerifier: RSASSA-PKCS1
+  rsa/RSAPSSSigner: {newSHA256Signer: RSASSA-PSS-SHA-256, newSHA384Signer: RSASSA-PSS-SHA-384, newSHA512Signer: RSASSA-PSS-SHA-512}
+  rsa/RSAPSSVerifier: RSASSA-PSS
+  ec/ECSigner: {newSHA256Signer: ECDSA-P-256-SHA-256, newSHA384Signer: ECDSA-P-384-SHA-384, newSHA512Signer: ECDSA-P-521-SHA-512}
+  ec/ECVerifier: ECDSA
+  ed/EdDSASigner: Ed25519
+  ed/EdDSAVerifier: Ed25519
+  JWTUtils:
+    generate2048_RSAKeyPair: RSA-2048
+    generate3072_RSAKeyPair: RSA-3072
+    generate4096_RSAKeyPair: RSA-4096
+    generate2048_RSAPSSKeyPair: RSA-2048
+    generate3072_RSAPSSKeyPair: RSA-3072
+    generate4096_RSAPSSKeyPair: RSA-4096
+    generate256_ECKeyPair: EC-P-256
+    generate384_ECKeyPair: EC-P-384
+    generate521_ECKeyPair: EC-P-521
+    generate_ed25519_EdDSAKeyPair: Ed25519
+    generate_ed448_EdDSAKeyPair: Ed448
+    generateSHA256_HMACSecret: HMAC-SHA-256
+    generateSHA384_HMACSecret: HMAC-SHA-384
+    generateSHA512_HMACSecret: HMAC-SHA-512
+smallrye/jwt:
+  algorithm/SignatureAlgorithm: &smallrye {"*": {as: jwa}, fromAlgorithm: {as: jwa, arg: 0, quiet: true}}
+  algorithm/KeyEncryptionAlgorithm: *smallrye
+  algorithm/ContentEncryptionAlgorithm: *smallrye
+pdi/jwt: # jwt-scala
+  JwtAlgorithm: {"*": {as: jwa}, HMD5: HMAC-MD5, HS224: HMAC-SHA-224, fromString: {as: jwa, arg: 0, quiet: true}}
+keycloak:
+  crypto/Algorithm: {"*": {as: jwa}}
+  jose/jws/Algorithm: {"*": {as: jwa}}
+  jose/jwe/JWEConstants: {"*": {as: jwa}}
+paseto/jpaseto:
+  Pasetos/V1: {LOCAL: &v1local AES-256-CTR HMAC-SHA-384 HKDF-SHA-384, PUBLIC: &v1public RSASSA-PSS-SHA-384}
+  Pasetos/V2: {LOCAL: &v2local XChaCha20-Poly1305 BLAKE2b, PUBLIC: &v2public Ed25519}
+  Pasetos/V1Local: *v1local
+  Pasetos/V1Public: *v1public
+  Pasetos/V2Local: *v2local
+  Pasetos/V2Public: *v2public
+  PasetoV1LocalBuilder: AES-256-CTR HMAC-SHA-384 HKDF-SHA-384
+  PasetoV1PublicBuilder: RSASSA-PSS-SHA-384
+  PasetoV2LocalBuilder: XChaCha20-Poly1305 BLAKE2b
+  PasetoV2PublicBuilder: Ed25519
+
+# Passwords.
+springframework/security:
+  crypto/bcrypt/BCryptPasswordEncoder: bcrypt
+  crypto/bcrypt/BCrypt: bcrypt
+  crypto/argon2/Argon2PasswordEncoder: Argon2
+  crypto/scrypt/SCryptPasswordEncoder: scrypt
+  crypto/password/Pbkdf2PasswordEncoder: PBKDF2
+  crypto/password/Pbkdf2PasswordEncoder/SecretKeyFactoryAlgorithm: {"*": {as: const}}
+  crypto/password/MessageDigestPasswordEncoder: {new: {as: hash, arg: 0}}
+  crypto/password/Md4PasswordEncoder: MD4
+  crypto/password/LdapShaPasswordEncoder: SHA-1
+  crypto/password/StandardPasswordEncoder: SHA-256
+  crypto/factory/PasswordEncoderFactories: {createDelegatingPasswordEncoder: bcrypt}
+  crypto/encrypt/Encryptors:
+    standard: AES-256-CBC PBKDF2-HMAC-SHA-1
+    text: AES-256-CBC PBKDF2-HMAC-SHA-1
+    queryableText: AES-256-CBC PBKDF2-HMAC-SHA-1
+    stronger: AES-256-GCM PBKDF2-HMAC-SHA-1
+    delux: AES-256-GCM PBKDF2-HMAC-SHA-1
+  crypto/encrypt/AesBytesEncryptor/CipherAlgorithm: {CBC: AES-CBC, GCM: AES-GCM}
+  oauth2/jose/jws/MacAlgorithm: {"*": {as: jwa}, from: {as: jwa, arg: 0, quiet: true}}
+  oauth2/jose/jws/SignatureAlgorithm: {"*": {as: jwa}, from: {as: jwa, arg: 0, quiet: true}}
+  oauth2/jose/jws/JwsAlgorithms: {"*": {as: jwa}}
+mindrot/jbcrypt:
+  BCrypt: bcrypt
+favre/lib/crypto/bcrypt:
+  BCrypt: bcrypt
+  BCrypt/Hasher: bcrypt
+  BCrypt/Verifyer: bcrypt
+favre/lib/hkdf:
+  HKDF: {fromHmacSha256: HKDF-SHA-256, fromHmacSha512: HKDF-SHA-512}
+  HkdfMacFactory/Default: {hmacSha1: HKDF-SHA-1, hmacSha256: HKDF-SHA-256, hmacSha512: HKDF-SHA-512}
+mkammerer/argon2:
+  Argon2Factory: Argon2
+  Argon2: Argon2
+  Argon2Advanced: Argon2
+password4j:
+  HashBuilder: &password4j {withPBKDF2: PBKDF2, withCompressedPBKDF2: PBKDF2, withBcrypt: bcrypt, withScrypt: scrypt, withArgon2: Argon2}
+  HashChecker: *password4j
+  BcryptFunction: bcrypt
+  ScryptFunction: scrypt
+  Argon2Function: Argon2
+  PBKDF2Function: PBKDF2
+  CompressedPBKDF2Function: PBKDF2
+  MessageDigestFunction: {getInstance: {as: hash, arg: 0}}
+  types/Hmac: {"*": {as: pbkdf2}}
+lambdaworks/crypto:
+  SCrypt: scrypt
+  SCryptUtil: scrypt
+  PBKDF: PBKDF2
+jasypt:
+  util/text/BasicTextEncryptor: &basic {"*": {as: "java:Cipher", name: PBEWithMD5AndDES}}
+  util/binary/BasicBinaryEncryptor: *basic
+  util/numeric/BasicIntegerNumberEncryptor: *basic
+  util/numeric/BasicDecimalNumberEncryptor: *basic
+  util/text/StrongTextEncryptor: &strong {"*": {as: "java:Cipher", name: PBEWithMD5AndTripleDES}}
+  util/binary/StrongBinaryEncryptor: *strong
+  util/numeric/StrongIntegerNumberEncryptor: *strong
+  util/numeric/StrongDecimalNumberEncryptor: *strong
+  util/text/AES256TextEncryptor: &aes256 {"*": {as: "java:Cipher", name: PBEWithHmacSHA512AndAES_256}}
+  util/binary/AES256BinaryEncryptor: *aes256
+  util/numeric/AES256IntegerNumberEncryptor: *aes256
+  util/numeric/AES256DecimalNumberEncryptor: *aes256
+  util/password/BasicPasswordEncryptor: MD5
+  util/password/StrongPasswordEncryptor: SHA-256
+  util/password/ConfigurablePasswordEncryptor: &digester {setAlgorithm: {as: hash, arg: 0}}
+  util/password/rfc2307/RFC2307MD5PasswordEncryptor: MD5
+  util/password/rfc2307/RFC2307SMD5PasswordEncryptor: MD5
+  util/password/rfc2307/RFC2307SHAPasswordEncryptor: SHA-1
+  util/password/rfc2307/RFC2307SSHAPasswordEncryptor: SHA-1
+  util/digest/Digester: {setAlgorithm: {as: hash, arg: 0}, new: {as: hash, arg: 0, quiet: true}}
+  digest/StandardStringDigester: *digester
+  digest/StandardByteDigester: *digester
+  digest/PooledStringDigester: *digester
+  digest/PooledByteDigester: *digester
+  digest/config/SimpleDigesterConfig: *digester
+  digest/config/SimpleStringDigesterConfig: *digester
+  encryption/pbe/StandardPBEStringEncryptor: &pbe {setAlgorithm: {as: "java:Cipher", arg: 0}}
+  encryption/pbe/StandardPBEByteEncryptor: *pbe
+  encryption/pbe/StandardPBEBigIntegerEncryptor: *pbe
+  encryption/pbe/StandardPBEBigDecimalEncryptor: *pbe
+  encryption/pbe/PooledPBEStringEncryptor: *pbe
+  encryption/pbe/PooledPBEByteEncryptor: *pbe
+  encryption/pbe/PooledPBEBigIntegerEncryptor: *pbe
+  encryption/pbe/PooledPBEBigDecimalEncryptor: *pbe
+  encryption/pbe/config/SimplePBEConfig: *pbe
+  encryption/pbe/config/SimpleStringPBEConfig: *pbe
+  encryption/pbe/config/EnvironmentPBEConfig: *pbe
+  encryption/pbe/config/EnvironmentStringPBEConfig: *pbe
+ulisesbocchio/jasyptspringboot:
+  encryptor/SimplePBEByteEncryptor: {setAlgorithm: {as: "java:Cipher", arg: 0}}
+  encryptor/SimpleGCMByteEncryptor: AES-GCM
+  encryptor/SimpleAsymmetricByteEncryptor: RSA
+
+# Digests, ciphers and MACs.
+apache/commons/codec/digest:
+  DigestUtils: {"*": {as: const}, getDigest: {as: hash, arg: 0}, new: {as: hash, arg: 0, quiet: true}}
+  HmacUtils: {"*": {as: const}, getInitializedMac: {as: "java:Mac", arg: 0, quiet: true}, new: {as: "java:Mac", arg: 0, quiet: true}}
+  HmacAlgorithms: {"*": {as: const}}
+  MessageDigestAlgorithms: {"*": {as: const}}
+  Md5Crypt: {md5Crypt: MD5, apr1Crypt: MD5}
+  Sha2Crypt: {"*": {as: const}}
+  UnixCrypt: {crypt: DES}
+  Blake3: BLAKE3
+apache/commons/crypto:
+  cipher/CryptoCipherFactory: {getCryptoCipher: {as: "java:Cipher", arg: 0}}
+  utils/Utils: {getCipherInstance: {as: "java:Cipher", arg: 0}}
+  stream/CryptoInputStream: {new: {as: "java:Cipher", arg: 0, quiet: true}}
+  stream/CryptoOutputStream: {new: {as: "java:Cipher", arg: 0, quiet: true}}
+  stream/CtrCryptoInputStream: AES-CTR
+  stream/CtrCryptoOutputStream: AES-CTR
+google/common/hash:
+  Hashing: {"*": {as: const}}
+okio:
+  ByteString: &okio {"*": {as: const}}
+  Buffer: *okio
+  HashingSink: {"*": {as: const}, new: {as: const, arg: 1, quiet: true}}
+  HashingSource: {"*": {as: const}, new: {as: const, arg: 1, quiet: true}}
+apache/shiro:
+  crypto/hash/Md2Hash: MD2
+  crypto/hash/Md5Hash: MD5
+  crypto/hash/Sha1Hash: SHA-1
+  crypto/hash/Sha256Hash: SHA-256
+  crypto/hash/Sha384Hash: SHA-384
+  crypto/hash/Sha512Hash: SHA-512
+  crypto/hash/SimpleHash: {new: {as: hash, arg: 0}}
+  crypto/hash/DefaultHashService: {setHashAlgorithmName: {as: hash, arg: 0}, setDefaultAlgorithmName: {as: const, arg: 0}}
+  authc/credential/HashedCredentialsMatcher: {new: {as: hash, arg: 0, quiet: true}, setHashAlgorithmName: {as: hash, arg: 0}}
+  authc/credential/Md2CredentialsMatcher: MD2
+  authc/credential/Md5CredentialsMatcher: MD5
+  authc/credential/Sha1CredentialsMatcher: SHA-1
+  authc/credential/Sha256CredentialsMatcher: SHA-256
+  authc/credential/Sha384CredentialsMatcher: SHA-384
+  authc/credential/Sha512CredentialsMatcher: SHA-512
+  crypto/AesCipherService: AES
+  crypto/cipher/AesCipherService: AES
+  crypto/BlowfishCipherService: Blowfish
+  crypto/cipher/BlowfishCipherService: Blowfish
+hutool/crypto:
+  SecureUtil: &hutool
+    "*": {as: const}
+    generateKey: {as: "java:KeyGenerator", arg: 0}
+    generateKeyPair: {as: "java:KeyPairGenerator", arg: 0}
+    createCipher: {as: "java:Cipher", arg: 0}
+    createMessageDigest: {as: hash, arg: 0}
+    createJdkMessageDigest: {as: hash, arg: 0}
+    createMac: {as: "java:Mac", arg: 0}
+    createSignature: {as: "java:Signature", arg: 0}
+    signParamsMd5: MD5
+    signParamsSha1: SHA-1
+    signParamsSha256: SHA-256
+  KeyUtil: {generateKey: {as: "java:KeyGenerator", arg: 0}, generateKeyPair: {as: "java:KeyPairGenerator", arg: 0}}
+  SignUtil: {signParamsMd5: MD5, signParamsSha1: SHA-1, signParamsSha256: SHA-256}
+  SmUtil: {sm2: SM2, sm3: SM3, sm3WithSalt: SM3, sm4: SM4, hmacSm3: HMAC-SM3}
+  digest/DigestUtil: {"*": {as: const}, digester: {as: hash, arg: 0, quiet: true}}
+  digest/DigestAlgorithm: {"*": {as: const}}
+  digest/HmacAlgorithm: {"*": {as: const}, SM4CMAC: SM4}
+  digest/Digester: {new: {as: hash, arg: 0, quiet: true}}
+  digest/HMac: {new: {as: "java:Mac", arg: 0, quiet: true}}
+  digest/MD5: MD5
+  digest/SM3: SM3
+  digest/BCrypt: bcrypt
+  digest/Argon2: Argon2
+  digest/otp/HOTP: HMAC
+  digest/otp/TOTP: HMAC
+  symmetric/AES: AES
+  symmetric/DES: DES
+  symmetric/DESede: 3DES
+  symmetric/SM4: SM4
+  symmetric/RC4: RC4
+  symmetric/ChaCha20: ChaCha20
+  symmetric/ZUC: ZUC
+  symmetric/PBKDF2: PBKDF2
+  symmetric/SymmetricAlgorithm:
+    AES: {as: "java:Cipher"}
+    ARCFOUR: RC4
+    Blowfish: {as: "java:Cipher"}
+    DES: {as: "java:Cipher"}
+    DESede: {as: "java:Cipher"}
+    RC2: {as: "java:Cipher"}
+    PBEWithMD5AndDES: {as: "java:Cipher"}
+    PBEWithSHA1AndDESede: {as: "java:Cipher"}
+    PBEWithSHA1AndRC2_40: {as: "java:Cipher"}
+  symmetric/SymmetricCrypto: {new: {as: "java:Cipher", arg: 0, quiet: true}}
+  asymmetric/RSA: RSA
+  asymmetric/SM2: SM2
+  asymmetric/ECIES: ECIES
+  asymmetric/AsymmetricAlgorithm: {"*": {as: const}}
+  asymmetric/SignAlgorithm: {"*": {as: const}}
+  asymmetric/Sign: {new: {as: "java:Signature", arg: 0, quiet: true}}
+macasaet/fernet:
+  Key: AES-128-CBC HMAC-SHA-256
+  Token: AES-128-CBC HMAC-SHA-256
+cryptomator/siv:
+  SivMode: AES-SIV
+rctcwyvrn/blake3:
+  Blake3: BLAKE3
+cryptacular:
+  util/HashUtil: {"*": {as: const}, sha3: SHA-3}
+  spec/DigestSpec: {new: {as: hash, arg: 0}}
+eatthepath/otp:
+  TimeBasedOneTimePasswordGenerator: HMAC
+  HmacOneTimePasswordGenerator: HMAC
+samstevens/totp:
+  code/DefaultCodeGenerator: HMAC
+  code/HashingAlgorithm: {"*": {as: mac}}
+whyoleg/cryptography/algorithms: # cryptography-kotlin: the objects are the algorithms
+  AES/GCM: {Companion: AES-GCM}
+  AES/CBC: {Companion: AES-CBC}
+  AES/CTR: {Companion: AES-CTR}
+  AES/ECB: {Companion: AES-ECB}
+  AES/CMAC: {Companion: AES-CMAC}
+  ChaCha20Poly1305: {Companion: ChaCha20-Poly1305}
+  RSA/OAEP: {Companion: RSAES-OAEP}
+  RSA/PSS: {Companion: RSASSA-PSS}
+  RSA/PKCS1: {Companion: RSASSA-PKCS1}
+  ECDSA: {Companion: ECDSA}
+  ECDH: {Companion: ECDH}
+  DH: {Companion: DH}
+  DSA: {Companion: DSA}
+  HMAC: {Companion: HMAC}
+  HKDF: {Companion: HKDF}
+  PBKDF2: {Companion: PBKDF2}
+  EdDSA/Curve: {"*": {as: const}}
+  XDH/Curve: {"*": {as: const}}
+  MD5: {INSTANCE: MD5}
+  RIPEMD160: {INSTANCE: RIPEMD-160}
+  SHA1: {INSTANCE: SHA-1}
+  SHA224: {INSTANCE: SHA-224}
+  SHA256: {INSTANCE: SHA-256}
+  SHA384: {INSTANCE: SHA-384}
+  SHA512: {INSTANCE: SHA-512}
+  SHA3_224: {INSTANCE: SHA3-224}
+  SHA3_256: {INSTANCE: SHA3-256}
+  SHA3_384: {INSTANCE: SHA3-384}
+  SHA3_512: {INSTANCE: SHA3-512}
+
+# libsodium and elliptic curves.
+goterl/lazysodium:
+  "*": {"*": {as: sodium}}
+goterl/lazycode/lazysodium: # before 5
+  "*": {"*": {as: sodium}}
+abstractj/kalium:
+  crypto/Box: X25519 XSalsa20-Poly1305
+  crypto/SealedBox: X25519 XSalsa20-Poly1305
+  crypto/SecretBox: XSalsa20-Poly1305
+  crypto/Aead: {useAesGcm: AES-256-GCM, encryptAesGcm: AES-256-GCM, decryptAesGcm: AES-256-GCM, encryptChaChaPoly: ChaCha20-Poly1305, decryptChaChaPoly: ChaCha20-Poly1305, encrypt: ChaCha20-Poly1305, decrypt: ChaCha20-Poly1305}
+  crypto/Hash: {"*": {as: const}, blake2: BLAKE2b}
+  crypto/Password: scrypt
+  crypto/ShortHash: SipHash
+  crypto/Point: X25519
+  keys/SigningKey: Ed25519
+  keys/VerifyKey: Ed25519
+  keys/KeyPair: X25519
+  keys/AuthenticationKey: HMAC-SHA-512
+codahale/xsalsa20poly1305:
+  SecretBox: XSalsa20-Poly1305
+  SimpleBox: XSalsa20-Poly1305
+  Keys: {generatePrivateKey: X25519, generatePublicKey: X25519, sharedSecret: X25519}
+i2p/crypto/eddsa:
+  EdDSAEngine: Ed25519
+  EdDSASecurityProvider: Ed25519
+  EdDSAPrivateKey: Ed25519
+  EdDSAPublicKey: Ed25519
+  KeyPairGenerator: Ed25519
+  spec/EdDSANamedCurveTable: Ed25519
+whispersystems/curve25519:
+  Curve25519: {generateKeyPair: X25519, calculateAgreement: X25519, calculateSignature: Ed25519, verifySignature: Ed25519}
+whispersystems/libsignal:
+  ecc/Curve: {generateKeyPair: X25519, calculateAgreement: X25519, calculateSignature: Ed25519, verifySignature: Ed25519}
+  kdf/HKDF: HKDF-SHA-256
+  SessionCipher: X25519 AES-256-CBC HMAC-SHA-256
+signal/libsignal:
+  protocol/ecc/ECKeyPair: X25519
+  protocol/ecc/ECPrivateKey: {generate: X25519, calculateAgreement: X25519, calculateSignature: Ed25519}
+  protocol/ecc/ECPublicKey: {verifySignature: Ed25519}
+  protocol/kem/KEMKeyPair: Kyber
+  protocol/kem/KEMKeyType: {KYBER_1024: Kyber}
+  protocol/kdf/HKDF: HKDF-SHA-256
+  protocol/SessionCipher: X25519 AES-256-CBC HMAC-SHA-256
+openquantumsafe:
+  KeyEncapsulation: {new: {as: const, arg: 0}}
+  Signature: {new: {as: const, arg: 0}}
+
+# Blockchains.
+web3j/crypto:
+  Hash: {"*": {as: const}, sha3: Keccak-256, sha3String: Keccak-256, sha256hash160: SHA-256 RIPEMD-160}
+  Sign: ECDSA-secp256k1
+  ECKeyPair: ECDSA-secp256k1
+  Bip32ECKeyPair: ECDSA-secp256k1 HMAC-SHA-512
+  Keys: {createEcKeyPair: EC-secp256k1}
+  Wallet: {createStandard: scrypt AES-128-CTR, createLight: scrypt AES-128-CTR, create: scrypt AES-128-CTR, decrypt: AES-128-CTR}
+  MnemonicUtils: {generateSeed: PBKDF2-HMAC-SHA-512}
+bitcoinj:
+  core/ECKey: ECDSA-secp256k1
+  crypto/ECKey: ECDSA-secp256k1
+  core/Sha256Hash: SHA-256
+  base/Sha256Hash: SHA-256
+  crypto/KeyCrypterScrypt: scrypt AES-256-CBC
+  crypto/PBKDF2SHA512: PBKDF2-HMAC-SHA-512
+  crypto/MnemonicCode: {toSeed: PBKDF2-HMAC-SHA-512}
+  crypto/HDUtils: {hmacSha512: HMAC-SHA-512}
+  crypto/HDKeyDerivation: ECDSA-secp256k1 HMAC-SHA-512
+
+# XML.
+xml/crypto/dsig: # that of the JDK, javax and jakarta
+  SignatureMethod: {"*": {as: const}}
+  DigestMethod: {"*": {as: const}}
+  XMLSignatureFactory: {newSignatureMethod: {as: xml, arg: 0}, newDigestMethod: {as: xml, arg: 0}}
+apache/xml/security:
+  signature/XMLSignature: {"*": {as: const}, new: {as: xml, arg: 2, quiet: true}}
+  algorithms/MessageDigestAlgorithm: {"*": {as: const}, getInstance: {as: xml, arg: 1, quiet: true}}
+  encryption/XMLCipher: {"*": {as: const}, getInstance: {as: xml, arg: 0, quiet: true}}
+  utils/EncryptionConstants: {"*": {as: const}}
+opensaml/xmlsec:
+  signature/support/SignatureConstants: {"*": {as: const}}
+  encryption/support/EncryptionConstants: {"*": {as: const}}
+opensaml/xml:
+  signature/SignatureConstants: {"*": {as: const}}
+  encryption/EncryptionConstants: {"*": {as: const}}
+apache/wss4j:
+  common/WSS4JConstants: {"*": {as: const}}
+  dom/WSConstants: {"*": {as: const}}
+  dom/message/WSSecSignature: {setSignatureAlgorithm: {as: xml, arg: 0}, setDigestAlgo: {as: xml, arg: 0}}
+  dom/message/WSSecEncrypt: &wssenc {setSymmetricEncAlgorithm: {as: xml, arg: 0}, setKeyEncAlgo: {as: xml, arg: 0}, setDigestAlgorithm: {as: xml, arg: 0}}
+  dom/message/WSSecEncryptedKey: *wssenc
+
+# SSH, TLS and OpenPGP.
+jcraft/jsch:
+  KeyPair: {"*": {as: const}}
+hierynomus/sshj:
+  transport/cipher/BlockCiphers: &sshj {"*": {as: const}}
+  transport/cipher/ExtendedBlockCiphers: *sshj
+  transport/cipher/GcmCiphers: *sshj
+  transport/cipher/StreamCiphers: *sshj
+  transport/cipher/ChachaPolyCiphers: *sshj
+  transport/mac/Macs: *sshj
+  transport/kex/DHGroups: *sshj
+  transport/kex/ExtendedDHGroups: *sshj
+  key/KeyAlgorithms: *sshj
+schmizz/sshj:
+  transport/cipher/AES128CBC: AES-128-CBC
+  transport/cipher/AES192CBC: AES-192-CBC
+  transport/cipher/AES256CBC: AES-256-CBC
+  transport/cipher/AES128CTR: AES-128-CTR
+  transport/cipher/AES192CTR: AES-192-CTR
+  transport/cipher/AES256CTR: AES-256-CTR
+  transport/cipher/BlowfishCBC: Blowfish-CBC
+  transport/cipher/TripleDESCBC: 3DES-CBC
+  transport/digest/MD5: MD5
+  transport/digest/SHA1: SHA-1
+  transport/digest/SHA256: SHA-256
+  transport/digest/SHA384: SHA-384
+  transport/digest/SHA512: SHA-512
+  transport/kex/Curve25519SHA256: X25519
+  transport/kex/DHG1: DH-1024
+  transport/kex/DHG14: DH-2048
+  transport/kex/DHGexSHA1: DH
+  transport/kex/DHGexSHA256: DH
+  transport/mac/HMACMD5: HMAC-MD5
+  transport/mac/HMACMD596: HMAC-MD5
+  transport/mac/HMACSHA1: HMAC-SHA-1
+  transport/mac/HMACSHA196: HMAC-SHA-1
+  transport/mac/HMACSHA2256: HMAC-SHA-256
+  transport/mac/HMACSHA2512: HMAC-SHA-512
+apache/sshd/common:
+  cipher/BuiltinCiphers: &mina {"*": {as: const}}
+  digest/BuiltinDigests: *mina
+  kex/BuiltinDHFactories: *mina
+  mac/BuiltinMacs: *mina
+  signature/BuiltinSignatures: *mina
+okhttp3:
+  TlsVersion: {"*": {as: tls}, forJavaName: {as: tls, arg: 0, quiet: true}}
+  CipherSuite: {"*": {as: suite}, forJavaName: {as: suite, arg: 0, quiet: true}}
+  ConnectionSpec/Builder: {tlsVersions: {as: tls, arg: 0, quiet: true}, cipherSuites: {as: suite, arg: 0, quiet: true}}
+netty/handler/ssl:
+  SslProtocols: {"*": {as: tls}}
+  SslContextBuilder: {protocols: {as: tls, arg: 0, quiet: true}}
+vertx/ext/auth:
+  JWTOptions: {setAlgorithm: {as: jwa, arg: 0}}
+  PubSecKeyOptions: {setAlgorithm: {as: jwa, arg: 0}}
+  hashing/HashingStrategy: {hash: {as: const, arg: 0}}
+vertx/core:
+  net/SSLOptions: &vertx {addEnabledSecureTransportProtocol: {as: tls, arg: 0}, addEnabledCipherSuite: {as: suite, arg: 0}, addKeyExchangeGroup: {as: group, arg: 0}}
+  net/ServerSSLOptions: *vertx
+  net/ClientSSLOptions: *vertx
+  net/TCPSSLOptions: &vertx4 {addEnabledSecureTransportProtocol: {as: tls, arg: 0}, addEnabledCipherSuite: {as: suite, arg: 0}}
+  net/NetServerOptions: *vertx4
+  net/NetClientOptions: *vertx4
+  http/HttpServerOptions: *vertx4
+  http/HttpClientOptions: *vertx4
+pgpainless:
+  algorithm/SymmetricKeyAlgorithm: &pgpainless {"*": {as: const}}
+  algorithm/HashAlgorithm: *pgpainless
+  algorithm/PublicKeyAlgorithm: *pgpainless
+  key/generation/type/rsa/RsaLength: *pgpainless
+  key/generation/type/ecc/EllipticCurve: *pgpainless
+bouncycastle:
+  bcpg/SymmetricKeyAlgorithmTags: &bc {"*": {as: const}}
+  bcpg/HashAlgorithmTags: *bc
+  bcpg/PublicKeyAlgorithmTags: *bc
+  openpgp/PGPEncryptedData: *bc
+  openpgp/PGPPublicKey: *bc
+  cms/CMSAlgorithm: *bc
+  cms/CMSSignedDataGenerator: *bc
+  cms/CMSEnvelopedDataGenerator: *bc
+  crypto/params/MLKEMParameters: *bc
+  crypto/params/MLDSAParameters: *bc
+  crypto/params/SLHDSAParameters: *bc
+  jcajce/spec/MLKEMParameterSpec: *bc
+  jcajce/spec/MLDSAParameterSpec: *bc
+  jcajce/spec/SLHDSAParameterSpec: *bc
+  pqc/jcajce/spec/KyberParameterSpec: *bc
+  pqc/jcajce/spec/DilithiumParameterSpec: *bc
+  pqc/jcajce/spec/FalconParameterSpec: *bc
+  pqc/jcajce/spec/FrodoParameterSpec: *bc
+  pqc/jcajce/spec/CMCEParameterSpec: *bc
+  pqc/jcajce/spec/HQCParameterSpec: *bc
+  pqc/jcajce/spec/BIKEParameterSpec: *bc
+  pqc/jcajce/spec/NTRUParameterSpec: *bc
+  pqc/jcajce/spec/SNTRUPrimeParameterSpec: *bc
+  pqc/jcajce/spec/XMSSParameterSpec: XMSS
+  pqc/jcajce/spec/XMSSMTParameterSpec: XMSS
+  pqc/jcajce/spec/LMSParameterSpec: LMS
+  pqc/jcajce/spec/LMSKeyGenParameterSpec: LMS
+  operator/jcajce/JcaContentSignerBuilder: {new: {as: "java:Signature", arg: 0}}
+  cms/jcajce/JcaSimpleSignerInfoGeneratorBuilder: {build: {as: "java:Signature", arg: 0}}
+  openssl/jcajce/JcePEMEncryptorBuilder: {new: {as: cipher, arg: 0}}
+
+# The keys of the clouds.
+amazonaws/encryptionsdk:
+  CryptoAlgorithm: {"*": {as: const}}
+amazonaws/services/kms/model: &kms
+  KeySpec: {"*": {as: const}}
+  CustomerMasterKeySpec: {"*": {as: const}}
+  DataKeySpec: {"*": {as: const}}
+  DataKeyPairSpec: {"*": {as: const}}
+  EncryptionAlgorithmSpec: {"*": {as: const}}
+  SigningAlgorithmSpec: {"*": {as: const}}
+  MacAlgorithmSpec: {"*": {as: const}}
+  KeyAgreementAlgorithmSpec: {"*": {as: const}}
+awssdk/services/kms/model: *kms
+azure/security/keyvault/keys:
+  cryptography/models/EncryptionAlgorithm: &azure {"*": {as: const}, fromString: {as: const, arg: 0, quiet: true}}
+  cryptography/models/KeyWrapAlgorithm: *azure
+  cryptography/models/SignatureAlgorithm: {"*": {as: jwa}, fromString: {as: jwa, arg: 0, quiet: true}}
+  cryptography/models/EncryptParameters: {"*": {as: const}}
+  cryptography/models/DecryptParameters: {"*": {as: const}}
+  models/KeyType: {"*": {as: const}}
+  models/KeyCurveName: {"*": {as: const}, fromString: {as: const, arg: 0, quiet: true}}
+  models/CreateRsaKeyOptions: RSA
+google/cloud/kms/v1:
+  CryptoKeyVersion/CryptoKeyVersionAlgorithm: {"*": {as: const}}

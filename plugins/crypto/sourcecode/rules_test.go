@@ -11,7 +11,7 @@ import (
 
 // Every rule must name something that exists.
 func TestRules(t *testing.T) {
-	kinds := []string{kb.APIHash, kb.APIMAC, kb.APIPBKDF2, kb.APIHKDF, kb.APICipher, kb.APICurve, kb.APIECDH, kb.APIKey, kb.APISignature, kb.APIJWA, kb.APIWeb, kb.APIAny, kb.APISodium, kb.APIPKCS11, kb.APIXML, kb.APIPassword, kb.APISSH, kb.APIRSAScheme, asTLS}
+	kinds := []string{kb.APIHash, kb.APIMAC, kb.APIPBKDF2, kb.APIHKDF, kb.APICipher, kb.APICurve, kb.APIECDH, kb.APIKey, kb.APISignature, kb.APIJWA, kb.APIWeb, kb.APIAny, kb.APISodium, kb.APIPKCS11, kb.APIXML, kb.APIPassword, kb.APISSH, kb.APIRSAScheme, kb.APITLS, kb.APIConst, kb.APISuite, kb.APIGroup}
 	for lang, rs := range catalog {
 		if _, ok := syntaxes[lang]; !ok {
 			t.Errorf("%s: no syntax", lang)
@@ -71,11 +71,6 @@ func TestRules(t *testing.T) {
 	for _, l := range []string{srclang.Java, srclang.Python, srclang.JavaScript, srclang.CSharp, srclang.C, srclang.PHP, srclang.Go, srclang.Rust, srclang.Ruby} {
 		if catalog[l] == nil {
 			t.Errorf("%s: no rules", l)
-		}
-	}
-	for as := range services {
-		if !slices.Contains(kinds, as) {
-			t.Errorf("service %s", as)
 		}
 	}
 }

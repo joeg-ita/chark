@@ -1,6 +1,6 @@
 // Package kb is the knowledge base on cryptography: the names of the algorithms in the APIs,
 // protocols and libraries that use them, and what is known about each. It is data embedded in
-// the binary: algorithms.yaml and libraries.yaml.
+// the binary: algorithms.yaml, libraries.yaml, go.yaml and java.yaml.
 package kb
 
 import (
@@ -73,7 +73,6 @@ var (
 	ssh       map[string][]string
 	groups    map[string][]string
 	javaClass map[string]string
-	goFuncs   map[string]string
 	libs      libraries
 	cipherRE  *regexp.Regexp
 )
@@ -103,7 +102,6 @@ func load() error {
 		SSH         map[string][]string
 		Groups      map[string][]string
 		JavaClasses map[string]string `yaml:"java_classes"`
-		GoFunctions map[string]string `yaml:"go_functions"`
 	}
 	if err := decode(algorithmsYAML, &data); err != nil {
 		return fmt.Errorf("algorithms.yaml: %w", err)
@@ -145,7 +143,7 @@ func load() error {
 	}
 	slices.SortFunc(alts, func(a, b string) int { return len(b) - len(a) })
 	cipherRE = regexp.MustCompile(`(?i)^(` + strings.Join(alts, "|") + `)(?:[-_]?(\d{2,3}))?(?:[-_/]?(` + modeRE + `))?(?:[-_/](\w+))?$`)
-	ssh, groups, javaClass, goFuncs = data.SSH, data.Groups, data.JavaClasses, data.GoFunctions
+	ssh, groups, javaClass = data.SSH, data.Groups, data.JavaClasses
 	for oid, n := range data.OIDs {
 		a, ok := Find(n)
 		if !ok {
@@ -154,7 +152,10 @@ func load() error {
 		a.OID = oid
 		byOID[oid] = a
 	}
-	return nil
+	if err := loadGo(); err != nil {
+		return err
+	}
+	return loadJava()
 }
 
 var separators = strings.NewReplacer("-", "", "_", "", " ", "", ".", "", "/", "")
@@ -416,19 +417,6 @@ func OID(oid string) (Algorithm, bool) {
 
 // CurveOID tells whether the elliptic curve is known.
 func CurveOID(oid string) bool { _, ok := curves[oid]; return ok }
-
-// Go returns the algorithm that a function of a Go binary implements. Type arguments in the
-// name are ignored.
-func Go(function string) (Algorithm, bool) {
-	if i := strings.IndexByte(function, '['); i > 0 {
-		function = function[:i]
-	}
-	n, ok := goFuncs[function]
-	if !ok {
-		return Algorithm{}, false
-	}
-	return Find(n)
-}
 
 // JavaClass returns the algorithm that a class of a library implements, also if the library was
 // copied under another package.

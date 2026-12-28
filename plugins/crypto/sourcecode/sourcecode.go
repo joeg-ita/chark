@@ -55,9 +55,17 @@ type rule struct {
 	// The curve.
 	Curve    *int
 	CurveKey []string `yaml:"curve_key"`
-	// found is the algorithm that is known already, and text the name that says it.
-	found *kb.Algorithm
-	text  string
+	// found are the algorithms that are known already.
+	found []kb.Algorithm
+}
+
+// text are the names of the algorithms, for a call that takes this one as an argument.
+func (r rule) text() string {
+	names := []string{r.Alg}
+	for _, a := range r.found {
+		names = append(names, a.Name)
+	}
+	return strings.Trim(strings.Join(names, " "), " ")
 }
 
 func (r *rule) UnmarshalYAML(n *yaml.Node) error {
@@ -90,11 +98,11 @@ func (p *pattern) read(name string) (rule, bool) {
 		text = "$1"
 	}
 	text = string(p.re.ExpandString(nil, text, name, m))
-	if p.As != kb.APISodium && p.As != kb.APIPKCS11 {
+	if !slices.Contains([]string{kb.APISodium, kb.APIPKCS11, kb.APIConst}, p.As) {
 		text = strings.ReplaceAll(text, "_", "-")
 	}
-	a, ok := kb.API(p.As, text)
-	return rule{found: &a, text: text}, ok
+	as := kb.Names(p.As, text)
+	return rule{found: as}, as != nil
 }
 
 type rules struct {
@@ -191,13 +199,21 @@ func (detector) Detect(_ context.Context, in plugin.Input) (*model.Partial, erro
 }
 
 func newMatcher(src, syntax, language string) *matcher {
-	m := &matcher{file: parse(src, syntax), rules: catalog[language], language: language, lower: strings.ToLower(src), out: &model.Partial{}, seen: map[string]bool{}, used: map[token]bool{}}
+	m := &matcher{syntax: syntax, file: parse(src, syntax), rules: catalog[language], language: language, lower: strings.ToLower(src), out: &model.Partial{}, seen: map[string]bool{}, used: map[token]bool{}}
 	if m.rules == nil {
 		m.rules = &rules{}
 	}
 	m.bouncy = m.rules.BouncyCastle && strings.Contains(m.lower, "bouncycastle")
 	m.typed = m.rules.Types != nil && strings.Contains(src, m.rules.TypesOf)
 	m.globals = m.rules.Globals
+	if language == srclang.Java {
+		m.variable = m.variables()
+	}
+	for _, p := range m.rules.Strings {
+		if m.has(p.Of) {
+			m.strings = append(m.strings, p)
+		}
+	}
 	for _, p := range m.rules.Patterns {
 		if m.has(p.Of) {
 			m.patterns = append(m.patterns, p)
@@ -249,12 +265,16 @@ func decode(b []byte) string {
 type matcher struct {
 	*file
 	rules    *rules
+	syntax   string
 	language string
 	location string
+	// variable has the class of the variables, for Java.
+	variable map[string]string
 	lower    string // the code in lower case
 	bouncy   bool
 	typed    bool
 	patterns []*pattern
+	strings  []*pattern
 	out      *model.Partial
 	seen     map[string]bool
 	// used are the strings whose use is known: they are not candidates for another.
@@ -279,10 +299,12 @@ func (m *matcher) run() {
 	for i := 0; i < len(m.tokens); i++ {
 		t := m.tokens[i]
 		if t.kind == str && !t.dynamic && !m.skip[i] {
-			for _, p := range m.rules.Strings {
+			for _, p := range m.strings {
 				if r, ok := p.read(t.text); ok {
 					m.used[token{text: t.text, line: t.line}] = true
-					m.add(r.found.Asset(), t.line, fmt.Sprintf("%q", t.text))
+					for _, a := range r.found {
+						m.add(a.Asset(), t.line, fmt.Sprintf("%q", t.text))
+					}
 					break
 				}
 			}
@@ -316,16 +338,24 @@ const webCrypto = "webcrypto.subtle"
 // rule returns the meaning of the name at i.
 func (m *matcher) rule(i int) (string, rule, bool) {
 	t := m.tokens[i]
+	if m.language == srclang.Java {
+		if name, r, ok := m.javaUse(i); ok {
+			return name, r, true
+		}
+	}
 	for _, full := range m.resolve(t.path) {
 		main := m.rules.module(full)
+		if m.language == srclang.Go {
+			main = kb.GoPath(full)
+		}
 		for name := main; name != ""; name = cut(name) {
 			if r, ok := m.rules.Names[name]; ok {
 				return full, r, true
 			}
-			if m.language == srclang.Go {
-				if a, ok := kb.Go(name); ok {
-					return full, rule{found: &a, text: a.Name}, true
-				}
+		}
+		if m.language == srclang.Go && !(strings.HasPrefix(main, "crypto/tls.") && m.label(i)) {
+			if as := kb.Go(main); as != nil {
+				return full, rule{found: as}, true
 			}
 		}
 		for _, p := range m.patterns {
@@ -374,11 +404,24 @@ func (m *matcher) rule(i int) (string, rule, bool) {
 				break // only a type
 			}
 			if a, ok := kb.BouncyCastle(p); ok {
-				return p, rule{found: &a, text: a.Name}, true
+				return p, rule{found: []kb.Algorithm{a}}, true
 			}
 		}
 	}
 	return "", rule{}, false
+}
+
+// label reports whether the constant at i is there only to give it a name, in a map of Go:
+// "p256": tls.CurveP256, or tls.CurveP256: "p256".
+func (m *matcher) label(i int) bool {
+	t, name := m.tokens[i], token{}
+	switch {
+	case m.is(i-1, ":"):
+		name = m.at(i - 2)
+	case m.is(t.end, ":"):
+		name = m.at(t.end + 1)
+	}
+	return name.kind == str && len(name.text) > 2 && strings.Contains(strings.ToLower(t.path), strings.ToLower(name.text))
 }
 
 func cut(name string) string {
@@ -394,14 +437,6 @@ type pending struct {
 	as, api string
 	line    int
 	known   bool // the rest of the algorithm is known
-}
-
-// services are the names of what is chosen at run time, those of the Java detector if there
-// is one.
-var services = map[string]string{
-	kb.APIHash: "MessageDigest", kb.APIMAC: "Mac", kb.APIPBKDF2: "SecretKeyFactory", kb.APIHKDF: "KDF", kb.APICipher: "Cipher", kb.APICurve: "Curve",
-	kb.APISSH: "KeyPairGenerator", kb.APIPassword: "Password hash", kb.APIRSAScheme: "Signature", kb.APIXML: "Signature", kb.APIAny: "Algorithm", asTLS: "TLS version",
-	kb.APIECDH: "KeyAgreement", kb.APIKey: "KeyPairGenerator", kb.APISignature: "Signature", kb.APIJWA: "Token algorithm", kb.APIWeb: "Algorithm",
 }
 
 // tink are the names that the templates of the keys of Tink are members of.
@@ -422,10 +457,7 @@ func (m *matcher) apply(i int, api string, r rule) (pend []pending) {
 		defer func() { pend = open }()
 	}
 	if r.Alg != "" || r.found != nil {
-		var algs []kb.Algorithm
-		if r.found != nil {
-			algs = append(algs, *r.found)
-		}
+		algs := slices.Clip(r.found)
 		for _, name := range strings.Fields(r.Alg) {
 			a, _ := kb.Find(name) // the tests check that it is known
 			algs = append(algs, a)
@@ -464,8 +496,9 @@ func (m *matcher) named(i int, api string, r rule) (bool, []pending) {
 		if v.kind != str {
 			continue
 		}
-		// A key that is only bytes, and the choice of no key management.
-		quiet = quiet || slices.Contains([]string{"oct", "OKP", "dir", "none"}, v.text)
+		// What is said already where it is written, a key that is only bytes, and the choice of
+		// no key management.
+		quiet = quiet || v.known && len(kb.Names(r.As, v.text)) == 0 || slices.Contains([]string{"oct", "OKP", "dir", "none"}, v.text)
 		for _, a := range algorithms(r.As, v, len(vals) > 1) {
 			found = true
 			m.used[token{text: v.text, line: v.line}] = true
@@ -488,9 +521,6 @@ func (m *matcher) named(i int, api string, r rule) (bool, []pending) {
 	return false, []pending{{r.As, api, line, r.Alg != ""}}
 }
 
-// asTLS is the kind of the names of the versions of TLS.
-const asTLS = "tls"
-
 // placeholder is what the functions that format strings replace.
 var placeholder = regexp.MustCompile(`\{\w*\}|%[sdv]`)
 
@@ -498,7 +528,7 @@ var placeholder = regexp.MustCompile(`\{\w*\}|%[sdv]`)
 // of another variable with the same name.
 func algorithms(as string, v token, many bool) []*model.CryptoAsset {
 	var out []*model.CryptoAsset
-	if s, ok := strings.CutPrefix(as, "java:"); ok {
+	if s, ok := strings.CutPrefix(as, kb.APIJava); ok {
 		if v.dynamic {
 			for _, a := range kb.JavaPart(s, v.text) {
 				out = append(out, a.Asset())
@@ -519,7 +549,7 @@ func algorithms(as string, v token, many bool) []*model.CryptoAsset {
 		}
 		return out
 	}
-	if as == asTLS {
+	if as == kb.APITLS {
 		if a, ok := kb.TLS(v.text); ok {
 			out = append(out, a)
 		}
@@ -532,7 +562,7 @@ func algorithms(as string, v token, many bool) []*model.CryptoAsset {
 			return nil // any of them, not SHA-1
 		}
 	}
-	if a, ok := kb.API(as, name); ok {
+	for _, a := range kb.Names(as, name) {
 		out = append(out, a.Asset())
 	}
 	return out
@@ -546,12 +576,9 @@ var webNames = regexp.MustCompile(`^(?:RSASSA-PKCS1-v1_5|RSA-PSS|RSA-OAEP|ECDSA|
 func (m *matcher) candidates(open []pending) {
 	done := map[string]bool{}
 	for _, p := range open {
-		service, java := strings.CutPrefix(p.as, "java:")
-		if !java {
-			service = services[p.as]
-		}
+		java := strings.HasPrefix(p.as, kb.APIJava)
 		if !p.known {
-			m.add(kb.Unresolved(service, model.Evidence{}), p.line, p.api)
+			m.add(kb.Unresolved(kb.Service(p.as), model.Evidence{}), p.line, p.api)
 		}
 		if java || done[p.as] {
 			continue
@@ -564,7 +591,7 @@ func (m *matcher) candidates(open []pending) {
 			if p.as == kb.APIWeb && !webNames.MatchString(t.text) {
 				continue
 			}
-			if a, ok := kb.API(p.as, t.text); ok {
+			for _, a := range kb.Names(p.as, t.text) {
 				m.add(a.Asset(), t.line, fmt.Sprintf("%q, near %s that takes the name at run time", t.text, p.api))
 			}
 		}
@@ -741,6 +768,9 @@ func (m *matcher) value(s span) []token {
 	if (m.is(s.from, "[") || m.is(s.from, "(")) && m.closing(s.from) == s.to {
 		return m.values(s.from)
 	}
+	if k := m.elements(s.from); k > 0 && m.closing(k) == s.to {
+		return m.list(k)
+	}
 	var out []token
 	joined, fixed := false, ""
 	for k := s.from; k < s.to; k++ {
@@ -754,8 +784,8 @@ func (m *matcher) value(s span) []token {
 			out = append(out, t)
 			fixed += t.text
 		} else if t.path != "" { // hashlib.sha256, given as a function
-			if _, r, ok := m.rule(k); ok && r.Alg+r.text != "" {
-				out = append(out, token{kind: str, text: r.Alg + r.text, line: t.line})
+			if _, r, ok := m.rule(k); ok && r.text() != "" {
+				out = append(out, token{kind: str, text: r.text(), line: t.line, known: true})
 			}
 		}
 	}

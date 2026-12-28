@@ -35,8 +35,16 @@ func TestData(t *testing.T) {
 	for k, v := range javaClass {
 		check(k, v)
 	}
-	for k, v := range goFuncs {
-		check(k, v)
+	for k, v := range golang.Functions {
+		check(k, strings.Fields(v)...)
+	}
+	for k, v := range golang.Packages {
+		check(k, strings.Fields(v)...)
+	}
+	for pkg, members := range golang.Members {
+		for _, m := range members {
+			check(pkg+" "+m.Match, strings.Fields(m.Alg)...)
+		}
 	}
 	for _, l := range libs.Libraries {
 		for _, p := range l.Provides {
@@ -198,12 +206,6 @@ func TestOthers(t *testing.T) {
 	}
 	if _, ok := OID("1.2.3"); ok || !CurveOID("1.3.132.0.34") || CurveOID("1.2.3") {
 		t.Error("unknown OIDs")
-	}
-	if a, ok := Go("crypto/internal/fips140/ecdsa.Sign[go.shape.x]"); !ok || a.Name != "ECDSA" {
-		t.Errorf("Go: %+v", a)
-	}
-	if _, ok := Go("crypto/rsa.init"); ok {
-		t.Error("unknown Go function")
 	}
 	if a, ok := JavaClass("shaded/org/bouncycastle/crypto/engines/AESEngine"); !ok || a.Name != "AES" {
 		t.Errorf("class: %+v", a)

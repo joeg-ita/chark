@@ -27,6 +27,8 @@ type token struct {
 	// dynamic is set for a string made at run time, such as `aes-${bits}-gcm`: the text is
 	// only its fixed part.
 	dynamic bool
+	// known is set for an algorithm that the code names in another way, read as a string.
+	known bool
 	// path is the dotted name that begins here, and end the index after it. Only for the first
 	// identifier of a name.
 	path string

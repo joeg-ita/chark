@@ -29,7 +29,53 @@ const (
 	APISSH       = "ssh"      // the types of the keys of SSH
 	APIRSAScheme = "rsa-scheme"
 	APIAny       = "any"
+	APIConst     = "const" // the names of constants and functions: RSASSA_PSS_SHA_256
+	APISuite     = "suite" // a cipher suite
+	APIGroup     = "group" // a group of TLS
+	APITLS       = "tls"   // a version of TLS: see TLS
+	// APIJava is followed by the name of a service of the Java API.
+	APIJava = "java:"
 )
+
+// services are the names of what is chosen at run time, those of the Java API if there is one.
+var services = map[string]string{
+	APIHash: "MessageDigest", APIMAC: "Mac", APIPBKDF2: "SecretKeyFactory", APIHKDF: "KDF", APICipher: "Cipher", APICurve: "Curve",
+	APISSH: "KeyPairGenerator", APIPassword: "Password hash", APIRSAScheme: "Signature", APIXML: "Signature", APIAny: "Algorithm", APITLS: "TLS version",
+	APIECDH: "KeyAgreement", APIKey: "KeyPairGenerator", APISignature: "Signature", APIJWA: "Token algorithm", APIWeb: "Algorithm", APIConst: "Algorithm",
+}
+
+// Service returns what a kind of names chooses: "Cipher". It is "" for those that are always
+// in the code.
+func Service(as string) string {
+	if s, ok := strings.CutPrefix(as, APIJava); ok {
+		return s
+	}
+	return services[as]
+}
+
+// Names returns the algorithms of a name, for every kind but APITLS.
+func Names(as, name string) []Algorithm {
+	if s, ok := strings.CutPrefix(as, APIJava); ok {
+		return Java(s, name)
+	}
+	switch as {
+	case APIConst:
+		return constant(name)
+	case APISuite:
+		out, _ := Suite(name)
+		return out
+	case APIGroup:
+		out, _ := Group(name)
+		return out
+	case APISSH:
+		out, _ := SSH(name)
+		return out
+	}
+	if a, ok := API(as, name); ok {
+		return []Algorithm{a}
+	}
+	return nil
+}
 
 var jwa = map[string]string{
 	"HS256": "HMAC-SHA-256", "HS384": "HMAC-SHA-384", "HS512": "HMAC-SHA-512",
@@ -41,8 +87,20 @@ var jwa = map[string]string{
 	"A128KW": "AES-128-KW", "A192KW": "AES-192-KW", "A256KW": "AES-256-KW", "A128GCMKW": "AES-128-GCM", "A192GCMKW": "AES-192-GCM", "A256GCMKW": "AES-256-GCM",
 	"A128GCM": "AES-128-GCM", "A192GCM": "AES-192-GCM", "A256GCM": "AES-256-GCM",
 	"A128CBC-HS256": "AES-128-CBC", "A192CBC-HS384": "AES-192-CBC", "A256CBC-HS512": "AES-256-CBC",
-	"ECDH-ES": "ECDH", "Ed448": "Ed448", "C20P": "ChaCha20-Poly1305", "ECDH-ES+A128KW": "ECDH", "ECDH-ES+A192KW": "ECDH", "ECDH-ES+A256KW": "ECDH", "ECDH-1PU": "ECDH", "XC20P": "XChaCha20-Poly1305",
+	"PBES2-HS256+A128KW": "PBKDF2-HMAC-SHA-256", "PBES2-HS384+A192KW": "PBKDF2-HMAC-SHA-384", "PBES2-HS512+A256KW": "PBKDF2-HMAC-SHA-512",
+	"ECDH-ES": "ECDH", "Ed448": "Ed448", "C20P": "ChaCha20-Poly1305", "ECDH-ES+A128KW": "ECDH", "ECDH-ES+A192KW": "ECDH", "ECDH-ES+A256KW": "ECDH", "ECDH-1PU": "ECDH", "ECDH-1PU+A128KW": "ECDH", "ECDH-1PU+A192KW": "ECDH", "ECDH-1PU+A256KW": "ECDH", "XC20P": "XChaCha20-Poly1305",
 }
+
+func jwaNorm(s string) string { return strings.ReplaceAll(norm(s), "+", "") }
+
+// jwaNames are the same as constants: RSA_OAEP_256, MLDSA65.
+var jwaNames = sync.OnceValue(func() map[string]string {
+	out := map[string]string{}
+	for n, alg := range jwa {
+		out[jwaNorm(n)] = alg
+	}
+	return out
+})
 
 // short names of OpenSSL and of the languages, in lower case and with -.
 var cipherNames = regexp.MustCompile(`^(?:id-)?(bf|cast5?|des-ede3?|des3|3des|tripledes|aes|rijndael|sm4|aria|camellia|chacha20(?:-ietf)?(?:-poly1305)?|chacha20poly1305|xchacha20(?:-ietf)?-?poly1305|rc4|arcfour|arc4|rc2|des|blowfish|twofish|serpent|idea|seed|gost28147)(?:-|\d|$)`)
@@ -218,7 +276,7 @@ func API(kind, name string) (Algorithm, bool) {
 	case APIJWA:
 		alg, ok := jwa[name]
 		if !ok {
-			alg = jwa[strings.ToUpper(name)]
+			alg = jwaNames()[jwaNorm(name)]
 		}
 		return Find(alg)
 	case APISignature:
@@ -257,6 +315,9 @@ func API(kind, name string) (Algorithm, bool) {
 			}
 		}
 	case APISodium, APIPKCS11, APIXML, APIPassword, APIRSAScheme:
+		if kind == APISodium && !strings.Contains(name, "_") {
+			return sodium(name)
+		}
 		for _, t := range apiNames[kind] {
 			if m := t.re.FindStringSubmatchIndex(name); m != nil {
 				return Find(string(t.re.ExpandString(nil, t.alg, name, m)))

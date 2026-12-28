@@ -69,7 +69,7 @@ func (detector) Detect(_ context.Context, in plugin.Input) (*model.Partial, erro
 		case strings.HasPrefix(f, "golang.org/x/crypto/ssh.New"):
 			add(kb.SSHProtocol(), f)
 		default:
-			if a, ok := kb.Go(public); ok {
+			for _, a := range kb.Go(public) {
 				add(a.Asset(), f)
 			}
 		}

@@ -37,6 +37,12 @@ type object struct {
 	byParam bool
 	// parts are names of which only a part is known.
 	parts []string
+	// as is the kind of the names, if it is not that of the service; quiet is set if nothing
+	// is said when there are none.
+	as    string
+	quiet bool
+	// algs are the algorithms, if they are known already.
+	algs []kb.Algorithm
 }
 
 // array is an array of strings.
@@ -147,6 +153,7 @@ func (s *state) merge(o *state) {
 type sink struct {
 	service string
 	param   int
+	as      string // the kind of the name, as in object
 }
 
 type interpreter struct {
@@ -158,6 +165,8 @@ type interpreter struct {
 	uses    map[string]*object // classes of libraries, by place
 	changed bool
 	work    int
+	root    string            // the library that the class is part of, if any
+	roots   map[string]string // the libraries of the classes that it uses
 }
 
 // tooMuch counts n more values and reports whether the limit is passed.
@@ -168,7 +177,7 @@ func (in *interpreter) tooMuch(n int) bool {
 
 // run goes over the class until nothing new is learned about its fields and methods.
 func run(c *class) *interpreter {
-	in := &interpreter{class: c, fields: map[string]value{}, sinks: map[string][]sink{}, called: map[string]bool{}, objects: map[string]*object{}, uses: map[string]*object{}}
+	in := &interpreter{class: c, fields: map[string]value{}, sinks: map[string][]sink{}, called: map[string]bool{}, objects: map[string]*object{}, uses: map[string]*object{}, root: kb.JavaRoot(c.name), roots: map[string]string{}}
 	for range 4 {
 		in.changed = false
 		for _, m := range c.methods {
@@ -203,7 +212,7 @@ func (in *interpreter) name(o *object, m *method, v value) {
 	}
 	for _, p := range v.params {
 		o.byParam = true
-		s := sink{o.service, p}
+		s := sink{o.service, p, o.as}
 		if key := m.name + m.desc; !slices.Contains(in.sinks[key], s) {
 			in.sinks[key] = append(in.sinks[key], s)
 			in.changed = true
@@ -455,6 +464,8 @@ func (in *interpreter) step(m *method, st *state, pc int, op byte, arg []byte) {
 				v = in.fields[name]
 			} else if op == 178 && strings.Contains(owner, tink) && kb.Tink(name) != nil { // PredefinedAeadParameters.AES256_GCM
 				in.name(in.object(m, pc, "", templatesService), m, value{strs: []string{name}})
+			} else if op == 178 && !in.compared(m, pc) {
+				in.library(m, pc, owner, name, nil, nil)
 			}
 			v.wide = desc == "J" || desc == "D"
 			st.push(v)
@@ -656,6 +667,7 @@ func (in *interpreter) call(m *method, pc int, owner, name string, params []stri
 		for _, s := range in.sinks[name+desc] {
 			if s.param < len(args) {
 				o := in.object(m, pc, "/"+s.service, s.service)
+				o.as = s.as
 				in.name(o, m, args[s.param])
 				in.called[name+desc] = true
 				out.objs = add(out.objs, o)
@@ -666,6 +678,7 @@ func (in *interpreter) call(m *method, pc int, owner, name string, params []stri
 	if name != "<init>" { // that is counted where the object is created
 		in.use(m, pc, owner)
 	}
+	in.library(m, pc, owner, name, params, args)
 	switch {
 	case specs[owner] && name == "<init>" && len(args) > 0:
 		for _, o := range this.objs {
@@ -700,4 +713,57 @@ func (in *interpreter) use(m *method, pc int, class string) {
 		key := m.name + m.desc + "@" + strconv.Itoa(pc)
 		in.uses[key] = &object{names: []string{class}, method: m, line: m.line(pc)}
 	}
+}
+
+// library gives a meaning to what a class takes from the libraries that kb.JavaAPI knows: a
+// method, or a static field if params is nil.
+func (in *interpreter) library(m *method, pc int, owner, name string, params []string, args []value) {
+	root, ok := in.roots[owner]
+	if !ok {
+		root = kb.JavaRoot(owner)
+		in.roots[owner] = root
+	}
+	if root == "" || root == in.root {
+		return
+	}
+	if name == "<init>" {
+		name = "new"
+	}
+	u, ok := kb.JavaAPI(owner, name)
+	if !ok {
+		return
+	}
+	key := m.name + m.desc + "@" + strconv.Itoa(pc)
+	if u.Algs == nil && u.Name != "" {
+		u.Algs = kb.Names(u.As, u.Name)
+	}
+	if u.Algs != nil {
+		in.uses[key+"+"] = &object{names: []string{owner + "." + name}, algs: u.Algs, method: m, line: m.line(pc)}
+		return
+	}
+	if u.Name != "" { // a version of TLS
+		o := in.object(m, pc, "", tlsService)
+		o.names = add(o.names, u.Name)
+		return
+	}
+	if u.Arg >= len(args) || !slices.Contains([]string{"Ljava/lang/String;", "[Ljava/lang/String;"}, params[u.Arg]) {
+		return // another method with the same name: its constant is seen where it is taken
+	}
+	o := in.object(m, pc, "", kb.Service(u.As))
+	o.as, o.quiet = u.As, u.Quiet
+	v := args[u.Arg]
+	if v.arr != nil {
+		v = value{strs: v.arr.strs}
+	}
+	in.name(o, m, v)
+}
+
+// compared tells whether the constant taken at pc is only a case of a switch.
+func (in *interpreter) compared(m *method, pc int) bool {
+	next := pc + 3
+	if next+2 >= len(m.code) || m.code[next] != 182 {
+		return false
+	}
+	_, name, _ := in.class.member(int(m.code[next+1])<<8 | int(m.code[next+2]))
+	return name == "ordinal"
 }

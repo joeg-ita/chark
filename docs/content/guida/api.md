@@ -55,6 +55,15 @@ The paths come after `/api/v1`. The role is the lowest that can use the route: `
 | `GET` | `…/scans/{scan}/policy` | Applies the policies of the project. | `viewer` |
 | `POST` | `…/scans/{scan}/policy` | Tries a policy without saving it. | `project-admin` |
 
+### Search
+
+They look in every project that the caller can see. See [Searching across projects](ricerca.md).
+
+| Method | Path | What it does | Role |
+|---|---|---|---|
+| `GET` | `/search/components` | Who uses a component: `?name=`, `version`, `ecosystem`. | anyone, for their projects |
+| `GET` | `/search/vulnerabilities` | Who has a vulnerability: `?id=`, `severity`, `exploited=true`. | anyone, for their projects |
+
 ### Projects
 
 | Method | Path | What it does | Role |

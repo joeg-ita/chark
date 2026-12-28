@@ -453,6 +453,19 @@ type Store interface {
 	// another one, it becomes a new scan (created) by the given actor.
 	FinishRecheck(ctx context.Context, id string, version int64, now time.Time, o *ScanOutcome, by string) (created Scan, err error)
 
+	// ClaimIndex returns the last result of a target that is not indexed in a format, and locks
+	// it until the end of the transaction. ErrNotFound means that there is none.
+	ClaimIndex(ctx context.Context, format int) (Scan, error)
+	// SetIndex replaces what is indexed of the target of a scan.
+	SetIndex(ctx context.Context, sc Scan, x ScanIndex) error
+	SearchCoverage(ctx context.Context, in Scope, format int) (Coverage, error)
+	// ComponentVersions returns the versions of the components selected; q.Versions is ignored.
+	ComponentVersions(ctx context.Context, in Scope, q ComponentQuery, limit int) ([]PackageVersion, error)
+	// SearchComponents and SearchVulnerabilities sort by the Key of the matches; after is that
+	// of the last one of the previous page.
+	SearchComponents(ctx context.Context, in Scope, q ComponentQuery, after []string, limit int) ([]ComponentMatch, error)
+	SearchVulnerabilities(ctx context.Context, in Scope, q VulnerabilityQuery, after []string, limit int) ([]VulnerabilityMatch, error)
+
 	AppendAudit(ctx context.Context, e AuditEvent) error
 	// ListAudit returns the newest events first, optionally of one project; with before > 0
 	// only those with a smaller ID.

@@ -68,6 +68,13 @@ Ctrl-C cancels the scan, also on the server.
 | `chark whoami` | Who you are for the server, with your roles. |
 | `chark password` | Changes your password. |
 
+## Search { #search }
+
+| Command | What it does |
+|---|---|
+| `chark search component NAME` | Which targets use a component, in [any project](ricerca.md). `--version`, `--ecosystem`, `-n`. |
+| `chark search vulnerability ID` | Which targets have a vulnerability. `--severity`, `--exploited`, `-n`. |
+
 ## Projects { #projects }
 
 [Projects, roles and keys](progetti.md) explains who can do what.

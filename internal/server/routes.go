@@ -23,7 +23,7 @@ func (s *Server) table() []route {
 		target     = project + "/targets/{target}"
 		scan       = project + "/scans/{scan}"
 	)
-	page := []string{"limit", "cursor"}
+	page := []string{"limit", "cursor"} // append copies it, because it is full
 	const created, empty = http.StatusCreated, http.StatusNoContent
 	return []route{
 		{method: "GET", path: "/healthz", access: accessPublic, summary: "The process is alive", out: api.Status{}, handle: s.healthz},
@@ -99,6 +99,9 @@ func (s *Server) table() []route {
 		{method: "GET", path: scan + "/policy", access: accessProject, perm: authz.ScansRead, summary: "Apply the policies of the project to a scan", out: api.PolicyResult{}, handle: s.checkPolicies},
 		{method: "POST", path: scan + "/policy", access: accessProject, perm: authz.PoliciesWrite, summary: "Try a policy on a scan without saving it", in: api.TestPolicyRequest{}, out: api.PolicyResult{}, handle: s.testPolicy},
 		{method: "GET", path: scan + "/diff/{base}", access: accessProject, perm: authz.ScansRead, summary: "What changed since another scan of the project, the base", out: api.ScanDiff{}, handle: s.diffScans},
+
+		{method: "GET", path: v1 + "/search/components", access: accessAny, summary: "Look for a component in the last result of every target that the caller can see. * is a wildcard in name; version is like 2.14.1, 2.14.* or >=2.0,<2.15", query: append(page, "name", "version", "ecosystem"), out: api.ComponentMatchList{}, handle: s.searchComponents},
+		{method: "GET", path: v1 + "/search/vulnerabilities", access: accessAny, summary: "Look for a vulnerability, by one of its names, or for those at least of a severity or exploited", query: append(page, "id", "severity", "exploited"), out: api.VulnerabilityMatchList{}, handle: s.searchVulnerabilities},
 
 		{method: "GET", path: v1 + "/audit", access: accessServer, perm: authz.AuditRead, summary: "Audit events, the newest first", query: append(page, "project"), out: api.AuditList{}, handle: s.listAudit},
 	}

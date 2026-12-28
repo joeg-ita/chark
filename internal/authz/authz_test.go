@@ -97,3 +97,27 @@ func TestValidRoles(t *testing.T) {
 		}
 	}
 }
+
+func TestProjects(t *testing.T) {
+	member := map[string]ProjectRole{"b": Viewer, "a": ProjectAdmin}
+	for name, c := range map[string]struct {
+		p    Principal
+		perm Permission
+		all  bool
+		ids  []string
+	}{
+		"system-admin":           {Principal{Kind: KindUser, Global: SystemAdmin}, ScansRead, true, nil},
+		"auditor":                {Principal{Kind: KindUser, Global: Auditor}, ScansRead, true, nil},
+		"auditor, to write":      {Principal{Kind: KindUser, Global: Auditor, Projects: member}, ProjectWrite, false, []string{"a"}},
+		"user-admin":             {Principal{Kind: KindUser, Global: UserAdmin}, ScansRead, false, nil},
+		"member":                 {Principal{Kind: KindUser, Projects: member}, ScansRead, false, []string{"a", "b"}},
+		"key":                    {Principal{Kind: KindAPIKey, Projects: map[string]ProjectRole{"b": Viewer}}, ScansRead, false, []string{"b"}},
+		"key with a global role": {Principal{Kind: KindAPIKey, Global: SystemAdmin}, ScansRead, false, nil},
+		"nobody":                 {Principal{}, ScansRead, false, nil},
+		"not of a project":       {Principal{Kind: KindUser, Global: SystemAdmin}, AuditRead, false, nil},
+	} {
+		if all, ids := Projects(c.p, c.perm); all != c.all || !slices.Equal(ids, c.ids) {
+			t.Errorf("%s: %v, %v", name, all, ids)
+		}
+	}
+}

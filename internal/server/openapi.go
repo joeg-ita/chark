@@ -129,7 +129,10 @@ func (g generator) addStruct(t reflect.Type) {
 	}
 	props, required := object{}, []any{}
 	g.schemas[t.Name()] = object{"type": "object", "properties": props, "additionalProperties": false}
-	for f := range t.Fields() {
+	for _, f := range reflect.VisibleFields(t) {
+		if f.Anonymous { // its fields are promoted, as in the JSON
+			continue
+		}
 		name, opts, _ := strings.Cut(f.Tag.Get("json"), ",")
 		p := g.schema(f.Type)
 		if e := f.Tag.Get("enum"); e != "" {

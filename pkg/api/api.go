@@ -603,6 +603,63 @@ type ComponentChange struct {
 	To          []string `json:"to"`
 }
 
+// SearchPlace is where a search found something: a target, by the last result it has.
+type SearchPlace struct {
+	Project     string `json:"project"` // slug
+	ProjectName string `json:"projectName"`
+	Target      string `json:"target"` // slug
+	TargetName  string `json:"targetName"`
+	Scan        string `json:"scan"`
+}
+
+// SearchCoverage says what a search could not see.
+type SearchCoverage struct {
+	Targets    int `json:"targets"`    // those with a result
+	NotIndexed int `json:"notIndexed"` // the last result is not searchable yet, or cannot be read
+	Unchecked  int `json:"unchecked"`  // there was no vulnerability data for some components
+}
+
+// ComponentMatch is a component of a target.
+type ComponentMatch struct {
+	SearchPlace
+	Ecosystem   string `json:"ecosystem,omitempty"`
+	Component   string `json:"component"`
+	Version     string `json:"version,omitempty"`
+	PURL        string `json:"purl,omitempty"`
+	Development bool   `json:"development,omitempty"`
+}
+
+// ComponentMatchList is a page of matches, by project and target.
+type ComponentMatchList struct {
+	Items      []ComponentMatch `json:"items"`
+	NextCursor string           `json:"nextCursor,omitempty"`
+	Coverage   SearchCoverage   `json:"coverage"`
+	// NotCompared counts the components left out because their version cannot be compared.
+	NotCompared int `json:"notCompared,omitempty"`
+}
+
+// VulnerabilityMatch is a vulnerability of a component of a target.
+type VulnerabilityMatch struct {
+	SearchPlace
+	ID          string   `json:"id"`
+	Severity    string   `json:"severity"`
+	Exploited   bool     `json:"exploited,omitempty"`
+	Ecosystem   string   `json:"ecosystem,omitempty"`
+	Component   string   `json:"component"`
+	Version     string   `json:"version,omitempty"`
+	Fixed       []string `json:"fixed,omitempty"`
+	Development bool     `json:"development,omitempty"`
+	// Assessment is a status of VEX; with not_affected and fixed the target is not at risk.
+	Assessment string `json:"assessment,omitempty"`
+}
+
+// VulnerabilityMatchList is a page of matches, by project and target.
+type VulnerabilityMatchList struct {
+	Items      []VulnerabilityMatch `json:"items"`
+	NextCursor string               `json:"nextCursor,omitempty"`
+	Coverage   SearchCoverage       `json:"coverage"`
+}
+
 // VulnerabilityChange is a vulnerability of a component that is only in one of the scans, or
 // that is now known to be exploited.
 type VulnerabilityChange struct {

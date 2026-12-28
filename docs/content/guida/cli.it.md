@@ -68,6 +68,13 @@ Ctrl-C annulla la scansione, anche sul server.
 | `chark whoami` | Chi sei per il server, con i tuoi ruoli. |
 | `chark password` | Cambia la tua password. |
 
+## Ricerca { #search }
+
+| Comando | Cosa fa |
+|---|---|
+| `chark search component NAME` | Quali target usano un componente, in [qualsiasi progetto](ricerca.md). `--version`, `--ecosystem`, `-n`. |
+| `chark search vulnerability ID` | Quali target hanno una vulnerabilità. `--severity`, `--exploited`, `-n`. |
+
 ## Progetti { #projects }
 
 [Progetti, ruoli e chiavi](progetti.md) spiega chi può fare cosa.

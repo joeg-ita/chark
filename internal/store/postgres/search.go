@@ -1,0 +1,104 @@
+package postgres
+
+import (
+	"context"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/joeg-ita/chark/internal/store"
+)
+
+// current joins each target t with its last result.
+const current = ` JOIN LATERAL (SELECT id FROM scans WHERE target_id = t.id AND status = 'succeeded' AND NOT options ? 'asOf'` + newest + `) cur ON true`
+
+func (q queries) ClaimIndex(ctx context.Context, format int) (store.Scan, error) {
+	return one[store.Scan](ctx, q, `SELECT `+scanCols+` FROM scans WHERE id = (
+		SELECT s.id FROM projects p JOIN targets t ON t.project_id = p.id`+current+` JOIN scans s ON s.id = cur.id
+			LEFT JOIN scan_index x ON x.target_id = t.id
+		WHERE p.archived_at IS NULL AND (x.scan_id IS DISTINCT FROM s.id OR x.format <> $1) LIMIT 1 FOR UPDATE OF s SKIP LOCKED)`, format)
+}
+
+func (q queries) SetIndex(ctx context.Context, sc store.Scan, x store.ScanIndex) error {
+	return q.tx(ctx, func(q queries) error {
+		// The row is locked until the end: two servers cannot write the same target together.
+		if err := q.exec(ctx, `INSERT INTO scan_index (target_id, scan_id, format, readable, unchecked) VALUES ($1, $2, $3, $4, $5)
+			ON CONFLICT (target_id) DO UPDATE SET scan_id = excluded.scan_id, format = excluded.format, readable = excluded.readable, unchecked = excluded.unchecked`,
+			sc.TargetID, sc.ID, x.Format, x.Readable, x.Unchecked); err != nil {
+			return err
+		}
+		for _, t := range []string{"index_components", "index_vulnerabilities"} {
+			if _, err := q.db.Exec(ctx, `DELETE FROM `+t+` WHERE target_id = $1`, sc.TargetID); err != nil {
+				return translate(err)
+			}
+		}
+		// In the binary format of COPY the ID must be of its own type.
+		var id [16]byte
+		if err := q.db.QueryRow(ctx, `SELECT $1::uuid`, sc.TargetID).Scan(&id); err != nil {
+			return translate(err)
+		}
+		if _, err := q.db.CopyFrom(ctx, pgx.Identifier{"index_components"}, []string{"target_id", "ecosystem", "name", "version", "short", "purl", "development"},
+			pgx.CopyFromSlice(len(x.Components), func(i int) ([]any, error) {
+				c := x.Components[i]
+				return []any{id, c.Ecosystem, c.Name, c.Version, c.Short, c.PURL, c.Development}, nil
+			})); err != nil {
+			return translate(err)
+		}
+		_, err := q.db.CopyFrom(ctx, pgx.Identifier{"index_vulnerabilities"},
+			[]string{"target_id", "id", "ecosystem", "component", "version", "names", "severity", "exploited", "fixed", "development", "status"},
+			pgx.CopyFromSlice(len(x.Vulnerabilities), func(i int) ([]any, error) {
+				v := x.Vulnerabilities[i]
+				return []any{id, v.ID, v.Ecosystem, v.Component, v.Version, append([]string{}, v.Names...), v.Severity, v.Exploited, append([]string{}, v.Fixed...), v.Development, v.Status}, nil
+			}))
+		return translate(err)
+	})
+}
+
+// visible is the condition on projects p; $1 and $2 are a store.Scope.
+const visible = ` p.archived_at IS NULL AND ($1::boolean OR p.id = ANY($2::text[]::uuid[])) `
+
+func (q queries) SearchCoverage(ctx context.Context, in store.Scope, format int) (store.Coverage, error) {
+	return one[store.Coverage](ctx, q, `SELECT count(*) AS targets, count(*) FILTER (WHERE x.scan_id IS DISTINCT FROM cur.id OR x.format <> $3 OR NOT x.readable) AS not_indexed,
+			count(*) FILTER (WHERE x.readable AND x.unchecked) AS unchecked
+		FROM projects p JOIN targets t ON t.project_id = p.id`+current+` LEFT JOIN scan_index x ON x.target_id = t.id WHERE`+visible,
+		in.All, list(in.Projects), format)
+}
+
+func list(s []string) []string { return append([]string{}, s...) } // not NULL
+
+// like turns the wildcard * into the one of LIKE.
+func like(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`, `*`, `%`).Replace(strings.ToLower(s))
+}
+
+const (
+	matchCols = `p.slug AS project, p.name AS project_name, t.slug AS target, t.name AS target_name, x.scan_id::text AS scan_id, `
+	indexed   = ` JOIN scan_index x ON x.target_id = c.target_id JOIN targets t ON t.id = c.target_id JOIN projects p ON p.id = t.project_id WHERE` + visible
+	// $3 is the name, $4 the ecosystem.
+	named = ` AND (lower(c.name) LIKE $3 OR lower(c.short) LIKE $3) AND ($4 = '' OR c.ecosystem = $4) `
+)
+
+func (q queries) ComponentVersions(ctx context.Context, in store.Scope, c store.ComponentQuery, limit int) ([]store.PackageVersion, error) {
+	return many[store.PackageVersion](ctx, q, `SELECT c.ecosystem, c.version, count(*)::int AS count FROM index_components c`+indexed+named+`
+		GROUP BY c.ecosystem, c.version ORDER BY c.ecosystem, c.version LIMIT $5`, in.All, list(in.Projects), like(c.Name), c.Ecosystem, limit)
+}
+
+func (q queries) SearchComponents(ctx context.Context, in store.Scope, c store.ComponentQuery, after []string, limit int) ([]store.ComponentMatch, error) {
+	var ecosystems, versions []string
+	for _, v := range c.Versions {
+		ecosystems, versions = append(ecosystems, v.Ecosystem), append(versions, v.Version)
+	}
+	return many[store.ComponentMatch](ctx, q, `SELECT `+matchCols+`c.ecosystem, c.name AS component, c.version, c.development, c.purl FROM index_components c`+indexed+named+`
+		AND ($5 OR (c.ecosystem, c.version) IN (SELECT * FROM unnest($6::text[], $7::text[])))
+		AND (cardinality($8::text[]) = 0 OR ARRAY[p.slug, t.slug, c.ecosystem, c.name, c.version] COLLATE "C" > $8)
+		ORDER BY ARRAY[p.slug, t.slug, c.ecosystem, c.name, c.version] COLLATE "C" LIMIT $9`,
+		in.All, list(in.Projects), like(c.Name), c.Ecosystem, c.Versions == nil, list(ecosystems), list(versions), list(after), store.Page{Limit: limit}.Size())
+}
+
+func (q queries) SearchVulnerabilities(ctx context.Context, in store.Scope, v store.VulnerabilityQuery, after []string, limit int) ([]store.VulnerabilityMatch, error) {
+	return many[store.VulnerabilityMatch](ctx, q, `SELECT `+matchCols+`c.ecosystem, c.component, c.version, c.development, c.id, c.severity, c.exploited, c.fixed, c.status
+		FROM index_vulnerabilities c`+indexed+` AND ($3 = '' OR c.names @> ARRAY[lower($3)]) AND (cardinality($4::text[]) = 0 OR c.severity = ANY($4)) AND (c.exploited OR NOT $5)
+		AND (cardinality($6::text[]) = 0 OR ARRAY[p.slug, t.slug, c.id, c.ecosystem, c.component, c.version] COLLATE "C" > $6)
+		ORDER BY ARRAY[p.slug, t.slug, c.id, c.ecosystem, c.component, c.version] COLLATE "C" LIMIT $7`,
+		in.All, list(in.Projects), v.ID, list(v.Severities), v.Exploited, list(after), store.Page{Limit: limit}.Size())
+}

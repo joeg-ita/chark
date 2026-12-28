@@ -93,6 +93,7 @@ func (s *Service) recheckOne(ctx context.Context, version int64) error {
 		}
 		changes := diff.Compare(before, after).Vulnerabilities
 		log = func() {
+			signal(s.stale)
 			s.Metrics.Rechecked("changed")
 			l.Info("the vulnerability data changes the outcome of a scan", "recheck", created.ID, "changes", len(changes))
 		}

@@ -1,0 +1,100 @@
+package store
+
+// ScanIndex is what a result contains, to look for it across the projects.
+type ScanIndex struct {
+	Format          int
+	Readable        bool // false if the result could not be read
+	Unchecked       bool // for something there was no vulnerability data
+	Components      []IndexedComponent
+	Vulnerabilities []IndexedVulnerability
+}
+
+// IndexedComponent is a component of the last result of a target.
+type IndexedComponent struct {
+	Ecosystem, Name, Version string
+	Short                    string // the name without the group
+	PURL                     string
+	Development              bool
+}
+
+// IndexedVulnerability is a vulnerability of a component.
+type IndexedVulnerability struct {
+	ID, Ecosystem, Component, Version string
+	Names                             []string // ID and aliases, lower case
+	Severity                          string
+	Exploited, Development            bool
+	Fixed                             []string
+	Status                            string // of the assessment, "" if there is none
+}
+
+// Scope is where to search: every project, or some. The archived ones are always left out.
+type Scope struct {
+	All      bool
+	Projects []string // IDs
+}
+
+// Coverage says what a search could not see.
+type Coverage struct {
+	Targets    int `db:"targets"`     // with a result
+	NotIndexed int `db:"not_indexed"` // whose last result is not searchable yet, or not readable
+	Unchecked  int `db:"unchecked"`   // without vulnerability data for something
+}
+
+// PackageVersion is a version of a component, with how many targets have it.
+type PackageVersion struct {
+	Ecosystem string `db:"ecosystem"`
+	Version   string `db:"version"`
+	Count     int    `db:"count"`
+}
+
+// ComponentQuery selects components. Name can have * as a wildcard; case does not matter.
+type ComponentQuery struct {
+	Name, Ecosystem string
+	Versions        []PackageVersion // nil means any
+}
+
+// VulnerabilityQuery selects vulnerabilities; what is empty does not matter.
+type VulnerabilityQuery struct {
+	ID         string // or an alias
+	Severities []string
+	Exploited  bool
+}
+
+// Match is where something was found.
+type Match struct {
+	Project     string `db:"project"` // slug
+	ProjectName string `db:"project_name"`
+	Target      string `db:"target"` // slug
+	TargetName  string `db:"target_name"`
+	ScanID      string `db:"scan_id"`
+	Ecosystem   string `db:"ecosystem"`
+	Component   string `db:"component"`
+	Version     string `db:"version"`
+	Development bool   `db:"development"`
+}
+
+// ComponentMatch is a component found.
+type ComponentMatch struct {
+	Match
+	PURL string `db:"purl"`
+}
+
+// Key sorts the matches, and tells one from another.
+func (m ComponentMatch) Key() []string {
+	return []string{m.Project, m.Target, m.Ecosystem, m.Component, m.Version}
+}
+
+// VulnerabilityMatch is a vulnerability found.
+type VulnerabilityMatch struct {
+	Match
+	ID        string   `db:"id"`
+	Severity  string   `db:"severity"`
+	Exploited bool     `db:"exploited"`
+	Fixed     []string `db:"fixed"`
+	Status    string   `db:"status"`
+}
+
+// Key sorts the matches, and tells one from another.
+func (m VulnerabilityMatch) Key() []string {
+	return []string{m.Project, m.Target, m.ID, m.Ecosystem, m.Component, m.Version}
+}

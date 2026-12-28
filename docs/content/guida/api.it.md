@@ -55,6 +55,15 @@ I percorsi vengono dopo `/api/v1`. Il ruolo è il minimo che può usare la rotta
 | `GET` | `…/scans/{scan}/policy` | Applica le policy del progetto. | `viewer` |
 | `POST` | `…/scans/{scan}/policy` | Prova una policy senza salvarla. | `project-admin` |
 
+### Ricerca
+
+Cercano in ogni progetto che il chiamante può vedere. Vedi [Cercare tra i progetti](ricerca.md).
+
+| Metodo | Percorso | Cosa fa | Ruolo |
+|---|---|---|---|
+| `GET` | `/search/components` | Chi usa un componente: `?name=`, `version`, `ecosystem`. | chiunque, per i suoi progetti |
+| `GET` | `/search/vulnerabilities` | Chi ha una vulnerabilità: `?id=`, `severity`, `exploited=true`. | chiunque, per i suoi progetti |
+
 ### Progetti
 
 | Metodo | Percorso | Cosa fa | Ruolo |

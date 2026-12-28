@@ -122,6 +122,7 @@ plugins:
             Projects, roles and keys: Progetti, ruoli e chiavi
             Policies in Rego: Policy in Rego
             Notifications: Notifiche
+            Searching across projects: Cercare tra i progetti
             Integrations: Integrazioni
             OIDC identity providers: Identity provider OIDC
             Plugins: Plugin
@@ -190,6 +191,7 @@ nav:
           - Projects, roles and keys: guida/progetti.md
           - Policies in Rego: guida/policy.md
           - Notifications: guida/notifiche.md
+          - Searching across projects: guida/ricerca.md
   - Integrations:
       - GitHub Actions: integrazioni/github-actions.md
       - GitLab CI: integrazioni/gitlab-ci.md

@@ -143,6 +143,21 @@ func Can(p Principal, perm Permission, project *Project) bool {
 	return slices.Contains(projectGrants[role], perm)
 }
 
+// Projects returns the projects on which p has a permission: all of them, or those listed. The
+// caller must leave out the archived ones, which are not known here, if perm changes something.
+func Projects(p Principal, perm Permission) (all bool, ids []string) {
+	if p.Kind == KindUser && slices.Contains(globalGrants[p.Global], perm) && slices.Contains(ProjectPermissions, perm) {
+		return true, nil
+	}
+	for id := range p.Projects {
+		if Can(p, perm, &Project{ID: id}) {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return false, ids
+}
+
 // CanManageUser reports whether p can disable, enable or reset a user having the given
 // global role. A user-admin cannot touch who has one, otherwise a password reset would be
 // a way to become system-admin.

@@ -112,6 +112,7 @@ type Service struct {
 	store    store.Store
 	logger   *slog.Logger
 	wake     chan struct{}
+	stale    chan struct{} // the search index has something to do
 	now      func() time.Time
 }
 
@@ -122,7 +123,7 @@ func New(st store.Store, cfg Config, logger *slog.Logger) (*Service, error) {
 		return nil, err
 	}
 	cfg.DataDir = abs
-	s := &Service{Config: cfg, Git: gitfetch.New(cfg.Git), Webhooks: webhook.New(cfg.NotifyBy), store: st, logger: logger, wake: make(chan struct{}, 1), now: time.Now}
+	s := &Service{Config: cfg, Git: gitfetch.New(cfg.Git), Webhooks: webhook.New(cfg.NotifyBy), store: st, logger: logger, wake: make(chan struct{}, 1), stale: make(chan struct{}, 1), now: time.Now}
 	for _, d := range []string{s.uploads(), s.work()} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			return nil, fmt.Errorf("data_dir: %w", err)
@@ -135,9 +136,11 @@ func (s *Service) uploads() string { return filepath.Join(s.DataDir, "uploads") 
 func (s *Service) work() string    { return filepath.Join(s.DataDir, "work") }
 
 // Wake tells a free worker of this server that there is a new scan.
-func (s *Service) Wake() {
+func (s *Service) Wake() { signal(s.wake) }
+
+func signal(c chan struct{}) {
 	select {
-	case s.wake <- struct{}{}:
+	case c <- struct{}{}:
 	default:
 	}
 }
@@ -151,17 +154,18 @@ func (s *Service) Run(ctx context.Context) {
 	for range s.Workers {
 		wg.Go(func() { s.worker(ctx, scans) })
 	}
-	wg.Go(func() { s.every(ctx, s.Sweep, "looking for abandoned scans", s.sweep) })
-	wg.Go(func() { s.every(ctx, s.Sweep, "deleting old scans", s.expire) })
+	wg.Go(func() { s.every(ctx, s.Sweep, nil, "looking for abandoned scans", s.sweep) })
+	wg.Go(func() { s.every(ctx, s.Sweep, nil, "deleting old scans", s.expire) })
 	if s.Vulns != nil && s.Recheck {
-		wg.Go(func() { s.every(ctx, s.Sweep, "checking the results again", s.recheck) })
+		wg.Go(func() { s.every(ctx, s.Sweep, nil, "checking the results again", s.recheck) })
 	}
 	if s.NotifyBy.Enabled {
 		for range senders {
-			wg.Go(func() { s.every(ctx, s.Send, "sending to the webhooks", s.deliver) })
+			wg.Go(func() { s.every(ctx, s.Send, nil, "sending to the webhooks", s.deliver) })
 		}
 	}
-	wg.Go(func() { s.every(ctx, time.Hour, "deleting the old deliveries", s.forget) })
+	wg.Go(func() { s.every(ctx, time.Hour, nil, "deleting the old deliveries", s.forget) })
+	wg.Go(func() { s.every(ctx, s.Sweep, s.stale, "indexing the results", s.index) })
 	done := make(chan struct{})
 	go func() { wg.Wait(); close(done) }()
 	<-ctx.Done()
@@ -173,8 +177,8 @@ func (s *Service) Run(ctx context.Context) {
 	}
 }
 
-// every calls fn now and then at each interval.
-func (s *Service) every(ctx context.Context, d time.Duration, what string, fn func(context.Context) error) {
+// every calls fn now and then at each interval, or when wake (can be nil) says so.
+func (s *Service) every(ctx context.Context, d time.Duration, wake <-chan struct{}, what string, fn func(context.Context) error) {
 	t := time.NewTicker(d)
 	defer t.Stop()
 	for {
@@ -185,6 +189,7 @@ func (s *Service) every(ctx context.Context, d time.Duration, what string, fn fu
 		case <-ctx.Done():
 			return
 		case <-t.C:
+		case <-wake:
 		}
 	}
 }
@@ -291,6 +296,7 @@ func (s *Service) process(parent context.Context, sc store.Scan) {
 		return
 	}
 	ended = string(out.Status)
+	signal(s.stale)
 	s.Discard(sc.Upload)
 	log.Info("scan finished", "status", string(out.Status), "error", out.Error, "duration", s.now().Sub(start).Round(time.Millisecond))
 }

@@ -56,6 +56,7 @@ export CHARK_PROJECT=shop
 bin/chark scan shop.war                                             # tabella su stdout
 bin/chark scan ./my-repo -f cyclonedx-json=bom.json -f html=report.html
 bin/chark scan https://github.com/joeg-ita/chark --ref master       # clonato dal server
+bin/chark scan docker://alpine:3.20                                 # scaricata dal server
 ```
 
 La fine della tabella riassume cosa è stato trovato, e cosa non è stato verificato:

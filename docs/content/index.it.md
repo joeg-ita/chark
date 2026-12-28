@@ -15,7 +15,7 @@ hide:
 
 <p class="ch-hero__subtitle">Componenti, crittografia e vulnerabilità, in una sola passata sull'artefatto compilato.</p>
 
-<p class="ch-hero__lead">chark è uno scanner open source per jar, war, ear, wheel, binari Go, archivi e repository git. Costruisce un solo grafo che collega ogni algoritmo alla libreria che lo fornisce e alle vulnerabilità di quella libreria, e dice quale aggiornamento abilita la crittografia post-quantum.</p>
+<p class="ch-hero__lead">chark è uno scanner open source per jar, war, ear, wheel, binari Go, archivi, immagini container e repository git. Costruisce un solo grafo che collega ogni algoritmo alla libreria che lo fornisce e alle vulnerabilità di quella libreria, e dice quale aggiornamento abilita la crittografia post-quantum.</p>
 
 <div class="ch-hero__actions">
 <a class="md-button md-button--primary" href="avvio-rapido/">Avvio rapido →</a>
@@ -66,6 +66,14 @@ chark scan shop.war -f cyclonedx-json=bom.json -f sarif=chark.sarif --policy
     Archivi annidati a ogni profondità, jar shaded e rilocati, binari Go e Rust, wheel e lock file dei dieci linguaggi più usati. Ogni componente dice dove si trova, come è stato identificato e con quale confidenza.
 
     [:octicons-arrow-right-24: Cosa si può scansionare](guida/scansioni.md)
+
+-   :material-docker:{ .lg .middle } **Immagini container**
+
+    ---
+
+    Da un registro o da un archivio: i pacchetti di Debian, Alpine, Red Hat e altri con gli avvisi della loro distribuzione, insieme all'applicazione che c'è dentro.
+
+    [:octicons-arrow-right-24: Immagini container](guida/scansioni.md#images)
 
 -   :material-key-chain-variant:{ .lg .middle } **CBOM dal bytecode**
 

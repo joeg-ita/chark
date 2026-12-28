@@ -4,13 +4,17 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 
 ## Unreleased
 
+## 0.1.0-rc.4 (2026-12-28)
+
+Fourth candidate for the first version: do not use it in production. Make a backup before the upgrade: the database is migrated. Changes since 0.1.0-rc.3:
+
 - Container images: `chark scan docker://alpine:3.20` downloads one from a registry, and the archives of `docker save` or with the OCI layout are recognized in the uploads. chark reads the packages of the distribution (deb, apk, rpm) and compares them with the advisories of Debian, Alpine, Red Hat, Rocky Linux and AlmaLinux; Ubuntu and Wolfi can be added. New section `images` of the configuration; in the API `image` in the request of a scan, and the kind `image`. After the upgrade run `chark-server vulndb update`, and add the new names if your configuration has `vulndb.ecosystems`.
 - Each scan runs in a process of its own, with at most `scan.max_memory` (2 GiB): a file that exhausts the memory stops its scan and no longer the server. `scan.isolate: false` goes back to a single process.
 - The projects take turns in the queue, and one can have at most half of it: `scan.project_queue`, `scan.project_workers`, `uploads.project_total`.
 - Helm chart for Kubernetes, in `deploy/helm/chark`.
 - The CBOM also covers source code: the plugin `source-crypto` finds what Python, JavaScript, TypeScript, C#, Java, Kotlin, Scala, Go, PHP, Ruby, Rust, C and C++ ask of the known cryptographic libraries, with file and line. A repository that had an empty CBOM now has assets: the policies and the comparisons between scans see them as new.
 - For Python, JavaScript, Java and Go chark knows the main cryptographic libraries: the guide lists them. For Java also in the compiled classes, and for Go also in the programs. The CBOM of a Java or Go project can have more assets than before, without a change of the project.
-- In Java bytecode the names composed at run time such as `"PBKDF2With" + …`.
+- In Java bytecode the names composed at run time, such as `"PBKDF2With" + …`, are recognized.
 - A warning says how many source files were not analyzed for cryptography, because they are of dependencies or of a language without rules.
 
 ## 0.1.0-rc.3 (2026-12-28)

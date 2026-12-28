@@ -1,0 +1,72 @@
+# Required: a PostgreSQL 16 or later, that the chart does not install, and a secret with its URL:
+#   kubectl create secret generic chark --from-literal=database-url='postgres://…' \
+#     --from-literal=secrets-key="$(openssl rand -hex 32)"
+existingSecret: chark
+secretKeys:
+  databaseURL: database-url
+  secretsKey: secrets-key        # "" = no git credentials nor webhooks
+  oidcClientSecret: ""           # the name of the key, if the identity provider wants a secret
+
+image:
+  repository: ghcr.io/joeg-ita/chark-server
+  tag: ""                        # default: the version of the chart
+  digest: ""                     # sha256:…, instead of the tag
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# With more than one, persistence.accessModes must be [ReadWriteMany].
+replicas: 1
+
+# chark-server.yml: https://joeg-ita.github.io/chark/operazioni/configurazione/
+# The chart sets listen, metrics_listen, data_dir and secrets_key_file.
+config:
+  insecure_http: true            # the TLS is that of the ingress
+  scan:
+    workers: 2
+  vulndb:
+    update_every: 24h            # downloads about 750 MB the first time
+
+# Uploads that wait and working files. Without persistence, a restart loses the scans in the queue.
+persistence:
+  enabled: true
+  existingClaim: ""
+  storageClass: ""
+  accessModes: [ReadWriteOnce]
+  size: 50Gi
+
+# The limit of the memory must have room for scan.workers processes of scan.max_memory (2 GiB each),
+# plus 512 MiB: if the container reaches it first, Kubernetes restarts all of it and not one scan.
+resources:
+  requests: {cpu: 500m, memory: 1Gi}
+  limits: {memory: 5Gi}
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}                # e.g. nginx.ingress.kubernetes.io/proxy-body-size: 2g
+  host: chark.example.com
+  tlsSecret: ""
+
+metrics:
+  enabled: true                  # on the port 9090 of the pods, without authentication
+  podMonitor: false              # for the Prometheus Operator
+
+# Allows only the port of the API, and that of the metrics from the same namespace.
+networkPolicy:
+  enabled: true
+
+serviceAccount:
+  annotations: {}
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []
+extraEnv: []                     # e.g. HTTPS_PROXY, SSL_CERT_FILE
+extraVolumes: []
+extraVolumeMounts: []

@@ -37,6 +37,25 @@ Avvia PostgreSQL e il server, su `127.0.0.1:8080` (`CHARK_PORT` cambia la porta)
 
 L'immagine contiene solo il programma, le licenze e i certificati delle autorità: circa 55 MB, senza shell, come utente 65532 su un filesystem in sola lettura. Questo file la costruisce dai sorgenti; per usare una release metti `image: ghcr.io/joeg-ita/chark-server:VERSIONE` al posto di `image` e `build`.
 
+## Su Kubernetes { #kubernetes }
+
+Il [chart Helm](https://github.com/joeg-ita/chark/tree/master/deploy/helm/chark) installa il server. PostgreSQL deve esserci già.
+
+```sh
+kubectl create secret generic chark \
+  --from-literal=database-url='postgres://chark:…@db.example.com/chark' \
+  --from-literal=secrets-key="$(openssl rand -hex 32)"      # conservala: senza, i token git sono persi
+helm install chark deploy/helm/chark --set ingress.enabled=true,ingress.host=chark.example.com,ingress.tlsSecret=chark-tls
+echo "$ADMIN_PASSWORD" | kubectl exec -i deploy/chark -- /chark-server admin create alice
+```
+
+`values.yaml` spiega ogni valore. Le chiavi di [`chark-server.yml`](configurazione.md) vanno sotto `config`.
+
+- **Memoria**: il limite del container deve superare `scan.workers` × `scan.max_memory`, più 512 MiB. Se il container raggiunge prima il suo limite, Kubernetes lo riavvia per intero, con le altre scansioni.
+- **Più repliche** condividono `data_dir`: serve un volume `ReadWriteMany`, e senza il chart le rifiuta. Una replica con più worker è più semplice.
+- **Upload grandi**: l'ingress deve accettarli, per esempio con `nginx.ingress.kubernetes.io/proxy-body-size: 2g`.
+- **Aggiornamento**: con una replica il server è spento per qualche secondo. Le scansioni in corso tornano in coda.
+
 ## Come programma
 
 ```sh

@@ -16,6 +16,7 @@ make check      # everything a change must pass
 | `make cover` | Fails if a package has less than 80% of coverage. |
 | `make lint`, `make fmt` | `go vet` and gofmt. |
 | `make image`, `make image-test` | Builds the container image; starts it and makes a scan. |
+| `make helm-test` | Checks the Helm chart against the schemas of Kubernetes, and its configuration with `chark-server`. |
 | `make docs`, `make docs-serve` | Builds this site; serves it while you write. |
 | `make vuln` | Known vulnerabilities in the code that chark calls. Uses the network. |
 | `make lint-ci` | Checks scripts and workflows. Needs shellcheck. |
@@ -46,7 +47,7 @@ CHARK_VALIDATE_SARIF=$PWD/chark.sarif go test ./plugins/report/sarif -run TestVa
 
 To publish a version:
 
-1. In `CHANGELOG.md` rename "Unreleased" to `## 0.1.0 (2027-01-15)`, and merge it into `master`.
+1. In `CHANGELOG.md` rename "Unreleased" to `## 0.1.0 (2027-01-15)`, and merge it into `master`. Write the same version in `appVersion` of `deploy/helm/chark/Chart.yaml`.
 2. `git tag -a v0.1.0 -m v0.1.0 && git push origin v0.1.0`.
 3. The workflow repeats the CI, publishes the image, and prepares a **draft** with archives, SBOM and signatures.
 4. Check the draft and publish it. Only the image is public before this step.

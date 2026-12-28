@@ -1,0 +1,8 @@
+chark-server {{ .Values.image.tag | default .Chart.AppVersion }} is starting. The first administrator:
+
+  kubectl -n {{ .Release.Namespace }} exec -i deploy/{{ include "chark.fullname" . }} -- /chark-server admin create alice
+
+It reads the password from stdin. Then, without an ingress:
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "chark.fullname" . }} 8080:{{ .Values.service.port }}
+  chark --server http://127.0.0.1:8080 login -u alice

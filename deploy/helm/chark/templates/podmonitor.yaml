@@ -1,0 +1,11 @@
+{{- if and .Values.metrics.enabled .Values.metrics.podMonitor }}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ include "chark.fullname" . }}
+  labels: {{- include "chark.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels: {{- include "chark.selector" . | nindent 6 }}
+  podMetricsEndpoints: [{port: metrics}]
+{{- end }}

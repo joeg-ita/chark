@@ -187,19 +187,20 @@ func TestEndToEnd(t *testing.T) {
 		}
 	}
 	var sc api.Scan
-	if err := json.Unmarshal([]byte(ok(t, "", "--json", "scan", "--no-wait", "app/requirements.txt", "--timeout", "1500ms", "--max-depth", "1")), &sc); err != nil ||
-		sc.Options.TimeoutSeconds != 2 || *sc.Options.MaxDepth != 1 {
+	if err := json.Unmarshal([]byte(ok(t, "", "--json", "scan", "--no-wait", "app/requirements.txt", "--timeout", "89500ms", "--max-depth", "1")), &sc); err != nil ||
+		sc.Options.TimeoutSeconds != 90 || *sc.Options.MaxDepth != 1 {
 		t.Errorf("--no-wait: %+v, %v", sc, err)
 	}
 	if id := strings.TrimSpace(ok(t, "", "scan", "--no-wait", "app")); len(id) != 36 {
 		t.Errorf("id = %q", id)
 	}
 	for deadline := time.Now().Add(time.Minute); ; time.Sleep(20 * time.Millisecond) {
-		if strings.Contains(ok(t, "", "scans", "show", sc.ID), "succeeded") {
+		out := ok(t, "", "scans", "show", sc.ID)
+		if strings.Contains(out, "succeeded") {
 			break
 		}
-		if time.Now().After(deadline) {
-			t.Fatal("the scan did not finish")
+		if strings.Contains(out, "failed") || time.Now().After(deadline) {
+			t.Fatalf("the scan did not succeed:\n%s", out)
 		}
 	}
 	if out := ok(t, "", "report", sc.ID, "-f", "cyclonedx-json"); !strings.Contains(out, "pkg:pypi/django@4.2.7") {

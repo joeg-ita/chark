@@ -99,8 +99,9 @@ func (t *task) isolated(ctx context.Context, command []string, match matcher, lo
 		return f.findings, stopped
 	case err == nil, f.answered, errors.Is(err, errResult):
 		return f.findings, err
-	case log.memory, killed(werr), log.crash && peak(cmd.ProcessState) > t.MaxMemory/2:
-		// Without memory the runtime of Go may also fail in other ways than saying so.
+	case log.memory, killed(werr), log.fault && limitsMemory, (log.fault || log.crash) && peak(cmd.ProcessState) > t.MaxMemory/2:
+		// Without memory the runtime of Go may also fail in other ways than saying so. How much
+		// was in use does not always tell: a single large request may be the one refused.
 		logger.Warn("the process of a scan ran out of memory", "limit", t.MaxMemory, "output", log.tail())
 		return f.findings, errMemory
 	}
@@ -180,6 +181,7 @@ type relay struct {
 	last   []byte
 	memory bool // it said that the memory is over
 	crash  bool // the runtime of Go failed: not a panic, which is recovered
+	fault  bool // it failed on an address: in the code of chark this is a panic
 }
 
 const maxLine, maxTail = 64 << 10, 4 << 10
@@ -206,9 +208,8 @@ func (l *relay) flush() {
 			bytes.HasPrefix(line, []byte("runtime: out of memory")) {
 			l.memory = true
 		}
-		if bytes.HasPrefix(line, []byte("fatal error: ")) || bytes.HasPrefix(line, []byte("SIGSEGV: ")) || bytes.HasPrefix(line, []byte("SIGBUS: ")) {
-			l.crash = true
-		}
+		l.crash = l.crash || bytes.HasPrefix(line, []byte("fatal error: "))
+		l.fault = l.fault || bytes.HasPrefix(line, []byte("SIGSEGV: ")) || bytes.HasPrefix(line, []byte("SIGBUS: "))
 		if len(l.last) < maxTail { // the first lines say what happened
 			l.last = append(l.last, line[:min(len(line), maxTail-len(l.last))]...)
 		}

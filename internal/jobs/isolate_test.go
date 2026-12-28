@@ -69,7 +69,10 @@ func TestMain(m *testing.M) {
 		}
 		fmt.Fprintln(os.Stderr, "nothing stopped it from taking", len(all)*32, "MB")
 	case "fault": // as Go does sometimes
-		b := bytes.Repeat([]byte("x"), 200<<20)
+		var b []byte
+		if !limitsMemory { // then only the memory in use tells
+			b = bytes.Repeat([]byte("x"), 200<<20)
+		}
 		fmt.Fprintf(os.Stderr, "SIGSEGV: segmentation violation\nPC=0x%x\n", len(b))
 		os.Exit(2)
 	case "environment":
@@ -168,6 +171,7 @@ func TestMemoryLimit(t *testing.T) {
 		t.Skip("the system, or the race detector, does not allow it")
 	}
 	f := setup(t, isolate("greedy"))
+	f.svc.MaxMemory = 256 << 20 // as the process does
 	f.start(f.svc)
 	if s := f.finished(f.upload(store.KindFile, "go.mod", []byte(goMod), "{}").ID, store.Failed); s.Error != errMemory.Error() {
 		t.Errorf("error %q\n%s", s.Error, f.log.String())

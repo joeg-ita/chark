@@ -8,7 +8,9 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 - Each scan runs in a process of its own, with at most `scan.max_memory` (2 GiB): a file that exhausts the memory stops its scan and no longer the server. `scan.isolate: false` goes back to a single process.
 - The projects take turns in the queue, and one can have at most half of it: `scan.project_queue`, `scan.project_workers`, `uploads.project_total`.
 - Helm chart for Kubernetes, in `deploy/helm/chark`.
-- A warning says how many source files were not analyzed for cryptography: chark reads only compiled Java and Go, and an empty CBOM looked like a program without cryptography.
+- The CBOM also covers source code: the plugin `source-crypto` finds what Python, JavaScript, TypeScript, C#, Java, Kotlin, Scala, Go, PHP, Ruby, Rust, C and C++ ask of the known cryptographic libraries, with file and line. A repository that had an empty CBOM now has assets: the policies and the comparisons between scans see them as new.
+- In Java bytecode the classes and the key templates of Tink are recognized, and the names composed at run time such as `"PBKDF2With" + …`.
+- A warning says how many source files were not analyzed for cryptography, because they are of dependencies or of a language without rules.
 
 ## 0.1.0-rc.3 (2026-12-28)
 

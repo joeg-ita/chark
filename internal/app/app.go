@@ -29,6 +29,7 @@ import (
 	"github.com/joeg-ita/chark/plugins/crypto/javabytecode"
 	"github.com/joeg-ita/chark/plugins/crypto/knownlibs"
 	"github.com/joeg-ita/chark/plugins/crypto/material"
+	"github.com/joeg-ita/chark/plugins/crypto/sourcecode"
 	"github.com/joeg-ita/chark/plugins/report/cyclonedx"
 	"github.com/joeg-ita/chark/plugins/report/html"
 	"github.com/joeg-ita/chark/plugins/report/native"
@@ -60,6 +61,7 @@ var builtin = []struct {
 	{cpp.Name, cpp.Factory, plugin.Info{Description: "C and C++: Conan and vcpkg", DefaultEnabled: true}},
 	{javabytecode.Name, javabytecode.Factory, plugin.Info{Description: "cryptography used by compiled Java classes", DefaultEnabled: true}},
 	{gosymbols.Name, gosymbols.Factory, plugin.Info{Description: "cryptography linked in Go binaries", DefaultEnabled: true}},
+	{sourcecode.Name, sourcecode.Factory, plugin.Info{Description: "cryptography that source code asks of its libraries", DefaultEnabled: true}},
 	{material.Name, material.Factory, plugin.Info{Description: "certificates, keys and keystores (PEM, DER, SSH, PKCS #12, JKS)", DefaultEnabled: true}},
 	{cryptoconfig.Name, cryptoconfig.Factory, plugin.Info{Description: "TLS and SSH settings of servers and applications", DefaultEnabled: true}},
 	{knownlibs.Name, knownlibs.Factory, plugin.Info{Description: "algorithms offered by known cryptographic libraries", DefaultEnabled: true}},

@@ -1,13 +1,12 @@
 // Package javabytecode finds the cryptography that compiled Java code uses: the names given to
 // the Java API (Cipher.getInstance("AES/GCM/NoPadding")), the sizes and curves of the keys it
-// generates, the versions of TLS it enables, the classes of Bouncy Castle it creates.
+// generates, the versions of TLS it enables, the classes of Bouncy Castle and of Tink it uses.
 package javabytecode
 
 import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"maps"
 	"path"
@@ -43,7 +42,7 @@ func (detector) Match(f plugin.FileInfo) bool {
 }
 
 // hints are the names that a class using cryptography must have among its constants.
-var hints = [][]byte{[]byte("javax/crypto/"), []byte("java/security/"), []byte("javax/net/ssl/"), []byte("bouncycastle/")}
+var hints = [][]byte{[]byte("javax/crypto/"), []byte("java/security/"), []byte("javax/net/ssl/"), []byte("bouncycastle/"), []byte(tink)}
 
 func (detector) Detect(_ context.Context, in plugin.Input) (*model.Partial, error) {
 	b, err := plugin.ReadAll(in, maxSize)
@@ -78,9 +77,16 @@ func report(in *interpreter, location string) *model.Partial {
 		if o.service == "" {
 			continue // a specification: it is in the object that uses it
 		}
+		partial := false
+		for _, part := range o.parts {
+			for _, a := range kb.JavaPart(o.service, part) {
+				p.AddAsset(a.Asset(evidence(o, o.service+" "+part+"…")))
+				partial = true
+			}
+		}
 		if len(o.names) == 0 {
-			if o.service != suitesService && !(o.byParam && o.method.private && in.called[o.method.name+o.method.desc]) {
-				p.AddAsset(unresolved(o.service, evidence(o, "")))
+			if !partial && o.service != suitesService && !(o.byParam && o.method.private && in.called[o.method.name+o.method.desc]) {
+				p.AddAsset(kb.Unresolved(o.service, evidence(o, "")))
 			}
 			continue
 		}
@@ -132,12 +138,4 @@ func variants(a kb.Algorithm, o *object) []kb.Algorithm {
 		return []kb.Algorithm{a}
 	}
 	return out
-}
-
-// unresolved is the use of an algorithm whose name the code does not say: it comes from the
-// configuration, from the caller, or is made at run time.
-func unresolved(service string, ev model.Evidence) *model.CryptoAsset {
-	a := kb.Algorithm{Name: fmt.Sprintf("%s chosen at run time", service), Algorithm: model.Algorithm{Primitive: "unknown"}}.Asset(ev)
-	a.Properties = map[string]string{"chark:crypto:unresolved": "true"}
-	return a
 }

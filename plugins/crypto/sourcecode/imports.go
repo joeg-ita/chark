@@ -1,0 +1,408 @@
+package sourcecode
+
+import (
+	"path"
+	"strings"
+
+	"github.com/joeg-ita/chark/internal/srclang"
+)
+
+// file is the code of a file with what its names mean.
+type file struct {
+	tokens []token
+	// aliases are the names given by the imports, with the full name.
+	aliases map[string]string
+	// all are the modules imported with *.
+	all []string
+	// constants are the strings and the numbers given to a name, by its last part.
+	constants map[string][]token
+	skip      []bool // tokens of the imports
+	// strict is set if a name means a library only after an import.
+	strict bool
+}
+
+func parse(src, language string) *file {
+	s, ok := syntaxes[language]
+	f := &file{aliases: map[string]string{}, constants: map[string][]token{}, strict: language == srclang.Python || language == srclang.JavaScript || language == srclang.Go}
+	if !ok {
+		return f
+	}
+	f.tokens = lex(src, s)
+	f.skip = make([]bool, len(f.tokens))
+	for i := 0; i < len(f.tokens); i++ {
+		end := i
+		switch language {
+		case srclang.Python:
+			end = f.python(i)
+		case srclang.JavaScript:
+			end = f.javascript(i)
+			if t := f.at(i); strings.HasSuffix(t.path, "crypto.subtle") && f.at(t.end).kind != ident && !f.is(t.end, "(") {
+				for k := i - 1; k > i-20 && k > 0 && !f.is(k, ";") && !f.is(k, "{") && !f.is(k, "("); k-- {
+					if f.is(k, "=") && f.at(k-1).kind == ident { // const c = x && x.crypto.subtle
+						f.aliases[f.at(k-1).text] = webCrypto
+						break
+					}
+				}
+			}
+		case srclang.Go:
+			end = f.golang(i)
+		case srclang.Rust, srclang.PHP:
+			end = f.use(i)
+			if f.is(i, "cfg") && f.is(i+2, "test") { // #[cfg(test)] mod tests { }
+				for end = i + 3; end < i+12 && !f.is(end, "{") && !f.is(end, ";"); end++ {
+				}
+				if f.is(end, "{") {
+					end = f.closing(end)
+				}
+			}
+		case srclang.Java, srclang.Kotlin, srclang.CSharp:
+			if f.is(i, "import") || f.is(i, "using") && !f.is(i+1, "(") && !f.is(i+1, "var") || f.is(i, "package") || f.is(i, "namespace") {
+				end = f.line(i)
+			}
+		}
+		if end > i {
+			for k := i; k < min(end, len(f.skip)); k++ {
+				f.skip[k] = true
+			}
+			i = end - 1
+		}
+	}
+	f.assignments()
+	return f
+}
+
+func (f *file) at(i int) token {
+	if i < 0 || i >= len(f.tokens) {
+		return token{kind: punct}
+	}
+	return f.tokens[i]
+}
+
+func (f *file) is(i int, text string) bool {
+	t := f.at(i)
+	return t.kind != str && t.text == text
+}
+
+// line returns the index after the last token on the line of i.
+func (f *file) line(i int) int {
+	l := f.at(i).line
+	for ; i < len(f.tokens) && f.tokens[i].line == l; i++ {
+	}
+	return i
+}
+
+// python reads "import a.b as c" and "from a.b import (c as d, e)".
+func (f *file) python(i int) int {
+	first := i == 0 || f.at(i-1).line != f.at(i).line || f.is(i-1, ";") || f.is(i-1, ":")
+	switch {
+	case first && f.is(i, "import") && f.at(i+1).path != "":
+		end := f.line(i)
+		for k := i + 1; k < end; {
+			t := f.at(k)
+			if t.path == "" {
+				k++
+				continue
+			}
+			k = t.end
+			if f.is(k, "as") {
+				f.aliases[f.at(k+1).text] = t.path
+				k += 2
+			} else {
+				root, _, _ := strings.Cut(t.path, ".")
+				f.aliases[root] = root
+			}
+		}
+		return end
+	case first && f.is(i, "from"):
+		mod := f.at(i + 1)
+		k := mod.end
+		if mod.path == "" || strings.HasPrefix(mod.path, ".") || !f.is(k, "import") {
+			for k = i; k < len(f.tokens) && !f.is(k, "import") && f.at(k).line == f.at(i).line; k++ {
+			}
+			if !f.is(k, "import") {
+				return i
+			}
+			mod.path = "." // of the project itself
+		}
+		k++
+		end := f.line(k - 1)
+		if f.is(k, "(") {
+			end = f.closing(k)
+		}
+		for ; k < end; k++ {
+			switch t := f.at(k); {
+			case t.kind == punct && t.text == "*":
+				f.all = append(f.all, mod.path)
+			case t.kind == ident && f.is(k+1, "as"):
+				f.aliases[f.at(k+2).text] = mod.path + "." + t.text
+				k += 2
+			case t.kind == ident:
+				f.aliases[t.text] = mod.path + "." + t.text
+			}
+		}
+		return end
+	}
+	return i
+}
+
+// closing returns the index after the bracket that closes the one at i.
+func (f *file) closing(i int) int {
+	depth := 0
+	for ; i < len(f.tokens); i++ {
+		if t := f.tokens[i]; t.kind == punct {
+			switch t.text {
+			case "(", "[", "{":
+				depth++
+			case ")", "]", "}":
+				if depth--; depth <= 0 {
+					return i + 1
+				}
+			}
+		}
+	}
+	return i
+}
+
+// module is the name of a module of JavaScript without what does not identify it.
+func module(name string) string {
+	name = strings.TrimPrefix(name, "node:")
+	for _, ext := range []string{".js", ".mjs", ".cjs"} {
+		name = strings.TrimSuffix(name, ext)
+	}
+	return name
+}
+
+// javascript reads the imports, and the calls to require given to a name.
+func (f *file) javascript(i int) int {
+	switch {
+	case f.is(i, "import") && !f.is(i+1, "("):
+		end := i + 1
+		for ; end < len(f.tokens) && f.tokens[end].kind != str; end++ {
+			if f.is(end, ";") || end > i+400 {
+				return i
+			}
+		}
+		mod := module(f.at(end).text)
+		for k := i + 1; k < end; k++ {
+			switch t := f.at(k); {
+			case f.is(k, "{"):
+				last := f.closing(k)
+				f.members(k+1, last-1, mod, "as")
+				k = last - 1
+			case f.is(k, "*") && f.is(k+1, "as"):
+				f.aliases[f.at(k+2).text] = mod
+				k += 2
+			case t.kind == ident && t.text != "from" && t.text != "type":
+				f.aliases[t.text] = mod // the default export is the module
+			}
+		}
+		return end + 1
+	case (f.is(i, "require") || f.is(i, "import")) && f.is(i+1, "(") && f.at(i+2).kind == str:
+		mod := module(f.at(i + 2).text)
+		k := i - 1
+		if f.is(k, "await") {
+			k--
+		}
+		if f.is(k, "(") && f.at(k-1).kind == ident { // __importDefault(require("crypto")) of the compilers
+			for k--; f.at(k).kind == ident || f.is(k, "."); k-- {
+			}
+		}
+		if !f.is(k, "=") {
+			return i
+		}
+		if f.is(i+3, ")") && f.is(i+4, ".") && f.at(i+5).kind == ident { // require("crypto").webcrypto
+			mod += "." + strings.TrimPrefix(f.at(i+5).path, ".")
+		}
+		if k--; !f.is(k, "}") {
+			f.aliases[f.at(k).text] = mod
+			return i
+		}
+		start := k
+		for depth := 0; start >= 0; start-- {
+			if f.is(start, "}") {
+				depth++
+			} else if f.is(start, "{") {
+				if depth--; depth == 0 {
+					break
+				}
+			}
+		}
+		f.members(start+1, k, mod, ":")
+		for ; start >= 0 && start <= k; start++ {
+			f.skip[start] = true
+		}
+	}
+	return i
+}
+
+// members reads "a, b as c" or "a, b: c".
+func (f *file) members(from, to int, mod, as string) {
+	for k := from; k < to; k++ {
+		t := f.at(k)
+		if t.kind != ident || t.text == "type" && f.at(k+1).kind == ident {
+			continue
+		}
+		name := t.text
+		if f.is(k+1, as) && f.at(k+2).kind == ident {
+			name = f.at(k + 2).text
+			k += 2
+		}
+		f.aliases[name] = mod + "." + t.text
+		if f.is(k+1, "=") { // a default
+			k += 2
+		}
+	}
+}
+
+// golang reads the imports: the name of a package is the last part of its path.
+func (f *file) golang(i int) int {
+	if !f.is(i, "import") {
+		return i
+	}
+	end := f.line(i)
+	if f.is(i+1, "(") {
+		end = f.closing(i + 1)
+	}
+	for k := i + 1; k < end; k++ {
+		t := f.at(k)
+		if t.kind != str {
+			continue
+		}
+		name := path.Base(t.text)
+		if len(name) > 1 && name[0] == 'v' && strings.Trim(name[1:], "0123456789") == "" {
+			name = path.Base(path.Dir(t.text))
+		}
+		if p := f.at(k - 1); p.kind == ident && p.text != "import" {
+			name = p.text
+		}
+		f.aliases[strings.TrimPrefix(name, "go-")] = t.text
+	}
+	return end
+}
+
+// use reads the declarations of Rust and PHP, with groups: use a::{b, c::{d as e}, *};
+func (f *file) use(i int) int {
+	if !f.is(i, "use") || f.is(i+1, "(") {
+		return i
+	}
+	end := i
+	for ; end < len(f.tokens) && !f.is(end, ";"); end++ {
+		if f.tokens[end].kind == str || end > i+400 {
+			return i
+		}
+	}
+	f.tree(i+1, end, "")
+	return end
+}
+
+func (f *file) tree(from, to int, prefix string) {
+	for k := from; k < to; k++ {
+		t := f.at(k)
+		switch {
+		case f.is(k, "*"):
+			f.all = append(f.all, strings.TrimSuffix(prefix, "."))
+		case t.path != "":
+			name := prefix + t.path
+			short := name[strings.LastIndexByte(name, '.')+1:]
+			k = t.end
+			switch {
+			case (f.is(k, "::") || f.is(k, "\\")) && f.is(k+1, "{"):
+				last := min(f.closing(k+1), to)
+				f.tree(k+2, last-1, name+".")
+				k = last - 1
+				continue
+			case f.is(k, "::") && f.is(k+1, "*"):
+				f.all = append(f.all, name)
+				k++
+				continue
+			case f.is(k, "as"):
+				short = f.at(k + 1).text
+				k += 2
+			case short == "self":
+				name = strings.TrimSuffix(name, ".self")
+				short = name[strings.LastIndexByte(name, '.')+1:]
+			}
+			f.aliases[short] = name
+			k--
+		}
+	}
+}
+
+// assignments finds the constants: name = "value", name: "value", and the default values of
+// the parameters. Of a choice all the values are taken.
+func (f *file) assignments() {
+	for i := 1; i < len(f.tokens); i++ {
+		if !f.is(i, "=") && !f.is(i, ":=") && !f.is(i, ":") || f.at(i-1).kind != ident && f.at(i-1).kind != str {
+			continue
+		}
+		name := f.at(i - 1).text
+		if f.is(i, ":") && f.at(i+1).kind != str && f.at(i+1).kind != number {
+			// a type: "name: str = value", "const NAME: &str = value"
+			k := i + 1
+			for ; k < i+6 && (f.at(k).kind == ident || f.is(k, "&") || f.is(k, "[") || f.is(k, "]")); k++ {
+			}
+			if !f.is(k, "=") {
+				continue
+			}
+			i = k
+		}
+		f.constants[name] = append(f.constants[name], f.values(i+1)...)
+	}
+}
+
+// values returns the strings and numbers that an expression can be, without those given to
+// the functions that it calls.
+func (f *file) values(i int) []token {
+	var out []token
+	line := f.at(i).line
+	if f.is(i, "[") || f.is(i, "(") { // a list
+		for k := i + 1; k < min(f.closing(i), i+200); k++ {
+			if t := f.tokens[k]; t.kind == str || t.kind == number {
+				out = append(out, t)
+			}
+		}
+		return out
+	}
+	for end := i + 60; i < min(end, len(f.tokens)); i++ {
+		t := f.tokens[i]
+		switch {
+		case t.kind == str || t.kind == number:
+			if f.is(i+1, "+") || f.is(i-1, "+") {
+				t.dynamic = true
+			}
+			out = append(out, t)
+		case t.kind == punct && strings.Contains("([{", t.text):
+			i = f.closing(i) - 1
+		case t.kind == punct && strings.Contains(";,)]}", t.text):
+			return out
+		case t.line > line+1 && !f.is(i, "?") && !f.is(i, ":") && !f.is(i, "||"):
+			return out
+		case t.line > line && t.kind == ident:
+			return out
+		}
+		line = t.line
+	}
+	return out
+}
+
+// resolve returns the full names of a dotted name.
+func (f *file) resolve(name string) []string {
+	if strings.HasPrefix(name, ".") {
+		return nil
+	}
+	first, rest, more := strings.Cut(name, ".")
+	if full, ok := f.aliases[first]; ok {
+		if rest = strings.TrimPrefix(rest, "default."); more {
+			full += "." + rest
+		}
+		return []string{full}
+	}
+	var out []string
+	if !f.strict && (more || len(f.all) == 0) {
+		out = []string{name}
+	}
+	for _, m := range f.all {
+		out = append(out, m+"."+name)
+	}
+	return out
+}

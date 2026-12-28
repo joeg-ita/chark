@@ -37,6 +37,8 @@ func Java(service, name string) []Algorithm {
 	}
 	var out []Algorithm
 	switch service {
+	case "KeyTemplates":
+		return Tink(name)
 	case "Cipher":
 		out = javaCipher(name)
 	case "Signature":

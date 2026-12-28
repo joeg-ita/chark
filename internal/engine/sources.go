@@ -7,28 +7,21 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/joeg-ita/chark/internal/srclang"
 	"github.com/joeg-ita/chark/pkg/model"
+	"github.com/joeg-ita/chark/pkg/plugin"
 )
 
-// languages of the source code where no detector looks for cryptography. Java and Go are
-// analyzed when they are compiled.
-var languages = map[string]string{
-	".java": "Java", ".kt": "Kotlin", ".scala": "Scala", ".go": "Go", ".py": "Python",
-	".js": "JavaScript", ".mjs": "JavaScript", ".cjs": "JavaScript", ".jsx": "JavaScript",
-	".ts": "TypeScript", ".mts": "TypeScript", ".cts": "TypeScript", ".tsx": "TypeScript",
-	".cs": "C#", ".c": "C/C++", ".h": "C/C++", ".cc": "C/C++", ".cpp": "C/C++", ".cxx": "C/C++", ".hpp": "C/C++",
-	".php": "PHP", ".rs": "Rust", ".rb": "Ruby",
-}
-
-// sources counts the files of source code by language.
+// sources counts the files of source code that no detector read, by language.
 type sources struct {
 	sync.Mutex
 	files map[string]int
 }
 
-func (s *sources) add(ext string) {
-	l, ok := languages[ext]
-	if !ok {
+// add counts a file, if it is source code. The tests are not what is shipped.
+func (s *sources) add(f plugin.FileInfo) {
+	l := srclang.Of(f.Name())
+	if l == "" || srclang.Test(f.Path) {
 		return
 	}
 	s.Lock()
@@ -49,5 +42,5 @@ func (s *sources) warn(scan *model.Scan) {
 	for _, l := range slices.Sorted(maps.Keys(s.files)) {
 		list = append(list, fmt.Sprintf("%s (%d)", l, s.files[l]))
 	}
-	scan.Warn("", "", "the use of cryptography is not looked for in source code, only in compiled Java and Go. Files not analyzed: "+strings.Join(list, ", "))
+	scan.Warn("", "", "source files not analyzed for cryptography, because they are of dependencies or of a language without rules: "+strings.Join(list, ", "))
 }

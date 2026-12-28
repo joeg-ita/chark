@@ -101,6 +101,51 @@ func TestLibraryClasses(t *testing.T) {
 	}
 }
 
+// The two ways in which the compiler joins strings must give the same results.
+func TestTinkAndJoinedNames(t *testing.T) {
+	for _, file := range []string{"Tink.class", "Tink8.class"} {
+		p, err := detect(t, file, load(t, file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := byMethod(p)
+		for m, want := range map[string]string{
+			"create": "Ed25519", "call": "X25519", "template": "AES-256-GCM", "field": "XChaCha20-Poly1305",
+			"suffix": "PBKDF2", "middle": "RSA-PKCS1-1.5", "mode": "AES", "unknown": "Mac chosen at run time",
+			"known": "HMAC-SHA-256", "builder": "HMAC",
+		} {
+			if got[m] != want {
+				t.Errorf("%s: %s: %q, want %q", file, m, got[m], want)
+			}
+		}
+		if len(got) != 10 {
+			t.Errorf("%s: more than expected: %v", file, got)
+		}
+	}
+}
+
+func TestText(t *testing.T) {
+	x := &text{}
+	x.add(value{strs: []string{strings.Repeat("a", maxText+1)}})
+	x.add(value{text: &text{fixed: "b", partial: true}})
+	if v := x.value(); v.strs != nil || v.text.fixed != "b" {
+		t.Errorf("%+v", v.text)
+	}
+	in := &interpreter{class: &class{recipes: []string{"a\x01b\x01", "a\x02b\x01"}}}
+	if v := in.join(0, []value{{strs: []string{"x"}}}); v.strs != nil || v.text != nil {
+		t.Errorf("an argument is missing: %+v", v)
+	}
+	if v := in.join(1, []value{{strs: []string{"x"}}}); v.text == nil || v.text.fixed != "abx" {
+		t.Errorf("%+v", v)
+	}
+	if v := in.join(2, nil); v.strs != nil || v.text != nil {
+		t.Errorf("%+v", v)
+	}
+	if v := union(value{}, value{text: x}); v.text != x {
+		t.Error("lost at a branch")
+	}
+}
+
 func TestNothingToFind(t *testing.T) {
 	p, err := detect(t, "Plain.class", load(t, "Plain.class")) // it has the names only in a string
 	if err != nil || len(p.CryptoAssets) != 0 {
@@ -122,7 +167,16 @@ func TestNothingToFind(t *testing.T) {
 
 // A damaged class gives an error or fewer results, never a panic.
 func TestDamaged(t *testing.T) {
-	b := load(t, "Crypto.class")
+	for _, file := range []string{"Crypto.class", "Tink.class", "Tink8.class"} {
+		damage(t, load(t, file))
+	}
+	if _, err := detect(t, "x.class", []byte("\xca\xfe\xba\xbe\x00\x00\x00\x41\x00\xffjavax/crypto/")); err == nil {
+		t.Error("damaged class accepted")
+	}
+}
+
+func damage(t *testing.T, b []byte) {
+	t.Helper()
 	changes := []byte{0xff, 0x01, 0xaa, 0xab, 0xc4}
 	for n := range b {
 		_, _ = parseClass(b[:n])
@@ -131,9 +185,6 @@ func TestDamaged(t *testing.T) {
 		if cl, err := parseClass(c); err == nil {
 			report(run(cl), "x")
 		}
-	}
-	if _, err := detect(t, "x.class", []byte("\xca\xfe\xba\xbe\x00\x00\x00\x41\x00\xffjavax/crypto/")); err == nil {
-		t.Error("damaged class accepted")
 	}
 }
 

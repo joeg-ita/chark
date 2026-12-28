@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/joeg-ita/chark/internal/kb"
 )
 
 // The interpreter follows constants through the code of a class: from where they are written
@@ -33,10 +35,46 @@ type object struct {
 	line    int
 	// byParam is set if the name comes from a parameter of the method.
 	byParam bool
+	// parts are names of which only a part is known.
+	parts []string
 }
 
 // array is an array of strings.
 type array struct{ strs []string }
+
+// text is a string being joined. The known parts are kept, one after the other.
+type text struct {
+	fixed string
+	// partial is set if something else is in it.
+	partial bool
+}
+
+// maxText is longer than any name.
+const maxText = 200
+
+func (t *text) add(v value) {
+	s := ""
+	switch {
+	case len(v.strs) == 1:
+		s = v.strs[0]
+	case v.text != nil:
+		s, t.partial = v.text.fixed, t.partial || v.text.partial
+	default:
+		t.partial = true
+	}
+	if len(t.fixed)+len(s) > maxText {
+		s, t.partial = "", true
+	}
+	t.fixed += s
+}
+
+// value returns the string.
+func (t *text) value() value {
+	if !t.partial {
+		return value{strs: []string{t.fixed}}
+	}
+	return value{text: &text{fixed: t.fixed, partial: true}}
+}
 
 // value is what may be in a place: any of these.
 type value struct {
@@ -45,6 +83,7 @@ type value struct {
 	params []int // parameters of the method
 	objs   []*object
 	arr    *array
+	text   *text
 	wide   bool // long or double
 }
 
@@ -61,6 +100,9 @@ func union(a, b value) value {
 	a.strs, a.ints, a.params, a.objs = add(a.strs, b.strs...), add(a.ints, b.ints...), add(a.params, b.params...), add(a.objs, b.objs...)
 	if a.arr == nil {
 		a.arr = b.arr
+	}
+	if a.text == nil {
+		a.text = b.text
 	}
 	return a
 }
@@ -155,6 +197,9 @@ func (in *interpreter) name(o *object, m *method, v value) {
 	n := len(o.names)
 	if o.names = add(o.names, v.strs...); len(o.names) != n {
 		in.changed = true
+	}
+	if v.text != nil && v.text.partial && v.text.fixed != "" {
+		o.parts = add(o.parts, v.text.fixed)
 	}
 	for _, p := range v.params {
 		o.byParam = true
@@ -408,6 +453,8 @@ func (in *interpreter) step(m *method, st *state, pc int, op byte, arg []byte) {
 			v := value{}
 			if own {
 				v = in.fields[name]
+			} else if op == 178 && strings.Contains(owner, tink) && kb.Tink(name) != nil { // PredefinedAeadParameters.AES256_GCM
+				in.name(in.object(m, pc, "", templatesService), m, value{strs: []string{name}})
 			}
 			v.wide = desc == "J" || desc == "D"
 			st.push(v)
@@ -425,7 +472,9 @@ func (in *interpreter) step(m *method, st *state, pc int, op byte, arg []byte) {
 	case op == 187: // new
 		name := in.class.className(u2())
 		in.use(m, pc, name)
-		if specs[name] {
+		if name == "java/lang/StringBuilder" || name == "java/lang/StringBuffer" {
+			st.push(value{text: &text{}})
+		} else if specs[name] {
 			st.push(value{objs: []*object{in.object(m, pc, "", "")}})
 		} else {
 			st.push(value{})
@@ -523,11 +572,36 @@ func (in *interpreter) invoke(m *method, st *state, pc int, op byte, ref int) {
 	if op != 184 && op != 186 {
 		this = st.pop()
 	}
-	out := in.call(m, pc, owner, name, params, desc, this, args)
+	var out value
+	if op == 186 {
+		out = in.join(int(in.class.at(ref).a), args)
+	} else {
+		out = in.call(m, pc, owner, name, params, desc, this, args)
+	}
 	if result != "V" {
 		out.wide = result == "J" || result == "D"
 		st.push(out)
 	}
+}
+
+// join gives the string made by a call site of StringConcatFactory: in the recipe \x01 is an
+// argument and \x02 a constant.
+func (in *interpreter) join(site int, args []value) value {
+	if site >= len(in.class.recipes) || !strings.Contains(in.class.recipes[site], "\x01") {
+		return value{}
+	}
+	t := &text{}
+	for i, s := range strings.Split(in.class.recipes[site], "\x01") {
+		if i > 0 {
+			if i > len(args) {
+				return value{}
+			}
+			t.add(args[i-1])
+		}
+		t.partial = t.partial || strings.Contains(s, "\x02")
+		t.add(value{strs: []string{strings.ReplaceAll(s, "\x02", "")}})
+	}
+	return t.value()
 }
 
 // specs are the classes that describe a key to generate.
@@ -545,6 +619,9 @@ var services = map[string]string{
 const (
 	tlsService    = "SSLContext"
 	suitesService = "cipher suites"
+	// templatesService are the keys of Tink, by name.
+	templatesService = "KeyTemplates"
+	tink             = "google/crypto/tink/"
 )
 
 // call gives a meaning to the calls about cryptography and returns their result.
@@ -554,6 +631,25 @@ func (in *interpreter) call(m *method, pc int, owner, name string, params []stri
 		o := in.object(m, pc, "", s)
 		in.name(o, m, args[0])
 		return value{objs: []*object{o}}
+	}
+	if this.text != nil && strings.HasPrefix(owner, "java/lang/StringBu") {
+		switch {
+		case name == "<init>" && !str:
+			return value{}
+		case name == "<init>" || name == "append" && len(args) == 1:
+			this.text.add(args[0])
+			return this
+		case name == "toString":
+			return this.text.value()
+		case name != "length" && name != "charAt":
+			this.text.partial = true
+			return this
+		}
+		return value{}
+	}
+	if strings.HasSuffix(owner, tink+templatesService) && name == "get" && str {
+		in.name(in.object(m, pc, "", templatesService), m, args[0])
+		return value{}
 	}
 	if owner == in.class.name {
 		var out value
@@ -600,7 +696,7 @@ func (in *interpreter) call(m *method, pc int, owner, name string, params []stri
 
 // use records a class of a library that may implement an algorithm.
 func (in *interpreter) use(m *method, pc int, class string) {
-	if strings.Contains(class, "bouncycastle/") {
+	if strings.Contains(class, "bouncycastle/") || strings.Contains(class, tink) {
 		key := m.name + m.desc + "@" + strconv.Itoa(pc)
 		in.uses[key] = &object{names: []string{class}, method: m, line: m.line(pc)}
 	}

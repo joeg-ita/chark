@@ -60,7 +60,7 @@ Exit codes: `0` success, `1` a violation of `--fail-on` or of a policy, `2` erro
 |---|---|
 | SBOM of jars, wars, ears, wheels, Go binaries and lock files | [Read more](https://joeg-ita.github.io/chark/guida/scansioni/) |
 | Container images, with the packages of the distribution | [Read more](https://joeg-ita.github.io/chark/guida/scansioni/#images) |
-| CBOM from bytecode, binaries, keys and configurations | [Read more](https://joeg-ita.github.io/chark/guida/crittografia/) |
+| CBOM from bytecode, source code, binaries, keys and configurations | [Read more](https://joeg-ita.github.io/chark/guida/crittografia/) |
 | Post-quantum plan with the NIST, EU, BSI and CNSA 2.0 deadlines | [Read more](https://joeg-ita.github.io/chark/guida/post-quantum/) |
 | Vulnerabilities from a local copy of OSV, KEV, EPSS, NVD and EUVD | [Read more](https://joeg-ita.github.io/chark/guida/vulnerabilita/) |
 | Reachability in Go binaries, and OpenVEX documents | [Read more](https://joeg-ita.github.io/chark/guida/vex/) |

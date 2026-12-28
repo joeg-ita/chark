@@ -1,0 +1,643 @@
+// Package sourcecode finds the cryptography that source code asks of its libraries, in many
+// languages. It reads the words of the code, not its meaning: it follows the names given by
+// the imports and the constants of the same file, and nothing across files. The rules, one
+// list for each language, are in rules.yaml.
+package sourcecode
+
+import (
+	"bytes"
+	"context"
+	_ "embed"
+	"encoding/binary"
+	"fmt"
+	"log/slog"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf16"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/joeg-ita/chark/internal/kb"
+	"github.com/joeg-ita/chark/internal/srclang"
+	"github.com/joeg-ita/chark/pkg/model"
+	"github.com/joeg-ita/chark/pkg/plugin"
+)
+
+// Name of the plugin.
+const Name = "source-crypto"
+
+const maxSize = 8 << 20
+
+//go:embed rules.yaml
+var rulesYAML []byte
+
+// rule says what a name of a library means. In the file, a string is the algorithm.
+type rule struct {
+	Alg  string
+	TLS  string // a version of TLS
+	Mode string // of the cipher beside it
+	None bool   // nothing: it only looks like the others
+	// The algorithm is named by an argument: the position, or the names it can have. As is
+	// one of the kinds of kb.API, or "java:" and a service of the Java API.
+	As      string
+	Arg     *int
+	Key     []string
+	Default string // if the argument is not there
+	// The size of the key, in the same way.
+	Size    *int
+	SizeKey []string `yaml:"size_key"`
+	// The curve, by name.
+	CurveKey []string `yaml:"curve_key"`
+}
+
+func (r *rule) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind == yaml.ScalarNode {
+		return n.Decode(&r.Alg)
+	}
+	type plain rule
+	return n.Decode((*plain)(r))
+}
+
+type pattern struct {
+	Match string
+	As    string
+	re    *regexp.Regexp
+}
+
+type rules struct {
+	// Names are full names, after the imports.
+	Names map[string]rule
+	// Suffixes are parts of names that mean the same wherever they are.
+	Suffixes map[string]rule
+	Patterns []*pattern
+	// Types are the classes that mean something also where a variable is declared, if the
+	// file has the text of TypesOf.
+	Types   map[string]rule
+	TypesOf string `yaml:"types_of"`
+	// BouncyCastle is set if its classes can be there.
+	BouncyCastle bool `yaml:"bouncy_castle"`
+}
+
+var catalog = func() map[string]*rules {
+	out := map[string]*rules{}
+	dec := yaml.NewDecoder(bytes.NewReader(rulesYAML))
+	dec.KnownFields(true)
+	if err := dec.Decode(&out); err != nil {
+		panic(fmt.Errorf("rules.yaml: %w", err)) // embedded: the tests load it too
+	}
+	for _, r := range out {
+		for _, p := range r.Patterns {
+			p.re = regexp.MustCompile(p.Match)
+		}
+	}
+	return out
+}()
+
+// sameAs are the languages that use the libraries of another.
+var sameAs = map[string]string{srclang.TypeScript: srclang.JavaScript, srclang.Scala: srclang.Java, srclang.Kotlin: srclang.Java}
+
+type options struct {
+	// Tests and dependencies are not analyzed unless they are asked for.
+	Tests        bool `yaml:"tests"`
+	Dependencies bool `yaml:"dependencies"`
+}
+
+type detector struct{ options }
+
+// Factory creates the detector.
+func Factory(cfg map[string]any, _ *slog.Logger) (plugin.Plugin, error) {
+	d := detector{}
+	if err := plugin.DecodeConfig(cfg, &d.options); err != nil {
+		return nil, err
+	}
+	return d, nil
+}
+
+func (detector) Name() string  { return Name }
+func (detector) Offline() bool { return true }
+
+func (d detector) Match(f plugin.FileInfo) bool {
+	l := srclang.Of(f.Name())
+	if s := sameAs[l]; s != "" {
+		l = s
+	}
+	// The code of the libraries that implement cryptography is how they work, not a use of it.
+	return catalog[l] != nil && (d.Tests || !srclang.Test(f.Path)) && (d.Dependencies || !srclang.Dependency(f.Path)) && !kb.JavaLibrary(f.Path)
+}
+
+func (detector) Detect(_ context.Context, in plugin.Input) (*model.Partial, error) {
+	b, err := plugin.ReadAll(in, maxSize)
+	if err != nil {
+		return nil, err
+	}
+	src, language := decode(b), srclang.Of(in.File().Name())
+	lang := language
+	if s := sameAs[lang]; s != "" {
+		lang = s
+	}
+	switch language {
+	case srclang.TypeScript:
+		language = srclang.JavaScript
+	case srclang.Scala:
+		language = srclang.Kotlin
+	}
+	m := &matcher{file: parse(src, language), rules: catalog[lang], language: lang, location: in.File().Location, out: &model.Partial{}, seen: map[string]bool{}, used: map[token]bool{}}
+	m.bouncy = m.rules.BouncyCastle && strings.Contains(strings.ToLower(src), "bouncycastle")
+	m.typed = m.rules.Types != nil && strings.Contains(src, m.rules.TypesOf)
+	m.run()
+	return m.out, nil
+}
+
+// decode returns the text of a file: Visual Studio also writes UTF-16.
+func decode(b []byte) string {
+	var order binary.ByteOrder
+	switch {
+	case bytes.HasPrefix(b, []byte{0xff, 0xfe}):
+		order = binary.LittleEndian
+	case bytes.HasPrefix(b, []byte{0xfe, 0xff}):
+		order = binary.BigEndian
+	default:
+		return strings.TrimPrefix(string(b), "\ufeff")
+	}
+	u := make([]uint16, 0, len(b)/2)
+	for b = b[2:]; len(b) > 1; b = b[2:] {
+		u = append(u, order.Uint16(b))
+	}
+	return string(utf16.Decode(u))
+}
+
+type matcher struct {
+	*file
+	rules    *rules
+	language string
+	location string
+	bouncy   bool
+	typed    bool
+	out      *model.Partial
+	seen     map[string]bool
+	// used are the strings whose use is known: they are not candidates for another.
+	used map[token]bool
+}
+
+func (m *matcher) add(a *model.CryptoAsset, line int, context string) {
+	key := a.ID + "@" + strconv.Itoa(line)
+	if m.seen[key] {
+		return
+	}
+	m.seen[key] = true
+	a.Evidence = []model.Evidence{{Location: m.location, Line: line, Context: context, FoundBy: Name}}
+	m.out.AddAsset(a)
+}
+
+// definitions are the words before a name that is defined, not used.
+var definitions = []string{"def", "function", "func", "fn", "fun", "class", "interface", "struct", "trait", "enum", "module", "type"}
+
+func (m *matcher) run() {
+	var open []pending
+	for i := 0; i < len(m.tokens); i++ {
+		t := m.tokens[i]
+		if t.path == "" || m.skip[i] || m.at(i-1).kind == ident && slices.Contains(definitions, m.at(i-1).text) {
+			continue
+		}
+		if m.language == srclang.C && m.at(i-1).kind == ident && m.at(i-1).text != "return" && m.at(i-1).text != "else" || m.is(i, "define") {
+			continue // a declaration: the type is before the name
+		}
+		if parts := strings.Split(t.path, "."); m.rules.BouncyCastle && len(parts) > 1 && tink.MatchString(parts[len(parts)-2]) {
+			if as := kb.Tink(parts[len(parts)-1]); as != nil {
+				for _, a := range as {
+					m.add(a.Asset(), t.line, t.path)
+				}
+				continue
+			}
+		}
+		name, r, ok := m.rule(i)
+		if !ok || modeName.MatchString(t.path[strings.LastIndexByte(t.path, '.')+1:]) {
+			continue
+		}
+		open = append(open, m.apply(i, name, r)...)
+	}
+	m.candidates(open)
+}
+
+// webCrypto is the full name of a variable with the Web Cryptography API.
+const webCrypto = "webcrypto.subtle"
+
+// rule returns the meaning of the name at i.
+func (m *matcher) rule(i int) (string, rule, bool) {
+	t := m.tokens[i]
+	for _, full := range m.resolve(t.path) {
+		for name := full; name != ""; name = cut(name) {
+			if r, ok := m.rules.Names[name]; ok {
+				return full, r, true
+			}
+			if m.language == srclang.Go {
+				if a, ok := kb.Go(name); ok {
+					return full, rule{Alg: a.Name}, true
+				}
+			}
+		}
+	}
+	name := t.path
+	if full := m.resolve(name); len(full) == 1 && strings.HasPrefix(full[0], webCrypto) {
+		name = full[0]
+	}
+	member := strings.HasPrefix(name, ".")
+	parts := strings.Split(strings.TrimPrefix(name, "."), ".")
+	call := m.is(t.end, "(") || m.is(t.end, "?.") && m.is(t.end+1, "(")
+	for from := range parts {
+		for to := len(parts); to > from; to-- {
+			name := strings.Join(parts[from:to], ".")
+			if to-from == 1 && (member || from > 0 && m.language != srclang.CSharp && m.language != srclang.Java || to == len(parts) && !call && name != strings.ToUpper(name) || to < len(parts) && m.language == srclang.PHP) {
+				continue // a name alone means something only if it is called, or a constant
+			}
+			if r, ok := m.rules.Suffixes[name]; ok {
+				return name, r, true
+			}
+		}
+	}
+	last := parts[len(parts)-1]
+	if next := m.at(t.end); m.typed && !member && next.kind == ident && next.text != "is" && next.text != "as" {
+		if r, ok := m.rules.Types[last]; ok {
+			return last, r, true
+		}
+	}
+	for _, p := range m.rules.Patterns {
+		if s := p.re.FindStringSubmatch(last); s != nil {
+			if a, ok := kb.API(p.As, strings.ReplaceAll(s[1], "_", "-")); ok {
+				return last, rule{Alg: a.Name}, true
+			}
+		}
+	}
+	if m.bouncy {
+		for k, p := range parts {
+			if k == len(parts)-1 && !call {
+				break // only a type
+			}
+			if a, ok := kb.BouncyCastle(p); ok {
+				return p, rule{Alg: a.Name}, true
+			}
+		}
+	}
+	return "", rule{}, false
+}
+
+func cut(name string) string {
+	i := strings.LastIndexByte(name, '.')
+	if i < 0 {
+		return ""
+	}
+	return name[:i]
+}
+
+// pending is a name that the code around the call does not say.
+type pending struct {
+	as, api string
+	line    int
+	known   bool // the rest of the algorithm is known
+}
+
+// services are the names of what is chosen at run time, those of the Java detector if there
+// is one.
+var services = map[string]string{
+	kb.APIHash: "MessageDigest", kb.APIMAC: "Mac", kb.APIPBKDF2: "SecretKeyFactory", kb.APIHKDF: "KDF", kb.APICipher: "Cipher", kb.APICurve: "Curve",
+	kb.APIECDH: "KeyAgreement", kb.APIKey: "KeyPairGenerator", kb.APISignature: "Signature", kb.APIJWA: "Token algorithm", kb.APIWeb: "Algorithm",
+}
+
+// tink are the names that the templates of the keys of Tink are members of.
+var tink = regexp.MustCompile(`^(?:Predefined\w+Parameters|\w*KeyTemplates)$`)
+
+func (m *matcher) apply(i int, api string, r rule) (pend []pending) {
+	line := m.tokens[i].line
+	if r.TLS != "" {
+		if a, ok := kb.TLS(r.TLS); ok {
+			m.add(a, line, api)
+		}
+	}
+	if r.As != "" {
+		found, open := m.named(i, api, r)
+		if found && r.As != kb.APIHash {
+			return nil // it says more than the algorithm of the rule
+		}
+		defer func() { pend = open }()
+	}
+	if r.Alg != "" {
+		a, ok := kb.Find(r.Alg)
+		if !ok {
+			return nil // the tests check that it does not happen
+		}
+		if a.Mode == "" && a.Primitive == "block-cipher" {
+			if b, ok := kb.Find(a.Name + "-" + m.mode(i)); ok {
+				a = b
+			}
+		}
+		for _, x := range m.variants(i, a, r) {
+			m.add(x.Asset(), line, api)
+		}
+	}
+	return nil
+}
+
+// named finds the algorithms that an argument of the call names, and reports whether there
+// are any.
+func (m *matcher) named(i int, api string, r rule) (bool, []pending) {
+	line := m.tokens[i].line
+	vals, there := m.argument(i, r.Arg, r.Key)
+	if !there {
+		if r.Default == "" {
+			return false, nil
+		}
+		vals = []token{{kind: str, text: r.Default, line: line}}
+	}
+	found := false
+	for _, v := range vals {
+		if v.kind != str {
+			continue
+		}
+		for _, a := range algorithms(r.As, v, len(vals) > 1) {
+			found = true
+			m.used[token{text: v.text, line: v.line}] = true
+			if a.Algorithm == nil { // a version of TLS
+				m.add(a, line, api+" "+v.text)
+				continue
+			}
+			alg := kb.Algorithm{Name: a.Name, OID: a.OID, Algorithm: *a.Algorithm}
+			for _, x := range m.variants(i, alg, r) {
+				m.add(x.Asset(), line, api+" "+v.text)
+			}
+		}
+	}
+	if found {
+		return true, nil
+	}
+	return false, []pending{{r.As, api, line, r.Alg != ""}}
+}
+
+// placeholder is what the functions that format strings replace.
+var placeholder = regexp.MustCompile(`\{\w*\}|%[sdv]`)
+
+// algorithms are those of a name. If it is one of many, those that do not fit the service are
+// of another variable with the same name.
+func algorithms(as string, v token, many bool) []*model.CryptoAsset {
+	var out []*model.CryptoAsset
+	if s, ok := strings.CutPrefix(as, "java:"); ok {
+		if v.dynamic {
+			for _, a := range kb.JavaPart(s, v.text) {
+				out = append(out, a.Asset())
+			}
+			return out
+		}
+		if s == "SSLContext" {
+			if a, ok := kb.TLS(v.text); ok {
+				out = append(out, a)
+			}
+			return out
+		}
+		for _, a := range kb.Java(s, v.text) {
+			if many && a.Name == v.text && a.Family == "" {
+				continue
+			}
+			out = append(out, a.Asset())
+		}
+		return out
+	}
+	name := placeholder.ReplaceAllString(v.text, "")
+	if v.dynamic || name != v.text {
+		name = strings.Trim(strings.ReplaceAll(name, "--", "-"), "-")
+		if strings.EqualFold(name, "sha") {
+			return nil // any of them, not SHA-1
+		}
+	}
+	if a, ok := kb.API(as, name); ok {
+		out = append(out, a.Asset())
+	}
+	return out
+}
+
+// webNames are the names of Web Cryptography that are not also words or names of others.
+var webNames = regexp.MustCompile(`^(?:RSASSA-PKCS1-v1_5|RSA-PSS|RSA-OAEP|ECDSA|ECDH|HMAC|PBKDF2|HKDF|X25519|Ed25519|AES-(?:GCM|CBC|CTR|KW)|ML-(?:KEM|DSA)-\d+)$`)
+
+// candidates looks for the names of what is chosen at run time among the strings of the same
+// file: a table of the algorithms is often there.
+func (m *matcher) candidates(open []pending) {
+	done := map[string]bool{}
+	for _, p := range open {
+		service, java := strings.CutPrefix(p.as, "java:")
+		if !java {
+			service = services[p.as]
+		}
+		if !p.known {
+			m.add(kb.Unresolved(service, model.Evidence{}), p.line, p.api)
+		}
+		if java || done[p.as] {
+			continue
+		}
+		done[p.as] = true
+		for i, t := range m.tokens {
+			if t.kind != str || t.dynamic || m.skip[i] || m.used[token{text: t.text, line: t.line}] {
+				continue
+			}
+			if p.as == kb.APIWeb && !webNames.MatchString(t.text) {
+				continue
+			}
+			if a, ok := kb.API(p.as, t.text); ok {
+				m.add(a.Asset(), t.line, fmt.Sprintf("%q, near %s that takes the name at run time", t.text, p.api))
+			}
+		}
+	}
+}
+
+// variants applies the size and the curve of a key.
+func (m *matcher) variants(i int, a kb.Algorithm, r rule) []kb.Algorithm {
+	var out []kb.Algorithm
+	if r.Size != nil || r.SizeKey != nil {
+		vals, _ := m.argument(i, r.Size, r.SizeKey)
+		for _, v := range vals {
+			if n, err := strconv.Atoi(v.text); err == nil && v.kind == number && n >= 128 && n <= 32768 {
+				out = append(out, a.WithSize(n))
+			}
+		}
+	}
+	if r.CurveKey != nil {
+		vals, _ := m.argument(i, nil, r.CurveKey)
+		for _, v := range vals {
+			if b := a.WithCurve(v.text); v.kind == str && b.Name != a.Name {
+				out = append(out, b)
+			}
+		}
+	}
+	if out == nil {
+		return []kb.Algorithm{a}
+	}
+	return out
+}
+
+var modeName = regexp.MustCompile(`^MODE_([A-Z]+)$`)
+
+// mode returns the mode of operation of the cipher at i: that in its arguments, or beside it
+// in the same brackets, as in Cipher(AES(key), CBC(iv)).
+func (m *matcher) mode(i int) string {
+	start := m.tokens[i].end
+	end := len(m.tokens)
+	for depth, k := 0, start; k < min(start+80, len(m.tokens)); k++ {
+		if t := m.tokens[k]; t.kind == punct {
+			switch t.text {
+			case "(", "[", "{":
+				depth++
+			case ")", "]", "}":
+				depth--
+			case ";":
+				depth = -1
+			}
+		}
+		if depth < 0 {
+			end = k
+			break
+		}
+		if depth == 0 && k > start && m.at(k).line > m.at(k-1).line && m.at(k-1).text == ")" {
+			end = k // another statement
+			break
+		}
+	}
+	for k := start; k < min(end, start+80); k++ {
+		t := m.tokens[k]
+		if t.path == "" {
+			continue
+		}
+		if s := modeName.FindStringSubmatch(t.path[strings.LastIndexByte(t.path, '.')+1:]); s != nil {
+			return s[1]
+		}
+		if _, r, ok := m.rule(k); ok && r.Mode != "" {
+			return r.Mode
+		} else if ok && r.Alg != "" {
+			return ""
+		}
+	}
+	return ""
+}
+
+// span is a part of the tokens.
+type span struct{ from, to int }
+
+// arguments returns those of the call to the name at i.
+func (m *matcher) arguments(i int) []span {
+	start := i
+	i = m.tokens[i].end
+	if m.is(i, ")") && m.is(start-1, ",") && m.is(start-2, "0") && m.is(start-3, "(") {
+		i++ // (0, crypto.createHash)("md5") of the compilers of JavaScript
+	}
+	for m.is(i, "!") || m.is(i, "?.") { // a macro of Rust, a call of JavaScript
+		i++
+	}
+	if m.is(i, "<") || m.is(i, "::") && m.is(i+1, "<") { // the types
+		for k := i; k < i+20; k++ {
+			if m.is(k, ">") {
+				i = k + 1
+				break
+			}
+		}
+	}
+	end := 0
+	switch {
+	case m.is(i, "("):
+		i++
+		end = m.closing(i-1) - 1
+	case m.language == srclang.Ruby && m.at(i).line == m.at(i-1).line && (m.at(i).kind == str || m.at(i).kind == number || m.at(i).kind == ident):
+		end = m.line(i)
+	default:
+		return nil
+	}
+	var out []span
+	from := i
+	for k := i; k < end; k++ {
+		if t := m.tokens[k]; t.kind == punct {
+			if strings.Contains("([{", t.text) {
+				k = m.closing(k) - 1
+			} else if t.text == "," {
+				out = append(out, span{from, k})
+				from = k + 1
+			}
+		}
+	}
+	if from < end {
+		out = append(out, span{from, end})
+	}
+	return out
+}
+
+// argument returns the values of an argument, given by name or by position. The second result
+// is false if it is not there.
+func (m *matcher) argument(i int, pos *int, keys []string) ([]token, bool) {
+	args := m.arguments(i)
+	if len(args) == 0 {
+		return nil, false
+	}
+	assigns := func(k int) bool { return m.is(k, "=") || m.is(k, ":") || m.is(k, "=>") }
+	if len(keys) > 0 {
+		for k := args[0].from; k < args[len(args)-1].to; k++ {
+			if t := m.tokens[k]; t.kind != number && t.kind != punct && slices.Contains(keys, t.text) && assigns(k+1) {
+				return m.value(span{k + 2, m.until(k+2, args[len(args)-1].to)}), true
+			}
+		}
+	}
+	if pos == nil || *pos >= len(args) {
+		return nil, false
+	}
+	a := args[*pos]
+	if m.tokens[a.from].kind == ident && assigns(a.from+1) && len(keys) > 0 {
+		return nil, false // another one, by name
+	}
+	return m.value(a), true
+}
+
+// until returns the end of an expression: a comma, or the end of the brackets.
+func (m *matcher) until(k, end int) int {
+	for ; k < end; k++ {
+		if t := m.tokens[k]; t.kind == punct {
+			if strings.Contains("([{", t.text) {
+				k = m.closing(k) - 1
+			} else if strings.Contains(",)]}", t.text) {
+				break
+			}
+		}
+	}
+	return min(k, end)
+}
+
+// value returns the constants that an expression can be.
+func (m *matcher) value(s span) []token {
+	if s.from >= s.to {
+		return nil
+	}
+	if t := m.tokens[s.from]; t.path != "" && t.end == s.to {
+		if c := m.constants[t.path[strings.LastIndexByte(t.path, '.')+1:]]; c != nil {
+			return c
+		}
+	}
+	if (m.is(s.from, "[") || m.is(s.from, "(")) && m.closing(s.from) == s.to {
+		return m.values(s.from)
+	}
+	var out []token
+	joined, fixed := false, ""
+	for k := s.from; k < s.to; k++ {
+		t := m.tokens[k]
+		if t.kind == punct && strings.Contains("([{", t.text) && t.text != "" {
+			k = m.closing(k) - 1
+			continue
+		}
+		joined = joined || t.dynamic || m.is(k, "+")
+		if t.kind == str || t.kind == number {
+			out = append(out, t)
+			fixed += t.text
+		} else if t.path != "" { // hashlib.sha256, given as a function
+			if _, r, ok := m.rule(k); ok && r.Alg != "" {
+				out = append(out, token{kind: str, text: r.Alg, line: t.line})
+			}
+		}
+	}
+	if joined && len(out) > 0 {
+		return []token{{kind: str, text: fixed, line: out[0].line, dynamic: true}}
+	}
+	return out
+}

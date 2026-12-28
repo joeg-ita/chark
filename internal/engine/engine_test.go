@@ -175,13 +175,18 @@ func TestSourcesNotAnalyzed(t *testing.T) {
 	if s := run(t, dir, nil); len(s.Metadata.Warnings) != 0 {
 		t.Errorf("no source code, but %+v", s.Metadata.Warnings)
 	}
-	writeFile(t, dir, "app/a.py", []byte("import hashlib\n"))
-	writeFile(t, dir, "app/b.PY", []byte("import hashlib\n"))
-	writeFile(t, dir, "vendor/c.py", []byte("import hashlib\n"))
-	writeFile(t, dir, "web.zip", plugintest.Zip(map[string][]byte{"a.js": []byte("1"), "b.mjs": []byte("1"), "a.css": []byte("1")}))
-	s := run(t, dir, func(c *config.Scan) { c.Exclude = append(c.Exclude, "vendor/**") })
-	if w := s.Metadata.Warnings; len(w) != 1 || !strings.HasSuffix(w[0].Message, "Files not analyzed: JavaScript (2), Python (2)") {
-		t.Errorf("warnings: %+v", w)
+	writeFile(t, dir, "app/a.py", []byte("import hashlib\nhashlib.md5()\n"))
+	writeFile(t, dir, "web.zip", plugintest.Zip(map[string][]byte{"a.js": []byte("require('crypto').randomBytes(1)"), "a.css": []byte("1")}))
+	if s := run(t, dir, nil); len(s.Metadata.Warnings) != 0 || len(s.CryptoAssets) != 1 || s.CryptoAssets[0].Name != "MD5" || s.CryptoAssets[0].Evidence[0].Location != "app/a.py" {
+		t.Errorf("analyzed code: %+v %+v", s.CryptoAssets, s.Metadata.Warnings)
+	}
+	writeFile(t, dir, "app/tests/b.py", []byte("import hashlib\nhashlib.sha1()\n"))
+	writeFile(t, dir, "vendor/c.PY", []byte("import hashlib\nhashlib.sha1()\n"))
+	writeFile(t, dir, "skipped/d.dart", []byte("1"))
+	writeFile(t, dir, "ios.zip", plugintest.Zip(map[string][]byte{"a.swift": []byte("1"), "b.swift": []byte("1")}))
+	s := run(t, dir, func(c *config.Scan) { c.Exclude = append(c.Exclude, "skipped/**") })
+	if w := s.Metadata.Warnings; len(w) != 1 || !strings.HasSuffix(w[0].Message, "without rules: Python (1), Swift (2)") || len(s.CryptoAssets) != 1 {
+		t.Errorf("warnings: %+v, assets %+v", w, s.CryptoAssets)
 	}
 }
 

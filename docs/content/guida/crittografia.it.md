@@ -10,11 +10,36 @@ chark cbom shop.war > cbom.json
 
 | Plugin | Trova |
 |---|---|
-| `java-crypto` | Ciò che le classi compilate chiedono all'API Java (`Cipher.getInstance`, `Signature`, `KeyPairGenerator`, `SSLContext`, protocolli e suite abilitati) e le classi Bouncy Castle che creano. I nomi sono seguiti attraverso variabili, campi, rami e metodi della stessa classe. |
+| `java-crypto` | Ciò che le classi compilate chiedono all'API Java (`Cipher.getInstance`, `Signature`, `KeyPairGenerator`, `SSLContext`, protocolli e suite abilitati) e le classi di Bouncy Castle e Tink che usano. I nomi sono seguiti attraverso variabili, campi, rami e metodi della stessa classe. |
 | `go-crypto` | Le funzioni crittografiche collegate nei binari Go, anche stripped. |
+| `source-crypto` | Ciò che il [codice sorgente](#source) chiede alle librerie crittografiche: Python, JavaScript, TypeScript, C#, Java, Kotlin, Scala, Go, PHP, Ruby, Rust, C e C++. |
 | `key-material` | Certificati, chiavi pubbliche e private e keystore: PEM, DER, OpenSSH, PKCS #12, JKS, JCEKS. |
 | `crypto-config` | Le impostazioni TLS e SSH di OpenSSH, OpenSSL, nginx, Apache, HAProxy, Tomcat, e di file properties e YAML. |
 | `crypto-libraries` | Gli algoritmi che offre la versione di una libreria nota: Bouncy Castle, Conscrypt, Tink, pyca/cryptography… |
+
+## Codice sorgente { #source }
+
+chark legge gli import di ogni file e riconosce le chiamate alle librerie che conosce, con i loro argomenti: algoritmo, modo, dimensione e curva della chiave. Ogni uso ha un file e una riga.
+
+| Linguaggio | Librerie |
+|---|---|
+| Python | `hashlib`, `hmac`, `ssl`, pyca/cryptography, PyCryptodome, PyNaCl, bcrypt, argon2, passlib, PyJWT, python-jose, Authlib |
+| JavaScript, TypeScript | `crypto` di Node.js, Web Cryptography, noble, crypto-js, node-forge, TweetNaCl, jsonwebtoken, bcrypt, argon2 |
+| C# | `System.Security.Cryptography`, Bouncy Castle, Microsoft.IdentityModel, BCrypt.Net |
+| Java, Kotlin, Scala | API Java, Bouncy Castle, Tink, Guava, Commons Codec, Nimbus, jjwt, Spring Security |
+| Go | Standard library, `golang.org/x/crypto`, golang-jwt |
+| PHP, Ruby | OpenSSL, `hash`, `Digest`, sodium, phpseclib, RbNaCl, JWT |
+| Rust | RustCrypto, ring, aws-lc-rs, dalek, openssl |
+| C, C++ | OpenSSL, Mbed TLS, libsodium, Libgcrypt, CNG, CommonCrypto |
+
+- **Un nome scelto a runtime** è segnalato come `Cipher chosen at run time`. Se lo stesso file contiene nomi adatti, come in una tabella di algoritmi, vengono segnalati anche quelli: il contesto dell'evidenza dice `near … that takes the name at run time`. Sono ciò che il codice può usare, non ciò che usa di certo.
+- **I test** sono saltati.
+- **Le copie delle dipendenze** (`node_modules`, `vendor`, `site-packages`…) sono saltate, e un avviso le conta. Per leggere anche quelle:
+
+```yaml title="chark-server.yml"
+plugins:
+  source-crypto: {dependencies: true, tests: false}
+```
 
 ## Leggere la tabella
 
@@ -52,6 +77,6 @@ plugins:
 ## Limiti
 
 - Un programma Go con `crypto/tls` contiene quasi tutti gli algoritmi della standard library, anche quelli vecchi: collegato non significa eseguito.
-- Si analizza solo il codice **compilato** di Java e Go: dai a chark il jar o il programma, non il repository. Gli altri linguaggi sono coperti attraverso le loro librerie, e solo se c'è un lock file. Un avviso conta i file sorgente non analizzati. Come chark si [confronta con altri strumenti](../concetti/accuratezza.md#cryptography).
+- Per Java e Go l'artefatto compilato dice più del sorgente: contiene anche le dipendenze. Nel codice sorgente i nomi sono seguiti solo dentro un file, una libreria fuori dalla tabella non è vista, e nemmeno un algoritmo che il progetto implementa da sé, come Diffie-Hellman con `pow()`. Swift, Objective-C, Dart ed Elixir non vengono letti: un avviso ne conta i file. Come chark si [confronta con altri strumenti](../concetti/accuratezza.md#cryptography).
 - Un nome passato tra classi, o letto da un file, è segnalato come scelto a runtime. Le cipher string come `HIGH` non vengono espanse.
 - I file `.p7b` e BKS non vengono letti.

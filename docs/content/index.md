@@ -75,11 +75,11 @@ chark scan shop.war -f cyclonedx-json=bom.json -f sarif=chark.sarif --policy
 
     [:octicons-arrow-right-24: Container images](guida/scansioni.md#images)
 
--   :material-key-chain-variant:{ .lg .middle } **CBOM from the bytecode**
+-   :material-key-chain-variant:{ .lg .middle } **CBOM from code and binaries**
 
     ---
 
-    Algorithms asked by compiled Java classes, linked in Go binaries or set in the configuration of nginx, OpenSSH and others, with certificates, keys and keystores.
+    Algorithms asked by compiled Java classes and by source code in twelve languages, linked in Go binaries or set in the configuration of nginx, OpenSSH and others, with certificates, keys and keystores.
 
     [:octicons-arrow-right-24: Cryptography](guida/crittografia.md)
 

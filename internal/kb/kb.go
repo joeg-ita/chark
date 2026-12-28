@@ -433,15 +433,16 @@ func Go(function string) (Algorithm, bool) {
 // JavaClass returns the algorithm that a class of a library implements, also if the library was
 // copied under another package.
 func JavaClass(class string) (Algorithm, bool) {
-	if !strings.Contains(class, "bouncycastle/") {
-		return Algorithm{}, false
+	for _, lib := range javaClassPrefixes {
+		if i := strings.Index(class, lib); i >= 0 { // it can be relocated
+			return Find(javaClass[class[i:]])
+		}
 	}
-	n, ok := javaClass[class[strings.Index(class, "bouncycastle/"):]]
-	if !ok {
-		return Algorithm{}, false
-	}
-	return Find(n)
+	return Algorithm{}, false
 }
+
+// javaClassPrefixes are the libraries whose classes are in java_classes.
+var javaClassPrefixes = []string{"bouncycastle/", "google/crypto/tink/"}
 
 // JavaLibrary tells whether a class is part of a library that implements cryptography.
 func JavaLibrary(class string) bool {

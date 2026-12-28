@@ -17,7 +17,7 @@ flowchart LR
 
 | It is | It is not |
 |---|---|
-| A scanner of compiled artifacts, and of the manifests of repositories. | A static analyzer of source code: it does not look for bugs or for cryptography in your sources. |
+| A scanner of compiled artifacts, and of the manifests of repositories. | A static analyzer of source code: it does not look for bugs. Of your sources it reads only the [calls to cryptographic libraries](../guida/crittografia.md#source). |
 | An inventory of cryptography linked to the components that use or provide it. | A network scanner: it does not connect to your TLS or SSH servers. |
 | A gate for the pipeline, with your rules. | A platform that watches your applications over time: it writes the standard formats that such platforms read. |
 | A server with a client. | A command that works alone: the client has no engine, so everybody gets the same results. |

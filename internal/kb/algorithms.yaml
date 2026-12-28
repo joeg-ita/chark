@@ -244,6 +244,43 @@ groups:
 # Classes that implement an algorithm, for code that uses a library without the Java API.
 # The key is the end of the name of the class.
 java_classes:
+  google/crypto/tink/subtle/Ed25519Sign: Ed25519
+  google/crypto/tink/subtle/Ed25519Verify: Ed25519
+  google/crypto/tink/subtle/X25519: X25519
+  google/crypto/tink/subtle/AesGcmJce: AES-GCM
+  google/crypto/tink/subtle/AesGcmSiv: AES-GCM-SIV
+  google/crypto/tink/aead/subtle/AesGcmSiv: AES-GCM-SIV
+  google/crypto/tink/subtle/AesEaxJce: AES-EAX
+  google/crypto/tink/subtle/AesCtrJceCipher: AES-CTR
+  google/crypto/tink/subtle/AesSiv: AES-SIV
+  google/crypto/tink/subtle/Kwp: AES-KWP
+  google/crypto/tink/subtle/ChaCha20Poly1305: ChaCha20-Poly1305
+  google/crypto/tink/subtle/XChaCha20Poly1305: XChaCha20-Poly1305
+  google/crypto/tink/aead/internal/InsecureNonceChaCha20Poly1305: ChaCha20-Poly1305
+  google/crypto/tink/aead/internal/InsecureNonceXChaCha20Poly1305: XChaCha20-Poly1305
+  google/crypto/tink/subtle/EcdsaSignJce: ECDSA
+  google/crypto/tink/subtle/EcdsaVerifyJce: ECDSA
+  google/crypto/tink/subtle/RsaSsaPkcs1SignJce: RSASSA-PKCS1
+  google/crypto/tink/subtle/RsaSsaPkcs1VerifyJce: RSASSA-PKCS1
+  google/crypto/tink/subtle/RsaSsaPssSignJce: RSASSA-PSS
+  google/crypto/tink/subtle/RsaSsaPssVerifyJce: RSASSA-PSS
+  google/crypto/tink/subtle/Hkdf: HKDF
+  google/crypto/tink/subtle/PrfHmacJce: HMAC
+  google/crypto/tink/subtle/PrfAesCmac: AES-CMAC
+  google/crypto/tink/aead/AesGcmParameters: AES-GCM
+  google/crypto/tink/aead/AesGcmSivParameters: AES-GCM-SIV
+  google/crypto/tink/aead/AesEaxParameters: AES-EAX
+  google/crypto/tink/aead/ChaCha20Poly1305Parameters: ChaCha20-Poly1305
+  google/crypto/tink/aead/XChaCha20Poly1305Parameters: XChaCha20-Poly1305
+  google/crypto/tink/daead/AesSivParameters: AES-SIV
+  google/crypto/tink/mac/HmacParameters: HMAC
+  google/crypto/tink/mac/AesCmacParameters: AES-CMAC
+  google/crypto/tink/signature/Ed25519Parameters: Ed25519
+  google/crypto/tink/signature/EcdsaParameters: ECDSA
+  google/crypto/tink/signature/RsaSsaPkcs1Parameters: RSASSA-PKCS1
+  google/crypto/tink/signature/RsaSsaPssParameters: RSASSA-PSS
+  google/crypto/tink/prf/HkdfPrfParameters: HKDF
+  google/crypto/tink/prf/HmacPrfParameters: HMAC
   bouncycastle/crypto/engines/AESEngine: AES
   bouncycastle/crypto/engines/AESFastEngine: AES
   bouncycastle/crypto/engines/AESLightEngine: AES

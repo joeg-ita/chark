@@ -263,3 +263,65 @@ func TestLibrary(t *testing.T) {
 		t.Error("npm scope")
 	}
 }
+
+func TestAPI(t *testing.T) {
+	for _, c := range []struct{ kind, name, want string }{
+		{APIHash, "sha256", "SHA-256"}, {APIHash, "RSA-SHA1", "SHA-1"}, {APIHash, "sha512-256", "SHA-512/256"}, {APIHash, "rmd", "RIPEMD-160"}, {APIHash, "shake128", "SHAKE128"},
+		{APIHash, "aes-128-cbc", ""}, {APIHash, "hmac-md5", ""}, {APIHash, "", ""}, {APIMAC, "shake128", ""},
+		{APIMAC, "sha1", "HMAC-SHA-1"}, {APIMAC, "hmac-sha2-256", "HMAC-SHA-256"}, {APIPBKDF2, "sha512", "PBKDF2-HMAC-SHA-512"}, {APIHKDF, "sha256", "HKDF-SHA-256"},
+		{APICipher, "aes-256-gcm", "AES-256-GCM"}, {APICipher, "id-aes128-GCM", "AES-128-GCM"}, {APICipher, "bf-cbc", "Blowfish-CBC"}, {APICipher, "des-ede3-cbc", "3DES-CBC"}, {APICipher, "rijndael-128-cbc", "AES-CBC"}, {APICipher, "chacha20-poly1305", "ChaCha20-Poly1305"},
+		{APICipher, "sha256", ""}, {APICipher, "description", ""}, {APICipher, "aes-", ""},
+		{APICurve, "prime256v1", "EC-P-256"}, {APIECDH, "secp384r1", "ECDH-P-384"}, {APICurve, "plane", ""},
+		{APIJWA, "PS256", "RSA-PSS-SHA-256"}, {APIJWA, "none", ""}, {APISignature, "ES256", "ECDSA-P-256-SHA-256"}, {APISignature, "RSA-SHA256", "RSA-PKCS1-1.5-SHA-256"}, {APISignature, "sha256", "SHA-256"},
+		{APIWeb, "RSASSA-PKCS1-v1_5", "RSA-PKCS1-1.5"}, {APIWeb, "RSAES-PKCS1-v1_5", "RSA-PKCS1-1.5"}, {APIWeb, "AES-GCM", "AES-GCM"},
+		{APIKey, "rsa", "RSA"}, {APIKey, "ML-KEM-768", "ML-KEM-768"}, {APIKey, "rsa-sha2-256", "RSA"}, {APIKey, "sha256", ""}, {APIAny, "AES", "AES"}, {APIAny, "ML-DSA-65", "ML-DSA-65"}, {"other", "AES", ""},
+	} {
+		if a, ok := API(c.kind, c.name); a.Name != c.want || ok != (c.want != "") {
+			t.Errorf("%s %q: %q, want %q", c.kind, c.name, a.Name, c.want)
+		}
+	}
+	for name := range jwa {
+		if _, ok := API(APIJWA, name); !ok {
+			t.Errorf("%s is not known", name)
+		}
+	}
+}
+
+func TestLibraryNames(t *testing.T) {
+	if a, ok := BouncyCastle("AesEngine"); !ok || a.Name != "AES" {
+		t.Errorf("%+v", a)
+	}
+	for _, n := range []string{"hmac", "Engine", ""} {
+		if a, ok := BouncyCastle(n); ok {
+			t.Errorf("%s: %+v", n, a)
+		}
+	}
+	names := func(as []Algorithm) string {
+		var out []string
+		for _, a := range as {
+			out = append(out, a.Name)
+		}
+		return strings.Join(out, " ")
+	}
+	for name, want := range map[string]string{
+		"AES256_GCM": "AES-256-GCM", "AES128_EAX_RAW": "AES-128-EAX", "AES256_GCM_SIV": "AES-256-GCM-SIV", "AES128_CTR_HMAC_SHA256": "AES-128-CTR HMAC-SHA-256", "CHACHA20_POLY1305": "ChaCha20-Poly1305",
+		"AES256_SIV": "AES-SIV", "HMAC_SHA512_256BITTAG": "HMAC-SHA-512", "AES_CMAC": "AES-CMAC", "ECDSA_P384": "ECDSA-P-384", "ED25519WithRawOutput": "Ed25519",
+		"RSA_SSA_PKCS1_3072_SHA256_F4": "RSA-PKCS1-1.5-SHA-256", "RSA_SSA_PSS_4096_SHA512_SHA512_64_F4": "RSA-PSS-SHA-512", "ECIES_P256_HKDF_HMAC_SHA256_AES128_GCM": "ECDH-P-256",
+		"DHKEM_X25519_HKDF_SHA256_HKDF_SHA256_AES_256_GCM": "X25519", "DHKEM_P384_HKDF_SHA384": "ECDH-P-384", "OTHER": "",
+	} {
+		if got := names(Java("KeyTemplates", name)); got != want {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
+	}
+	for _, c := range [][3]string{
+		{"SecretKeyFactory", "PBKDF2With", "PBKDF2"}, {"Mac", "Hmac", "HMAC"}, {"Cipher", "AES/", "AES"}, {"Cipher", "/CBC/", ""}, {"Signature", "SHAwithRSA", "RSA-PKCS1-1.5"},
+		{"Signature", "withECDSA", "ECDSA"}, {"Signature", "withRSAandMGF1", "RSA-PSS"}, {"MessageDigest", "SHA-", ""}, {"Mac", "x", ""},
+	} {
+		if got := names(JavaPart(c[0], c[1])); got != c[2] {
+			t.Errorf("%s %s: %q, want %q", c[0], c[1], got, c[2])
+		}
+	}
+	if a := Unresolved("Cipher", model.Evidence{Location: "x"}); a.Name != "Cipher chosen at run time" || a.Properties["chark:crypto:unresolved"] != "true" || a.Evidence[0].Location != "x" {
+		t.Errorf("%+v", a)
+	}
+}

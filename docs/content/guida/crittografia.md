@@ -10,11 +10,36 @@ chark cbom shop.war > cbom.json
 
 | Plugin | Finds |
 |---|---|
-| `java-crypto` | What compiled classes ask of the Java API (`Cipher.getInstance`, `Signature`, `KeyPairGenerator`, `SSLContext`, enabled protocols and suites) and the Bouncy Castle classes they create. Names are followed through variables, fields, branches and methods of the same class. |
+| `java-crypto` | What compiled classes ask of the Java API (`Cipher.getInstance`, `Signature`, `KeyPairGenerator`, `SSLContext`, enabled protocols and suites) and the classes of Bouncy Castle and Tink they use. Names are followed through variables, fields, branches and methods of the same class. |
 | `go-crypto` | The cryptographic functions linked in Go binaries, also stripped ones. |
+| `source-crypto` | What [source code](#source) asks of the cryptographic libraries: Python, JavaScript, TypeScript, C#, Java, Kotlin, Scala, Go, PHP, Ruby, Rust, C and C++. |
 | `key-material` | Certificates, public and private keys and keystores: PEM, DER, OpenSSH, PKCS #12, JKS, JCEKS. |
 | `crypto-config` | TLS and SSH settings of OpenSSH, OpenSSL, nginx, Apache, HAProxy, Tomcat, and of properties and YAML files. |
 | `crypto-libraries` | The algorithms that the version of a known library offers: Bouncy Castle, Conscrypt, Tink, pyca/cryptography… |
+
+## Source code { #source }
+
+chark reads the imports of each file, and recognizes the calls to the libraries it knows with their arguments: algorithm, mode, size and curve of the key. Every use has a file and a line.
+
+| Language | Libraries |
+|---|---|
+| Python | `hashlib`, `hmac`, `ssl`, pyca/cryptography, PyCryptodome, PyNaCl, bcrypt, argon2, passlib, PyJWT, python-jose, Authlib |
+| JavaScript, TypeScript | `crypto` of Node.js, Web Cryptography, noble, crypto-js, node-forge, TweetNaCl, jsonwebtoken, bcrypt, argon2 |
+| C# | `System.Security.Cryptography`, Bouncy Castle, Microsoft.IdentityModel, BCrypt.Net |
+| Java, Kotlin, Scala | Java API, Bouncy Castle, Tink, Guava, Commons Codec, Nimbus, jjwt, Spring Security |
+| Go | Standard library, `golang.org/x/crypto`, golang-jwt |
+| PHP, Ruby | OpenSSL, `hash`, `Digest`, sodium, phpseclib, RbNaCl, JWT |
+| Rust | RustCrypto, ring, aws-lc-rs, dalek, openssl |
+| C, C++ | OpenSSL, Mbed TLS, libsodium, Libgcrypt, CNG, CommonCrypto |
+
+- **A name chosen at run time** is reported as `Cipher chosen at run time`. If the same file has names that fit, as in a table of algorithms, they are reported too: the context of the evidence says `near … that takes the name at run time`. They are what the code can use, not what it certainly uses.
+- **Tests** are skipped.
+- **Copies of the dependencies** (`node_modules`, `vendor`, `site-packages`…) are skipped, and a warning counts them. To read them too:
+
+```yaml title="chark-server.yml"
+plugins:
+  source-crypto: {dependencies: true, tests: false}
+```
 
 ## Reading the table
 
@@ -52,6 +77,6 @@ plugins:
 ## Limits
 
 - A Go program with `crypto/tls` contains most of the algorithms of the standard library, old ones included: linked does not mean executed.
-- Only the **compiled** code of Java and Go is analyzed: give chark the jar or the program, not the repository. The other languages are covered through their libraries, and only if there is a lock file. A warning counts the source files that were not analyzed. How chark [compares with other tools](../concetti/accuratezza.md#cryptography).
+- For Java and Go the compiled artifact says more than the source: it has the dependencies too. In the source code names are followed only inside a file, a library outside the table is not seen, and neither is an algorithm that the project implements by itself, such as Diffie-Hellman with `pow()`. Swift, Objective-C, Dart and Elixir are not read: a warning counts their files. How chark [compares with other tools](../concetti/accuratezza.md#cryptography).
 - A name passed between classes, or read from a file, is reported as chosen at run time. Cipher strings such as `HIGH` are not expanded.
 - `.p7b` and BKS files are not read.

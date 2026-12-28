@@ -57,6 +57,8 @@ type class struct {
 	pool    []constant
 	name    string
 	methods []*method
+	// recipes are the arguments of the call sites that join strings, by bootstrap method.
+	recipes []string
 }
 
 var errClass = errors.New("damaged class file")
@@ -142,6 +144,30 @@ func parseClass(b []byte) (*class, error) {
 			return nil, errClass
 		}
 		out.methods = append(out.methods, m)
+	}
+	for range c.u2() {
+		name, body := out.str(uint16(c.u2())), &cursor{b: c.take(c.u4())}
+		if c.failed {
+			break // the code is there already
+		}
+		if name == "BootstrapMethods" {
+			for range body.u2() {
+				body.take(2)
+				recipe := ""
+				for i := range body.u2() {
+					if k := out.at(body.u2()); i == 0 && k.tag == tagString {
+						recipe = out.str(k.a)
+					}
+					if body.failed {
+						break
+					}
+				}
+				if body.failed {
+					break
+				}
+				out.recipes = append(out.recipes, recipe)
+			}
+		}
 	}
 	return out, nil
 }

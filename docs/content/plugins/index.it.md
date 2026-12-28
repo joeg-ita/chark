@@ -7,7 +7,7 @@ Ogni ecosistema, detector e formato è un plugin. `chark plugin list` mostra que
 | `dir`, `file` | source | Aprono una directory o un file. |
 | `java`, `go`, `python`, `npm`, `dotnet`, `cpp`, `php`, `rust`, `ruby` | cataloger | Trovano i [componenti](../guida/scansioni.md#ecosystems). |
 | `os-packages` | cataloger | Legge i pacchetti delle [distribuzioni Linux](../guida/scansioni.md#images). |
-| `java-crypto`, `go-crypto`, `key-material`, `crypto-config` | crypto detector | Trovano la [crittografia](../guida/crittografia.md). |
+| `java-crypto`, `go-crypto`, `source-crypto`, `key-material`, `crypto-config` | crypto detector | Trovano la [crittografia](../guida/crittografia.md). |
 | `crypto-libraries` | analyzer | Aggiunge gli algoritmi offerti dalle librerie note. |
 | `go-reachability` | cataloger, analyzer | Cerca le [funzioni vulnerabili](../guida/vex.md#go) nei binari Go. |
 | `pqc` | analyzer, reporter | [Readiness post-quantum](../guida/post-quantum.md) e piano. |
@@ -27,6 +27,8 @@ Vanno sotto `plugins.<nome>` in `chark-server.yml`. Una chiave sconosciuta è un
 | `npm.include_dev`, `php.include_dev` | `true` | Elenca anche le dipendenze di sviluppo, con scope `excluded`. |
 | `python.include_unpinned` | `true` | Elenca anche i requisiti senza versione esatta. |
 | `key-material.keystore_passwords` | | Password da provare sui keystore. |
+| `source-crypto.dependencies` | `false` | Legge anche le copie delle dipendenze. |
+| `source-crypto.tests` | `false` | Legge anche i test. |
 | `pqc.profiles` | `[nist-ir8547, eu-pqc-roadmap]` | Profili applicati se la scansione non ne indica. |
 | `pqc.profile_files` | | File con [profili tuoi](../guida/post-quantum.md). |
 | `cyclonedx.spec_version` | `"1.7"` | `"1.6"` per gli strumenti che non leggono ancora 1.7. |

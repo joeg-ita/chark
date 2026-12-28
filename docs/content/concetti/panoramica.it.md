@@ -17,7 +17,7 @@ flowchart LR
 
 | È | Non è |
 |---|---|
-| Uno scanner di artefatti compilati, e dei manifest dei repository. | Un analizzatore statico dei sorgenti: non cerca bug né crittografia nel tuo codice. |
+| Uno scanner di artefatti compilati, e dei manifest dei repository. | Un analizzatore statico dei sorgenti: non cerca bug. Dei tuoi sorgenti legge solo le [chiamate alle librerie crittografiche](../guida/crittografia.md#source). |
 | Un inventario della crittografia, collegata ai componenti che la usano o la forniscono. | Uno scanner di rete: non si collega ai tuoi server TLS o SSH. |
 | Un gate per la pipeline, con le tue regole. | Una piattaforma che sorveglia le applicazioni nel tempo: scrive i formati standard che quelle piattaforme leggono. |
 | Un server con un client. | Un comando che funziona da solo: il client non contiene il motore, quindi tutti ottengono gli stessi risultati. |

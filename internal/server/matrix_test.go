@@ -14,6 +14,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/joeg-ita/chark/internal/authz"
+	"github.com/joeg-ita/chark/internal/jobs"
 	"github.com/joeg-ita/chark/internal/oidc/oidctest"
 	"github.com/joeg-ita/chark/internal/store"
 )
@@ -101,6 +102,12 @@ var matrix = map[string]struct {
 	"PATCH /api/v1/projects/{project}/targets/{target}":  {"/api/v1/projects/web/targets/x", `{"name":"y"}`, []string{systemAdmin, admin}},
 	"DELETE /api/v1/projects/{project}/targets/{target}": {"/api/v1/projects/web/targets/idle", "", []string{systemAdmin, admin}},
 
+	"GET /api/v1/projects/{project}/webhooks":                   {"/api/v1/projects/web/webhooks", "", []string{systemAdmin, auditor, admin}},
+	"PUT /api/v1/projects/{project}/webhooks/{name}":            {"/api/v1/projects/web/webhooks/new", `{"url":"https://a.example/"}`, []string{systemAdmin, admin}},
+	"DELETE /api/v1/projects/{project}/webhooks/{name}":         {"/api/v1/projects/web/webhooks/app", "", []string{systemAdmin, admin}},
+	"POST /api/v1/projects/{project}/webhooks/{name}/test":      {"/api/v1/projects/web/webhooks/app/test", "", []string{systemAdmin, admin}},
+	"GET /api/v1/projects/{project}/webhooks/{name}/deliveries": {"/api/v1/projects/web/webhooks/app/deliveries", "", []string{systemAdmin, auditor, admin}},
+
 	"GET /api/v1/projects/{project}/policies":           {"/api/v1/projects/web/policies", "", insiders},
 	"PUT /api/v1/projects/{project}/policies/{name}":    {"/api/v1/projects/web/policies/new", regoPolicy, []string{systemAdmin, admin}},
 	"DELETE /api/v1/projects/{project}/policies/{name}": {"/api/v1/projects/web/policies/release", "", []string{systemAdmin, admin}},
@@ -174,6 +181,14 @@ func TestAuthorizationMatrix(t *testing.T) {
 	}
 
 	if err := f.store.SetGitCredential(ctx, store.GitCredential{ProjectID: web.ID, Host: "github.com", Username: "git", Token: []byte{1}, UpdatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	// Its address is not public: the trial message does not leave.
+	sealed, err := f.srv.Jobs.SealWebhook(web.ID, "app", jobs.Destination{URL: "https://127.0.0.1:1/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.SetWebhook(ctx, store.Webhook{ProjectID: web.ID, Name: "app", Host: "127.0.0.1:1", Sealed: sealed, Format: "slack", Threshold: "high", UpdatedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.store.SetPolicy(ctx, store.Policy{ProjectID: web.ID, Name: "release", Rego: "package chark\ndeny contains \"x\" if false", UpdatedAt: time.Now()}); err != nil {

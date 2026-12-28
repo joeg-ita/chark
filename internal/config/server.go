@@ -56,17 +56,18 @@ type Server struct {
 	// DataDir holds the uploads waiting for a scan and the working files of the scans. The
 	// servers sharing a database must share it too.
 	DataDir string `yaml:"data_dir"`
-	// SecretsKeyFile holds the key that encrypts the git credentials ("" = not available).
+	// SecretsKeyFile holds the key that encrypts the git credentials and the webhooks ("" = not available).
 	SecretsKeyFile string `yaml:"secrets_key_file"`
 	Uploads        struct {
 		MaxSize  ByteSize `yaml:"max_size"`
 		MaxTotal ByteSize `yaml:"max_total"`
 	} `yaml:"uploads"`
-	Scan    ServerScan                `yaml:"scan"`
-	Git     Git                       `yaml:"git"`
-	VulnDB  VulnDB                    `yaml:"vulndb"`
-	Plugins map[string]map[string]any `yaml:"plugins"`
-	Path    string                    `yaml:"-"`
+	Scan     ServerScan                `yaml:"scan"`
+	Git      Git                       `yaml:"git"`
+	VulnDB   VulnDB                    `yaml:"vulndb"`
+	Webhooks Webhooks                  `yaml:"webhooks"`
+	Plugins  map[string]map[string]any `yaml:"plugins"`
+	Path     string                    `yaml:"-"`
 }
 
 // ServerScan adds to the options of the visit those of the queue.
@@ -90,6 +91,15 @@ type Git struct {
 	MaxSize ByteSize `yaml:"max_size"`
 }
 
+// Webhooks controls the messages to the services chosen by the projects.
+type Webhooks struct {
+	Enabled bool `yaml:"enabled"`
+	// AllowedHosts, if not empty, are the only hosts that can receive them.
+	AllowedHosts []string `yaml:"allowed_hosts"`
+	// PrivateHosts can have an address that is not public (loopback, private networks).
+	PrivateHosts []string `yaml:"private_hosts"`
+}
+
 // VulnDB says from where and how often the vulnerability data is updated.
 type VulnDB struct {
 	// UpdateEvery is 0 if only chark-server vulndb update does it.
@@ -110,8 +120,9 @@ type VulnDB struct {
 // DefaultServer returns the configuration used without a file.
 func DefaultServer() *Server {
 	s := &Server{Listen: "127.0.0.1:8080", DataDir: "/var/lib/chark", Plugins: map[string]map[string]any{},
-		Scan: ServerScan{Scan: Default().Scan, Workers: 2, Queue: 100, Timeout: 30 * time.Minute},
-		Git:  Git{Enabled: true, AllowedHosts: []string{}, PrivateHosts: []string{}, MaxSize: 2 << 30},
+		Scan:     ServerScan{Scan: Default().Scan, Workers: 2, Queue: 100, Timeout: 30 * time.Minute},
+		Git:      Git{Enabled: true, AllowedHosts: []string{}, PrivateHosts: []string{}, MaxSize: 2 << 30},
+		Webhooks: Webhooks{Enabled: true, AllowedHosts: []string{}, PrivateHosts: []string{}},
 		VulnDB: VulnDB{Recheck: true, Ecosystems: []string{"maven", "golang", "pypi", "npm", "nuget", "composer", "cargo", "gem"},
 			OSVURL:  "https://osv-vulnerabilities.storage.googleapis.com",
 			KEVURL:  "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
@@ -194,9 +205,12 @@ func (s *Server) Validate() error {
 	if s.Git.MaxSize < 1 {
 		errs = append(errs, errors.New("git.max_size must be > 0"))
 	}
-	for _, h := range slices.Concat(s.Git.AllowedHosts, s.Git.PrivateHosts) {
-		if h == "" || h != strings.ToLower(h) || strings.ContainsAny(h, "/:*@ ") {
-			errs = append(errs, fmt.Errorf("git: %q is not a lower-case host name without scheme and port", h))
+	for key, hosts := range map[string][]string{"git": slices.Concat(s.Git.AllowedHosts, s.Git.PrivateHosts),
+		"webhooks": slices.Concat(s.Webhooks.AllowedHosts, s.Webhooks.PrivateHosts)} {
+		for _, h := range hosts {
+			if h == "" || h != strings.ToLower(h) || strings.ContainsAny(h, "/:*@ ") {
+				errs = append(errs, fmt.Errorf("%s: %q is not a lower-case host name without scheme and port", key, h))
+			}
 		}
 	}
 	if d := s.VulnDB.UpdateEvery; d != 0 && d < time.Hour {
@@ -320,7 +334,7 @@ auth:
     redirect_port: 0          # port of the redirect address, if the provider wants a fixed one
 
 data_dir: /var/lib/chark    # pending uploads and working files; shared by the servers of a database
-secrets_key_file: ""        # key for the git credentials of the projects: openssl rand -hex 32
+secrets_key_file: ""        # key for the git credentials and the webhooks of the projects: openssl rand -hex 32
 
 uploads:
   max_size: 2GiB
@@ -344,6 +358,12 @@ git:
   allowed_hosts: []         # if not empty, the only hosts allowed (e.g. [github.com])
   private_hosts: []         # hosts that can have a private address (e.g. [git.corp.example])
   max_size: 2GiB            # of a clone
+
+# Messages to the services chosen by the projects, https only. Private addresses are refused.
+webhooks:
+  enabled: true             # they also need secrets_key_file
+  allowed_hosts: []         # if not empty, the only hosts allowed (e.g. [hooks.slack.com])
+  private_hosts: []         # hosts that can have a private address (e.g. [chat.corp.example])
 
 # Public databases of vulnerabilities, copied in the database. The scans never use the network.
 vulndb:

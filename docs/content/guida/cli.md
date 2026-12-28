@@ -96,6 +96,11 @@ Ctrl-C cancels the scan, also on the server.
 | `chark git-credential list` | The hosts that have a token. |
 | `chark git-credential set HOST` | Reads the token from the terminal or stdin; `-u` for the username. |
 | `chark git-credential remove HOST` | Removes it. |
+| `chark webhook list` | The [webhooks](notifiche.md) of the project. |
+| `chark webhook set NAME` | Reads the URL from the terminal or stdin; `--format json\|slack`, `--threshold`, `--keep-url`, `--new-secret`. |
+| `chark webhook test NAME` | Sends a trial message. |
+| `chark webhook deliveries NAME` | The last messages, and how they went. |
+| `chark webhook remove NAME` | Removes it. |
 
 ## Policies and VEX documents { #policies }
 

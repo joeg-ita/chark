@@ -25,6 +25,7 @@ import (
 	"github.com/joeg-ita/chark/internal/secrets"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/internal/store/pgtest"
+	"github.com/joeg-ita/chark/internal/webhook"
 	"github.com/joeg-ita/chark/pkg/api"
 )
 
@@ -66,7 +67,7 @@ func newServerOIDC(t *testing.T, st store.Store, log io.Writer, provider oidc.Co
 		t.Fatal(err)
 	}
 	js, err := jobs.New(st, jobs.Config{DataDir: t.TempDir(), MaxUpload: 1000, MaxTotal: 10_000, Queue: 3, Timeout: time.Minute,
-		Engine: config.Default(), Git: gitfetch.Config{Enabled: true}, Secrets: box}, logger)
+		Engine: config.Default(), Git: gitfetch.Config{Enabled: true}, NotifyBy: webhook.Config{Enabled: true}, Secrets: box}, logger)
 	if err != nil {
 		t.Fatal(err)
 	}

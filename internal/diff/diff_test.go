@@ -171,3 +171,40 @@ func TestDifferentScans(t *testing.T) {
 		t.Errorf("%+v", d)
 	}
 }
+
+func TestNews(t *testing.T) {
+	build := func(vs ...*model.Vulnerability) *model.Scan {
+		s := model.New()
+		s.Metadata.VulnDB = &model.VulnDB{}
+		s.Components = []*model.Component{{ID: "x", Ecosystem: "npm", Name: "x", Version: "1"}, {ID: "dev", Ecosystem: "npm", Name: "dev", Version: "1", Scope: model.ScopeExcluded}}
+		for _, v := range vs {
+			if v.Affects == nil {
+				v.Affects = []model.Affected{{Component: "x", Fixed: []string{"2"}}}
+			}
+			s.Vulnerabilities = append(s.Vulnerabilities, v)
+		}
+		return s
+	}
+	dev := []model.Affected{{Component: "dev"}}
+	used := &model.Exploited{}
+	from := build(&model.Vulnerability{ID: "same", Severity: "high"}, &model.Vulnerability{ID: "GHSA-1", Severity: "unknown"}, &model.Vulnerability{ID: "lower", Severity: "high"},
+		&model.Vulnerability{ID: "used", Severity: "low"}, &model.Vulnerability{ID: "gone", Severity: "high"}, &model.Vulnerability{ID: "dev", Severity: "low", Affects: dev})
+	to := build(&model.Vulnerability{ID: "same", Severity: "high"}, &model.Vulnerability{ID: "CVE-1", Aliases: []string{"GHSA-1"}, Severity: "critical"},
+		&model.Vulnerability{ID: "lower", Severity: "low"}, &model.Vulnerability{ID: "used", Severity: "high", Exploited: used}, &model.Vulnerability{ID: "new", Severity: "medium"},
+		&model.Vulnerability{ID: "dev", Severity: "critical", Affects: dev}, &model.Vulnerability{ID: "new dev", Severity: "critical", Affects: dev})
+	want := []api.WebhookVulnerability{
+		{Change: "new", ID: "new", Severity: "medium", Component: "x", Version: "1", Fixed: []string{"2"}, Cause: "data"},
+		{Change: "exploited", ID: "used", Severity: "high", Exploited: true, Component: "x", Version: "1", Fixed: []string{"2"}, Cause: "data"},
+		{Change: "severity", ID: "CVE-1", Severity: "critical", PreviousSeverity: "unknown", Component: "x", Version: "1", Fixed: []string{"2"}, Cause: "data"},
+	}
+	if got := News(from, to); !reflect.DeepEqual(got, want) {
+		t.Errorf("%+v", got)
+	}
+	if got := News(from, from); got != nil {
+		t.Errorf("the same scan: %+v", got)
+	}
+	from.Metadata.VulnDB = nil
+	if got := News(from, to); got != nil {
+		t.Errorf("not looked for before: %+v", got)
+	}
+}

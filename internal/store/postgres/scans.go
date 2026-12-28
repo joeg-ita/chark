@@ -193,6 +193,11 @@ func (q queries) FinishScan(ctx context.Context, lease string, o store.ScanOutco
 		if o.Status != store.Succeeded {
 			return nil
 		}
+		for _, d := range o.Deliveries {
+			if err := q.AddDelivery(ctx, d); err != nil {
+				return err
+			}
+		}
 		return q.exec(ctx, `INSERT INTO scan_results (scan_id, data) VALUES ($1, $2)`, id, o.Result)
 	})
 }

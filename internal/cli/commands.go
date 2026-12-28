@@ -102,6 +102,14 @@ func (c *CLI) addCommands(p *flags.Parser) {
 	add(g, "remove", "Remove a policy", "", &named{run: c.policyRemove})
 	add(g, "check", "Apply the policies to a scan, or try one on it", "Exits with 1 if a policy denies the scan.", &policyCheckCmd{cli: c})
 
+	g = group("webhook", "Webhooks of the project: who is told when a target gets new vulnerabilities")
+	add(g, "list", "List the webhooks", "", &command{c.webhookList})
+	add(g, "set", "Add or change a webhook; the URL is read from the terminal or stdin",
+		"The options not given stay as they are. The secret of the signature is shown only when it is created.", &webhookSetCmd{cli: c})
+	add(g, "remove", "Remove a webhook", "", &named{run: c.webhookRemove})
+	add(g, "test", "Send a trial message", "", &named{run: c.webhookTest})
+	add(g, "deliveries", "List the last messages and how their delivery went", "", &named{run: c.webhookDeliveries})
+
 	g = group("vex", "VEX documents: which vulnerabilities do not affect the project, and why")
 	add(g, "list", "List the documents", "", &command{c.vexList})
 	add(g, "show", "Write a document", "", &named{run: c.vexShow})

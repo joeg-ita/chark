@@ -62,6 +62,8 @@ chark diff PREVIOUS_ID SCAN_ID            # cosa è nuovo, ora sfruttato, o riti
 
 L'esito è diverso se una vulnerabilità compare o sparisce, cambia severità, è ora usata negli attacchi, o se un ecosistema ora ha dati. Il solo punteggio EPSS non basta. Valgono le [valutazioni](vex.md) di oggi. `chark scan` dà l'esito di quel momento: il ricontrollo arriva dopo, circa dieci minuti dopo la fine di un aggiornamento.
 
+Per essere avvisato, aggiungi un [webhook](notifiche.md).
+
 Non vengono ricontrollate le scansioni `--as-of` una data, quelle precedenti all'ultima di un target, e i progetti archiviati. Se la conservazione del progetto ha eliminato l'ultima scansione di un target, nessuno lo sorveglia: scansionalo di nuovo.
 
 !!! note "Binari Go"

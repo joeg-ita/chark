@@ -32,7 +32,7 @@ auth:
     redirect_port: 0          # port of the redirect address, if the provider wants a fixed one
 
 data_dir: /var/lib/chark    # pending uploads and working files; shared by the servers of a database
-secrets_key_file: ""        # key for the git credentials of the projects: openssl rand -hex 32
+secrets_key_file: ""        # key for the git credentials and the webhooks of the projects: openssl rand -hex 32
 
 uploads:
   max_size: 2GiB
@@ -56,6 +56,12 @@ git:
   allowed_hosts: []         # if not empty, the only hosts allowed (e.g. [github.com])
   private_hosts: []         # hosts that can have a private address (e.g. [git.corp.example])
   max_size: 2GiB            # of a clone
+
+# Messages to the services chosen by the projects, https only. Private addresses are refused.
+webhooks:
+  enabled: true             # they also need secrets_key_file
+  allowed_hosts: []         # if not empty, the only hosts allowed (e.g. [hooks.slack.com])
+  private_hosts: []         # hosts that can have a private address (e.g. [chat.corp.example])
 
 # Public databases of vulnerabilities, copied in the database. The scans never use the network.
 vulndb:

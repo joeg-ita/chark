@@ -308,6 +308,104 @@ type PolicyViolation struct {
 	Message string `json:"message"`
 }
 
+// Webhook tells another service what gets worse in the targets of a project. The URL is not
+// shown, because it is often a secret.
+type Webhook struct {
+	Name string `json:"name"`
+	Host string `json:"host"`
+	// Format of the messages: json is a WebhookEvent, signed; slack is a text for Slack and
+	// for the services with compatible webhooks.
+	Format string `json:"format" enum:"json,slack"`
+	// Threshold is the lowest severity to tell about. The exploited vulnerabilities always are;
+	// with kev only those.
+	Threshold string    `json:"threshold" enum:"critical,high,medium,low,unknown,kev"`
+	CreatedBy string    `json:"createdBy,omitempty"`
+	UpdatedAt time.Time `json:"updatedAt"`
+	// Secret verifies the signature of the messages. It is only in the answer to the request
+	// that created it.
+	Secret string `json:"secret,omitempty"`
+}
+
+// WebhookList lists the webhooks of a project.
+type WebhookList struct {
+	Items []Webhook `json:"items"`
+}
+
+// SetWebhookRequest adds or changes a webhook. What is empty stays as it was; for a new one the
+// URL is required, the format is json and the threshold high.
+type SetWebhookRequest struct {
+	URL       string `json:"url,omitempty"`
+	Format    string `json:"format,omitempty"`
+	Threshold string `json:"threshold,omitempty"`
+	NewSecret bool   `json:"newSecret,omitempty"` // replace the secret of the signature
+}
+
+// WebhookTest is the outcome of a trial message.
+type WebhookTest struct {
+	Delivered bool   `json:"delivered"`
+	Error     string `json:"error,omitempty"`
+}
+
+// WebhookDelivery is a message and how its delivery went.
+type WebhookDelivery struct {
+	ID        string     `json:"id"`
+	Status    string     `json:"status" enum:"waiting,delivered,failed"`
+	Attempts  int        `json:"attempts"`
+	Error     string     `json:"error,omitempty"` // of the last attempt
+	CreatedAt time.Time  `json:"createdAt"`
+	NextAt    *time.Time `json:"nextAt,omitempty"` // next attempt
+	EndedAt   *time.Time `json:"endedAt,omitempty"`
+}
+
+// WebhookDeliveryList lists the deliveries of a webhook, the newest first.
+type WebhookDeliveryList struct {
+	Items []WebhookDelivery `json:"items"`
+}
+
+// Kinds of WebhookEvent.
+const (
+	EventVulnerabilities = "vulnerabilities"
+	EventTest            = "test"
+)
+
+// WebhookEvent is what the webhooks receive, in the format json.
+type WebhookEvent struct {
+	ID      string         `json:"id"` // the same if the message is sent again
+	Type    string         `json:"type"`
+	At      time.Time      `json:"at"`
+	Project WebhookProject `json:"project"`
+	// Target and what follows are missing in a test.
+	Target string `json:"target,omitempty"`
+	Scan   string `json:"scan,omitempty"`
+	// Previous is the scan compared with.
+	Previous string `json:"previous,omitempty"`
+	// Recheck: the server found them by itself, in the components of an earlier scan.
+	Recheck bool `json:"recheck,omitempty"`
+	// Total can be more than the vulnerabilities listed.
+	Total           int                    `json:"total"`
+	Vulnerabilities []WebhookVulnerability `json:"vulnerabilities"`
+}
+
+// WebhookProject identifies a project.
+type WebhookProject struct {
+	Slug string `json:"slug"`
+	Name string `json:"name"`
+}
+
+// WebhookVulnerability is a vulnerability that is new, now known to be exploited, or more severe
+// than before.
+type WebhookVulnerability struct {
+	Change           string   `json:"change" enum:"new,exploited,severity"`
+	ID               string   `json:"id"`
+	Severity         string   `json:"severity"`
+	PreviousSeverity string   `json:"previousSeverity,omitempty"`
+	Exploited        bool     `json:"exploited,omitempty"`
+	Component        string   `json:"component"`
+	Version          string   `json:"version"`
+	Fixed            []string `json:"fixed,omitempty"`
+	Cause            string   `json:"cause" enum:"components,data"`
+}
+
 // VEXDocument is an OpenVEX document of a project: it says which vulnerabilities affect it.
 type VEXDocument struct {
 	Name       string    `json:"name"`

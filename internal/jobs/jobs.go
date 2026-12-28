@@ -37,6 +37,7 @@ import (
 	"github.com/joeg-ita/chark/internal/unpack"
 	"github.com/joeg-ita/chark/internal/vex"
 	"github.com/joeg-ita/chark/internal/vulndb"
+	"github.com/joeg-ita/chark/internal/webhook"
 	"github.com/joeg-ita/chark/pkg/api"
 	"github.com/joeg-ita/chark/pkg/model"
 	"github.com/joeg-ita/chark/pkg/plugin"
@@ -62,6 +63,7 @@ type Config struct {
 	Secrets             *secrets.Box     // nil if git credentials are not available
 	Metrics             *metrics.Metrics // can be nil
 	Vulns               vulndb.DB        // nil if the vulnerabilities are not looked for
+	NotifyBy            webhook.Config
 
 	// Recheck compares the last scan of each target with the new vulnerability data, once
 	// nothing has been loaded for Settle: an update loads many sources, one after the other.
@@ -75,6 +77,8 @@ type Config struct {
 	Poll time.Duration
 	// Sweep is how often the scans and files left behind are looked for.
 	Sweep time.Duration
+	// Send is how often the messages for the webhooks are looked for.
+	Send time.Duration
 	// Grace is how long the scans can go on once the server is stopping.
 	Grace time.Duration
 }
@@ -86,8 +90,9 @@ func FromServer(c *config.Server) (Config, error) {
 		Workers: c.Scan.Workers, Queue: c.Scan.Queue, Timeout: c.Scan.Timeout, Engine: c.Engine(),
 		Git: gitfetch.Config{Enabled: c.Git.Enabled, AllowedHosts: c.Git.AllowedHosts, PrivateHosts: c.Git.PrivateHosts,
 			MaxSize: int64(c.Git.MaxSize)},
-		Lease: time.Minute, Poll: 2 * time.Second, Sweep: time.Minute, Grace: 20 * time.Second,
-		Recheck: c.VulnDB.Recheck, Settle: 10 * time.Minute,
+		Lease: time.Minute, Poll: 2 * time.Second, Sweep: time.Minute, Send: 10 * time.Second, Grace: 20 * time.Second,
+		NotifyBy: webhook.Config{Enabled: c.Webhooks.Enabled, AllowedHosts: c.Webhooks.AllowedHosts, PrivateHosts: c.Webhooks.PrivateHosts},
+		Recheck:  c.VulnDB.Recheck, Settle: 10 * time.Minute,
 	}
 	if c.SecretsKeyFile != "" {
 		box, err := secrets.Load(c.SecretsKeyFile)
@@ -102,11 +107,12 @@ func FromServer(c *config.Server) (Config, error) {
 // Service accepts, runs and reports the scans.
 type Service struct {
 	Config
-	Git    *gitfetch.Fetcher
-	store  store.Store
-	logger *slog.Logger
-	wake   chan struct{}
-	now    func() time.Time
+	Git      *gitfetch.Fetcher
+	Webhooks *webhook.Sender
+	store    store.Store
+	logger   *slog.Logger
+	wake     chan struct{}
+	now      func() time.Time
 }
 
 // New creates the service and its directories.
@@ -116,7 +122,7 @@ func New(st store.Store, cfg Config, logger *slog.Logger) (*Service, error) {
 		return nil, err
 	}
 	cfg.DataDir = abs
-	s := &Service{Config: cfg, Git: gitfetch.New(cfg.Git), store: st, logger: logger, wake: make(chan struct{}, 1), now: time.Now}
+	s := &Service{Config: cfg, Git: gitfetch.New(cfg.Git), Webhooks: webhook.New(cfg.NotifyBy), store: st, logger: logger, wake: make(chan struct{}, 1), now: time.Now}
 	for _, d := range []string{s.uploads(), s.work()} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			return nil, fmt.Errorf("data_dir: %w", err)
@@ -150,6 +156,12 @@ func (s *Service) Run(ctx context.Context) {
 	if s.Vulns != nil && s.Recheck {
 		wg.Go(func() { s.every(ctx, s.Sweep, "checking the results again", s.recheck) })
 	}
+	if s.NotifyBy.Enabled {
+		for range senders {
+			wg.Go(func() { s.every(ctx, s.Send, "sending to the webhooks", s.deliver) })
+		}
+	}
+	wg.Go(func() { s.every(ctx, time.Hour, "deleting the old deliveries", s.forget) })
 	done := make(chan struct{})
 	go func() { wg.Wait(); close(done) }()
 	<-ctx.Done()
@@ -396,6 +408,12 @@ func (s *Service) run(ctx context.Context, sc store.Scan) (out store.ScanOutcome
 	if v := summary(scan); v != nil {
 		if out.Vulnerabilities, err = json.Marshal(v); err != nil {
 			return out, err
+		}
+	}
+	if s.Vulns != nil && opts.AsOf == nil {
+		// Without the messages the scan is still good.
+		if out.Deliveries, err = s.news(ctx, sc, scan); err != nil {
+			s.logger.Error("comparing a scan with the previous one, for the webhooks", "scan", sc.ID, "error", err)
 		}
 	}
 	out.Result, err = encode(scan)

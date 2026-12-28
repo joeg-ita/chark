@@ -6,7 +6,7 @@ Guida per Claude Code (claude.ai/code) quando lavora su questo repository.
 
 chark è un server API Go (`chark-server`), interrogato da una CLI (`chark`), che scansiona una codebase o un artefatto compilato (jar, war, ear, wheel, binari Go, archivi) e produce SBOM, CBOM, vulnerabilità, VEX e readiness post-quantum da un unico grafo. La documentazione è il sito in `docs/` (<https://joeg-ita.github.io/chark/>); le regole per scriverla sono in [docs/README.md](docs/README.md). Analisi di mercato, specifica del server e roadmap originali restano nella storia di git (`git show 3332793:docs/architettura.md`). L'architettura a plugin riprende quella di [manent](https://github.com/manent-deployer/manent).
 
-**Stato**: tutte le fasi della roadmap (S0–S6, M0–M5) sono completate. Aggiornare questo file a ogni fase conclusa.
+**Stato**: tutte le fasi della roadmap (S0–S6, M0–M5) sono completate, e così la fase 1 (release firmate). In corso la fase 2: ricontrollo e notifiche ci sono, manca la ricerca tra progetti. Aggiornare questo file a ogni fase conclusa.
 
 ## Requisiti tecnici
 
@@ -72,7 +72,9 @@ Flusso: `cli` → API → `jobs` → `app.Activate` (plugin da default, `chark-s
 - `internal/server/targets.go`: un progetto contiene più target (repository o artefatti) e ogni scansione appartiene a uno. `assign` lo trova o lo aggiunge. "Target" qui non è `engine.Options.Target`, che è il percorso da aprire.
 - `internal/jobs`: coda e worker. Una scansione appartiene al worker solo finché ne rinnova il lease; ogni aggiornamento passa dal lease, mai dall'ID. File: `data_dir/uploads` (in attesa) e `data_dir/work/<lease>` (in corso).
 - `internal/jobs/recheck.go`: ricontrollo dell'ultimo risultato di ogni target quando cambiano i dati. Un risultato non si modifica mai: un esito diverso è una scansione nuova (`recheck_of`). "Ultimo" si ordina per `coalesce(recheck_seq, seq)`, cioè per quando il contenuto è stato letto: usare `newest` in `store/postgres`, mai `seq` da solo. La versione dei dati (`VulnVersion`, numero di caricamenti) va letta prima dei dati. Ciò che richiede l'artefatto (funzioni Go) si conserva dal risultato vecchio o si dichiara non verificato (`keepFindings`).
-- `internal/gitfetch`: scarica un commit e scrive solo directory e file regolari. Ogni connessione passa da `Fetcher.dial`, che controlla host e indirizzo: non aggirarlo (niente proxy, niente client HTTP propri). `gittest` è un server git di prova.
+- `internal/webhook` scrive, firma (Standard Webhooks) e invia i messaggi; `internal/jobs/notify.go` decide cosa dire e riprova. Le consegne si salvano nella stessa transazione della scansione di cui parlano (`ScanOutcome.Deliveries`, `AddDelivery`). Il confronto è `diff.News` con `PreviousScan`: vale sia per i ricontrolli sia per le scansioni, perché la prima delle due che vede i dati nuovi è l'unica che può avvisare. L'URL di un webhook è un segreto: cifrato, mai in risposte, log, errori o audit.
+- `internal/egress`: unico modo di connettersi a un indirizzo scelto dagli utenti (cloni e webhook). Controlla host e indirizzo al momento della connessione: non aggirarlo (niente proxy, niente client HTTP propri).
+- `internal/gitfetch`: scarica un commit e scrive solo directory e file regolari. `gittest` è un server git di prova.
 - `internal/unpack`: unico modo di scrivere file non fidati (tar, cloni). `internal/secrets`: AES-256-GCM legato a progetto e host.
 - `internal/servercli`: comandi di `chark-server`; configurazione in `internal/config/server.go`.
 
@@ -82,8 +84,8 @@ Dettagli in `docs/content/operazioni/sicurezza.it.md`. In sintesi:
 
 - Autorizzazione negata di default, decisa solo in `authz.Can`; ogni rotta dichiara il permesso ed è nella matrice di test.
 - Persistenza su PostgreSQL (`pgx`), testata su un database reale, mai saltando i test se manca.
-- Segreti (API key, sessioni, password) salvati solo come hash; i token git, che vanno riutilizzati, cifrati. Mai scritti in log, errori o audit.
-- L'API non accetta percorsi del server. L'unico URL ammesso è un repository git `https`, clonato con le protezioni anti SSRF di `gitfetch`; la configurazione dei plugin sta solo nel file del server.
+- Segreti (API key, sessioni, password) salvati solo come hash; i token git e i webhook, che vanno riutilizzati, cifrati. Mai scritti in log, errori o audit.
+- L'API non accetta percorsi del server. Gli unici URL ammessi sono `https`, di un repository git e di un webhook, raggiunti con le protezioni anti SSRF di `egress`; la configurazione dei plugin sta solo nel file del server.
 - Il client non importa motore, `internal/app` né `plugins/`.
 
 ## Test

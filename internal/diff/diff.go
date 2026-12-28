@@ -183,26 +183,63 @@ func (s *side) found(ignore []string) []affected {
 	return out
 }
 
-func vulnerabilities(a, b *side, ignore []string) []api.VulnerabilityChange {
-	before, after := a.found(ignore), b.found(ignore)
-	index := func(all []affected) map[string]*model.Vulnerability {
-		out := map[string]*model.Vulnerability{}
-		for _, x := range all {
-			for _, n := range append([]string{x.vuln.ID}, x.vuln.Aliases...) {
-				out[n+"|"+x.key] = x.vuln
-			}
-		}
-		return out
-	}
-	// same finds the vulnerability in the other scan, where it may have another name.
-	same := func(in map[string]*model.Vulnerability, x affected) *model.Vulnerability {
+// index has the vulnerabilities by each of their names and by component.
+func index(all []affected) map[string]*model.Vulnerability {
+	out := map[string]*model.Vulnerability{}
+	for _, x := range all {
 		for _, n := range append([]string{x.vuln.ID}, x.vuln.Aliases...) {
-			if v := in[n+"|"+x.key]; v != nil {
-				return v
-			}
+			out[n+"|"+x.key] = x.vuln
 		}
+	}
+	return out
+}
+
+// same finds the vulnerability in the other scan, where it may have another name.
+func same(in map[string]*model.Vulnerability, x affected) *model.Vulnerability {
+	for _, n := range append([]string{x.vuln.ID}, x.vuln.Aliases...) {
+		if v := in[n+"|"+x.key]; v != nil {
+			return v
+		}
+	}
+	return nil
+}
+
+func rank(severity string) int { return slices.Index(model.Severities, severity) }
+
+// News lists what got worse from a scan to another of the same target, for who is told about it:
+// the vulnerabilities that are new, now known to be exploited, or more severe than before. The
+// development dependencies are left out.
+func News(from, to *model.Scan) []api.WebhookVulnerability {
+	ignore, _ := missing(from, to)
+	if slices.Contains(ignore, NoVulnerabilities) {
 		return nil
 	}
+	a, b := read(from), read(to)
+	var out []api.WebhookVulnerability
+	for _, c := range vulnerabilities(a, b, ignore) {
+		if c.Change != "resolved" && !c.Development {
+			out = append(out, api.WebhookVulnerability{Change: c.Change, ID: c.ID, Severity: c.Severity, Exploited: c.Exploited,
+				Component: c.Component, Version: c.Version, Fixed: c.Fixed, Cause: c.Cause})
+		}
+	}
+	was := index(a.found(ignore))
+	for _, x := range b.found(ignore) {
+		old := same(was, x)
+		if old == nil || x.development || rank(x.vuln.Severity) >= rank(old.Severity) || old.Exploited == nil && x.vuln.Exploited != nil && !slices.Contains(ignore, NoKEV) {
+			continue
+		}
+		v := api.WebhookVulnerability{Change: "severity", ID: x.vuln.ID, Severity: x.vuln.Severity, PreviousSeverity: old.Severity,
+			Exploited: x.vuln.Exploited != nil, Version: x.version, Fixed: x.fixed, Cause: "data"}
+		if c := b.by[x.key]; c != nil {
+			v.Component = c.name
+		}
+		out = append(out, v)
+	}
+	return out
+}
+
+func vulnerabilities(a, b *side, ignore []string) []api.VulnerabilityChange {
+	before, after := a.found(ignore), b.found(ignore)
 	var out []api.VulnerabilityChange
 	add := func(change string, x affected, other *side) {
 		c := api.VulnerabilityChange{Change: change, ID: x.vuln.ID, Severity: x.vuln.Severity, Exploited: x.vuln.Exploited != nil,

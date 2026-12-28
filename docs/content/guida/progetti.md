@@ -19,7 +19,7 @@ The project is given with `-p`, `CHARK_PROJECT` or `chark.yml`. With an API key,
 | Change targets | ✅ | only added by a scan | |
 | Cancel and delete any scan | ✅ | | |
 | Change settings, policies and VEX documents | ✅ | | |
-| Manage members, keys and git credentials | ✅ | | |
+| Manage members, keys, git credentials and [webhooks](notifiche.md) | ✅ | | |
 
 ## Administrative roles
 

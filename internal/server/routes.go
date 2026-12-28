@@ -19,6 +19,7 @@ func (s *Server) table() []route {
 		cred       = project + "/git-credentials/{host}"
 		vexDoc     = project + "/vex/{name}"
 		policyPath = project + "/policies/{name}"
+		hook       = project + "/webhooks/{name}"
 		target     = project + "/targets/{target}"
 		scan       = project + "/scans/{scan}"
 	)
@@ -76,6 +77,12 @@ func (s *Server) table() []route {
 		{method: "GET", path: project + "/policies", access: accessProject, perm: authz.PoliciesRead, summary: "List the policies", out: api.PolicyList{}, handle: s.listPolicies},
 		{method: "PUT", path: policyPath, access: accessProject, perm: authz.PoliciesWrite, summary: "Add or replace a policy, in Rego", in: api.SetPolicyRequest{}, out: api.Policy{}, handle: s.setPolicy},
 		{method: "DELETE", path: policyPath, access: accessProject, perm: authz.PoliciesWrite, summary: "Remove a policy", status: empty, handle: s.removePolicy},
+
+		{method: "GET", path: project + "/webhooks", access: accessProject, perm: authz.WebhooksRead, summary: "List the webhooks", out: api.WebhookList{}, handle: s.listWebhooks},
+		{method: "PUT", path: hook, access: accessProject, perm: authz.WebhooksWrite, summary: "Add or change a webhook; the secret of the signature is only in the answer that creates it", in: api.SetWebhookRequest{}, out: api.Webhook{}, handle: s.setWebhook},
+		{method: "DELETE", path: hook, access: accessProject, perm: authz.WebhooksWrite, summary: "Remove a webhook and its deliveries", status: empty, handle: s.removeWebhook},
+		{method: "POST", path: hook + "/test", access: accessProject, perm: authz.WebhooksWrite, summary: "Send a trial message to a webhook", out: api.WebhookTest{}, handle: s.testWebhook},
+		{method: "GET", path: hook + "/deliveries", access: accessProject, perm: authz.WebhooksRead, summary: "The last 50 messages of a webhook, the newest first", out: api.WebhookDeliveryList{}, handle: s.listDeliveries},
 
 		{method: "GET", path: project + "/targets", access: accessProject, perm: authz.ProjectRead, summary: "List the repositories and artifacts of a project", query: page, out: api.TargetList{}, handle: s.listTargets},
 		{method: "POST", path: project + "/targets", access: accessProject, perm: authz.TargetsWrite, summary: "Add a target to a project", in: api.CreateTargetRequest{}, out: api.Target{}, status: created, handle: s.createTarget},

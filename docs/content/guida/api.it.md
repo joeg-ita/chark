@@ -71,6 +71,11 @@ I percorsi vengono dopo `/api/v1`. Il ruolo è il minimo che può usare la rotta
 | `GET` | `…/targets/{target}` | Un target e la sua ultima scansione. | `viewer` |
 | `PATCH` | `…/targets/{target}` | Cambia nome o repository. | `project-admin` |
 | `DELETE` | `…/targets/{target}` | Lo elimina con le sue scansioni. | `project-admin` |
+| `GET` | `…/webhooks` | I [webhook](notifiche.md), senza il loro URL. | `project-admin`, `auditor` |
+| `PUT` | `…/webhooks/{name}` | Ne aggiunge o cambia uno: ciò che manca resta com'era. | `project-admin` |
+| `DELETE` | `…/webhooks/{name}` | Lo elimina con le sue consegne. | `project-admin` |
+| `POST` | `…/webhooks/{name}/test` | Invia subito un messaggio di prova. | `project-admin` |
+| `GET` | `…/webhooks/{name}/deliveries` | Gli ultimi 50 messaggi. | `project-admin`, `auditor` |
 | `GET` | `…/policies` | Le policy, con il testo. | `viewer` |
 | `PUT` | `…/policies/{name}` | Ne aggiunge o sostituisce una. | `project-admin` |
 | `DELETE` | `…/policies/{name}` | Ne toglie una. | `project-admin` |

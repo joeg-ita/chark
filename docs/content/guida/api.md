@@ -71,6 +71,11 @@ The paths come after `/api/v1`. The role is the lowest that can use the route: `
 | `GET` | `…/targets/{target}` | A target and its last scan. | `viewer` |
 | `PATCH` | `…/targets/{target}` | Changes name or repository. | `project-admin` |
 | `DELETE` | `…/targets/{target}` | Deletes it with its scans. | `project-admin` |
+| `GET` | `…/webhooks` | The [webhooks](notifiche.md), without their URL. | `project-admin`, `auditor` |
+| `PUT` | `…/webhooks/{name}` | Adds or changes one: what is not given stays. | `project-admin` |
+| `DELETE` | `…/webhooks/{name}` | Removes it with its deliveries. | `project-admin` |
+| `POST` | `…/webhooks/{name}/test` | Sends a trial message at once. | `project-admin` |
+| `GET` | `…/webhooks/{name}/deliveries` | The last 50 messages. | `project-admin`, `auditor` |
 | `GET` | `…/policies` | The policies, with their text. | `viewer` |
 | `PUT` | `…/policies/{name}` | Adds or replaces one. | `project-admin` |
 | `DELETE` | `…/policies/{name}` | Removes one. | `project-admin` |

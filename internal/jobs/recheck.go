@@ -16,7 +16,6 @@ import (
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/internal/vex"
 	"github.com/joeg-ita/chark/internal/vulndb"
-	"github.com/joeg-ita/chark/pkg/api"
 	"github.com/joeg-ita/chark/pkg/model"
 )
 
@@ -59,7 +58,7 @@ func (s *Service) recheckOne(ctx context.Context, version int64) error {
 		if d, ok := tx.(vulndb.Data); ok {
 			data = d // another connection for each recheck could be one too many
 		}
-		out, changes, err := s.rematch(ctx, data, result, docs)
+		out, before, after, err := s.rematch(ctx, data, result, docs)
 		if errors.Is(err, errUnreadable) { // it will be the same until the data changes
 			cause := err
 			log = func() { s.Metrics.Rechecked("failed"); l.Error("checking a result again", "error", cause) }
@@ -77,6 +76,22 @@ func (s *Service) recheckOne(ctx context.Context, version int64) error {
 			log = func() { s.Metrics.Rechecked("unchanged") }
 			return nil
 		}
+		if s.NotifyBy.Enabled {
+			hooks, err := tx.ListWebhooks(ctx, sc.ProjectID)
+			if err != nil {
+				return err
+			}
+			ds, err := s.messages(ctx, tx, hooks, created, sc.ID, before, after)
+			if err != nil {
+				return err
+			}
+			for _, d := range ds {
+				if err := tx.AddDelivery(ctx, d); err != nil {
+					return err
+				}
+			}
+		}
+		changes := diff.Compare(before, after).Vulnerabilities
 		log = func() {
 			s.Metrics.Rechecked("changed")
 			l.Info("the vulnerability data changes the outcome of a scan", "recheck", created.ID, "changes", len(changes))
@@ -101,8 +116,9 @@ const system = "chark-server"
 // errUnreadable: a result cannot be checked, and trying again would not help.
 var errUnreadable = errors.New("the result cannot be read")
 
-// rematch looks for the vulnerabilities in a result again. The outcome is nil if it is the same.
-func (s *Service) rematch(ctx context.Context, data vulndb.Data, result []byte, docs []vex.Named) (out *store.ScanOutcome, changes []api.VulnerabilityChange, err error) {
+// rematch looks for the vulnerabilities in a result again, and returns it as it was and as it is.
+// The outcome is nil if it is the same.
+func (s *Service) rematch(ctx context.Context, data vulndb.Data, result []byte, docs []vex.Named) (out *store.ScanOutcome, old, scan *model.Scan, err error) {
 	defer func() {
 		if p := recover(); p != nil {
 			s.logger.Error("panic while checking a result again", "error", p, "stack", string(debug.Stack()))
@@ -112,10 +128,10 @@ func (s *Service) rematch(ctx context.Context, data vulndb.Data, result []byte, 
 	var scans [2]*model.Scan
 	for i := range scans {
 		if scans[i], err = decode(result); err != nil {
-			return nil, nil, fmt.Errorf("%w: %w", errUnreadable, err)
+			return nil, nil, nil, fmt.Errorf("%w: %w", errUnreadable, err)
 		}
 	}
-	old, scan := scans[0], scans[1]
+	old, scan = scans[0], scans[1]
 	at := s.now().UTC().Truncate(time.Second)
 	scan.Metadata.RecheckedAt = &at
 	scan.Vulnerabilities = nil
@@ -123,21 +139,20 @@ func (s *Service) rematch(ctx context.Context, data vulndb.Data, result []byte, 
 		return w.Plugin == "vulndb" || w.Plugin == recheckWarning || strings.HasPrefix(w.Plugin, vex.SourcePrefix)
 	})
 	if err := (&vulndb.Matcher{DB: data, Now: s.now}).Match(ctx, scan); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	keepFindings(old, scan)
 	vex.Apply(scan, docs)
 	scan.Normalize()
-	changes = diff.Compare(old, scan).Vulnerabilities
-	if len(changes) == 0 && !differ(old, scan) {
-		return nil, nil, nil
+	if len(diff.Compare(old, scan).Vulnerabilities) == 0 && !differ(old, scan) {
+		return nil, old, scan, nil
 	}
 	out = &store.ScanOutcome{Status: store.Succeeded}
 	if out.Vulnerabilities, err = json.Marshal(summary(scan)); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	out.Result, err = encode(scan)
-	return out, changes, err
+	return out, old, scan, err
 }
 
 const recheckWarning = "recheck"

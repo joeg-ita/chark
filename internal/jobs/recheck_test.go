@@ -179,10 +179,10 @@ func TestRecheckErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := f.svc.rematch(context.Background(), failing{}, b, nil); err == nil || errors.Is(err, errUnreadable) {
+	if _, _, _, err := f.svc.rematch(context.Background(), failing{}, b, nil); err == nil || errors.Is(err, errUnreadable) {
 		t.Errorf("database: %v", err)
 	}
-	if _, _, err := f.svc.rematch(context.Background(), failing{panics: true}, b, nil); !errors.Is(err, errUnreadable) {
+	if _, _, _, err := f.svc.rematch(context.Background(), failing{panics: true}, b, nil); !errors.Is(err, errUnreadable) {
 		t.Errorf("panic: %v", err)
 	}
 }

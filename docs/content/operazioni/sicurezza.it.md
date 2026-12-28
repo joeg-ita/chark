@@ -10,6 +10,7 @@ chark apre file che nessuno ha controllato e custodisce le credenziali delle pip
 | API key | 256 bit casuali, di cui nel database c'è solo l'hash. Un solo progetto, nessun ruolo amministrativo, sempre con una scadenza. |
 | Sessioni | Token casuale, salvato come hash, 12 ore. Una nuova password o la disabilitazione dell'utente le chiudono. |
 | Token git | Cifrati con AES-256-GCM e una chiave fuori dal database. L'API non li restituisce mai. Sono inviati solo al loro host. |
+| Webhook | URL e segreto della firma, cifrati come i token git. L'API mostra solo l'host. |
 
 Nessun segreto compare mai in log, errori o audit, e nessun comando ne accetta uno come opzione.
 
@@ -21,9 +22,10 @@ Nessun segreto compare mai in log, errori o audit, e nessun comando ne accetta u
 
 ## La rete
 
-- L'API non accetta percorsi del server, e un solo tipo di URL: un repository git `https`.
-- I cloni si collegano solo a indirizzi pubblici. Il controllo è sull'IP al momento della connessione, quindi vale anche per redirect e DNS rebinding.
-- `git.allowed_hosts` limita gli host; `git.enabled: false` spegne i cloni.
+- L'API non accetta percorsi del server, e solo due tipi di URL, entrambi `https`: un repository git e un [webhook](../guida/notifiche.md).
+- Cloni e webhook si collegano solo a indirizzi pubblici. Il controllo è sull'IP al momento della connessione, quindi vale anche per redirect e DNS rebinding.
+- `git.allowed_hosts` e `webhooks.allowed_hosts` limitano gli host; `git.enabled: false` e `webhooks.enabled: false` li spengono.
+- **I webhook portano dati fuori**: nomi di progetti e target, vulnerabilità e componenti, verso l'host scelto da un `project-admin`. Se è troppo, limita gli host.
 - TLS 1.3 usa lo scambio di chiavi ibrido X25519MLKEM768.
 
 ## La configurazione nel repository

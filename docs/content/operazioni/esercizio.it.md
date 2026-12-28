@@ -18,6 +18,7 @@ metrics_listen: 127.0.0.1:9090        # senza autenticazione: tienilo su una ret
 | `chark_scans_total`, `chark_scan_duration_seconds` | Scansioni fallite, e più lunghe del solito. |
 | `chark_scans_expired_total` | Scansioni eliminate dalla conservazione. |
 | `chark_rechecks_total` | Risultati [ricontrollati](../guida/vulnerabilita.md#recheck): `changed`, `unchanged`, `failed`. |
+| `chark_webhook_deliveries_total` | Messaggi ai [webhook](../guida/notifiche.md): `delivered`, `retried`, `failed`. |
 | `chark_http_requests_total`, `chark_http_request_duration_seconds` | Errori e lentezza dell'API. |
 | `chark_database_up` | `0`: il database non risponde. |
 | `chark_build_info`, `chark_goroutines`, `chark_memory_bytes` | Versione e stato del processo. |

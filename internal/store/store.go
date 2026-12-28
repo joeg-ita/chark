@@ -139,6 +139,32 @@ type Policy struct {
 	UpdatedAt     time.Time `db:"updated_at"`
 }
 
+// Webhook is a service told when something gets worse in the targets of a project.
+type Webhook struct {
+	ProjectID     string    `db:"project_id"`
+	Name          string    `db:"name"`
+	Host          string    `db:"host"`
+	Sealed        []byte    `db:"sealed"` // URL and secret, encrypted
+	Format        string    `db:"format"`
+	Threshold     string    `db:"threshold"`
+	CreatedBy     string    `db:"created_by"`      // user ID, "" if the user no longer exists
+	CreatedByName string    `db:"created_by_name"` // filled when reading
+	UpdatedAt     time.Time `db:"updated_at"`
+}
+
+// Delivery is a message for a webhook.
+type Delivery struct {
+	ID        string     `db:"id"`
+	ProjectID string     `db:"project_id"`
+	Webhook   string     `db:"webhook"`
+	Body      []byte     `db:"body"`
+	CreatedAt time.Time  `db:"created_at"`
+	Attempts  int        `db:"attempts"`
+	NextAt    *time.Time `db:"next_at"`  // nil when it is over
+	EndedAt   *time.Time `db:"ended_at"` // nil until then
+	Error     string     `db:"error"`    // of the last attempt; "" at the end means delivered
+}
+
 // Target is something scanned in a project.
 type Target struct {
 	ID        string    `db:"id"`
@@ -223,6 +249,8 @@ type ScanOutcome struct {
 	Vulnerabilities json.RawMessage
 	// VulnVersion is that of the vulnerability data, read before using it.
 	VulnVersion int64
+	// Deliveries are the messages about it, saved together by FinishScan.
+	Deliveries []Delivery
 }
 
 // Outcomes of an audit event.
@@ -343,6 +371,24 @@ type Store interface {
 	ListPolicies(ctx context.Context, projectID string) ([]Policy, error)
 	DeletePolicy(ctx context.Context, projectID, name string) error
 
+	// SetWebhook adds or replaces a webhook.
+	SetWebhook(ctx context.Context, w Webhook) error
+	Webhook(ctx context.Context, projectID, name string) (Webhook, error)
+	ListWebhooks(ctx context.Context, projectID string) ([]Webhook, error)
+	// DeleteWebhook deletes also its deliveries.
+	DeleteWebhook(ctx context.Context, projectID, name string) error
+	// AddDelivery adds a message to send; nothing happens if the webhook no longer exists.
+	AddDelivery(ctx context.Context, d Delivery) error
+	// ClaimDelivery returns a message to send now, counting the attempt. Unless FinishDelivery
+	// is called it can be claimed again after until. ErrNotFound means that there is none.
+	ClaimDelivery(ctx context.Context, until, now time.Time) (Delivery, error)
+	// FinishDelivery records NextAt, EndedAt and Error of the attempt that was claimed.
+	FinishDelivery(ctx context.Context, d Delivery) error
+	// ListDeliveries returns the newest first.
+	ListDeliveries(ctx context.Context, projectID, webhook string, limit int) ([]Delivery, error)
+	// DeleteOldDeliveries deletes those that ended before a time.
+	DeleteOldDeliveries(ctx context.Context, before time.Time) error
+
 	CreateTarget(ctx context.Context, t Target) (Target, error)
 	// EnsureTarget returns the target with the slug of t, which it creates if missing.
 	EnsureTarget(ctx context.Context, t Target) (out Target, created bool, err error)
@@ -367,6 +413,9 @@ type Store interface {
 	ListScans(ctx context.Context, projectID, targetID string, before int64, limit int) ([]Scan, error)
 	// ScanResult returns the result of a scan that succeeded.
 	ScanResult(ctx context.Context, id string) ([]byte, error)
+	// PreviousScan returns the last result of the same target before a scan, by the age of what
+	// they read. Those as of a past date do not count.
+	PreviousScan(ctx context.Context, id string) (Scan, error)
 	// CancelScan cancels a waiting scan, or asks the worker of a running one to stop.
 	CancelScan(ctx context.Context, projectID, id string, now time.Time) (Scan, error)
 	// DeleteScan deletes a finished scan and its result.

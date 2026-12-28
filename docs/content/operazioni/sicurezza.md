@@ -10,6 +10,7 @@ chark opens files that nobody has checked and holds the credentials of the pipel
 | API keys | 256 random bits, of which only the hash is in the database. One project, no administrative role, always with an expiry. |
 | Sessions | Random token, saved as a hash, 12 hours. A new password or a disabled user ends them. |
 | Git tokens | Encrypted with AES-256-GCM and a key outside the database. The API never returns them. They are sent only to their host. |
+| Webhooks | URL and signing secret, encrypted like the git tokens. The API shows only the host. |
 
 No secret is ever in the logs, in the errors or in the audit, and no command accepts one as an option.
 
@@ -21,9 +22,10 @@ No secret is ever in the logs, in the errors or in the audit, and no command acc
 
 ## The network
 
-- The API does not accept paths of the server, and only one kind of URL: an `https` git repository.
-- Clones connect only to public addresses. The check is on the IP at the moment of the connection, so it also covers redirects and DNS rebinding.
-- `git.allowed_hosts` limits the hosts; `git.enabled: false` turns the clones off.
+- The API does not accept paths of the server, and only two kinds of URL, both `https`: a git repository and a [webhook](../guida/notifiche.md).
+- Clones and webhooks connect only to public addresses. The check is on the IP at the moment of the connection, so it also covers redirects and DNS rebinding.
+- `git.allowed_hosts` and `webhooks.allowed_hosts` limit the hosts; `git.enabled: false` and `webhooks.enabled: false` turn them off.
+- **Webhooks send data out**: names of projects and targets, vulnerabilities and components, to the host chosen by a `project-admin`. If that is too much, limit the hosts.
 - TLS 1.3 uses the hybrid key exchange X25519MLKEM768.
 
 ## The configuration in the repository

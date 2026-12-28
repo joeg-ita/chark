@@ -12,16 +12,13 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"sync/atomic"
-	"syscall"
 	"time"
 
 	"github.com/go-git/go-billy/v5/osfs"
@@ -37,6 +34,7 @@ import (
 	githttp "github.com/go-git/go-git/v5/plumbing/transport/http"
 	"github.com/go-git/go-git/v5/storage/filesystem"
 
+	"github.com/joeg-ita/chark/internal/egress"
 	"github.com/joeg-ita/chark/internal/unpack"
 )
 
@@ -46,7 +44,7 @@ var (
 	ErrURL        = errors.New("invalid repository URL")
 	ErrRef        = errors.New("invalid ref")
 	ErrHost       = errors.New("this server does not allow repositories of this host")
-	ErrNotPublic  = errors.New("the host does not have a public address")
+	ErrNotPublic  = egress.ErrNotPublic
 	ErrTooLarge   = errors.New("the repository is over the size limit")
 	ErrNotFound   = errors.New("repository not found, or its credentials are missing or wrong")
 	ErrNoRef      = errors.New("the ref does not exist")
@@ -68,10 +66,15 @@ type Config struct {
 }
 
 // Fetcher downloads repositories.
-type Fetcher struct{ cfg Config }
+type Fetcher struct {
+	cfg Config
+	out egress.Dialer
+}
 
 // New creates a Fetcher.
-func New(cfg Config) *Fetcher { return &Fetcher{cfg} }
+func New(cfg Config) *Fetcher {
+	return &Fetcher{cfg, egress.Dialer{AllowedHosts: cfg.AllowedHosts, PrivateHosts: cfg.PrivateHosts}}
+}
 
 // Credential of a repository.
 type Credential struct{ Username, Token string }
@@ -86,14 +89,13 @@ type Result struct {
 var (
 	refPattern    = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_./@+#=-]{0,254}$`)
 	commitPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
-	hostPattern   = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]{0,252}[a-z0-9])?(:[1-9][0-9]{0,4})?$`)
 )
 
 // Host returns the canonical form of a host with an optional port, as used to look up the
 // credentials: lower case, without the default port.
 func Host(host string) (string, error) {
-	h := strings.TrimSuffix(strings.ToLower(host), ":443")
-	if !hostPattern.MatchString(h) || strings.Contains(h, "..") {
+	h, ok := egress.Host(host)
+	if !ok {
 		return "", fmt.Errorf("%w: host %q", ErrURL, host)
 	}
 	return h, nil
@@ -118,7 +120,7 @@ func (f *Fetcher) Check(rawURL, ref string) (host string, err error) {
 	if host, err = Host(u.Host); err != nil {
 		return "", err
 	}
-	if !f.allowed(u.Hostname()) {
+	if !f.out.Allowed(u.Hostname()) {
 		return "", ErrHost
 	}
 	if ref != "" && (!refPattern.MatchString(ref) || strings.Contains(ref, "..")) {
@@ -143,56 +145,13 @@ func Key(rawURL string) string {
 	return host + "/" + strings.TrimSuffix(strings.Trim(p, "/"), ".git")
 }
 
-func hostname(h string) string { return strings.TrimSuffix(strings.ToLower(h), ".") }
-
-func (f *Fetcher) allowed(host string) bool {
-	return len(f.cfg.AllowedHosts) == 0 || slices.Contains(f.cfg.AllowedHosts, hostname(host))
-}
-
-// notPublic are the ranges, besides those known to netip, that must not be reached.
-var notPublic = func() (out []netip.Prefix) {
-	for _, p := range []string{
-		"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "198.18.0.0/15",
-		"198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4",
-		// In IPv6 only 2000::/3 is public; these parts of it embed an IPv4 address or are reserved.
-		"2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20",
-	} {
-		out = append(out, netip.MustParsePrefix(p))
-	}
-	return out
-}()
-
-var global6 = netip.MustParsePrefix("2000::/3")
-
-func public(a netip.Addr) bool {
-	a = a.Unmap()
-	if !a.IsGlobalUnicast() || a.IsPrivate() || a.Is6() && !global6.Contains(a) {
-		return false
-	}
-	return !slices.ContainsFunc(notPublic, func(p netip.Prefix) bool { return p.Contains(a) })
-}
-
-// dial is the only way out. The check is made on the address being connected to, after the
-// name was resolved: redirects and DNS answers that change do not get around it.
+// dial is the only way out.
 func (f *Fetcher) dial(ctx context.Context, network, addr string) (net.Conn, error) {
-	host, _, err := net.SplitHostPort(addr)
-	if err != nil {
-		return nil, err
-	}
-	if !f.allowed(host) {
+	c, err := f.out.DialContext(ctx, network, addr)
+	if errors.Is(err, egress.ErrHost) {
 		return nil, ErrHost
 	}
-	d := net.Dialer{Timeout: 30 * time.Second}
-	if !slices.Contains(f.cfg.PrivateHosts, hostname(host)) {
-		d.Control = func(_, address string, _ syscall.RawConn) error {
-			ap, err := netip.ParseAddrPort(address)
-			if err != nil || !public(ap.Addr()) {
-				return ErrNotPublic
-			}
-			return nil
-		}
-	}
-	return d.DialContext(ctx, network, addr)
+	return c, err
 }
 
 // guard refuses plain http and counts the bytes received.

@@ -62,6 +62,8 @@ chark diff PREVIOUS_ID SCAN_ID            # what is new, now exploited, or withd
 
 It is another outcome if a vulnerability appears or goes away, changes severity, is now used in attacks, or if an ecosystem now has data. An EPSS score alone is not. The [assessments](vex.md) of today apply. `chark scan` gives you the outcome of that moment: the recheck comes later, about ten minutes after the end of an update.
 
+To be told about it, add a [webhook](notifiche.md).
+
 Not checked again: the scans `--as-of` a date, those before the last one of a target, and the archived projects. If the retention of the project has deleted the last scan of a target, nothing watches it: scan it again.
 
 !!! note "Go binaries"

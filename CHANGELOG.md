@@ -4,6 +4,7 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 
 ## Unreleased
 
+- Webhooks: a project tells a chat or a program when a target gets new vulnerabilities, or known ones become more severe or exploited. `chark webhook`, five routes of the API and the section `webhooks` of the configuration; they need `secrets_key_file`.
 - When the vulnerability data changes, the server checks again the last scan of each target: another outcome is a new scan, which the previous one can be compared with. `vulndb.recheck: false` turns it off. In the API a scan has `checkedAt` and `recheckOf`, and the kind of `createdBy` can be `system`.
 
 ## 0.1.0-rc.2 (2026-12-27)

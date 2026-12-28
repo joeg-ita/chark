@@ -91,6 +91,7 @@ func TestInvalidServer(t *testing.T) {
 		"git: {max_size: 0}":                  "max_size",
 		"git: {allowed_hosts: ['https://x']}": "https://x",
 		"git: {private_hosts: [GitHub.com]}":  "GitHub.com",
+		"webhooks: {allowed_hosts: [a/b]}":    "webhooks: \"a/b\"",
 		"vulndb: {update_every: 5m}":          "update_every",
 		"vulndb: {ecosystems: [cobol]}":       "cobol",
 		"vulndb: {osv_url: 'ftp://x'}":        "http",

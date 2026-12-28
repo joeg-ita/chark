@@ -103,5 +103,6 @@ Submodules and Git LFS files are not downloaded: the scan says so in a warning. 
 | Nesting of archives | 8 | `scan.max_depth` |
 | Size of a file, of a nested archive | 512 MiB, 1 GiB | `scan.max_file_size`, `scan.max_nested_size` |
 | Total bytes read | 8 GiB | `scan.max_total_bytes` |
+| Memory of a scan | 2 GiB | `scan.max_memory` |
 
 A project or a scan can only lower them.

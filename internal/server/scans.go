@@ -136,12 +136,9 @@ func (s *Server) getScan(q *request) (any, error) {
 // createScan accepts a git repository or an image of a registry as JSON, or an upload as multipart/form-data.
 func (s *Server) createScan(q *request) (any, error) {
 	// Before receiving gigabytes that would be refused. The exact check is in CreateScan.
-	n, err := s.Store.CountQueued(q.Context())
+	err := s.Store.CheckQuota(q.Context(), q.project.ID, max(q.ContentLength, 0), s.Jobs.Quota())
 	if err != nil {
 		return nil, err
-	}
-	if n >= s.Jobs.Queue {
-		return nil, store.ErrQueueFull
 	}
 	sc := store.Scan{ProjectID: q.project.ID, CreatedByKind: q.principal.Kind, CreatedByID: q.principal.ID, CreatedByName: q.principal.Name}
 	var opts *api.ScanOptions
@@ -180,7 +177,7 @@ func (s *Server) createScan(q *request) (any, error) {
 			if err := s.assign(ctx, tx, q, &sc, target); err != nil {
 				return store.AuditEvent{}, err
 			}
-			created, err := tx.CreateScan(ctx, sc, s.Jobs.Queue)
+			created, err := tx.CreateScan(ctx, sc, s.Jobs.Quota())
 			if err != nil {
 				return store.AuditEvent{}, err
 			}

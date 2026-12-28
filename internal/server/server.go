@@ -187,6 +187,7 @@ func toAPIError(err error) *apiError {
 		{store.ErrInactive, http.StatusConflict, api.CodeKeyInactive},
 		{store.ErrProtected, http.StatusForbidden, api.CodeForbidden},
 		{store.ErrQueueFull, http.StatusTooManyRequests, api.CodeQueueFull},
+		{store.ErrProjectQueue, http.StatusTooManyRequests, api.CodeQueueFull},
 		{store.ErrFinished, http.StatusConflict, api.CodeScanFinished},
 		{store.ErrActive, http.StatusConflict, api.CodeScanActive},
 		{gitfetch.ErrDisabled, http.StatusConflict, api.CodeNotConfigured},

@@ -18,6 +18,7 @@ Nessun segreto compare mai in log, errori o audit, e nessun comando ne accetta u
 
 - Limiti su annidamento, dimensione dei file e byte totali fermano le zip bomb. Un `tar` con percorsi che escono dalla directory è rifiutato.
 - chark legge i file, non li esegue mai. Non chiama nessuno strumento di build.
+- Ogni scansione gira in un processo proprio, con un limite di memoria (`scan.max_memory`): un file che la esaurisce, o che manda in errore un plugin, ferma quella scansione e non il server. Il processo riceve il target, le opzioni e, se serve, il token di quel solo server git o registro; non la password del database, né la chiave dei segreti.
 - Ogni scansione ha la sua directory temporanea, eliminata alla fine.
 
 ## La rete
@@ -39,7 +40,8 @@ Ogni rotta dichiara chi può usarla, e un test le confronta tutte con ogni ruolo
 
 ## Cosa non copre
 
-- **I plugin esterni non sono isolati**: hanno i permessi del server.
+- **Il processo di una scansione non è una sandbox**: ha lo stesso utente del server, e può leggere gli stessi file. Protegge da ciò che un file fa fare a chark per errore, non da chi vi esegue del codice. Il limite di memoria richiede Linux.
+- **I plugin esterni non sono isolati**: hanno i permessi del server, nel processo della scansione.
 - **Chi amministra il database** può leggere i risultati delle scansioni, e togliere le protezioni dell'audit.
 - **Le policy** sono scritte dagli amministratori dei progetti: hanno un limite di tempo, ma usano la CPU del server.
 - **`/metrics` non ha autenticazione.**

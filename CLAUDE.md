@@ -72,6 +72,8 @@ Flusso: `cli` → API → `jobs` → `app.Activate` (plugin da default, `chark-s
 - `internal/server/scans.go`: rotte di scansioni, report e credenziali git. L'upload è letto in streaming e sposta in avanti le scadenze della connessione.
 - `internal/server/targets.go`: un progetto contiene più target (repository o artefatti) e ogni scansione appartiene a uno. `assign` lo trova o lo aggiunge. "Target" qui non è `engine.Options.Target`, che è il percorso da aprire.
 - `internal/jobs`: coda e worker. Una scansione appartiene al worker solo finché ne rinnova il lease; ogni aggiornamento passa dal lease, mai dall'ID. File: `data_dir/uploads` (in attesa) e `data_dir/work/<lease>` (in corso).
+- `internal/jobs/task.go` è la parte di una scansione che legge dati ostili (clone, immagine, estrazione, motore); `isolate.go` la fa fare a un processo separato (`chark-server scan-worker`, comando nascosto) con messaggi JSON su stdin e stdout. Il processo non riceve database, ambiente né chiave dei segreti: chiede le vulnerabilità al server. Ciò che manda non è fidato (`maxMessage`). Un dato nuovo per una scansione va aggiunto a `task`. I test lanciano il proprio binario: vedi `TestMain`.
+- La coda è a turni tra progetti (`ClaimScan`), con quote in `store.Quota`.
 - `internal/jobs/recheck.go`: ricontrollo dell'ultimo risultato di ogni target quando cambiano i dati. Un risultato non si modifica mai: un esito diverso è una scansione nuova (`recheck_of`). "Ultimo" si ordina per `coalesce(recheck_seq, seq)`, cioè per quando il contenuto è stato letto: usare `newest` in `store/postgres`, mai `seq` da solo. La versione dei dati (`VulnVersion`, numero di caricamenti) va letta prima dei dati. Ciò che richiede l'artefatto (funzioni Go) si conserva dal risultato vecchio o si dichiara non verificato (`keepFindings`).
 - Ricerca tra progetti: `internal/jobs/index.go` copia l'ultimo risultato di ogni target nelle tabelle `index_*`, un ciclo solo che copre scansioni nuove, eliminate e risultati vecchi. Se cambia ciò che si estrae, aumentare `IndexFormat`: i risultati vengono riletti. Dove si può cercare lo dice `authz.Projects`; `Coverage` dichiara ciò che la ricerca non vede e anche i conteggi rispettano i permessi. Testi dell'artefatto nelle chiavi solo passando da `clean`.
 - `internal/webhook` scrive, firma (Standard Webhooks) e invia i messaggi; `internal/jobs/notify.go` decide cosa dire e riprova. Le consegne si salvano nella stessa transazione della scansione di cui parlano (`ScanOutcome.Deliveries`, `AddDelivery`). Il confronto è `diff.News` con `PreviousScan`: vale sia per i ricontrolli sia per le scansioni, perché la prima delle due che vede i dati nuovi è l'unica che può avvisare. L'URL di un webhook è un segreto: cifrato, mai in risposte, log, errori o audit.
@@ -101,11 +103,11 @@ Dettagli in `docs/content/operazioni/sicurezza.it.md`. In sintesi:
 
 - `internal/metrics`: le etichette non devono contenere valori scelti dai chiamanti (percorsi, metodi, nomi). `/metrics` sta solo su `metrics_listen`, mai sull'API.
 - Conservazione: `retentionDays` del progetto, applicata da `jobs.expire` (`DeleteOldScans`).
-- Se cambiano `Dockerfile`, `deploy/` o la configurazione predefinita eseguire anche `make image-test` (richiede docker).
+- Se cambiano `Dockerfile`, `deploy/` o la configurazione predefinita eseguire anche `make image-test` (richiede docker) e `make helm-test`. `appVersion` del chart segue l'ultima versione di `CHANGELOG.md`.
 
 ## CI e release
 
-- `.github/workflows/ci.yml` esegue `make lint lint-ci test race cover image-test release-test vuln`, un job per target. Un controllo nuovo si aggiunge come target di `make` e alla matrice, così gira anche in locale.
+- `.github/workflows/ci.yml` esegue `make lint lint-ci test race cover image-test helm-test release-test vuln`, un job per target. Un controllo nuovo si aggiunge come target di `make` e alla matrice, così gira anche in locale.
 - `release.yml` parte da un tag `v*`: `scripts/release.sh` (archivi riproducibili), `scripts/release-sbom.sh` (SBOM scritto da chark), immagine su ghcr.io, attestazioni Sigstore, bozza di release. La sezione di `CHANGELOG.md` è obbligatoria (`scripts/notes.sh`). Se cambiano gli script eseguire `make release-test`.
 - Action e immagini di base sono fissate per digest; le aggiorna Dependabot.
 - Ogni modifica che l'utente nota va in "Unreleased" di `CHANGELOG.md`.

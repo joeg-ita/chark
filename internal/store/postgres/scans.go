@@ -77,7 +77,7 @@ const scanCols = `id::text, seq, project_id::text, created_by_kind, created_by_i
 	upload, sha256, size, git_url, git_ref, git_commit, image_ref, image_digest, options, status, error, started_at, finished_at, attempts, lease,
 	lease_until, cancel_requested, vulnerabilities, checked_at, recheck_of`
 
-func (q queries) CreateScan(ctx context.Context, s store.Scan, maxQueued int) (store.Scan, error) {
+func (q queries) CreateScan(ctx context.Context, s store.Scan, quota store.Quota) (store.Scan, error) {
 	if s.Options == nil {
 		s.Options = []byte("{}")
 	}
@@ -87,13 +87,10 @@ func (q queries) CreateScan(ctx context.Context, s store.Scan, maxQueued int) (s
 		if _, err := q.db.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, int64(lockQueue)); err != nil {
 			return err
 		}
-		n, err := q.CountQueued(ctx)
-		if err != nil {
+		if err := q.CheckQuota(ctx, s.ProjectID, s.Size, quota); err != nil {
 			return err
 		}
-		if n >= maxQueued {
-			return store.ErrQueueFull
-		}
+		var err error
 		out, err = one[store.Scan](ctx, q, `INSERT INTO scans (project_id, created_by_kind, created_by_id, created_by_name, created_at,
 				target_id, name, kind, upload, sha256, size, git_url, git_ref, options, image_ref)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING `+scanCols,
@@ -102,6 +99,23 @@ func (q queries) CreateScan(ctx context.Context, s store.Scan, maxQueued int) (s
 		return err
 	})
 	return out, err
+}
+
+func (q queries) CheckQuota(ctx context.Context, projectID string, size int64, quota store.Quota) error {
+	var all, own int
+	var bytes int64
+	if err := q.db.QueryRow(ctx, `SELECT count(*) FILTER (WHERE status = 'queued'), count(*) FILTER (WHERE status = 'queued' AND project_id = $1),
+			coalesce(sum(size) FILTER (WHERE project_id = $1), 0)::bigint
+		FROM scans WHERE status IN ('queued', 'running')`, projectID).Scan(&all, &own, &bytes); err != nil {
+		return translate(err)
+	}
+	switch {
+	case quota.Queue > 0 && all >= quota.Queue:
+		return store.ErrQueueFull
+	case quota.ProjectQueue > 0 && own >= quota.ProjectQueue, quota.ProjectBytes > 0 && bytes > 0 && bytes+size > quota.ProjectBytes:
+		return store.ErrProjectQueue // alone, an upload has only the limit of the uploads
+	}
+	return nil
 }
 
 func (q queries) CountQueued(ctx context.Context) (n int, err error) {
@@ -168,10 +182,25 @@ func (q queries) DeleteOldScans(ctx context.Context, now time.Time) (map[string]
 	return out, err
 }
 
-func (q queries) ClaimScan(ctx context.Context, lease string, until, now time.Time) (store.Scan, error) {
-	return one[store.Scan](ctx, q, `UPDATE scans SET status = 'running', lease = $1, lease_until = $2, started_at = $3, attempts = attempts + 1
-		WHERE id = (SELECT id FROM scans WHERE status = 'queued' ORDER BY seq LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING `+scanCols,
-		lease, until, now)
+func (q queries) ClaimScan(ctx context.Context, lease string, until, now time.Time, maxRunning int) (out store.Scan, err error) {
+	err = q.tx(ctx, func(q queries) error {
+		// One at a time, so that each one sees what the others have taken.
+		if _, err := q.db.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, int64(lockClaims)); err != nil {
+			return err
+		}
+		out, err = one[store.Scan](ctx, q, `WITH projects AS (
+				SELECT project_id, count(*) FILTER (WHERE status = 'running') AS running FROM scans WHERE status IN ('queued', 'running') GROUP BY 1
+			), turns AS (
+				SELECT project_id, running, (SELECT started_at FROM scans l WHERE l.project_id = p.project_id AND started_at IS NOT NULL
+					AND recheck_of = '' ORDER BY seq DESC LIMIT 1) AS last FROM projects p
+			)
+			UPDATE scans SET status = 'running', lease = $1, lease_until = $2, started_at = $3, attempts = attempts + 1
+			WHERE id = (SELECT id FROM scans JOIN turns USING (project_id) WHERE status = 'queued' AND ($4 = 0 OR running < $4)
+				ORDER BY running, last NULLS FIRST, seq LIMIT 1 FOR UPDATE OF scans SKIP LOCKED) RETURNING `+scanCols,
+			lease, until, now, maxRunning)
+		return err
+	})
+	return out, err
 }
 
 // held selects the scan of a worker; an empty lease must not match those nobody holds.

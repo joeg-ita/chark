@@ -18,6 +18,7 @@ No secret is ever in the logs, in the errors or in the audit, and no command acc
 
 - Limits on nesting, on the size of the files and on the total bytes stop zip bombs. A `tar` with paths that go out of the directory is refused.
 - chark reads the files, it never runs them. No build tool is called.
+- Each scan runs in a process of its own, with a limit on the memory (`scan.max_memory`): a file that exhausts it, or that makes a plugin crash, stops that scan and not the server. The process receives the target, the options and, if needed, the token of that one git server or registry; not the password of the database, nor the key of the secrets.
 - Each scan has its own temporary directory, deleted at the end.
 
 ## The network
@@ -39,7 +40,8 @@ Every route declares who can use it, and a test compares all of them with every 
 
 ## What it does not cover
 
-- **External plugins are not isolated**: they have the permissions of the server.
+- **The process of a scan is not a sandbox**: it has the same user of the server, and it can read the same files. It protects from what a file makes chark do by mistake, not from someone who runs code in it. The limit on the memory needs Linux.
+- **External plugins are not isolated**: they have the permissions of the server, in the process of the scan.
 - **Whoever administers the database** can read the results of the scans, and remove the protections of the audit log.
 - **The policies** are written by the project administrators: they have a time limit, but they use the CPU of the server.
 - **`/metrics` has no authentication.**

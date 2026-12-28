@@ -11,10 +11,10 @@ func TestDisableExternalPlugin(t *testing.T) {
 	cfg := *f.svc.Engine
 	cfg.Plugins = map[string]map[string]any{"acme": {"external": map[string]any{"command": "/none", "sha256": strings.Repeat("0", 64)}}}
 	f.svc.Engine = &cfg
-	if _, err := f.svc.registry(nil); err == nil || !strings.Contains(err.Error(), "/none") {
+	if _, err := registry(f.svc.Engine, nil, f.svc.logger); err == nil || !strings.Contains(err.Error(), "/none") {
 		t.Errorf("a missing program: %v", err)
 	}
-	reg, err := f.svc.registry([]string{"acme", "removed-long-ago"})
+	reg, err := registry(f.svc.Engine, []string{"acme", "removed-long-ago"}, f.svc.logger)
 	if err != nil {
 		t.Fatal(err)
 	}

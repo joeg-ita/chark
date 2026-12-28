@@ -77,7 +77,7 @@ func TestTargets(t *testing.T) {
 	other, err := f.CreateProject(ctx, store.Project{Slug: "other", Name: "o", CreatedAt: f.now})
 	ok(t, err)
 	is(t, "deleting from another project", f.DeleteTarget(ctx, other.ID, "app"), store.ErrNotFound)
-	_, err = f.CreateScan(ctx, store.Scan{ProjectID: other.ID, TargetID: f.target.ID, CreatedAt: f.now, Name: "x", Kind: store.KindFile, Upload: "u"}, 10)
+	_, err = f.CreateScan(ctx, store.Scan{ProjectID: other.ID, TargetID: f.target.ID, CreatedAt: f.now, Name: "x", Kind: store.KindFile, Upload: "u"}, store.Quota{Queue: 10})
 	is(t, "scan with the target of another project", err, store.ErrNotFound)
 	ok(t, f.DeleteTarget(ctx, f.project.ID, "app"))
 	_, err = f.Scan(ctx, f.project.ID, first.ID)

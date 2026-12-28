@@ -106,7 +106,7 @@ func (f *fixture) add(sc store.Scan) store.Scan {
 		f.t.Fatal(err)
 	}
 	sc.TargetID = target.ID
-	sc, err = f.st.CreateScan(context.Background(), sc, 100)
+	sc, err = f.st.CreateScan(context.Background(), sc, store.Quota{Queue: 100})
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -559,7 +559,7 @@ func TestDeadServer(t *testing.T) {
 	ctx := context.Background()
 	sc := f.upload(store.KindFile, "go.mod", []byte(goMod), "{}")
 	past := time.Now().Add(-time.Hour)
-	if _, err := f.st.ClaimScan(ctx, "dead", past, past); err != nil {
+	if _, err := f.st.ClaimScan(ctx, "dead", past, past, 0); err != nil {
 		t.Fatal(err)
 	}
 	old, recent := filepath.Join(f.svc.uploads(), "old"), filepath.Join(f.svc.uploads(), "recent")
@@ -630,6 +630,9 @@ func TestFromServer(t *testing.T) {
 	got, err := FromServer(c)
 	if err != nil || got.Secrets != nil || got.MaxUpload != 2<<30 || got.Workers != 2 || !got.Git.Enabled || !got.Registries.Enabled || got.Registries.MaxSize != 2<<30 {
 		t.Errorf("%+v, %v", got, err)
+	}
+	if got.MaxMemory != 2<<30 || got.Quota() != (store.Quota{Queue: 100, ProjectQueue: 50, ProjectBytes: 10 << 30}) || got.ProjectWorkers != 0 {
+		t.Errorf("limits: %+v", got)
 	}
 	c.SecretsKeyFile = filepath.Join(t.TempDir(), "key")
 	if !got.NotifyBy.Enabled || got.Send <= 0 {

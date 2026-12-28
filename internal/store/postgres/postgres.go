@@ -20,6 +20,7 @@ const (
 	lockMigrations = 0x636861726b01 // "chark" 1
 	lockAdmins     = 0x636861726b02
 	lockQueue      = 0x636861726b03
+	lockClaims     = 0x636861726b04
 	lockVulns      = 0x63680001 // with the name of the feed
 )
 

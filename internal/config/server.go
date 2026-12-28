@@ -61,6 +61,8 @@ type Server struct {
 	Uploads        struct {
 		MaxSize  ByteSize `yaml:"max_size"`
 		MaxTotal ByteSize `yaml:"max_total"`
+		// ProjectTotal is the part of MaxTotal that a project can use (0 = all).
+		ProjectTotal ByteSize `yaml:"project_total"`
 	} `yaml:"uploads"`
 	Scan     ServerScan                `yaml:"scan"`
 	Git      Git                       `yaml:"git"`
@@ -77,8 +79,17 @@ type ServerScan struct {
 	// Workers is the number of scans run at once by this server.
 	Workers int `yaml:"workers"`
 	// Queue is the number of scans that can wait, for all the servers together.
-	Queue   int           `yaml:"queue"`
-	Timeout time.Duration `yaml:"timeout"`
+	Queue int `yaml:"queue"`
+	// ProjectWorkers and ProjectQueue are the part of them for a project (0 = all). The first
+	// is for all the servers together.
+	ProjectWorkers int           `yaml:"project_workers"`
+	ProjectQueue   int           `yaml:"project_queue"`
+	Timeout        time.Duration `yaml:"timeout"`
+	// Isolate runs each scan in a process of its own, that a hostile file can stop without
+	// stopping the server.
+	Isolate bool `yaml:"isolate"`
+	// MaxMemory limits that process.
+	MaxMemory ByteSize `yaml:"max_memory"`
 }
 
 // Git controls the scans of remote repositories.
@@ -135,7 +146,7 @@ type VulnDB struct {
 // DefaultServer returns the configuration used without a file.
 func DefaultServer() *Server {
 	s := &Server{Listen: "127.0.0.1:8080", DataDir: "/var/lib/chark", Plugins: map[string]map[string]any{},
-		Scan:     ServerScan{Scan: Default().Scan, Workers: 2, Queue: 100, Timeout: 30 * time.Minute},
+		Scan:     ServerScan{Scan: Default().Scan, Workers: 2, Queue: 100, ProjectQueue: 50, Timeout: 30 * time.Minute, Isolate: true, MaxMemory: 2 << 30},
 		Git:      Git{Enabled: true, AllowedHosts: []string{}, PrivateHosts: []string{}, MaxSize: 2 << 30},
 		Images:   Images{Enabled: true, AllowedHosts: []string{}, PrivateHosts: []string{}, MaxSize: 2 << 30},
 		Webhooks: Webhooks{Enabled: true, AllowedHosts: []string{}, PrivateHosts: []string{}},
@@ -145,7 +156,7 @@ func DefaultServer() *Server {
 			EPSSURL: "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz",
 			NVDURL:  "https://nvd.nist.gov/feeds/json/cve/2.0",
 			EUVDURL: "https://euvdservices.enisa.europa.eu/api/dump/cve-euvd-mapping"}}
-	s.Uploads.MaxSize, s.Uploads.MaxTotal = 2<<30, 20<<30
+	s.Uploads.MaxSize, s.Uploads.MaxTotal, s.Uploads.ProjectTotal = 2<<30, 20<<30, 10<<30
 	s.Database.MaxConns = 10
 	s.Auth.SessionTTL = 12 * time.Hour
 	s.Auth.APIKeyDefaultTTL = 90 * 24 * time.Hour
@@ -214,6 +225,12 @@ func (s *Server) Validate() error {
 	}
 	if s.Uploads.MaxSize < 1 || s.Uploads.MaxTotal < s.Uploads.MaxSize {
 		errs = append(errs, errors.New("uploads: max_size must be > 0 and at most max_total"))
+	}
+	if s.Scan.ProjectWorkers < 0 || s.Scan.ProjectQueue < 0 || s.Uploads.ProjectTotal < 0 {
+		errs = append(errs, errors.New("scan.project_workers, scan.project_queue and uploads.project_total must be >= 0"))
+	}
+	if s.Scan.MaxMemory < 256<<20 {
+		errs = append(errs, errors.New("scan.max_memory must be at least 256MiB"))
 	}
 	if s.Scan.Workers < 1 || s.Scan.Queue < 1 || s.Scan.Timeout < time.Second {
 		errs = append(errs, errors.New("scan: workers and queue must be > 0 and timeout at least 1s"))
@@ -356,11 +373,16 @@ secrets_key_file: ""        # key for the git credentials and the webhooks of th
 uploads:
   max_size: 2GiB
   max_total: 20GiB          # disk space for the uploads waiting for a scan
+  project_total: 10GiB      # the part of it for a project (0 = all)
 
 scan:
   workers: 2                # scans run at once by this server
   queue: 100                # scans that can wait
+  project_workers: 0        # scans of a project run at once, by all the servers (0 = no limit): the projects take turns anyway
+  project_queue: 50         # scans of a project that can wait (0 = no limit)
   timeout: 30m              # longest duration of a scan, clone included
+  isolate: true             # each scan in a process of its own, without the database and the secrets
+  max_memory: 2GiB          # of that process: a scan that needs more fails, the server goes on
   parallelism: 0            # files analyzed at once in a scan (0 = number of CPUs)
   max_depth: 8              # nesting of archives; projects can only lower it
   max_file_size: 512MiB

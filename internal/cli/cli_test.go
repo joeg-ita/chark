@@ -194,7 +194,7 @@ func TestEndToEnd(t *testing.T) {
 	if id := strings.TrimSpace(ok(t, "", "scan", "--no-wait", "app")); len(id) != 36 {
 		t.Errorf("id = %q", id)
 	}
-	for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+	for deadline := time.Now().Add(time.Minute); ; time.Sleep(20 * time.Millisecond) {
 		if strings.Contains(ok(t, "", "scans", "show", sc.ID), "succeeded") {
 			break
 		}

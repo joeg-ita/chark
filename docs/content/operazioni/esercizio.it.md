@@ -28,8 +28,20 @@ Le etichette non contengono mai nomi di progetti, utenti o target.
 ## Disco e memoria
 
 - `uploads.max_total` limita solo gli upload in attesa. Ogni worker può usare anche `scan.max_total_bytes` per un upload, o circa due volte `git.max_size` per un clone.
+- Ogni scansione ha il suo processo, di al massimo `scan.max_memory`: dai alla macchina quella memoria per ogni worker, più 512 MB per il server. Una scansione oltre il limite fallisce, e lo dice; così anche una che il sistema ferma perché la memoria è finita.
 - L'artefatto è eliminato alla fine della scansione. I grafi restano in PostgreSQL: limitali con [`--retention-days`](../guida/progetti.md).
-- Con la coda piena, una nuova scansione riceve `429` con `Retry-After`.
+
+## Molti progetti { #quotas }
+
+I progetti fanno a turno: un worker libero prende una scansione del progetto che ne ha meno in corso, e a parità di quello che aspetta da più tempo. Chi chiede cento scansioni non ferma chi ne chiede una.
+
+| Chiave | Limita, per ogni progetto |
+|---|---|
+| `scan.project_queue` | Le scansioni in attesa: 50 delle 100 di `scan.queue`. |
+| `uploads.project_total` | La dimensione dei suoi upload, in attesa o in scansione: 10 dei 20 GiB di `uploads.max_total`. |
+| `scan.project_workers` | Le scansioni contemporanee, su tutti i server insieme. Nessun limite di default: i worker liberi non farebbero nulla. |
+
+Oltre un limite, una nuova scansione riceve `429` con `Retry-After`, e il messaggio dice se è piena la coda di tutti o quella del progetto.
 
 ## Più server
 

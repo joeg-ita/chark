@@ -28,8 +28,20 @@ The labels never have names of projects, users or targets.
 ## Disk and memory
 
 - `uploads.max_total` limits only the uploads that wait. Each worker can also use `scan.max_total_bytes` for an upload, or about twice `git.max_size` for a clone.
+- Each scan has its own process, of at most `scan.max_memory`: give the machine that memory for each worker, plus 512 MB for the server. A scan over the limit fails, and says so; so does one that the system stops because the memory is over.
 - The artifact is deleted at the end of the scan. The graphs stay in PostgreSQL: limit them with [`--retention-days`](../guida/progetti.md).
-- With the queue full, a new scan gets `429` with `Retry-After`.
+
+## Many projects { #quotas }
+
+The projects take turns: a free worker takes a scan of the project that has fewer running, and among equals of the one that has been waiting for longer. Who asks for a hundred scans does not stop who asks for one.
+
+| Key | Limits, for each project |
+|---|---|
+| `scan.project_queue` | The scans that wait: 50 of the 100 of `scan.queue`. |
+| `uploads.project_total` | The size of its uploads, waiting or being scanned: 10 of the 20 GiB of `uploads.max_total`. |
+| `scan.project_workers` | The scans at once, on all the servers together. No limit by default: free workers would do nothing. |
+
+Over a limit, a new scan gets `429` with `Retry-After`, and the message says if the queue of everybody or that of the project is full.
 
 ## Several servers
 

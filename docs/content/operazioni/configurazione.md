@@ -37,11 +37,16 @@ secrets_key_file: ""        # key for the git credentials and the webhooks of th
 uploads:
   max_size: 2GiB
   max_total: 20GiB          # disk space for the uploads waiting for a scan
+  project_total: 10GiB      # the part of it for a project (0 = all)
 
 scan:
   workers: 2                # scans run at once by this server
   queue: 100                # scans that can wait
+  project_workers: 0        # scans of a project run at once, by all the servers (0 = no limit): the projects take turns anyway
+  project_queue: 50         # scans of a project that can wait (0 = no limit)
   timeout: 30m              # longest duration of a scan, clone included
+  isolate: true             # each scan in a process of its own, without the database and the secrets
+  max_memory: 2GiB          # of that process: a scan that needs more fails, the server goes on
   parallelism: 0            # files analyzed at once in a scan (0 = number of CPUs)
   max_depth: 8              # nesting of archives; projects can only lower it
   max_file_size: 512MiB

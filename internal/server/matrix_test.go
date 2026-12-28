@@ -209,7 +209,7 @@ func TestAuthorizationMatrix(t *testing.T) {
 	var scans [2]string
 	for i := range scans {
 		sc, err := f.store.CreateScan(ctx, store.Scan{ProjectID: web.ID, CreatedByKind: authz.KindUser, CreatedByID: "gone", CreatedByName: "gone",
-			CreatedAt: time.Now(), TargetID: x.ID, Name: "x", Kind: store.KindGit, GitURL: "https://github.com/a/x"}, 10)
+			CreatedAt: time.Now(), TargetID: x.ID, Name: "x", Kind: store.KindGit, GitURL: "https://github.com/a/x"}, store.Quota{Queue: 10})
 		if err != nil {
 			t.Fatal(err)
 		}

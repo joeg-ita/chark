@@ -233,7 +233,7 @@ func TestDeliveryLoop(t *testing.T) {
 	f.svc.Vulns = db
 	w := f.hook("app", r.URL+"/json", webhook.JSON, "high")
 	broken := f.add(store.Scan{Kind: store.KindFile, Name: "x", Upload: "x"})
-	if _, err := db.ClaimScan(ctx, "l", time.Now().Add(time.Minute), time.Now()); err != nil {
+	if _, err := db.ClaimScan(ctx, "l", time.Now().Add(time.Minute), time.Now(), 0); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.FinishScan(ctx, "l", store.ScanOutcome{Status: store.Succeeded, Result: []byte("not gzip"),

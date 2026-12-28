@@ -103,5 +103,6 @@ Submodule e file Git LFS non vengono scaricati: la scansione lo dice in un warni
 | Annidamento degli archivi | 8 | `scan.max_depth` |
 | Dimensione di un file, di un archivio annidato | 512 MiB, 1 GiB | `scan.max_file_size`, `scan.max_nested_size` |
 | Byte totali letti | 8 GiB | `scan.max_total_bytes` |
+| Memoria di una scansione | 2 GiB | `scan.max_memory` |
 
 Un progetto o una scansione possono solo abbassarli.

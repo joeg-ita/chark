@@ -24,7 +24,7 @@ func TestSearch(t *testing.T) {
 	}
 	finished := func(p store.Project, target store.Target, options string) store.Scan {
 		t.Helper()
-		sc, err := f.CreateScan(ctx, store.Scan{ProjectID: p.ID, CreatedByKind: authz.KindUser, CreatedAt: f.now, TargetID: target.ID, Name: "x", Kind: store.KindFile, Upload: "x", Options: []byte(options)}, 10)
+		sc, err := f.CreateScan(ctx, store.Scan{ProjectID: p.ID, CreatedByKind: authz.KindUser, CreatedAt: f.now, TargetID: target.ID, Name: "x", Kind: store.KindFile, Upload: "x", Options: []byte(options)}, store.Quota{Queue: 10})
 		if err != nil {
 			t.Fatal(err)
 		}

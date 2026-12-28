@@ -39,7 +39,7 @@ func (f *fixture) member(p store.Project, name string, role authz.ProjectRole) s
 func finish(t *testing.T, st store.Store, result bool) {
 	t.Helper()
 	now := time.Now()
-	if _, err := st.ClaimScan(ctx, "lease", now.Add(time.Hour), now); err != nil {
+	if _, err := st.ClaimScan(ctx, "lease", now.Add(time.Hour), now, 0); err != nil {
 		t.Fatal(err)
 	}
 	o := store.ScanOutcome{Status: store.Failed, Error: "it went wrong"}
@@ -235,6 +235,18 @@ func TestInvalidScans(t *testing.T) {
 	if p := decode[api.Problem](t, w, 429); p.Code != "queue_full" || w.Header().Get("Retry-After") != "30" {
 		t.Errorf("full queue: %+v %v", p, w.Header())
 	}
+}
+
+func TestProjectQueue(t *testing.T) {
+	f := setup(t)
+	f.srv.Jobs.ProjectQueue = 1
+	ada, bob := f.member(f.project("web"), "ada", authz.Scanner), f.member(f.project("api"), "bob", authz.Scanner)
+	call[api.Scan](f, ada, "POST", "/api/v1/projects/web/scans", gitScan, 202)
+	w := send(f.srv, ada, "POST", "/api/v1/projects/web/scans", gitScan)
+	if p := decode[api.Problem](t, w, 429); p.Code != "queue_full" || !strings.Contains(p.Detail, "this project") || w.Header().Get("Retry-After") == "" {
+		t.Errorf("full: %+v", p)
+	}
+	call[api.Scan](f, bob, "POST", "/api/v1/projects/api/scans", gitScan, 202)
 }
 
 func TestUploadScan(t *testing.T) {

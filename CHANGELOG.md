@@ -5,6 +5,9 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 ## Unreleased
 
 - Container images: `chark scan docker://alpine:3.20` downloads one from a registry, and the archives of `docker save` or with the OCI layout are recognized in the uploads. chark reads the packages of the distribution (deb, apk, rpm) and compares them with the advisories of Debian, Alpine, Red Hat, Rocky Linux and AlmaLinux; Ubuntu and Wolfi can be added. New section `images` of the configuration; in the API `image` in the request of a scan, and the kind `image`. After the upgrade run `chark-server vulndb update`, and add the new names if your configuration has `vulndb.ecosystems`.
+- Each scan runs in a process of its own, with at most `scan.max_memory` (2 GiB): a file that exhausts the memory stops its scan and no longer the server. `scan.isolate: false` goes back to a single process.
+- The projects take turns in the queue, and one can have at most half of it: `scan.project_queue`, `scan.project_workers`, `uploads.project_total`.
+- Helm chart for Kubernetes, in `deploy/helm/chark`.
 
 ## 0.1.0-rc.3 (2026-12-28)
 

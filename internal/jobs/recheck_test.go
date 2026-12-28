@@ -144,7 +144,7 @@ func TestRecheckLoop(t *testing.T) {
 	ctx, db := context.Background(), f.st.(*postgres.Store)
 	f.svc.Vulns, f.svc.Recheck = db, true
 	broken := f.add(store.Scan{Kind: store.KindFile, Name: "x", Upload: "x"})
-	if _, err := db.ClaimScan(ctx, "l", time.Now().Add(time.Minute), time.Now()); err != nil {
+	if _, err := db.ClaimScan(ctx, "l", time.Now().Add(time.Minute), time.Now(), 0); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.FinishScan(ctx, "l", store.ScanOutcome{Status: store.Succeeded, Result: []byte("not gzip")}, time.Now()); err != nil {

@@ -24,18 +24,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/joeg-ita/chark/internal/app"
 	"github.com/joeg-ita/chark/internal/config"
 	"github.com/joeg-ita/chark/internal/diff"
-	"github.com/joeg-ita/chark/internal/engine"
-	"github.com/joeg-ita/chark/internal/extplugin"
 	"github.com/joeg-ita/chark/internal/gitfetch"
 	"github.com/joeg-ita/chark/internal/image"
 	"github.com/joeg-ita/chark/internal/metrics"
 	"github.com/joeg-ita/chark/internal/policy"
 	"github.com/joeg-ita/chark/internal/secrets"
 	"github.com/joeg-ita/chark/internal/store"
-	"github.com/joeg-ita/chark/internal/unpack"
 	"github.com/joeg-ita/chark/internal/vex"
 	"github.com/joeg-ita/chark/internal/vulndb"
 	"github.com/joeg-ita/chark/internal/webhook"
@@ -43,8 +39,6 @@ import (
 	"github.com/joeg-ita/chark/pkg/model"
 	"github.com/joeg-ita/chark/pkg/plugin"
 	"github.com/joeg-ita/chark/plugins/report/native"
-	"github.com/joeg-ita/chark/plugins/source/dir"
-	"github.com/joeg-ita/chark/plugins/source/file"
 )
 
 // ErrFormat means that no active reporter writes the format.
@@ -58,14 +52,23 @@ type Config struct {
 	DataDir             string
 	MaxUpload, MaxTotal int64
 	Workers, Queue      int
-	Timeout             time.Duration
-	Engine              *config.Config
-	Git                 gitfetch.Config
-	Registries          image.Config
-	Secrets             *secrets.Box     // nil if git credentials are not available
-	Metrics             *metrics.Metrics // can be nil
-	Vulns               vulndb.DB        // nil if the vulnerabilities are not looked for
-	NotifyBy            webhook.Config
+	// ProjectWorkers, ProjectQueue and ProjectTotal limit what a project can use of Workers (on
+	// all the servers together), Queue and MaxTotal; 0 is no limit.
+	ProjectWorkers, ProjectQueue int
+	ProjectTotal                 int64
+	Timeout                      time.Duration
+	// Isolate is the command that runs Worker, to scan in a process of its own; if empty the
+	// scans run in this one.
+	Isolate []string
+	// MaxMemory limits that process.
+	MaxMemory  int64
+	Engine     *config.Config
+	Git        gitfetch.Config
+	Registries image.Config
+	Secrets    *secrets.Box     // nil if git credentials are not available
+	Metrics    *metrics.Metrics // can be nil
+	Vulns      vulndb.DB        // nil if the vulnerabilities are not looked for
+	NotifyBy   webhook.Config
 
 	// Recheck compares the last scan of each target with the new vulnerability data, once
 	// nothing has been loaded for Settle: an update loads many sources, one after the other.
@@ -89,7 +92,8 @@ type Config struct {
 func FromServer(c *config.Server) (Config, error) {
 	out := Config{
 		DataDir: c.DataDir, MaxUpload: int64(c.Uploads.MaxSize), MaxTotal: int64(c.Uploads.MaxTotal),
-		Workers: c.Scan.Workers, Queue: c.Scan.Queue, Timeout: c.Scan.Timeout, Engine: c.Engine(),
+		ProjectWorkers: c.Scan.ProjectWorkers, ProjectQueue: c.Scan.ProjectQueue, ProjectTotal: int64(c.Uploads.ProjectTotal),
+		Workers: c.Scan.Workers, Queue: c.Scan.Queue, Timeout: c.Scan.Timeout, MaxMemory: int64(c.Scan.MaxMemory), Engine: c.Engine(),
 		Git: gitfetch.Config{Enabled: c.Git.Enabled, AllowedHosts: c.Git.AllowedHosts, PrivateHosts: c.Git.PrivateHosts,
 			MaxSize: int64(c.Git.MaxSize)},
 		Registries: image.Config{Enabled: c.Images.Enabled, AllowedHosts: c.Images.AllowedHosts, PrivateHosts: c.Images.PrivateHosts,
@@ -119,6 +123,8 @@ type Service struct {
 	wake     chan struct{}
 	stale    chan struct{} // the search index has something to do
 	now      func() time.Time
+	// maxMessage is what is accepted from the process of a scan.
+	maxMessage int
 }
 
 // New creates the service and its directories.
@@ -128,7 +134,7 @@ func New(st store.Store, cfg Config, logger *slog.Logger) (*Service, error) {
 		return nil, err
 	}
 	cfg.DataDir = abs
-	s := &Service{Config: cfg, Git: gitfetch.New(cfg.Git), Images: image.NewFetcher(cfg.Registries), Webhooks: webhook.New(cfg.NotifyBy), store: st, logger: logger, wake: make(chan struct{}, 1), stale: make(chan struct{}, 1), now: time.Now}
+	s := &Service{Config: cfg, Git: gitfetch.New(cfg.Git), Images: image.NewFetcher(cfg.Registries), Webhooks: webhook.New(cfg.NotifyBy), store: st, logger: logger, wake: make(chan struct{}, 1), stale: make(chan struct{}, 1), now: time.Now, maxMessage: maxMessage}
 	for _, d := range []string{s.uploads(), s.work()} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			return nil, fmt.Errorf("data_dir: %w", err)
@@ -139,6 +145,11 @@ func New(st store.Store, cfg Config, logger *slog.Logger) (*Service, error) {
 
 func (s *Service) uploads() string { return filepath.Join(s.DataDir, "uploads") }
 func (s *Service) work() string    { return filepath.Join(s.DataDir, "work") }
+
+// Quota is the part of the queue that can be used.
+func (c *Config) Quota() store.Quota {
+	return store.Quota{Queue: c.Queue, ProjectQueue: c.ProjectQueue, ProjectBytes: c.ProjectTotal}
+}
 
 // Wake tells a free worker of this server that there is a new scan.
 func (s *Service) Wake() { signal(s.wake) }
@@ -229,7 +240,7 @@ func (s *Service) worker(ctx, scans context.Context) {
 	defer t.Stop()
 	for ctx.Err() == nil {
 		lease := rand.Text()
-		sc, err := s.store.ClaimScan(ctx, lease, s.now().Add(s.Lease), s.now())
+		sc, err := s.store.ClaimScan(ctx, lease, s.now().Add(s.Lease), s.now(), s.ProjectWorkers)
 		if err == nil {
 			s.Wake() // there may be more, for the other workers
 			s.process(scans, sc)
@@ -387,24 +398,11 @@ func (s *Service) run(ctx context.Context, sc store.Scan) (out store.ScanOutcome
 		}
 	}()
 
-	var eo engine.Options
-	img, err := s.image(ctx, sc, opts.Platform, work)
-	if err != nil {
-		return out, hidePath(err, s.DataDir)
+	t := s.task(sc, settings, opts, work)
+	if t.Credential, err = s.credential(ctx, sc); err != nil {
+		return out, err
 	}
-	var warnings []string
-	if img != nil {
-		out.ImageDigest = img.Digest
-		eo.Target, eo.Source, eo.Describe = filepath.Join(work, "tree"), dir.Name, func(scan *model.Scan) {
-			img.Describe(scan)
-			if sc.SHA256 != "" {
-				scan.Metadata.Target.Hashes = map[string]string{"SHA-256": sc.SHA256}
-			}
-		}
-	} else if eo.Target, eo.Source, warnings, err = s.prepare(ctx, sc, work, &out); err != nil {
-		return out, hidePath(err, s.DataDir)
-	}
-	eo.TempDir, eo.Name, eo.Input = work, sc.Name, input(sc)
+	var match matcher
 	if s.Vulns != nil {
 		// Before reading the data: what is loaded meanwhile must look new.
 		if out.VulnVersion, _, err = s.store.VulnVersion(ctx); err != nil {
@@ -414,15 +412,20 @@ func (s *Service) run(ctx context.Context, sc store.Scan) (out store.ScanOutcome
 		if at := opts.AsOf; at != nil {
 			m = &vulndb.Matcher{DB: s.Vulns.AsOf(*at), Now: func() time.Time { return *at }, AsOf: at}
 		}
-		eo.Match = m.Match
+		match = m.Match
 	}
-	scan, err := s.scan(ctx, sc, settings, opts, eo)
+	log := s.logger.With("scan", sc.ID)
+	var f findings
+	if len(s.Isolate) > 0 {
+		f, err = t.isolated(ctx, s.Isolate, match, log)
+	} else {
+		f, err = t.do(ctx, match, log)
+	}
+	out.GitCommit, out.ImageDigest = f.Commit, f.Digest
 	if err != nil {
-		return out, hidePath(err, s.DataDir)
+		return out, err
 	}
-	for _, w := range warnings {
-		scan.Warn("", "", w)
-	}
+	scan := f.Scan
 	docs, err := statements(ctx, s.store, sc.ProjectID)
 	if err != nil {
 		return out, err
@@ -502,109 +505,28 @@ func input(sc store.Scan) string {
 	return sc.Name
 }
 
-// hidePath removes the paths of the server from an error shown to the users.
-func hidePath(err error, dir string) error {
-	if strings.Contains(err.Error(), dir) {
-		return errors.New(strings.ReplaceAll(err.Error(), dir, "…"))
-	}
-	return err
-}
-
-// image writes the files of an image in the directory "tree"; nil if the target is not one.
-func (s *Service) image(ctx context.Context, sc store.Scan, platform, work string) (img *image.Image, err error) {
-	limit := int64(s.Engine.Scan.MaxTotalBytes)
-	switch sc.Kind {
-	case store.KindImage:
-		ref, err := s.Images.Check(sc.ImageRef, platform)
-		if err != nil {
-			return nil, err
-		}
-		cred, err := s.credentialOf(ctx, sc.ProjectID, ref.Host)
-		if err != nil {
-			return nil, err
-		}
-		if img, err = s.Images.Fetch(ctx, sc.ImageRef, platform, (*image.Credential)(cred), filepath.Join(work, "image")); err != nil {
-			return nil, err
-		}
-	case store.KindFile:
-		var ok bool
-		if img, ok, err = image.Open(ctx, filepath.Join(s.uploads(), sc.Upload), platform, work, limit); errors.Is(err, os.ErrNotExist) {
-			return nil, errors.New("the upload is no longer there")
-		} else if err != nil || !ok {
-			return nil, err
-		}
-	default:
-		return nil, nil
-	}
-	defer img.Close()
-	return img, img.Extract(ctx, filepath.Join(work, "tree"), limit)
-}
-
-// prepare puts the target in the working directory and returns what to scan.
-func (s *Service) prepare(ctx context.Context, sc store.Scan, work string, out *store.ScanOutcome) (target, source string, warnings []string, err error) {
-	switch sc.Kind {
-	case store.KindGit:
-		cred, err := s.credential(ctx, sc)
-		if err != nil {
-			return "", "", nil, err
-		}
-		target = filepath.Join(work, "tree")
-		res, err := s.Git.Fetch(ctx, sc.GitURL, sc.GitRef, cred, filepath.Join(work, "git"), target)
-		if err != nil {
-			return "", "", nil, err
-		}
-		out.GitCommit = res.Commit
-		return target, dir.Name, res.Warnings, nil
-
-	case store.KindDirectory:
-		f, err := os.Open(filepath.Join(s.uploads(), sc.Upload))
-		if err != nil {
-			return "", "", nil, errors.New("the upload is no longer there")
-		}
-		defer f.Close()
-		target = filepath.Join(work, "tree")
-		d, err := unpack.Open(target, int64(s.Engine.Scan.MaxTotalBytes), unpack.MaxFiles)
-		if err != nil {
-			return "", "", nil, err
-		}
-		defer d.Close()
-		n, err := unpack.TarGz(ctx, f, d)
-		if err != nil {
-			return "", "", nil, fmt.Errorf("extracting the upload: %w", err)
-		}
-		if n > 0 {
-			warnings = append(warnings, fmt.Sprintf("links and special files are ignored: %d", n))
-		}
-		return target, dir.Name, warnings, nil
-	}
-	// The plugins look at the name of the file: a link gives back the original one.
-	upload := filepath.Join(s.uploads(), sc.Upload)
-	if _, err := os.Stat(upload); err != nil {
-		return "", "", nil, errors.New("the upload is no longer there")
-	}
-	d := filepath.Join(work, "file")
-	if err := os.Mkdir(d, 0o700); err != nil {
-		return "", "", nil, err
-	}
-	target = filepath.Join(d, sc.Name)
-	return target, file.Name, nil, os.Symlink(upload, target)
-}
-
 // CredentialContext binds an encrypted token to its project and host.
 func CredentialContext(projectID, host string) string { return "git " + projectID + " " + host }
 
+// credential returns that of the project for the git server or the registry of a scan; nil if it
+// has none.
 func (s *Service) credential(ctx context.Context, sc store.Scan) (*gitfetch.Credential, error) {
-	host, err := s.Git.Check(sc.GitURL, sc.GitRef)
+	var host string
+	var err error
+	switch sc.Kind {
+	case store.KindGit:
+		host, err = s.Git.Check(sc.GitURL, sc.GitRef)
+	case store.KindImage:
+		var ref image.Ref
+		ref, err = s.Images.Check(sc.ImageRef, "")
+		host = ref.Host
+	default:
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
-	return s.credentialOf(ctx, sc.ProjectID, host)
-}
-
-// credentialOf returns the credential of a project for a git server or a registry; nil if it
-// has none.
-func (s *Service) credentialOf(ctx context.Context, projectID, host string) (*gitfetch.Credential, error) {
-	c, err := s.store.GitCredential(ctx, projectID, host)
+	c, err := s.store.GitCredential(ctx, sc.ProjectID, host)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, nil
 	}
@@ -619,47 +541,6 @@ func (s *Service) credentialOf(ctx context.Context, projectID, host string) (*gi
 		return nil, err
 	}
 	return &gitfetch.Credential{Username: c.Username, Token: token}, nil
-}
-
-// registry activates the plugins of the server without those disabled by the project.
-func (s *Service) registry(disabled []string) (*plugin.Registry, error) {
-	reg := app.NewPlugins()
-	known := reg.Registered()
-	for n, c := range s.Engine.Plugins {
-		if _, ok := c[extplugin.Key]; ok {
-			known = append(known, n)
-		}
-	}
-	var sel app.Selection
-	for _, n := range disabled { // a plugin may have been removed since then
-		if slices.Contains(known, n) {
-			sel.Disable = append(sel.Disable, n)
-		}
-	}
-	if err := app.Activate(reg, s.Engine, sel, s.logger); err != nil {
-		return nil, errors.Join(err, reg.Close())
-	}
-	return reg, nil
-}
-
-func (s *Service) scan(ctx context.Context, sc store.Scan, settings api.ProjectSettings, opts api.ScanOptions, eo engine.Options) (*model.Scan, error) {
-	reg, err := s.registry(settings.DisabledPlugins)
-	if err != nil {
-		return nil, err
-	}
-	defer reg.Close()
-	cfg := *s.Engine
-	// Project and request can only lower the limits, whatever they contain.
-	for _, d := range []*int{settings.MaxDepth, opts.MaxDepth} {
-		if d != nil {
-			cfg.Scan.MaxDepth = min(cfg.Scan.MaxDepth, *d)
-		}
-	}
-	if m := opts.MaxFileSize; m > 0 {
-		cfg.Scan.MaxFileSize = min(cfg.Scan.MaxFileSize, config.ByteSize(m))
-	}
-	cfg.Scan.Exclude = slices.Concat(cfg.Scan.Exclude, settings.Exclude, opts.Exclude)
-	return app.NewEngine(reg, &cfg, s.logger.With("scan", sc.ID)).Run(ctx, eo)
 }
 
 func encode(scan *model.Scan) ([]byte, error) {
@@ -681,7 +562,7 @@ func decode(result []byte) (*model.Scan, error) {
 
 // Diff compares the results of two scans.
 func (s *Service) Diff(from, to []byte, disabled []string) (*api.ScanDiff, error) {
-	reg, err := s.registry(disabled)
+	reg, err := registry(s.Engine, disabled, s.logger)
 	if err != nil {
 		return nil, err
 	}
@@ -732,7 +613,7 @@ func assess(reg *plugin.Registry, scan *model.Scan, profiles []string) error {
 // Report converts the result of a scan to a format. The profiles for post-quantum cryptography
 // replace those of the scan, if there are any.
 func (s *Service) Report(ctx context.Context, result []byte, disabled []string, format string, profiles ...string) ([]byte, error) {
-	reg, err := s.registry(disabled)
+	reg, err := registry(s.Engine, disabled, s.logger)
 	if err != nil {
 		return nil, err
 	}

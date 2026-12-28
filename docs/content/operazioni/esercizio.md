@@ -31,6 +31,24 @@ The labels never have names of projects, users or targets.
 - Each scan has its own process, of at most `scan.max_memory`: give the machine that memory for each worker, plus 512 MB for the server. A scan over the limit fails, and says so; so does one that the system stops because the memory is over.
 - The artifact is deleted at the end of the scan. The graphs stay in PostgreSQL: limit them with [`--retention-days`](../guida/progetti.md).
 
+### How much it can do { #capacity }
+
+Measured on a laptop of 2017 with two cores (Intel i5-7200U), 8 GB of memory, and PostgreSQL on the same machine:
+
+| Artifact | Time of a scan, one worker | Result in the database |
+|---|---|---|
+| `go.mod` of chark | 0.1 s | 4 kB |
+| Alpine image, 8 MB | 0.2 s | 3 kB |
+| Go program, 59 MB | 0.7 s | 10 kB |
+| Python image on Debian, 128 MB | 2.6 s | 43 kB |
+| Jenkins, 54 MB with its Java libraries | 4.1 s | 26 kB |
+
+- **Scans**: a mix of the five in equal parts makes about 2,100 scans per hour with one worker, and 2,200 with two. A scan already uses more than one core: add workers only where there are more cores.
+- **Memory**: the process of a scan used less than 100 MB, the server 170 MB. Applications with many more dependencies need more.
+- **Database**: 300 MB for the vulnerabilities of five ecosystems, then about 20 kB for each scan of this mix. With 20,000 scans it was 700 MB; `pg_dump -Fc` took 45 seconds and `pg_restore -j 2` 22 seconds.
+
+To measure your machine with your artifacts, start a **test** server and run `go run ./cmd/chark-load -h` in the repository: it creates projects and fills the queue.
+
 ## Many projects { #quotas }
 
 The projects take turns: a free worker takes a scan of the project that has fewer running, and among equals of the one that has been waiting for longer. Who asks for a hundred scans does not stop who asks for one.

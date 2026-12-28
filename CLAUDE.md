@@ -6,7 +6,7 @@ Guida per Claude Code (claude.ai/code) quando lavora su questo repository.
 
 chark è un server API Go (`chark-server`), interrogato da una CLI (`chark`), che scansiona una codebase o un artefatto compilato (jar, war, ear, wheel, binari Go, archivi) e produce SBOM, CBOM, vulnerabilità, VEX e readiness post-quantum da un unico grafo. La documentazione è il sito in `docs/` (<https://joeg-ita.github.io/chark/>); le regole per scriverla sono in [docs/README.md](docs/README.md). Analisi di mercato, specifica del server e roadmap originali restano nella storia di git (`git show 3332793:docs/architettura.md`). L'architettura a plugin riprende quella di [manent](https://github.com/manent-deployer/manent).
 
-**Stato**: tutte le fasi della roadmap (S0–S6, M0–M5) sono completate, e così la fase 1 (release firmate). La fase 2 (ricontrollo, notifiche, ricerca tra progetti) è completa. Aggiornare questo file a ogni fase conclusa.
+**Stato**: tutte le fasi della roadmap (S0–S6, M0–M5) sono completate, e così la fase 1 (release firmate). La fase 2 (ricontrollo, notifiche, ricerca tra progetti) e la fase 3 (immagini container, processo isolato, quote, Helm, prove di carico) sono complete. Aggiornare questo file a ogni fase conclusa.
 
 ## Requisiti tecnici
 
@@ -79,6 +79,7 @@ Flusso: `cli` → API → `jobs` → `app.Activate` (plugin da default, `chark-s
 - `internal/webhook` scrive, firma (Standard Webhooks) e invia i messaggi; `internal/jobs/notify.go` decide cosa dire e riprova. Le consegne si salvano nella stessa transazione della scansione di cui parlano (`ScanOutcome.Deliveries`, `AddDelivery`). Il confronto è `diff.News` con `PreviousScan`: vale sia per i ricontrolli sia per le scansioni, perché la prima delle due che vede i dati nuovi è l'unica che può avvisare. L'URL di un webhook è un segreto: cifrato, mai in risposte, log, errori o audit.
 - `internal/egress`: unico modo di connettersi a un indirizzo scelto dagli utenti (cloni, immagini e webhook). Controlla host e indirizzo al momento della connessione: non aggirarlo (niente proxy, niente client HTTP propri).
 - `internal/gitfetch`: scarica un commit e scrive solo directory e file regolari. `gittest` è un server git di prova.
+- `internal/loadtest`, `cmd/chark-load`: prove di carico, non distribuite con le release. Le cifre pubblicate sono in `operazioni/esercizio`: rimisurarle quando cambia molto il motore o il formato dei risultati.
 - `internal/image`: immagini container, da un archivio (`Open`) o da un registro (`Fetcher`). `Extract` scrive il filesystem finale dal livello più alto al più basso, così ciò che è nascosto non viene mai scritto; poi il motore scansiona una directory e `Describe` corregge il componente root. Le variabili d'ambiente dell'immagine possono contenere segreti: non leggerle. `imagetest` è il registro dei test.
 - `internal/unpack`: unico modo di scrivere file non fidati (tar, cloni). `internal/secrets`: AES-256-GCM legato a progetto e host.
 - `internal/servercli`: comandi di `chark-server`; configurazione in `internal/config/server.go`.

@@ -31,6 +31,24 @@ Le etichette non contengono mai nomi di progetti, utenti o target.
 - Ogni scansione ha il suo processo, di al massimo `scan.max_memory`: dai alla macchina quella memoria per ogni worker, più 512 MB per il server. Una scansione oltre il limite fallisce, e lo dice; così anche una che il sistema ferma perché la memoria è finita.
 - L'artefatto è eliminato alla fine della scansione. I grafi restano in PostgreSQL: limitali con [`--retention-days`](../guida/progetti.md).
 
+### Quanto può fare { #capacity }
+
+Misurato su un portatile del 2017 con due core (Intel i5-7200U), 8 GB di memoria, e PostgreSQL sulla stessa macchina:
+
+| Artefatto | Tempo di una scansione, un worker | Risultato nel database |
+|---|---|---|
+| `go.mod` di chark | 0,1 s | 4 kB |
+| Immagine Alpine, 8 MB | 0,2 s | 3 kB |
+| Programma Go, 59 MB | 0,7 s | 10 kB |
+| Immagine Python su Debian, 128 MB | 2,6 s | 43 kB |
+| Jenkins, 54 MB con le sue librerie Java | 4,1 s | 26 kB |
+
+- **Scansioni**: un misto dei cinque in parti uguali fa circa 2.100 scansioni all'ora con un worker, e 2.200 con due. Una scansione usa già più di un core: aggiungi worker solo dove ci sono più core.
+- **Memoria**: il processo di una scansione ha usato meno di 100 MB, il server 170 MB. Applicazioni con molte più dipendenze ne richiedono di più.
+- **Database**: 300 MB per le vulnerabilità di cinque ecosistemi, poi circa 20 kB per ogni scansione di questo misto. Con 20.000 scansioni era di 700 MB; `pg_dump -Fc` ha impiegato 45 secondi e `pg_restore -j 2` 22 secondi.
+
+Per misurare la tua macchina con i tuoi artefatti, avvia un server **di prova** ed esegui `go run ./cmd/chark-load -h` nel repository: crea progetti e riempie la coda.
+
 ## Molti progetti { #quotas }
 
 I progetti fanno a turno: un worker libero prende una scansione del progetto che ne ha meno in corso, e a parità di quello che aspetta da più tempo. Chi chiede cento scansioni non ferma chi ne chiede una.

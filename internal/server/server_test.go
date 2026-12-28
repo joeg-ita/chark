@@ -20,6 +20,7 @@ import (
 	"github.com/joeg-ita/chark/internal/authz"
 	"github.com/joeg-ita/chark/internal/config"
 	"github.com/joeg-ita/chark/internal/gitfetch"
+	"github.com/joeg-ita/chark/internal/image"
 	"github.com/joeg-ita/chark/internal/jobs"
 	"github.com/joeg-ita/chark/internal/oidc"
 	"github.com/joeg-ita/chark/internal/secrets"
@@ -67,7 +68,7 @@ func newServerOIDC(t *testing.T, st store.Store, log io.Writer, provider oidc.Co
 		t.Fatal(err)
 	}
 	js, err := jobs.New(st, jobs.Config{DataDir: t.TempDir(), MaxUpload: 1000, MaxTotal: 10_000, Queue: 3, Timeout: time.Minute,
-		Engine: config.Default(), Git: gitfetch.Config{Enabled: true}, NotifyBy: webhook.Config{Enabled: true}, Secrets: box}, logger)
+		Engine: config.Default(), Git: gitfetch.Config{Enabled: true}, Registries: image.Config{Enabled: true, AllowedHosts: []string{"docker.io", "ghcr.io"}}, NotifyBy: webhook.Config{Enabled: true}, Secrets: box}, logger)
 	if err != nil {
 		t.Fatal(err)
 	}

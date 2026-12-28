@@ -53,10 +53,10 @@ func TestIndexLoop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.st.CreateScan(ctx, store.Scan{ProjectID: f.project.ID, TargetID: x.ID, CreatedByKind: "user", CreatedAt: time.Now(), Name: "x", Kind: store.KindFile, Upload: "x"}, 10); err != nil {
+	if _, err := f.st.CreateScan(ctx, store.Scan{ProjectID: f.project.ID, TargetID: x.ID, CreatedByKind: "user", CreatedAt: time.Now(), Name: "x", Kind: store.KindFile, Upload: "x"}, store.Quota{Queue: 10}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.st.ClaimScan(ctx, "l", time.Now().Add(time.Minute), time.Now()); err != nil {
+	if _, err := f.st.ClaimScan(ctx, "l", time.Now().Add(time.Minute), time.Now(), 0); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.st.FinishScan(ctx, "l", store.ScanOutcome{Status: store.Succeeded, Result: []byte("not gzip")}, time.Now()); err != nil {

@@ -9,15 +9,17 @@ chark-server vulndb update        # scarica ciò che è cambiato
 chark-server vulndb status        # cosa è caricato, e di quando
 ```
 
-La prima volta scarica circa 600 MB, di cui 260 dal NVD; poi solo ciò che è cambiato. Un server può farlo da solo:
+La prima volta scarica circa 750 MB, di cui 260 dal NVD e 150 dalle distribuzioni Linux; poi solo ciò che è cambiato. Un server può farlo da solo:
 
 ```yaml title="chark-server.yml"
 vulndb:
   update_every: 24h                    # spento di default
-  ecosystems: [maven, golang, pypi, npm, nuget, composer, cargo, gem]
+  ecosystems: [maven, golang, pypi, npm, debian]    # di default tutti, tranne ubuntu e wolfi
 ```
 
 Dopo un aggiornamento di chark che aggiunge ecosistemi, esegui `vulndb update`: fino ad allora le scansioni li segnalano come non controllati. Se `ecosystems` è nel tuo file di configurazione, aggiungi lì quelli nuovi. Per C e C++ non c'è nulla da aggiungere, ma serve il NVD: quando chark ha un nuovo elenco di librerie, l'aggiornamento successivo ne rilegge tutti i file.
+
+L'elenco ha gli ecosistemi e le distribuzioni che usi. `ubuntu` (1 GB da scaricare) e `wolfi` (350 MB) non sono in quello predefinito.
 
 Più server sullo stesso database si dividono il lavoro.
 

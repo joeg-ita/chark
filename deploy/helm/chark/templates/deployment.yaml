@@ -1,0 +1,119 @@
+{{- $shared := has "ReadWriteMany" .Values.persistence.accessModes }}
+{{- if and (gt (int .Values.replicas) 1) (not (and .Values.persistence.enabled $shared)) }}
+{{- fail "more than one replica needs the same data_dir: set persistence.enabled and persistence.accessModes=[ReadWriteMany], on a storage class that has it" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "chark.fullname" . }}
+  labels: {{- include "chark.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels: {{- include "chark.selector" . | nindent 6 }}
+  strategy:
+    type: {{ ternary "RollingUpdate" "Recreate" $shared }}
+  template:
+    metadata:
+      labels:
+        {{- include "chark.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        checksum/config: {{ include "chark.config" . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "chark.fullname" . }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60 # the scans in progress have 20 seconds to finish
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: server
+          image: {{ .Values.image.repository }}{{ if .Values.image.digest }}@{{ .Values.image.digest }}{{ else }}:{{ .Values.image.tag | default .Chart.AppVersion }}{{ end }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          env:
+            - name: CHARK_DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.existingSecret }}, key: {{ .Values.secretKeys.databaseURL }}}
+            {{- if .Values.secretKeys.oidcClientSecret }}
+            - name: CHARK_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.existingSecret }}, key: {{ .Values.secretKeys.oidcClientSecret }}}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - {name: http, containerPort: 8080}
+            {{- if .Values.metrics.enabled }}
+            - {name: metrics, containerPort: 9090}
+            {{- end }}
+          startupProbe: # the first start migrates the database
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 2
+            failureThreshold: 150
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 20
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            timeoutSeconds: 5
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - {name: config, mountPath: /etc/chark/chark-server.yml, subPath: chark-server.yml, readOnly: true}
+            - {name: data, mountPath: /var/lib/chark}
+            {{- if .Values.secretKeys.secretsKey }}
+            - {name: secrets, mountPath: /etc/chark/secrets, readOnly: true}
+            {{- end }}
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        - name: config
+          configMap: {name: {{ include "chark.fullname" . }}}
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim: {claimName: {{ .Values.persistence.existingClaim | default (include "chark.fullname" .) }}}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- if .Values.secretKeys.secretsKey }}
+        - name: secrets
+          secret:
+            secretName: {{ .Values.existingSecret }}
+            defaultMode: 0440
+            items: [{key: {{ .Values.secretKeys.secretsKey }}, path: secrets-key}]
+        {{- end }}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints: {{- toYaml . | nindent 8 }}
+      {{- end }}

@@ -22,7 +22,7 @@ func TestPolicies(t *testing.T) {
 		t.Fatal(err)
 	}
 	sc, err := f.store.CreateScan(ctx, store.Scan{ProjectID: p.ID, CreatedByKind: authz.KindUser, CreatedByID: "a", CreatedByName: "a", CreatedAt: time.Now(),
-		TargetID: x.ID, Name: "x", Kind: store.KindGit, GitURL: "https://github.com/a/x"}, 10)
+		TargetID: x.ID, Name: "x", Kind: store.KindGit, GitURL: "https://github.com/a/x"}, store.Quota{Queue: 10})
 	if err != nil {
 		t.Fatal(err)
 	}

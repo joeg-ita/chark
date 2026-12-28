@@ -6,6 +6,7 @@ Ogni ecosistema, detector e formato è un plugin. `chark plugin list` mostra que
 |---|---|---|
 | `dir`, `file` | source | Aprono una directory o un file. |
 | `java`, `go`, `python`, `npm`, `dotnet`, `cpp`, `php`, `rust`, `ruby` | cataloger | Trovano i [componenti](../guida/scansioni.md#ecosystems). |
+| `os-packages` | cataloger | Legge i pacchetti delle [distribuzioni Linux](../guida/scansioni.md#images). |
 | `java-crypto`, `go-crypto`, `key-material`, `crypto-config` | crypto detector | Trovano la [crittografia](../guida/crittografia.md). |
 | `crypto-libraries` | analyzer | Aggiunge gli algoritmi offerti dalle librerie note. |
 | `go-reachability` | cataloger, analyzer | Cerca le [funzioni vulnerabili](../guida/vex.md#go) nei binari Go. |

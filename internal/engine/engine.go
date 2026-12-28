@@ -14,6 +14,7 @@ import (
 	"os"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -39,6 +40,8 @@ type Options struct {
 	Name, Input string
 	// TempDir is where the temporary files are created ("" = the default of the system).
 	TempDir string
+	// Describe, if set, adds to the scan what is known of the target.
+	Describe func(*model.Scan)
 	// Match, if set, looks for the vulnerabilities of the components, before the analyzers.
 	Match func(context.Context, *model.Scan) error
 }
@@ -113,7 +116,11 @@ func (e *Engine) Run(ctx context.Context, opts Options) (*model.Scan, error) {
 	}
 
 	addRoot(scan)
-	linkContainment(scan)
+	if opts.Describe != nil {
+		opts.Describe(scan)
+	}
+	linkContainment(scan, v.installed)
+	dropTrusted(scan, v.installed)
 	linkCrypto(scan)
 	scan.Normalize() // the files are read in parallel: the analyzers must not see in which order
 	if opts.Match != nil {
@@ -238,8 +245,9 @@ func addRoot(scan *model.Scan) {
 // linkContainment adds "contains" relationships: a component is contained by the component
 // found at the location of its nearest enclosing archive, otherwise by the root.
 // Components with an explicit container (an incoming "contains" or "dependsOn" relationship
-// added by the cataloger) keep it and are not linked again.
-func linkContainment(scan *model.Scan) {
+// added by the cataloger) keep it and are not linked again. installed has the locations of the
+// files of the packages of the operating system.
+func linkContainment(scan *model.Scan, installed map[string]string) {
 	at := map[string]string{} // location → ID of the component identifying that file
 	for _, c := range scan.Components {
 		if c.ID == RootID || c.Identified.Method == model.IDManifest {
@@ -258,10 +266,22 @@ func linkContainment(scan *model.Scan) {
 		}
 	}
 	for _, c := range scan.Components {
-		if c.ID == RootID || hasParent[c.ID] {
+		if c.ID == RootID {
 			continue
 		}
 		parent := RootID
+		outer, _, _ := strings.Cut(firstLoc(c), model.LocationSep)
+		// The database of the packages is itself a file of one of them.
+		if owner := installed[outer]; owner != "" && !c.OfSystem() {
+			parent = owner
+			if c.Properties == nil {
+				c.Properties = map[string]string{}
+			}
+			c.Properties[model.PropInstalledBy] = owner
+		}
+		if hasParent[c.ID] {
+			continue
+		}
 		for loc := model.ParentLocation(firstLoc(c)); loc != ""; loc = model.ParentLocation(loc) {
 			if id, ok := at[loc]; ok && id != c.ID {
 				parent = id
@@ -269,6 +289,48 @@ func linkContainment(scan *model.Scan) {
 			}
 		}
 		scan.Relationships = append(scan.Relationships, model.Relationship{From: parent, To: c.ID, Type: model.RelContains})
+	}
+}
+
+// PropTrusted is the property of the target with the number of the certificates and public keys
+// left out by dropTrusted.
+const PropTrusted = "crypto.trustedByDistribution"
+
+// dropTrusted removes the certificates and the public keys that come with the packages of the
+// operating system, as those of the public authorities: hundreds, that are not of the target
+// and that the distribution replaces. The private keys stay.
+func dropTrusted(scan *model.Scan, installed map[string]string) {
+	gone := map[string]bool{}
+	for _, a := range scan.CryptoAssets {
+		if a.AssetType != model.AssetCertificate && (a.Material == nil || a.Material.Type != model.MaterialPublicKey) {
+			continue
+		}
+		gone[a.ID] = slices.ContainsFunc(a.Evidence, func(e model.Evidence) bool { return installed[e.Location] != "" })
+	}
+	n := 0
+	scan.CryptoAssets = slices.DeleteFunc(scan.CryptoAssets, func(a *model.CryptoAsset) bool {
+		if gone[a.ID] {
+			n++
+		}
+		return gone[a.ID]
+	})
+	if n == 0 {
+		return
+	}
+	scan.Relationships = slices.DeleteFunc(scan.Relationships, func(r model.Relationship) bool { return gone[r.From] || gone[r.To] })
+	// The algorithms that were there only because of them.
+	used := map[string]bool{}
+	for _, r := range scan.Relationships {
+		used[r.To] = true
+	}
+	scan.CryptoAssets = slices.DeleteFunc(scan.CryptoAssets, func(a *model.CryptoAsset) bool {
+		return a.AssetType == model.AssetAlgorithm && len(a.Evidence) == 0 && !used[a.ID]
+	})
+	if root := scan.Component(RootID); root != nil {
+		if root.Properties == nil {
+			root.Properties = map[string]string{}
+		}
+		root.Properties[PropTrusted] = strconv.Itoa(n)
 	}
 }
 
@@ -376,4 +438,25 @@ type visitor struct {
 	sem        chan struct{}
 	archiveExt map[string]bool
 	totalWarn  sync.Once
+
+	mu        sync.Mutex
+	installed map[string]string // location → ID of the package with the file
+}
+
+// merge adds what a plugin found.
+func (v *visitor) merge(p *model.Partial) {
+	v.scan.Merge(p)
+	if p == nil || len(p.Files) == 0 {
+		return
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.installed == nil {
+		v.installed = map[string]string{}
+	}
+	for l, id := range p.Files {
+		if prev, ok := v.installed[l]; !ok || id < prev { // the order of the files must not matter
+			v.installed[l] = id
+		}
+	}
 }

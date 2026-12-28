@@ -37,11 +37,16 @@ secrets_key_file: ""        # key for the git credentials and the webhooks of th
 uploads:
   max_size: 2GiB
   max_total: 20GiB          # disk space for the uploads waiting for a scan
+  project_total: 10GiB      # the part of it for a project (0 = all)
 
 scan:
   workers: 2                # scans run at once by this server
   queue: 100                # scans that can wait
+  project_workers: 0        # scans of a project run at once, by all the servers (0 = no limit): the projects take turns anyway
+  project_queue: 50         # scans of a project that can wait (0 = no limit)
   timeout: 30m              # longest duration of a scan, clone included
+  isolate: true             # each scan in a process of its own, without the database and the secrets
+  max_memory: 2GiB          # of that process: a scan that needs more fails, the server goes on
   parallelism: 0            # files analyzed at once in a scan (0 = number of CPUs)
   max_depth: 8              # nesting of archives; projects can only lower it
   max_file_size: 512MiB
@@ -57,6 +62,13 @@ git:
   private_hosts: []         # hosts that can have a private address (e.g. [git.corp.example])
   max_size: 2GiB            # of a clone
 
+# Images of containers in a registry, https only. Private addresses are refused.
+images:
+  enabled: true
+  allowed_hosts: []         # if not empty, the only registries allowed (e.g. [docker.io, ghcr.io])
+  private_hosts: []         # registries that can have a private address (e.g. [registry.corp.example])
+  max_size: 2GiB            # of the compressed layers
+
 # Messages to the services chosen by the projects, https only. Private addresses are refused.
 webhooks:
   enabled: true             # they also need secrets_key_file
@@ -67,7 +79,8 @@ webhooks:
 vulndb:
   update_every: 0s          # e.g. 24h; 0s = only with chark-server vulndb update
   recheck: true             # after an update, compares again the last scan of each target
-  ecosystems: [maven, golang, pypi, npm, nuget, composer, cargo, gem]
+  ecosystems: [maven, golang, pypi, npm, nuget, composer, cargo, gem, debian, alpine, redhat, rocky, almalinux]
+                            # also ubuntu (1 GB to download) and wolfi (350 MB)
   # The addresses can be those of a mirror; "" turns a source off.
   osv_url: https://osv-vulnerabilities.storage.googleapis.com
   kev_url: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json

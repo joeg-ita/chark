@@ -118,14 +118,14 @@ func (v *visitor) file(tree fs.FS, p, prefix string, depth int, d fs.DirEntry) {
 		if err != nil {
 			v.scan.Warn(c.Name(), loc, err.Error())
 		}
-		v.scan.Merge(part)
+		v.merge(part)
 	}
 	for _, dt := range dets {
 		part, err := dt.Detect(v.ctx, in)
 		if err != nil {
 			v.scan.Warn(dt.Name(), loc, err.Error())
 		}
-		v.scan.Merge(part)
+		v.merge(part)
 	}
 	if !archive {
 		return

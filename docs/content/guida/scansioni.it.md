@@ -4,10 +4,11 @@
 chark scan app.ear                                        # un file
 chark scan ./my-repo                                      # una directory
 chark scan https://github.com/joeg-ita/chark --ref v1.2   # un repository, clonato dal server
+chark scan docker://ghcr.io/acme/shop:1.2                 # un'immagine, scaricata dal server
 chark scan --target api                                   # il repository registrato nel target
 ```
 
-Un argomento con `://` è un URL git, ogni altro è un percorso locale.
+Un argomento con `docker://` è un'[immagine](#images), un altro con `://` è un URL git, ogni altro è un percorso locale.
 
 ## Ecosistemi { #ecosystems }
 
@@ -23,7 +24,7 @@ Un argomento con `://` è un URL git, ogni altro è un percorso locale.
 | **Rust** | `Cargo.lock`; binari (ELF, PE, Mach-O), vedi sotto. |
 | **Ruby** | `Gemfile.lock`, `gems.locked`, gem installate, file `.gem`. |
 
-Gli archivi zip e tar vengono aperti ovunque si trovino. Per un altro ecosistema basta un [plugin](../plugins/scrivere.md). Le immagini container non vengono lette.
+Gli archivi zip e tar vengono aperti ovunque si trovino. Per un altro ecosistema basta un [plugin](../plugins/scrivere.md).
 
 Ciò che un manifest chiede non è ciò che viene installato. Un `package.json`, `Cargo.toml`, `composer.json` o `Gemfile` senza il suo lock file non viene letto; un progetto .NET dà solo i suoi pacchetti diretti.
 
@@ -41,6 +42,7 @@ Ciò che un manifest chiede non è ciò che viene installato. Un `package.json`,
 Una scansione appartiene a un target del progetto. Se non indichi `--target`:
 
 - un URL git va al target che ha quel repository;
+- un'immagine di un registro va a quello con il suo nome e `-image`: `ghcr.io/acme/shop:1.2` diventa `shop-image`;
 - altrimenti il nome viene dal repository, dalla directory, o dal file senza estensione: `App.jar` diventa `app`.
 
 Un target mancante viene aggiunto. Usa `--target` quando il nome del file contiene la versione: `app-1.2.3.jar` creerebbe un target per ogni versione.
@@ -49,6 +51,33 @@ Un target mancante viene aggiunto. Usa `--target` quando il nome del file contie
 chark target create api --repo https://github.com/acme/api --ref main
 chark target list
 ```
+
+## Immagini container { #images }
+
+```sh
+chark scan docker://alpine:3.20                                   # Docker Hub, se manca il registro
+chark scan docker://ghcr.io/acme/shop@sha256:… --platform linux/arm64
+docker save shop:1.2 -o shop.tar && chark scan shop.tar           # senza un registro
+```
+
+chark scansiona i file che vedrebbe un container: ciò che un livello superiore elimina o sostituisce non è nei risultati. Gli archivi di `docker save` (anche di Podman, Buildah e Skopeo) e quelli con il layout OCI vengono riconosciuti da soli; salva un'immagine alla volta.
+
+Oltre alle librerie dell'applicazione, legge i pacchetti della distribuzione:
+
+| Pacchetti | Distribuzioni |
+|---|---|
+| **deb** | Debian, Ubuntu e le immagini "distroless". |
+| **apk** | Alpine, Wolfi. |
+| **rpm** | Red Hat Enterprise Linux e UBI, Rocky Linux, AlmaLinux, Fedora, SUSE e le altre con un database RPM. |
+
+Non tutte hanno [dati sulle vulnerabilità](vulnerabilita.md#distributions). Gli stessi pacchetti vengono letti in una directory con i file di un sistema.
+
+- **Ciò che viene da un pacchetto**: una libreria Python installata da un pacchetto della distribuzione ha la proprietà `installedBy`, e le sue vulnerabilità sono quelle del pacchetto. La distribuzione le corregge senza cambiare la versione.
+- **Certificati della distribuzione**: i certificati e le chiavi pubbliche dei suoi pacchetti, come quelli delle autorità pubbliche, non sono nel CBOM: la proprietà `crypto.trustedByDistribution` dell'immagine dice quanti sono. Le chiavi private ci sono sempre.
+- **Piattaforma predefinita**: `linux/amd64`, se l'immagine ne ha molte.
+- **Registri privati**: un token per l'host, come per git: `chark git-credential set ghcr.io -u UTENTE`. Per Docker Hub l'host è `docker.io`.
+
+Della configurazione dell'immagine si leggono solo piattaforma, data ed etichette: chark non cerca password nelle sue variabili.
 
 ## Cosa non viene inviato
 
@@ -69,9 +98,11 @@ Submodule e file Git LFS non vengono scaricati: la scansione lo dice in un warni
 | Limite | Default | Chiave |
 |---|---|---|
 | Dimensione di un upload | 2 GiB | `uploads.max_size` |
+| Livelli compressi di un'immagine | 2 GiB | `images.max_size` |
 | Durata, clone compreso | 30 minuti | `scan.timeout` |
 | Annidamento degli archivi | 8 | `scan.max_depth` |
 | Dimensione di un file, di un archivio annidato | 512 MiB, 1 GiB | `scan.max_file_size`, `scan.max_nested_size` |
 | Byte totali letti | 8 GiB | `scan.max_total_bytes` |
+| Memoria di una scansione | 2 GiB | `scan.max_memory` |
 
 Un progetto o una scansione possono solo abbassarli.

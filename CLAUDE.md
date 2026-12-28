@@ -6,7 +6,7 @@ Guida per Claude Code (claude.ai/code) quando lavora su questo repository.
 
 chark è un server API Go (`chark-server`), interrogato da una CLI (`chark`), che scansiona una codebase o un artefatto compilato (jar, war, ear, wheel, binari Go, archivi) e produce SBOM, CBOM, vulnerabilità, VEX e readiness post-quantum da un unico grafo. La documentazione è il sito in `docs/` (<https://joeg-ita.github.io/chark/>); le regole per scriverla sono in [docs/README.md](docs/README.md). Analisi di mercato, specifica del server e roadmap originali restano nella storia di git (`git show 3332793:docs/architettura.md`). L'architettura a plugin riprende quella di [manent](https://github.com/manent-deployer/manent).
 
-**Stato**: tutte le fasi della roadmap (S0–S6, M0–M5) sono completate, e così la fase 1 (release firmate). La fase 2 (ricontrollo, notifiche, ricerca tra progetti) è completa. Aggiornare questo file a ogni fase conclusa.
+**Stato**: tutte le fasi della roadmap (S0–S6, M0–M5) sono completate, e così la fase 1 (release firmate). La fase 2 (ricontrollo, notifiche, ricerca tra progetti) e la fase 3 (immagini container, processo isolato, quote, Helm, prove di carico) sono complete. Aggiornare questo file a ogni fase conclusa.
 
 ## Requisiti tecnici
 
@@ -33,6 +33,7 @@ Flusso: `cli` → API → `jobs` → `app.Activate` (plugin da default, `chark-s
 - **Cataloger**: `Match` deve essere economico e non leggere il contenuto (c'è `FileInfo.Header`, 512 byte). Ogni componente riporta `Identified` (metodo e confidenza). Non inventare purl: senza groupId Maven il purl resta vuoto. La tabella `plugins/catalog/java/groups.go` è un ripiego curato (regole più specifiche prima, `MinMajor` per i progetti che hanno cambiato groupId); con `central_lookup` (spento per default: usa la rete) gli archivi senza metadati si cercano per SHA-1 (`central.go`), scartando le risposte ambigue. `relocated.go` riconosce le librerie copiate sotto un altro package: la versione si scrive solo se è certa.
   - Ecosistemi: il valore è il tipo del purl. Uno nuovo richiede il cataloger, il confronto in `internal/versions`, la riga in `vulndb.Ecosystems` con un record vero in `vulntest/osv`, il default di `vulndb.ecosystems` e le librerie in `kb`. `conan` e `vcpkg` si confrontano con il NVD (`vulndb/products.go`) solo per i nomi di `products.yaml`; un pacchetto fuori elenco lascia l'ecosistema in `Unchecked` e viene nominato, mai in silenzio.
   - `npm` ricava le dipendenze di sviluppo di Yarn e pnpm percorrendo il grafo (`markDev`): se manca un pezzo non ne marca nessuna. I crate trovati nei messaggi dei binari Rust hanno confidenza bassa (`IDPackage`), perché l'elenco non è completo.
+- **Pacchetti delle distribuzioni** (`plugins/catalog/ospkg`, `internal/rpmdb`): `Partial.Files` dice quali file ha installato un pacchetto. Il motore ne ricava `installedBy`, e i componenti che lo hanno non si confrontano con le vulnerabilità, perché la distribuzione corregge senza cambiare versione; toglie anche certificati e chiavi pubbliche dei pacchetti (`dropTrusted`). In `vulndb/distro.go` le chiavi dei record hanno la release (`12/openssl`) e un record vuoto `12/` dice che è coperta: una release senza quel record è `Unchecked`. Un avviso con più CVE diventa una vulnerabilità per ciascuna, senza la severità dell'avviso.
 - **Reporter**: CycloneDX tramite `cyclonedx-go` (default 1.7, `spec_version` configurabile); SPDX 2.3 scritto a mano. Le licenze diventano ID SPDX solo se note (`internal/license`), altrimenti nome libero in CycloneDX e `NOASSERTION` in SPDX, per non produrre documenti non validi. I test validano l'output sugli schemi ufficiali in `testdata`.
 - **Vulnerabilità** (`internal/vulndb`, M2): `engine.Options.Match` le cerca tra visita e analyzer. `osv.go` legge gli avvisi, `match.go` li confronta e li unisce, `update.go` scarica le fonti; `vulntest` è una copia di prova. Le versioni si confrontano solo in `internal/versions`: una non valida è un errore, mai un'ipotesi. Ciò che non è stato controllato va dichiarato (`VulnDB.Unchecked`) e fa fallire `--fail-on` con 2. Se cambia il formato di `Advisory` la migrazione deve svuotare `vuln_feeds`, altrimenti l'ETag impedisce di ricaricare.
   - `vuln_records` tiene le versioni: `ReplaceRecords` scrive solo ciò che cambia, `DB.AsOf` legge a una data. EPSS è a parte (`ReplaceScores`), senza storia. NVD ed EUVD (`enrich.go`) completano, non sostituiscono: la fonte resta scritta in `SeveritySource` e `CVSS.Source`.
@@ -71,11 +72,15 @@ Flusso: `cli` → API → `jobs` → `app.Activate` (plugin da default, `chark-s
 - `internal/server/scans.go`: rotte di scansioni, report e credenziali git. L'upload è letto in streaming e sposta in avanti le scadenze della connessione.
 - `internal/server/targets.go`: un progetto contiene più target (repository o artefatti) e ogni scansione appartiene a uno. `assign` lo trova o lo aggiunge. "Target" qui non è `engine.Options.Target`, che è il percorso da aprire.
 - `internal/jobs`: coda e worker. Una scansione appartiene al worker solo finché ne rinnova il lease; ogni aggiornamento passa dal lease, mai dall'ID. File: `data_dir/uploads` (in attesa) e `data_dir/work/<lease>` (in corso).
+- `internal/jobs/task.go` è la parte di una scansione che legge dati ostili (clone, immagine, estrazione, motore); `isolate.go` la fa fare a un processo separato (`chark-server scan-worker`, comando nascosto) con messaggi JSON su stdin e stdout. Il processo non riceve database, ambiente né chiave dei segreti: chiede le vulnerabilità al server. Ciò che manda non è fidato (`maxMessage`). Un dato nuovo per una scansione va aggiunto a `task`. I test lanciano il proprio binario: vedi `TestMain`.
+- La coda è a turni tra progetti (`ClaimScan`), con quote in `store.Quota`.
 - `internal/jobs/recheck.go`: ricontrollo dell'ultimo risultato di ogni target quando cambiano i dati. Un risultato non si modifica mai: un esito diverso è una scansione nuova (`recheck_of`). "Ultimo" si ordina per `coalesce(recheck_seq, seq)`, cioè per quando il contenuto è stato letto: usare `newest` in `store/postgres`, mai `seq` da solo. La versione dei dati (`VulnVersion`, numero di caricamenti) va letta prima dei dati. Ciò che richiede l'artefatto (funzioni Go) si conserva dal risultato vecchio o si dichiara non verificato (`keepFindings`).
 - Ricerca tra progetti: `internal/jobs/index.go` copia l'ultimo risultato di ogni target nelle tabelle `index_*`, un ciclo solo che copre scansioni nuove, eliminate e risultati vecchi. Se cambia ciò che si estrae, aumentare `IndexFormat`: i risultati vengono riletti. Dove si può cercare lo dice `authz.Projects`; `Coverage` dichiara ciò che la ricerca non vede e anche i conteggi rispettano i permessi. Testi dell'artefatto nelle chiavi solo passando da `clean`.
 - `internal/webhook` scrive, firma (Standard Webhooks) e invia i messaggi; `internal/jobs/notify.go` decide cosa dire e riprova. Le consegne si salvano nella stessa transazione della scansione di cui parlano (`ScanOutcome.Deliveries`, `AddDelivery`). Il confronto è `diff.News` con `PreviousScan`: vale sia per i ricontrolli sia per le scansioni, perché la prima delle due che vede i dati nuovi è l'unica che può avvisare. L'URL di un webhook è un segreto: cifrato, mai in risposte, log, errori o audit.
-- `internal/egress`: unico modo di connettersi a un indirizzo scelto dagli utenti (cloni e webhook). Controlla host e indirizzo al momento della connessione: non aggirarlo (niente proxy, niente client HTTP propri).
+- `internal/egress`: unico modo di connettersi a un indirizzo scelto dagli utenti (cloni, immagini e webhook). Controlla host e indirizzo al momento della connessione: non aggirarlo (niente proxy, niente client HTTP propri).
 - `internal/gitfetch`: scarica un commit e scrive solo directory e file regolari. `gittest` è un server git di prova.
+- `internal/loadtest`, `cmd/chark-load`: prove di carico, non distribuite con le release. Le cifre pubblicate sono in `operazioni/esercizio`: rimisurarle quando cambia molto il motore o il formato dei risultati.
+- `internal/image`: immagini container, da un archivio (`Open`) o da un registro (`Fetcher`). `Extract` scrive il filesystem finale dal livello più alto al più basso, così ciò che è nascosto non viene mai scritto; poi il motore scansiona una directory e `Describe` corregge il componente root. Le variabili d'ambiente dell'immagine possono contenere segreti: non leggerle. `imagetest` è il registro dei test.
 - `internal/unpack`: unico modo di scrivere file non fidati (tar, cloni). `internal/secrets`: AES-256-GCM legato a progetto e host.
 - `internal/servercli`: comandi di `chark-server`; configurazione in `internal/config/server.go`.
 
@@ -86,7 +91,7 @@ Dettagli in `docs/content/operazioni/sicurezza.it.md`. In sintesi:
 - Autorizzazione negata di default, decisa solo in `authz.Can`; ogni rotta dichiara il permesso ed è nella matrice di test.
 - Persistenza su PostgreSQL (`pgx`), testata su un database reale, mai saltando i test se manca.
 - Segreti (API key, sessioni, password) salvati solo come hash; i token git e i webhook, che vanno riutilizzati, cifrati. Mai scritti in log, errori o audit.
-- L'API non accetta percorsi del server. Gli unici URL ammessi sono `https`, di un repository git e di un webhook, raggiunti con le protezioni anti SSRF di `egress`; la configurazione dei plugin sta solo nel file del server.
+- L'API non accetta percorsi del server. Gli unici indirizzi ammessi sono `https`, di un repository git, di un registro di immagini e di un webhook, raggiunti con le protezioni anti SSRF di `egress`; la configurazione dei plugin sta solo nel file del server.
 - Il client non importa motore, `internal/app` né `plugins/`.
 
 ## Test
@@ -99,11 +104,11 @@ Dettagli in `docs/content/operazioni/sicurezza.it.md`. In sintesi:
 
 - `internal/metrics`: le etichette non devono contenere valori scelti dai chiamanti (percorsi, metodi, nomi). `/metrics` sta solo su `metrics_listen`, mai sull'API.
 - Conservazione: `retentionDays` del progetto, applicata da `jobs.expire` (`DeleteOldScans`).
-- Se cambiano `Dockerfile`, `deploy/` o la configurazione predefinita eseguire anche `make image-test` (richiede docker).
+- Se cambiano `Dockerfile`, `deploy/` o la configurazione predefinita eseguire anche `make image-test` (richiede docker) e `make helm-test`. `appVersion` del chart segue l'ultima versione di `CHANGELOG.md`.
 
 ## CI e release
 
-- `.github/workflows/ci.yml` esegue `make lint lint-ci test race cover image-test release-test vuln`, un job per target. Un controllo nuovo si aggiunge come target di `make` e alla matrice, così gira anche in locale.
+- `.github/workflows/ci.yml` esegue `make lint lint-ci test race cover image-test helm-test release-test vuln`, un job per target. Un controllo nuovo si aggiunge come target di `make` e alla matrice, così gira anche in locale.
 - `release.yml` parte da un tag `v*`: `scripts/release.sh` (archivi riproducibili), `scripts/release-sbom.sh` (SBOM scritto da chark), immagine su ghcr.io, attestazioni Sigstore, bozza di release. La sezione di `CHANGELOG.md` è obbligatoria (`scripts/notes.sh`). Se cambiano gli script eseguire `make release-test`.
 - Action e immagini di base sono fissate per digest; le aggiorna Dependabot.
 - Ogni modifica che l'utente nota va in "Unreleased" di `CHANGELOG.md`.

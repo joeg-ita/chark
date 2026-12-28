@@ -27,6 +27,7 @@ const (
 	TypeFramework   = "framework"
 	TypeFile        = "file"
 	TypeOS          = "operating-system"
+	TypeContainer   = "container"
 )
 
 // Identification methods, from the strongest to the weakest.
@@ -128,7 +129,7 @@ type Warning struct {
 type Component struct {
 	ID         string            `json:"id"`
 	Type       string            `json:"type"`
-	Ecosystem  string            `json:"ecosystem,omitempty"` // type of the purl: maven, golang, pypi, npm, nuget, composer, cargo, gem, conan, vcpkg
+	Ecosystem  string            `json:"ecosystem,omitempty"` // type of the purl: maven, golang, pypi, npm, nuget, composer, cargo, gem, conan, vcpkg, deb, apk, rpm
 	Group      string            `json:"group,omitempty"`
 	Name       string            `json:"name"`
 	Version    string            `json:"version,omitempty"`
@@ -325,6 +326,19 @@ type Partial struct {
 	Components    []*Component
 	CryptoAssets  []*CryptoAsset
 	Relationships []Relationship
+	// Files are the locations of what the components installed, with their IDs. What is found
+	// there is part of them: see PropInstalledBy.
+	Files map[string]string
+}
+
+// PropInstalledBy is the property of a component that is part of a package of the operating
+// system, with the ID of that. Who made the package may have corrected it without changing its
+// version: its vulnerabilities are those of the package.
+const PropInstalledBy = "installedBy"
+
+// OfSystem reports whether the component is the operating system or one of its packages.
+func (c *Component) OfSystem() bool {
+	return c.Type == TypeOS || c.Ecosystem == "deb" || c.Ecosystem == "apk" || c.Ecosystem == "rpm"
 }
 
 // AddComponent appends c to the partial, filling its ID if empty, and returns it.

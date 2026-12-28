@@ -50,4 +50,4 @@ These defects of chark were found by this work, and each has now a test:
 
 - It is a small sample, chosen by the authors of chark. NuGet and Gradle lock files were not compared.
 - It measures the components, not the vulnerabilities nor the cryptography.
-- Container images are not here: chark [does not read them](../guida/scansioni.md).
+- Container images are not in these measures. On four of them (Alpine, Debian, Python, UBI 9) chark found every vulnerability that Grype found in the packages of Debian and Alpine with the data of the distribution; of the 464 of an old UBI 9 it did not find the 132 [without a correction](../guida/vulnerabilita.md#distributions).

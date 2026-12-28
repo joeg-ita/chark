@@ -167,6 +167,8 @@ func convert(c *model.Component) pkg {
 		p.PrimaryPackagePurpose = "FILE"
 	case model.TypeOS:
 		p.PrimaryPackagePurpose = "OPERATING-SYSTEM"
+	case model.TypeContainer:
+		p.PrimaryPackagePurpose = "CONTAINER"
 	default:
 		p.PrimaryPackagePurpose = "LIBRARY"
 	}

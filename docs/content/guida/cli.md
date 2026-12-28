@@ -29,7 +29,7 @@ chark [OPTIONS] COMMAND
 
 | Command | What it does |
 |---|---|
-| `chark scan [PATH\|URL]` | Scans and writes the reports; `table` by default. |
+| `chark scan [PATH\|URL\|docker://IMAGE]` | Scans and writes the reports; `table` by default. |
 | `chark sbom [PATH\|URL]` | The same, `cyclonedx-json` by default. |
 | `chark cbom [PATH\|URL]` | The same, `cbom-json` by default. |
 | `chark pqc [PATH\|URL]` | The same, `pqc` by default. |
@@ -51,6 +51,7 @@ Options of `scan`, `sbom`, `cbom` and `pqc`. Those marked with ● are also of `
 | `--profile ID` | ● | Post-quantum [profiles](post-quantum.md), repeatable or separated by commas. |
 | `-t`, `--target SLUG` |  | Target of the project (`CHARK_TARGET`). Without a path, its repository is scanned. |
 | `--ref REF` |  | Branch, tag or commit of a repository. |
+| `--platform OS/ARCH` |  | Which one of an [image](scansioni.md#images) that has many. |
 | `--as-of DATE` |  | Vulnerabilities [known then](vulnerabilita.md#as-of). |
 | `--exclude GLOB` |  | Paths not to scan, repeatable. |
 | `--max-depth N`, `--timeout DURATION` |  | Lower limits than those of the server. |

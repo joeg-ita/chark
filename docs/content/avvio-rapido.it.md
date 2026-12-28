@@ -31,7 +31,7 @@ make build      # bin/chark (client) e bin/chark-server
     bin/chark-server admin create alice
     ```
 
-3. **Carica i dati sulle vulnerabilità.** La prima volta scarica circa 600 MB. Senza questo passo le scansioni dicono che le vulnerabilità non sono state verificate:
+3. **Carica i dati sulle vulnerabilità.** La prima volta scarica circa 750 MB. Senza questo passo le scansioni dicono che le vulnerabilità non sono state verificate:
 
     ```sh
     bin/chark-server vulndb update
@@ -56,6 +56,7 @@ export CHARK_PROJECT=shop
 bin/chark scan shop.war                                             # tabella su stdout
 bin/chark scan ./my-repo -f cyclonedx-json=bom.json -f html=report.html
 bin/chark scan https://github.com/joeg-ita/chark --ref master       # clonato dal server
+bin/chark scan docker://alpine:3.20                                 # scaricata dal server
 ```
 
 La fine della tabella riassume cosa è stato trovato, e cosa non è stato verificato:

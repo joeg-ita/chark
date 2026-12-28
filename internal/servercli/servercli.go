@@ -110,6 +110,8 @@ func (c *CLI) Run(ctx context.Context, args []string) int {
 	add(vulns, "export", "Write a signed snapshot of the data, for a server without the Internet: FILE and FILE.sig", &exportArgs{cli: c})
 	add(vulns, "import", "Load a snapshot, after checking its signature", &importArgs{cli: c})
 	add(vulns, "verify", "Check the signature of a snapshot, without loading it", &verifyArgs{cli: c})
+	// Not for people: serve runs it for each scan.
+	add(p.Command, jobs.WorkerCommand, "Do a scan for the server", &command{c.scanWorker}).Hidden = true
 	add(p.Command, "version", "Print the version", &command{c.version})
 	p.CommandHandler = func(cmd flags.Commander, args []string) error {
 		var h slog.Handler = slog.NewTextHandler(c.Stderr, nil)
@@ -131,6 +133,8 @@ func (c *CLI) Run(ctx context.Context, args []string) int {
 	fmt.Fprintln(c.Stderr, "chark-server:", err)
 	return 2
 }
+
+func (c *CLI) scanWorker() error { return jobs.Worker(c.Stdin, c.Stdout, c.Stderr) }
 
 // open loads the configuration, connects to the database and migrates it.
 func (c *CLI) open() (*config.Server, *postgres.Store, error) {
@@ -190,6 +194,13 @@ func (c *CLI) serve() error {
 	}
 	m := metrics.New(st.CountQueued)
 	jc.Metrics, jc.Vulns = m, st
+	if cfg.Scan.Isolate {
+		exe, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		jc.Isolate = []string{exe, jobs.WorkerCommand}
+	}
 	js, err := jobs.New(st, jc, c.logger)
 	if err != nil {
 		return err

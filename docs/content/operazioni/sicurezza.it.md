@@ -18,13 +18,15 @@ Nessun segreto compare mai in log, errori o audit, e nessun comando ne accetta u
 
 - Limiti su annidamento, dimensione dei file e byte totali fermano le zip bomb. Un `tar` con percorsi che escono dalla directory è rifiutato.
 - chark legge i file, non li esegue mai. Non chiama nessuno strumento di build.
+- Ogni scansione gira in un processo proprio, con un limite di memoria (`scan.max_memory`): un file che la esaurisce, o che manda in errore un plugin, ferma quella scansione e non il server. Il processo riceve il target, le opzioni e, se serve, il token di quel solo server git o registro; non la password del database, né la chiave dei segreti.
 - Ogni scansione ha la sua directory temporanea, eliminata alla fine.
 
 ## La rete
 
-- L'API non accetta percorsi del server, e solo due tipi di URL, entrambi `https`: un repository git e un [webhook](../guida/notifiche.md).
+- L'API non accetta percorsi del server, e solo tre tipi di indirizzo, tutti `https`: un repository git, un'immagine di un registro e un [webhook](../guida/notifiche.md).
 - Cloni e webhook si collegano solo a indirizzi pubblici. Il controllo è sull'IP al momento della connessione, quindi vale anche per redirect e DNS rebinding.
-- `git.allowed_hosts` e `webhooks.allowed_hosts` limitano gli host; `git.enabled: false` e `webhooks.enabled: false` li spengono.
+- `git.allowed_hosts`, `images.allowed_hosts` e `webhooks.allowed_hosts` limitano gli host; `enabled: false` nelle stesse sezioni li spegne. Un registro può rimandare a un altro host pubblico per il token e i livelli.
+- I livelli di un'immagine si confrontano con i loro digest, e si scrivono come semplici file: niente link, dispositivi o proprietari.
 - **I webhook portano dati fuori**: nomi di progetti e target, vulnerabilità e componenti, verso l'host scelto da un `project-admin`. Se è troppo, limita gli host.
 - TLS 1.3 usa lo scambio di chiavi ibrido X25519MLKEM768.
 
@@ -38,7 +40,8 @@ Ogni rotta dichiara chi può usarla, e un test le confronta tutte con ogni ruolo
 
 ## Cosa non copre
 
-- **I plugin esterni non sono isolati**: hanno i permessi del server.
+- **Il processo di una scansione non è una sandbox**: ha lo stesso utente del server, e può leggere gli stessi file. Protegge da ciò che un file fa fare a chark per errore, non da chi vi esegue del codice. Il limite di memoria richiede Linux.
+- **I plugin esterni non sono isolati**: hanno i permessi del server, nel processo della scansione.
 - **Chi amministra il database** può leggere i risultati delle scansioni, e togliere le protezioni dell'audit.
 - **Le policy** sono scritte dagli amministratori dei progetti: hanno un limite di tempo, ma usano la CPU del server.
 - **`/metrics` non ha autenticazione.**

@@ -19,6 +19,7 @@ import (
 	"github.com/joeg-ita/chark/plugins/catalog/golang"
 	"github.com/joeg-ita/chark/plugins/catalog/java"
 	"github.com/joeg-ita/chark/plugins/catalog/npm"
+	"github.com/joeg-ita/chark/plugins/catalog/ospkg"
 	"github.com/joeg-ita/chark/plugins/catalog/php"
 	"github.com/joeg-ita/chark/plugins/catalog/python"
 	"github.com/joeg-ita/chark/plugins/catalog/ruby"
@@ -55,6 +56,7 @@ var builtin = []struct {
 	{rust.Name, rust.Factory, plugin.Info{Description: "Cargo.lock and Rust binaries", DefaultEnabled: true}},
 	{php.Name, php.Factory, plugin.Info{Description: "composer.lock and installed.json", DefaultEnabled: true}},
 	{ruby.Name, ruby.Factory, plugin.Info{Description: "Gemfile.lock, installed gems and .gem files", DefaultEnabled: true}},
+	{ospkg.Name, ospkg.Factory, plugin.Info{Description: "packages of Linux distributions: dpkg, apk, RPM", DefaultEnabled: true}},
 	{cpp.Name, cpp.Factory, plugin.Info{Description: "C and C++: Conan and vcpkg", DefaultEnabled: true}},
 	{javabytecode.Name, javabytecode.Factory, plugin.Info{Description: "cryptography used by compiled Java classes", DefaultEnabled: true}},
 	{gosymbols.Name, gosymbols.Factory, plugin.Info{Description: "cryptography linked in Go binaries", DefaultEnabled: true}},

@@ -359,6 +359,8 @@ func componentType(t string) cdx.ComponentType {
 		return cdx.ComponentTypeFile
 	case model.TypeOS:
 		return cdx.ComponentTypeOS
+	case model.TypeContainer:
+		return cdx.ComponentTypeContainer
 	}
 	return cdx.ComponentTypeLibrary
 }

@@ -4,7 +4,7 @@ LDFLAGS := -s -w -X github.com/joeg-ita/chark/internal/version.Version=$(VERSION
 # Database of the tests: started by make db-up, or an existing one.
 export CHARK_TEST_DATABASE_URL ?= postgres://chark:chark@127.0.0.1:55432/chark?sslmode=disable
 
-.PHONY: docs docs-serve vuln lint-ci release-test proto db-up db-down image image-test build check test race cover lint fmt clean
+.PHONY: helm-test docs docs-serve vuln lint-ci release-test proto db-up db-down image image-test build check test race cover lint fmt clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/ ./cmd/chark ./cmd/chark-server
@@ -39,6 +39,10 @@ image:
 # Apart from check because it builds the image and needs docker.
 image-test: build
 	VERSION=$(VERSION) ./scripts/image-test.sh
+
+# The Helm chart, against the schemas of Kubernetes and chark-server itself. Uses the network.
+helm-test:
+	./scripts/helm-test.sh
 
 # Known vulnerabilities in the code that chark calls. Uses the network.
 vuln:

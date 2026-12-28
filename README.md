@@ -2,7 +2,7 @@
 
 **SBOM, CBOM, vulnerabilities and post-quantum readiness of the artifact you actually ship.**
 
-chark is a scanner, written in Go, for codebases and built artifacts: jar, war, ear and fat jars nested at any depth, Python wheels, Go and Rust binaries, tarballs and zips. It covers Java, JavaScript, TypeScript, Python, C#, C/C++, PHP, Go, Rust and Ruby ([what is read](docs/content/guida/scansioni.md#ecosystems)). It builds one graph of components, crypto assets and vulnerabilities, and writes standard reports from it: CycloneDX 1.7 (SBOM and CBOM), SPDX 2.3, SARIF 2.1.0, OpenVEX, a post-quantum migration plan and an HTML report.
+chark is a scanner, written in Go, for codebases and built artifacts: jar, war, ear and fat jars nested at any depth, Python wheels, Go and Rust binaries, tarballs, zips and container images. It covers Java, JavaScript, TypeScript, Python, C#, C/C++, PHP, Go, Rust and Ruby ([what is read](docs/content/guida/scansioni.md#ecosystems)). It builds one graph of components, crypto assets and vulnerabilities, and writes standard reports from it: CycloneDX 1.7 (SBOM and CBOM), SPDX 2.3, SARIF 2.1.0, OpenVEX, a post-quantum migration plan and an HTML report.
 
 It is made of an API server, `chark-server`, that runs the scans and manages projects, users and credentials, and of a small client, `chark`.
 
@@ -21,7 +21,7 @@ make build
 export CHARK_DATABASE_URL=postgres://chark:...@localhost/chark
 bin/chark-server config init                             # commented chark-server.yml: set data_dir
 bin/chark-server admin create alice                      # asks for the password
-bin/chark-server vulndb update                           # about 600 MB the first time
+bin/chark-server vulndb update                           # about 750 MB the first time
 bin/chark-server serve                                   # http://127.0.0.1:8080
 ```
 
@@ -44,6 +44,7 @@ bin/chark pqc app.ear --profile nist-ir8547,cnsa2         # what to migrate, and
 bin/chark scan ./my-repo -o out \
   -f cyclonedx-json=bom.json -f spdx-json=bom.spdx.json -f chark-json=scan.json
 bin/chark scan https://github.com/joeg-ita/chark --ref master    # cloned by the server
+bin/chark scan docker://alpine:3.20                      # image downloaded by the server
 bin/chark target list                                    # what the project contains, with the last scans
 bin/chark report SCAN_ID -f cyclonedx-xml                # render again, without scanning
 bin/chark scan app.ear --fail-on high -f sarif=chark.sarif       # for a pipeline
@@ -58,6 +59,7 @@ Exit codes: `0` success, `1` a violation of `--fail-on` or of a policy, `2` erro
 | | |
 |---|---|
 | SBOM of jars, wars, ears, wheels, Go binaries and lock files | [Read more](https://joeg-ita.github.io/chark/guida/scansioni/) |
+| Container images, with the packages of the distribution | [Read more](https://joeg-ita.github.io/chark/guida/scansioni/#images) |
 | CBOM from bytecode, binaries, keys and configurations | [Read more](https://joeg-ita.github.io/chark/guida/crittografia/) |
 | Post-quantum plan with the NIST, EU, BSI and CNSA 2.0 deadlines | [Read more](https://joeg-ita.github.io/chark/guida/post-quantum/) |
 | Vulnerabilities from a local copy of OSV, KEV, EPSS, NVD and EUVD | [Read more](https://joeg-ita.github.io/chark/guida/vulnerabilita/) |
@@ -66,7 +68,7 @@ Exit codes: `0` success, `1` a violation of `--fail-on` or of a policy, `2` erro
 | Projects, roles, API keys, OIDC, audit | [Read more](https://joeg-ita.github.io/chark/guida/progetti/) |
 | Built-in and external plugins | [Read more](https://joeg-ita.github.io/chark/plugins/) |
 | Accuracy, compared with Syft | [Read more](https://joeg-ita.github.io/chark/concetti/accuratezza/) |
-| Installation, with Docker Compose or as a program | [Read more](https://joeg-ita.github.io/chark/operazioni/installazione/) |
+| Installation, with Docker Compose, on Kubernetes or as a program | [Read more](https://joeg-ita.github.io/chark/operazioni/installazione/) |
 | Security model, and what it does not cover | [Read more](https://joeg-ita.github.io/chark/operazioni/sicurezza/) |
 
 ## Development

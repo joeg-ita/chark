@@ -12,11 +12,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/joeg-ita/chark/internal/authz"
+	"github.com/joeg-ita/chark/internal/image"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/internal/testutil"
 	"github.com/joeg-ita/chark/pkg/api"
@@ -37,7 +39,7 @@ func (f *fixture) member(p store.Project, name string, role authz.ProjectRole) s
 func finish(t *testing.T, st store.Store, result bool) {
 	t.Helper()
 	now := time.Now()
-	if _, err := st.ClaimScan(ctx, "lease", now.Add(time.Hour), now); err != nil {
+	if _, err := st.ClaimScan(ctx, "lease", now.Add(time.Hour), now, 0); err != nil {
 		t.Fatal(err)
 	}
 	o := store.ScanOutcome{Status: store.Failed, Error: "it went wrong"}
@@ -176,6 +178,38 @@ func TestGitScan(t *testing.T) {
 	}
 }
 
+func TestImageScan(t *testing.T) {
+	f := setup(t)
+	f.srv.Jobs.Queue = 100
+	p := f.project("web")
+	ada := f.member(p, "ada", authz.Scanner)
+	const scans = "/api/v1/projects/web/scans"
+	sc := call[api.Scan](f, ada, "POST", scans, `{"image":{"ref":"ghcr.io/acme/shop:1.2"},"options":{"platform":"linux/arm64"}}`, 202)
+	if sc.Kind != "image" || sc.Image == nil || sc.Image.Ref != "ghcr.io/acme/shop:1.2" || sc.Git != nil || sc.Name != "shop:1.2" || sc.Target != "shop-image" || sc.Options.Platform != "linux/arm64" {
+		t.Errorf("scan %+v", sc)
+	}
+	// The next version is the same target.
+	if sc := call[api.Scan](f, ada, "POST", scans, `{"image":{"ref":"ghcr.io/acme/shop:1.3"}}`, 202); sc.Target != "shop-image" {
+		t.Errorf("target %s", sc.Target)
+	}
+	if sc := call[api.Scan](f, ada, "POST", scans, `{"image":{"ref":"alpine"},"target":"base"}`, 202); sc.Target != "base" || sc.Image.Ref != "docker.io/library/alpine:latest" {
+		t.Errorf("scan %+v", sc)
+	}
+	for _, body := range []string{`{"image":{"ref":""}}`, `{"image":{"ref":"https://ghcr.io/a"}}`, `{"image":{"ref":"quay.io/a/b"}}`, `{"image":{"ref":"alpine"},"git":{"url":"https://github.com/a/b"}}`,
+		`{"image":{"ref":"alpine"},"options":{"platform":"arm64"}}`, `{"image":{"ref":"alpine"},"target":"A b"}`, `{"image":{"ref":"alpine"},"options":{"maxDepth":99}}`} {
+		f.refused(ada, "POST", scans, body, 400, "invalid_request")
+	}
+	es, err := f.store.ListAudit(ctx, p.ID, 0, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(es, func(e store.AuditEvent) bool { return e.Details["image"] == "ghcr.io/acme/shop:1.2" }) {
+		t.Errorf("audit %+v", es)
+	}
+	f.srv.Jobs.Images = image.NewFetcher(image.Config{})
+	f.refused(ada, "POST", scans, `{"image":{"ref":"alpine"}}`, 409, "not_configured")
+}
+
 func TestInvalidScans(t *testing.T) {
 	f := setup(t)
 	ada := f.member(f.project("web"), "ada", authz.Scanner)
@@ -201,6 +235,18 @@ func TestInvalidScans(t *testing.T) {
 	if p := decode[api.Problem](t, w, 429); p.Code != "queue_full" || w.Header().Get("Retry-After") != "30" {
 		t.Errorf("full queue: %+v %v", p, w.Header())
 	}
+}
+
+func TestProjectQueue(t *testing.T) {
+	f := setup(t)
+	f.srv.Jobs.ProjectQueue = 1
+	ada, bob := f.member(f.project("web"), "ada", authz.Scanner), f.member(f.project("api"), "bob", authz.Scanner)
+	call[api.Scan](f, ada, "POST", "/api/v1/projects/web/scans", gitScan, 202)
+	w := send(f.srv, ada, "POST", "/api/v1/projects/web/scans", gitScan)
+	if p := decode[api.Problem](t, w, 429); p.Code != "queue_full" || !strings.Contains(p.Detail, "this project") || w.Header().Get("Retry-After") == "" {
+		t.Errorf("full: %+v", p)
+	}
+	call[api.Scan](f, bob, "POST", "/api/v1/projects/api/scans", gitScan, 202)
 }
 
 func TestUploadScan(t *testing.T) {

@@ -23,9 +23,15 @@ func checkSlug(slug string) error {
 	return nil
 }
 
-// slugOf derives the name of a target from that of what is scanned ("App.jar" -> "app").
+// slugOf derives the name of a target from that of what is scanned ("App.jar" -> "app"). That
+// of an image ("shop:1.2" -> "shop-image") is not the one of its repository, which often has the
+// same name: their results have nothing in common.
 func slugOf(kind, name string) string {
 	s := strings.ToLower(name)
+	if kind == store.KindImage {
+		s, _, _ = strings.Cut(s, ":")
+		s = s[:min(len(s), 57)] + "-image"
+	}
 	if i := strings.LastIndexByte(s, '.'); kind == store.KindFile && i > 0 {
 		s = strings.TrimSuffix(s[:i], ".tar")
 	}

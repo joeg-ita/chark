@@ -96,6 +96,17 @@ func (m *Matcher) Match(ctx context.Context, s *model.Scan) error {
 			continue
 		}
 		stale(f, eco)
+		if distros[eco] != nil {
+			missing, err := m.uncovered(ctx, eco, byEcosystem[eco])
+			if err != nil {
+				return fmt.Errorf("vulnerability database: %w", err)
+			}
+			for _, r := range missing {
+				what := strings.TrimSpace(eco + " " + r)
+				info.Unchecked = append(info.Unchecked, what)
+				s.Warn("vulndb", "", "no vulnerability data for "+what+": its packages were not checked")
+			}
+		}
 		found, err := m.advisories(ctx, s, eco, eco, byEcosystem[eco])
 		if err != nil {
 			return fmt.Errorf("vulnerability database: %w", err)
@@ -114,6 +125,31 @@ func (m *Matcher) Match(ctx context.Context, s *model.Scan) error {
 	return nil
 }
 
+// uncovered returns the releases of a distribution without data, and removes their packages.
+func (m *Matcher) uncovered(ctx context.Context, feed string, pkgs map[string]*pkg) ([]string, error) {
+	var keys []string
+	for _, p := range pkgs {
+		release, _, _ := strings.Cut(p.name, "/")
+		if k := releaseKey(release); !slices.Contains(keys, k) {
+			keys = append(keys, k)
+		}
+	}
+	slices.Sort(keys)
+	records, err := m.DB.Advisories(ctx, feed, keys)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, k := range keys {
+		if slices.ContainsFunc(records, func(r Record) bool { return r.Key == k }) {
+			continue
+		}
+		out = append(out, strings.TrimSuffix(k, "/"))
+		maps.DeleteFunc(pkgs, func(_ string, p *pkg) bool { return strings.HasPrefix(p.name, k) })
+	}
+	return out, nil
+}
+
 // packages returns, by ecosystem, the packages with a version among the components, and how
 // many components are not known well enough.
 func packages(s *model.Scan) (out map[string]map[string]*pkg, unnamed int) {
@@ -122,9 +158,17 @@ func packages(s *model.Scan) (out map[string]map[string]*pkg, unnamed int) {
 		if c.ID == s.Metadata.Target.Root || c.Ecosystem == "" || c.Type == model.TypeApplication && c.Version == "" {
 			continue // the project itself
 		}
+		if c.Properties[model.PropInstalledBy] != "" {
+			continue // checked as part of the package of the operating system
+		}
 		p, err := packageurl.FromString(c.PURL)
 		if err != nil || p.Version == "" || p.Type == "maven" && p.Namespace == "" {
 			unnamed++
+			continue
+		}
+		if p.Type == "deb" || p.Type == "apk" || p.Type == "rpm" {
+			feed, name, version, label := distroPackage(p)
+			add(out, pkg{ecosystem: feed, name: name, version: version, label: label}, c.ID)
 			continue
 		}
 		name := p.Name
@@ -135,17 +179,21 @@ func packages(s *model.Scan) (out map[string]map[string]*pkg, unnamed int) {
 			}
 			name = p.Namespace + sep + name
 		}
-		name = packageName(p.Type, name)
-		if out[p.Type] == nil {
-			out[p.Type] = map[string]*pkg{}
-		}
-		key := name + "@" + p.Version
-		if out[p.Type][key] == nil {
-			out[p.Type][key] = &pkg{ecosystem: p.Type, name: name, version: p.Version}
-		}
-		out[p.Type][key].components = append(out[p.Type][key].components, c.ID)
+		add(out, pkg{ecosystem: p.Type, name: packageName(p.Type, name), version: p.Version}, c.ID)
 	}
 	return out, unnamed
+}
+
+// add adds a component to the packages that it is.
+func add(to map[string]map[string]*pkg, p pkg, component string) {
+	if to[p.ecosystem] == nil {
+		to[p.ecosystem] = map[string]*pkg{}
+	}
+	key := p.name + "@" + p.version
+	if to[p.ecosystem][key] == nil {
+		to[p.ecosystem][key] = &p
+	}
+	to[p.ecosystem][key].components = append(to[p.ecosystem][key].components, component)
 }
 
 // advisories compares the packages with the records of a feed.
@@ -193,6 +241,9 @@ func contradicted(a *Advisory, all []*Advisory) bool {
 		return b != a && !b.Unmapped && slices.ContainsFunc(a.names(), func(n string) bool { return slices.Contains(b.names(), n) })
 	})
 }
+
+// by is the name of the advisory itself.
+func (a *Advisory) by() string { return cmp.Or(a.By, a.ID) }
 
 func (a *Advisory) names() []string { return append([]string{a.ID}, a.Aliases...) }
 
@@ -270,7 +321,7 @@ func (m *Matcher) exploits(ctx context.Context, groups [][]*hit) (map[string]Exp
 
 func merge(g []*hit, exploits map[string]Exploit) *model.Vulnerability {
 	ns := names(g)
-	v := &model.Vulnerability{ID: ns[0], Aliases: ns[1:], Severity: model.SeverityUnknown, URL: "https://osv.dev/vulnerability/" + g[0].ID}
+	v := &model.Vulnerability{ID: ns[0], Aliases: ns[1:], Severity: model.SeverityUnknown, URL: "https://osv.dev/vulnerability/" + g[0].by()}
 	if slices.Contains(nativeEcosystems, g[0].pkg.ecosystem) {
 		v.URL = "https://nvd.nist.gov/vuln/detail/" + g[0].ID
 	}
@@ -304,8 +355,8 @@ func merge(g []*hit, exploits map[string]Exploit) *model.Vulnerability {
 				a = &model.Affected{Component: id}
 				affected[id] = a
 			}
-			if !slices.Contains(a.Advisories, h.ID) {
-				a.Advisories = append(a.Advisories, h.ID)
+			if !slices.Contains(a.Advisories, h.by()) {
+				a.Advisories = append(a.Advisories, h.by())
 			}
 			for _, i := range h.Imports {
 				if !slices.ContainsFunc(a.Imports, func(o model.VulnImport) bool { return reflect.DeepEqual(i, o) }) {

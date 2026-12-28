@@ -34,6 +34,13 @@ func Compare(ecosystem, a, b string) (int, error) {
 		return compareGem(a, b)
 	case "conan", "vcpkg":
 		return compareNative(a, b)
+	// The packages of the distributions, and the sources of their vulnerabilities.
+	case "deb", "debian", "ubuntu":
+		return compareDeb(a, b)
+	case "apk", "alpine", "wolfi":
+		return compareApk(a, b)
+	case "rpm", "redhat", "rocky", "almalinux":
+		return compareRPM(a, b)
 	}
 	return 0, fmt.Errorf("versions of the ecosystem %q cannot be compared", ecosystem)
 }

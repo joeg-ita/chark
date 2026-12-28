@@ -25,6 +25,8 @@ var (
 	ErrInactive = errors.New("the API key is revoked or expired")
 	// ErrQueueFull: too many scans are waiting.
 	ErrQueueFull = errors.New("too many scans are waiting: try again later")
+	// ErrProjectQueue: the project has its share of the queue.
+	ErrProjectQueue = errors.New("this project has too many scans waiting: try again later")
 	// ErrFinished: the scan has already ended.
 	ErrFinished = errors.New("the scan has already ended")
 	// ErrActive: the scan has not ended yet.
@@ -186,6 +188,7 @@ const (
 	KindFile      = "file"
 	KindDirectory = "directory"
 	KindGit       = "git"
+	KindImage     = "image"
 )
 
 // Status of a scan.
@@ -222,6 +225,8 @@ type Scan struct {
 	GitURL          string          `db:"git_url"`
 	GitRef          string          `db:"git_ref"`
 	GitCommit       string          `db:"git_commit"`
+	ImageRef        string          `db:"image_ref"`
+	ImageDigest     string          `db:"image_digest"`
 	Options         json.RawMessage `db:"options"`
 	Status          Status          `db:"status"`
 	Error           string          `db:"error"`
@@ -239,12 +244,21 @@ type Scan struct {
 	RecheckOf string `db:"recheck_of"`
 }
 
+// Quota is how much of the queue can be used; 0 is no limit.
+type Quota struct {
+	Queue        int   // scans waiting, of all the projects
+	ProjectQueue int   // of one project
+	ProjectBytes int64 // of the uploads of one project, waiting or being scanned
+}
+
 // ScanOutcome is how a scan ended.
 type ScanOutcome struct {
 	Status    Status
 	Error     string
 	GitCommit string
-	Result    []byte // only if it succeeded
+	// ImageDigest is that of the manifest of an image downloaded from a registry.
+	ImageDigest string
+	Result      []byte // only if it succeeded
 	// Vulnerabilities is an api.VulnSummary, nil if they were not looked for.
 	Vulnerabilities json.RawMessage
 	// VulnVersion is that of the vulnerability data, read before using it.
@@ -403,8 +417,11 @@ type Store interface {
 	// DeleteTarget deletes also its scans; it fails with ErrActive if one has not ended.
 	DeleteTarget(ctx context.Context, projectID, slug string) error
 
-	// CreateScan adds a scan to the queue; it fails with ErrQueueFull if maxQueued are waiting.
-	CreateScan(ctx context.Context, s Scan, maxQueued int) (Scan, error)
+	// CreateScan adds a scan to the queue; it fails with ErrQueueFull or ErrProjectQueue if the
+	// quota is over.
+	CreateScan(ctx context.Context, s Scan, quota Quota) (Scan, error)
+	// CheckQuota fails as CreateScan would, for a scan with an upload of that size.
+	CheckQuota(ctx context.Context, projectID string, size int64, quota Quota) error
 	// CountQueued returns how many scans are waiting.
 	CountQueued(ctx context.Context) (int, error)
 	Scan(ctx context.Context, projectID, id string) (Scan, error)
@@ -426,9 +443,12 @@ type Store interface {
 	// many there were for each project ID.
 	DeleteOldScans(ctx context.Context, now time.Time) (map[string]int, error)
 
-	// ClaimScan gives the oldest waiting scan to a worker, which holds it with the given
+	// ClaimScan gives a waiting scan to a worker, which holds it with the given
 	// unique lease until the given time. ErrNotFound means that there is none.
-	ClaimScan(ctx context.Context, lease string, until, now time.Time) (Scan, error)
+	// The projects take turns: first the one with fewer scans running, then the one that has
+	// been waiting for longer since its last one. With maxRunning > 0 a project has no more
+	// than those at once.
+	ClaimScan(ctx context.Context, lease string, until, now time.Time, maxRunning int) (Scan, error)
 	// RenewScan extends the lease and reports whether the scan must stop. ErrNotFound means
 	// that the worker no longer holds it.
 	RenewScan(ctx context.Context, lease string, until time.Time) (cancel bool, err error)

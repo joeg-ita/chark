@@ -129,7 +129,7 @@ func (u *Updater) Update(ctx context.Context, olderThan time.Duration) error {
 	}
 	if u.Sources.OSV != "" {
 		for _, eco := range u.Sources.Ecosystems {
-			todo = append(todo, job{eco, strings.TrimRight(u.Sources.OSV, "/") + "/" + Ecosystems[eco] + "/all.zip", u.loadOSV})
+			todo = append(todo, job{eco, strings.TrimRight(u.Sources.OSV, "/") + "/" + url.PathEscape(Ecosystems[eco]) + "/all.zip", u.loadOSV})
 		}
 	}
 	if err := os.MkdirAll(u.Dir, 0o700); err != nil {
@@ -326,6 +326,7 @@ func readOSV(ctx context.Context, ecosystem string, files []*zip.File, skipped *
 		}
 		go func() { wg.Wait(); close(out) }()
 		n := 0
+		releases := map[string]bool{}
 		for r := range out {
 			if r.err != nil {
 				if *skipped++; *skipped > 10+len(files)/100 {
@@ -336,9 +337,17 @@ func readOSV(ctx context.Context, ecosystem string, files []*zip.File, skipped *
 			}
 			for _, rec := range r.records {
 				n++
+				if release, _, ok := strings.Cut(rec.Key, "/"); ok && distros[ecosystem] != nil {
+					releases[release] = true
+				}
 				if !yield(rec, nil) {
 					return
 				}
+			}
+		}
+		for _, rec := range covered(releases) {
+			if !yield(rec, nil) {
+				return
 			}
 		}
 		if err := ctx.Err(); err != nil {

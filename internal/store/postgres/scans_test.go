@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -41,7 +42,7 @@ func scans(t *testing.T) *scanFixture {
 func (f *scanFixture) add(name string) store.Scan {
 	f.t.Helper()
 	s, err := f.CreateScan(context.Background(), store.Scan{ProjectID: f.project.ID, CreatedByKind: authz.KindUser, CreatedByID: "u", CreatedByName: "ada",
-		CreatedAt: f.now, TargetID: f.target.ID, Name: name, Kind: store.KindFile, Upload: "up-" + name, SHA256: "ab", Size: 3}, 100)
+		CreatedAt: f.now, TargetID: f.target.ID, Name: name, Kind: store.KindFile, Upload: "up-" + name, SHA256: "ab", Size: 3}, store.Quota{Queue: 100})
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -50,7 +51,7 @@ func (f *scanFixture) add(name string) store.Scan {
 
 func (f *scanFixture) claim(lease string) store.Scan {
 	f.t.Helper()
-	s, err := f.ClaimScan(context.Background(), lease, f.now.Add(time.Minute), f.now)
+	s, err := f.ClaimScan(context.Background(), lease, f.now.Add(time.Minute), f.now, 0)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -72,7 +73,7 @@ func (f *scanFixture) status(id string, want store.Status) store.Scan {
 func TestScanLifecycle(t *testing.T) {
 	f := scans(t)
 	ctx := context.Background()
-	if _, err := f.ClaimScan(ctx, "l", f.now, f.now); !errors.Is(err, store.ErrNotFound) {
+	if _, err := f.ClaimScan(ctx, "l", f.now, f.now, 0); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("empty queue: %v", err)
 	}
 	a, b := f.add("a"), f.add("b")
@@ -210,7 +211,7 @@ func TestConcurrentClaims(t *testing.T) {
 	for w := range 6 {
 		wg.Go(func() {
 			for i := 0; ; i++ {
-				s, err := f.ClaimScan(context.Background(), fmt.Sprint(w, "-", i), f.now.Add(time.Hour), f.now)
+				s, err := f.ClaimScan(context.Background(), fmt.Sprint(w, "-", i), f.now.Add(time.Hour), f.now, 0)
 				if errors.Is(err, store.ErrNotFound) {
 					return
 				}
@@ -242,7 +243,7 @@ func TestQueueLimit(t *testing.T) {
 	for i := range errs {
 		wg.Go(func() {
 			_, errs[i] = f.CreateScan(context.Background(), store.Scan{ProjectID: f.project.ID, CreatedAt: f.now, TargetID: f.target.ID, Name: "x",
-				Kind: store.KindGit, GitURL: "https://h/x", Options: []byte(`{"maxDepth":1}`)}, 3)
+				Kind: store.KindGit, GitURL: "https://h/x", Options: []byte(`{"maxDepth":1}`)}, store.Quota{Queue: 3})
 		})
 	}
 	wg.Wait()
@@ -260,9 +261,75 @@ func TestQueueLimit(t *testing.T) {
 	if ok != 3 || full != 5 {
 		t.Errorf("%d accepted, %d refused", ok, full)
 	}
-	if _, err := f.CreateScan(context.Background(), store.Scan{ProjectID: f.project.ID, CreatedAt: f.now, TargetID: f.target.ID, Name: "x", Kind: store.KindFile}, 10); !errors.Is(err, store.ErrInvalid) {
+	if _, err := f.CreateScan(context.Background(), store.Scan{ProjectID: f.project.ID, CreatedAt: f.now, TargetID: f.target.ID, Name: "x", Kind: store.KindFile}, store.Quota{Queue: 10}); !errors.Is(err, store.ErrInvalid) {
 		t.Errorf("file without an upload: %v", err)
 	}
+}
+
+// A project that asks for many scans does not make the others wait for all of them.
+func TestProjectsTakeTurns(t *testing.T) {
+	f := scans(t)
+	ctx := context.Background()
+	add := func(slug string, n int) {
+		t.Helper()
+		p := must[store.Project](t)(f.CreateProject(ctx, store.Project{Slug: slug, Name: slug, CreatedAt: f.now}))
+		target, _, err := f.EnsureTarget(ctx, store.Target{ProjectID: p.ID, Slug: "x", Name: "X", CreatedAt: f.now})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range n {
+			must[store.Scan](t)(f.CreateScan(ctx, store.Scan{ProjectID: p.ID, TargetID: target.ID, CreatedAt: f.now, Name: fmt.Sprint(slug, i), Kind: store.KindFile, Upload: "u"}, store.Quota{}))
+		}
+	}
+	add("a", 5)
+	add("b", 2)
+	add("c", 1)
+	// One worker: each scan ends before the next one.
+	var got []string
+	for i := range 4 {
+		f.now = f.now.Add(time.Second)
+		sc := must[store.Scan](t)(f.ClaimScan(ctx, fmt.Sprint(i), f.now.Add(time.Hour), f.now, 0))
+		ok(t, f.FinishScan(ctx, sc.Lease, store.ScanOutcome{Status: store.Failed}, f.now))
+		got = append(got, sc.Name)
+	}
+	if want := []string{"a0", "b0", "c0", "a1"}; !slices.Equal(got, want) {
+		t.Errorf("one worker: %v, want %v", got, want)
+	}
+	// Many workers: who has fewer running goes first, and nobody has more than two.
+	got = nil
+	for i := range 3 {
+		got = append(got, must[store.Scan](t)(f.ClaimScan(ctx, fmt.Sprint("m", i), f.now.Add(time.Hour), f.now, 2)).Name)
+	}
+	if want := []string{"b1", "a2", "a3"}; !slices.Equal(got, want) {
+		t.Errorf("many workers: %v, want %v", got, want)
+	}
+	_, err := f.ClaimScan(ctx, "more", f.now, f.now, 2)
+	is(t, "over the limit of a project", err, store.ErrNotFound)
+	if sc := must[store.Scan](t)(f.ClaimScan(ctx, "more", f.now, f.now, 0)); sc.Name != "a4" {
+		t.Errorf("without a limit: %s", sc.Name)
+	}
+}
+
+func TestProjectQuota(t *testing.T) {
+	f := scans(t)
+	ctx := context.Background()
+	other := must[store.Project](t)(f.CreateProject(ctx, store.Project{Slug: "other", Name: "x", CreatedAt: f.now}))
+	quota := store.Quota{Queue: 10, ProjectQueue: 2, ProjectBytes: 100}
+	add := func(size int64) error {
+		_, err := f.CreateScan(ctx, store.Scan{ProjectID: f.project.ID, TargetID: f.target.ID, CreatedAt: f.now, Name: "x", Kind: store.KindFile, Upload: "u", Size: size}, quota)
+		return err
+	}
+	ok(t, add(1000)) // alone, it has only the limit of the uploads
+	is(t, "bytes", add(1), store.ErrProjectQueue)
+	f.claim("l")
+	is(t, "bytes of a running scan", add(1), store.ErrProjectQueue)
+	ok(t, f.FinishScan(ctx, "l", store.ScanOutcome{Status: store.Failed}, f.now))
+	ok(t, add(50))
+	ok(t, add(50))
+	is(t, "scans", add(0), store.ErrProjectQueue)
+	ok(t, f.CheckQuota(ctx, other.ID, 100, quota))
+	is(t, "everybody", f.CheckQuota(ctx, other.ID, 0, store.Quota{Queue: 2}), store.ErrQueueFull)
+	ok(t, f.CheckQuota(ctx, f.project.ID, 1<<40, store.Quota{}))
 }
 
 func TestGitCredentials(t *testing.T) {

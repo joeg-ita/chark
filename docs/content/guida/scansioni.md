@@ -4,10 +4,11 @@
 chark scan app.ear                                        # a file
 chark scan ./my-repo                                      # a directory
 chark scan https://github.com/joeg-ita/chark --ref v1.2   # a repository, cloned by the server
+chark scan docker://ghcr.io/acme/shop:1.2                 # an image, downloaded by the server
 chark scan --target api                                   # the repository registered in the target
 ```
 
-An argument with `://` is a git URL, any other is a local path.
+An argument with `docker://` is an [image](#images), another with `://` is a git URL, any other is a local path.
 
 ## Ecosystems { #ecosystems }
 
@@ -23,7 +24,7 @@ An argument with `://` is a git URL, any other is a local path.
 | **Rust** | `Cargo.lock`; binaries (ELF, PE, Mach-O), see below. |
 | **Ruby** | `Gemfile.lock`, `gems.locked`, installed gems, `.gem` files. |
 
-Zip and tar archives are opened wherever they are. Another ecosystem is a [plugin](../plugins/scrivere.md) away. Container images are not read.
+Zip and tar archives are opened wherever they are. Another ecosystem is a [plugin](../plugins/scrivere.md) away.
 
 What a manifest asks for is not what gets installed. A `package.json`, `Cargo.toml`, `composer.json` or `Gemfile` without its lock file is not read; a .NET project gives only its direct packages.
 
@@ -41,6 +42,7 @@ What a manifest asks for is not what gets installed. A `package.json`, `Cargo.to
 A scan belongs to a target of the project. If you do not give `--target`:
 
 - a git URL goes to the target that has that repository;
+- an image of a registry goes to that with its name and `-image`: `ghcr.io/acme/shop:1.2` becomes `shop-image`;
 - otherwise the name comes from the repository, the directory, or the file without extension: `App.jar` becomes `app`.
 
 A missing target is added. Use `--target` when the name of the file has the version in it: `app-1.2.3.jar` would make a target for each version.
@@ -49,6 +51,33 @@ A missing target is added. Use `--target` when the name of the file has the vers
 chark target create api --repo https://github.com/acme/api --ref main
 chark target list
 ```
+
+## Container images { #images }
+
+```sh
+chark scan docker://alpine:3.20                                   # Docker Hub, if there is no registry
+chark scan docker://ghcr.io/acme/shop@sha256:… --platform linux/arm64
+docker save shop:1.2 -o shop.tar && chark scan shop.tar           # without a registry
+```
+
+chark scans the files that a container would see: what a higher layer deletes or replaces is not in the results. The archives of `docker save` (also of Podman, Buildah and Skopeo) and those with the OCI layout are recognized by themselves; save one image at a time.
+
+Besides the libraries of the application, it reads the packages of the distribution:
+
+| Packages | Distributions |
+|---|---|
+| **deb** | Debian, Ubuntu, and the "distroless" images. |
+| **apk** | Alpine, Wolfi. |
+| **rpm** | Red Hat Enterprise Linux and UBI, Rocky Linux, AlmaLinux, Fedora, SUSE and the others with an RPM database. |
+
+Not all of them have [vulnerability data](vulnerabilita.md#distributions). The same packages are read in a directory with the files of a system.
+
+- **What comes from a package**: a Python library installed by a package of the distribution has the property `installedBy`, and its vulnerabilities are those of the package. The distribution corrects them without changing the version.
+- **Certificates of the distribution**: the certificates and public keys of its packages, as those of the public authorities, are not in the CBOM: the property `crypto.trustedByDistribution` of the image says how many. Private keys always are.
+- **Default platform**: `linux/amd64`, if the image has many.
+- **Private registries**: a token for the host, as for git: `chark git-credential set ghcr.io -u USER`. For Docker Hub the host is `docker.io`.
+
+The configuration of the image is read only for platform, date and labels: chark does not look for passwords in its variables.
 
 ## What is not sent
 
@@ -69,9 +98,11 @@ Submodules and Git LFS files are not downloaded: the scan says so in a warning. 
 | Limit | Default | Key |
 |---|---|---|
 | Size of an upload | 2 GiB | `uploads.max_size` |
+| Compressed layers of an image | 2 GiB | `images.max_size` |
 | Duration, clone included | 30 minutes | `scan.timeout` |
 | Nesting of archives | 8 | `scan.max_depth` |
 | Size of a file, of a nested archive | 512 MiB, 1 GiB | `scan.max_file_size`, `scan.max_nested_size` |
 | Total bytes read | 8 GiB | `scan.max_total_bytes` |
+| Memory of a scan | 2 GiB | `scan.max_memory` |
 
 A project or a scan can only lower them.

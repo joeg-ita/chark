@@ -61,9 +61,12 @@ type Server struct {
 	Uploads        struct {
 		MaxSize  ByteSize `yaml:"max_size"`
 		MaxTotal ByteSize `yaml:"max_total"`
+		// ProjectTotal is the part of MaxTotal that a project can use (0 = all).
+		ProjectTotal ByteSize `yaml:"project_total"`
 	} `yaml:"uploads"`
 	Scan     ServerScan                `yaml:"scan"`
 	Git      Git                       `yaml:"git"`
+	Images   Images                    `yaml:"images"`
 	VulnDB   VulnDB                    `yaml:"vulndb"`
 	Webhooks Webhooks                  `yaml:"webhooks"`
 	Plugins  map[string]map[string]any `yaml:"plugins"`
@@ -76,8 +79,17 @@ type ServerScan struct {
 	// Workers is the number of scans run at once by this server.
 	Workers int `yaml:"workers"`
 	// Queue is the number of scans that can wait, for all the servers together.
-	Queue   int           `yaml:"queue"`
-	Timeout time.Duration `yaml:"timeout"`
+	Queue int `yaml:"queue"`
+	// ProjectWorkers and ProjectQueue are the part of them for a project (0 = all). The first
+	// is for all the servers together.
+	ProjectWorkers int           `yaml:"project_workers"`
+	ProjectQueue   int           `yaml:"project_queue"`
+	Timeout        time.Duration `yaml:"timeout"`
+	// Isolate runs each scan in a process of its own, that a hostile file can stop without
+	// stopping the server.
+	Isolate bool `yaml:"isolate"`
+	// MaxMemory limits that process.
+	MaxMemory ByteSize `yaml:"max_memory"`
 }
 
 // Git controls the scans of remote repositories.
@@ -91,6 +103,17 @@ type Git struct {
 	MaxSize ByteSize `yaml:"max_size"`
 }
 
+// Images controls the scans of the images of containers in a registry.
+type Images struct {
+	Enabled bool `yaml:"enabled"`
+	// AllowedHosts, if not empty, are the only registries that can be used.
+	AllowedHosts []string `yaml:"allowed_hosts"`
+	// PrivateHosts can have an address that is not public (loopback, private networks).
+	PrivateHosts []string `yaml:"private_hosts"`
+	// MaxSize limits the compressed layers.
+	MaxSize ByteSize `yaml:"max_size"`
+}
+
 // Webhooks controls the messages to the services chosen by the projects.
 type Webhooks struct {
 	Enabled bool `yaml:"enabled"`
@@ -99,6 +122,9 @@ type Webhooks struct {
 	// PrivateHosts can have an address that is not public (loopback, private networks).
 	PrivateHosts []string `yaml:"private_hosts"`
 }
+
+// LargeEcosystems are left out of the default ones: their data is of hundreds of megabytes.
+var LargeEcosystems = []string{"ubuntu", "wolfi"}
 
 // VulnDB says from where and how often the vulnerability data is updated.
 type VulnDB struct {
@@ -120,16 +146,17 @@ type VulnDB struct {
 // DefaultServer returns the configuration used without a file.
 func DefaultServer() *Server {
 	s := &Server{Listen: "127.0.0.1:8080", DataDir: "/var/lib/chark", Plugins: map[string]map[string]any{},
-		Scan:     ServerScan{Scan: Default().Scan, Workers: 2, Queue: 100, Timeout: 30 * time.Minute},
+		Scan:     ServerScan{Scan: Default().Scan, Workers: 2, Queue: 100, ProjectQueue: 50, Timeout: 30 * time.Minute, Isolate: true, MaxMemory: 2 << 30},
 		Git:      Git{Enabled: true, AllowedHosts: []string{}, PrivateHosts: []string{}, MaxSize: 2 << 30},
+		Images:   Images{Enabled: true, AllowedHosts: []string{}, PrivateHosts: []string{}, MaxSize: 2 << 30},
 		Webhooks: Webhooks{Enabled: true, AllowedHosts: []string{}, PrivateHosts: []string{}},
-		VulnDB: VulnDB{Recheck: true, Ecosystems: []string{"maven", "golang", "pypi", "npm", "nuget", "composer", "cargo", "gem"},
+		VulnDB: VulnDB{Recheck: true, Ecosystems: []string{"maven", "golang", "pypi", "npm", "nuget", "composer", "cargo", "gem", "debian", "alpine", "redhat", "rocky", "almalinux"},
 			OSVURL:  "https://osv-vulnerabilities.storage.googleapis.com",
 			KEVURL:  "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
 			EPSSURL: "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz",
 			NVDURL:  "https://nvd.nist.gov/feeds/json/cve/2.0",
 			EUVDURL: "https://euvdservices.enisa.europa.eu/api/dump/cve-euvd-mapping"}}
-	s.Uploads.MaxSize, s.Uploads.MaxTotal = 2<<30, 20<<30
+	s.Uploads.MaxSize, s.Uploads.MaxTotal, s.Uploads.ProjectTotal = 2<<30, 20<<30, 10<<30
 	s.Database.MaxConns = 10
 	s.Auth.SessionTTL = 12 * time.Hour
 	s.Auth.APIKeyDefaultTTL = 90 * 24 * time.Hour
@@ -199,13 +226,20 @@ func (s *Server) Validate() error {
 	if s.Uploads.MaxSize < 1 || s.Uploads.MaxTotal < s.Uploads.MaxSize {
 		errs = append(errs, errors.New("uploads: max_size must be > 0 and at most max_total"))
 	}
+	if s.Scan.ProjectWorkers < 0 || s.Scan.ProjectQueue < 0 || s.Uploads.ProjectTotal < 0 {
+		errs = append(errs, errors.New("scan.project_workers, scan.project_queue and uploads.project_total must be >= 0"))
+	}
+	if s.Scan.MaxMemory < 256<<20 {
+		errs = append(errs, errors.New("scan.max_memory must be at least 256MiB"))
+	}
 	if s.Scan.Workers < 1 || s.Scan.Queue < 1 || s.Scan.Timeout < time.Second {
 		errs = append(errs, errors.New("scan: workers and queue must be > 0 and timeout at least 1s"))
 	}
-	if s.Git.MaxSize < 1 {
-		errs = append(errs, errors.New("git.max_size must be > 0"))
+	if s.Git.MaxSize < 1 || s.Images.MaxSize < 1 {
+		errs = append(errs, errors.New("git.max_size and images.max_size must be > 0"))
 	}
 	for key, hosts := range map[string][]string{"git": slices.Concat(s.Git.AllowedHosts, s.Git.PrivateHosts),
+		"images":   slices.Concat(s.Images.AllowedHosts, s.Images.PrivateHosts),
 		"webhooks": slices.Concat(s.Webhooks.AllowedHosts, s.Webhooks.PrivateHosts)} {
 		for _, h := range hosts {
 			if h == "" || h != strings.ToLower(h) || strings.ContainsAny(h, "/:*@ ") {
@@ -217,7 +251,7 @@ func (s *Server) Validate() error {
 		errs = append(errs, errors.New("vulndb.update_every must be 0 or at least 1h"))
 	}
 	for _, e := range s.VulnDB.Ecosystems {
-		if !slices.Contains(DefaultServer().VulnDB.Ecosystems, e) {
+		if !slices.Contains(slices.Concat(DefaultServer().VulnDB.Ecosystems, LargeEcosystems), e) {
 			errs = append(errs, fmt.Errorf("vulndb.ecosystems: unknown ecosystem %q", e))
 		}
 	}
@@ -339,11 +373,16 @@ secrets_key_file: ""        # key for the git credentials and the webhooks of th
 uploads:
   max_size: 2GiB
   max_total: 20GiB          # disk space for the uploads waiting for a scan
+  project_total: 10GiB      # the part of it for a project (0 = all)
 
 scan:
   workers: 2                # scans run at once by this server
   queue: 100                # scans that can wait
+  project_workers: 0        # scans of a project run at once, by all the servers (0 = no limit): the projects take turns anyway
+  project_queue: 50         # scans of a project that can wait (0 = no limit)
   timeout: 30m              # longest duration of a scan, clone included
+  isolate: true             # each scan in a process of its own, without the database and the secrets
+  max_memory: 2GiB          # of that process: a scan that needs more fails, the server goes on
   parallelism: 0            # files analyzed at once in a scan (0 = number of CPUs)
   max_depth: 8              # nesting of archives; projects can only lower it
   max_file_size: 512MiB
@@ -359,6 +398,13 @@ git:
   private_hosts: []         # hosts that can have a private address (e.g. [git.corp.example])
   max_size: 2GiB            # of a clone
 
+# Images of containers in a registry, https only. Private addresses are refused.
+images:
+  enabled: true
+  allowed_hosts: []         # if not empty, the only registries allowed (e.g. [docker.io, ghcr.io])
+  private_hosts: []         # registries that can have a private address (e.g. [registry.corp.example])
+  max_size: 2GiB            # of the compressed layers
+
 # Messages to the services chosen by the projects, https only. Private addresses are refused.
 webhooks:
   enabled: true             # they also need secrets_key_file
@@ -369,7 +415,8 @@ webhooks:
 vulndb:
   update_every: 0s          # e.g. 24h; 0s = only with chark-server vulndb update
   recheck: true             # after an update, compares again the last scan of each target
-  ecosystems: [maven, golang, pypi, npm, nuget, composer, cargo, gem]
+  ecosystems: [maven, golang, pypi, npm, nuget, composer, cargo, gem, debian, alpine, redhat, rocky, almalinux]
+                            # also ubuntu (1 GB to download) and wolfi (350 MB)
   # The addresses can be those of a mirror; "" turns a source off.
   osv_url: https://osv-vulnerabilities.storage.googleapis.com
   kev_url: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json

@@ -23,6 +23,7 @@ import (
 	"github.com/joeg-ita/chark/internal/authn"
 	"github.com/joeg-ita/chark/internal/authz"
 	"github.com/joeg-ita/chark/internal/gitfetch"
+	"github.com/joeg-ita/chark/internal/image"
 	"github.com/joeg-ita/chark/internal/jobs"
 	"github.com/joeg-ita/chark/internal/metrics"
 	"github.com/joeg-ita/chark/internal/oidc"
@@ -161,7 +162,7 @@ func toAPIError(err error) *apiError {
 	if nu, ok := errors.AsType[*authn.NoUserError](err); ok {
 		return &apiError{http.StatusForbidden, api.CodeForbidden, nu.Error()}
 	}
-	if errors.Is(err, gitfetch.ErrURL) { // its text says what is wrong, without quoting the URL
+	if errors.Is(err, gitfetch.ErrURL) || errors.Is(err, image.ErrRef) || errors.Is(err, image.ErrPlatform) { // the text says what is wrong, without quoting the URL
 		return &apiError{http.StatusBadRequest, api.CodeInvalidRequest, err.Error()}
 	}
 	for _, m := range []struct {
@@ -186,10 +187,13 @@ func toAPIError(err error) *apiError {
 		{store.ErrInactive, http.StatusConflict, api.CodeKeyInactive},
 		{store.ErrProtected, http.StatusForbidden, api.CodeForbidden},
 		{store.ErrQueueFull, http.StatusTooManyRequests, api.CodeQueueFull},
+		{store.ErrProjectQueue, http.StatusTooManyRequests, api.CodeQueueFull},
 		{store.ErrFinished, http.StatusConflict, api.CodeScanFinished},
 		{store.ErrActive, http.StatusConflict, api.CodeScanActive},
 		{gitfetch.ErrDisabled, http.StatusConflict, api.CodeNotConfigured},
 		{gitfetch.ErrHost, http.StatusBadRequest, api.CodeInvalidRequest},
+		{image.ErrDisabled, http.StatusConflict, api.CodeNotConfigured},
+		{image.ErrHost, http.StatusBadRequest, api.CodeInvalidRequest},
 		{gitfetch.ErrRef, http.StatusBadRequest, api.CodeInvalidRequest},
 		{jobs.ErrFormat, http.StatusNotFound, api.CodeNotFound},
 		{jobs.ErrUploadTooLarge, http.StatusRequestEntityTooLarge, api.CodeTooLarge},

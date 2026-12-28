@@ -16,6 +16,10 @@ AUTH="Authorization: Bearer $CHARK_API_KEY"
 curl -H "$AUTH" -H 'Content-Type: application/json' $API/scans \
   -d '{"git": {"url": "https://github.com/acme/api", "ref": "main"}, "target": "api"}'
 
+# an image of a registry
+curl -H "$AUTH" -H 'Content-Type: application/json' $API/scans \
+  -d '{"image": {"ref": "ghcr.io/acme/shop:1.2"}, "options": {"platform": "linux/amd64"}}'
+
 # a file: the part "request" comes first
 curl -H "$AUTH" $API/scans \
   -F 'request={"name": "shop.war", "kind": "file", "target": "shop"};type=application/json' \
@@ -104,7 +108,7 @@ They look in every project that the caller can see. See [Searching across projec
 | `POST` | `…/keys` | Issues one: its value is only in this answer. | `project-admin` |
 | `POST` | `…/keys/{key}/rotate` | Replaces it. | `project-admin` |
 | `DELETE` | `…/keys/{key}` | Revokes it. | `project-admin` |
-| `GET` | `…/git-credentials` | The git hosts with a token. | `project-admin`, `auditor` |
+| `GET` | `…/git-credentials` | The git hosts and registries with a token. | `project-admin`, `auditor` |
 | `PUT` | `…/git-credentials/{host}` | Sets the token. | `project-admin` |
 | `DELETE` | `…/git-credentials/{host}` | Removes it. | `project-admin` |
 

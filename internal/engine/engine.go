@@ -108,6 +108,9 @@ func (e *Engine) Run(ctx context.Context, opts Options) (*model.Scan, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	if len(v.detectors) > 0 {
+		v.sources.warn(scan)
+	}
 	scan.Metadata.Stats = model.Stats{
 		Files:    int(v.files.Load()),
 		Archives: int(v.archives.Load()),
@@ -438,6 +441,7 @@ type visitor struct {
 	sem        chan struct{}
 	archiveExt map[string]bool
 	totalWarn  sync.Once
+	sources    sources
 
 	mu        sync.Mutex
 	installed map[string]string // location → ID of the package with the file

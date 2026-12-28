@@ -35,6 +35,25 @@ On 20 lock files and programs of known projects (React, Jest, Vite, Vue, Mastodo
 | Rust binaries without `cargo-auditable` | The crates named in the messages: 19 in ripgrep | None |
 | Python wheels not installed | Read | Not read in a directory |
 
+## Cryptography { #cryptography }
+
+Five known projects, one for each language, chosen because they use much cryptography. The reference is the list of the families of algorithms (AES, RSA, SHA-2…) that the code of the project asks for, written by reading the sources, without the tests. The table says how many of them each tool found.
+
+| Project | Families | chark | CBOMkit | cdxgen |
+|---|--:|--:|--:|--:|
+| Java: Nimbus JOSE+JWT 10.11.1 | 11 | 7 | 7 | 5 |
+| Go: age 1.4.0 | 9 | 9 | 4 | 5 |
+| Python: Paramiko `e930732` | 14 | **0** | 2 | 4 |
+| JavaScript: ssh2 `0bd8191` | 20 | **0** | not supported | 8 |
+| C#: SSH.NET 2026.0.1 | 17 | **0** | 9 | 7 |
+
+[CBOMkit](https://github.com/cbomkit/cbomkit) 3.0.0-beta.3 has the engine of the Sonar Cryptography plugin, here built also for Go. [cdxgen](https://github.com/cdxgen/cdxgen) 13.12 is the official image. Both read the sources, chark the jar and the program. CBOMkit-theia looks for certificates, keys and configurations, not for calls: it does not belong in the table.
+
+- **Python, JavaScript and C#**: chark does not read their code. Of the 17 families of SSH.NET it names 14, but as offered by the library Bouncy Castle, not as used. For the cryptography of these languages use one of the other tools.
+- **Java**: chark finds HMAC and the variants (`RSA-PSS-SHA-384`), CBOMkit finds Ed25519 and follows names between classes. No tool finds X25519 and ChaCha20, that Nimbus asks of Tink, nor PBKDF2, whose name is composed at run time.
+- **Go**: the binary also has the code of the libraries. chark reports ten more families, such as DES and RC4, that are linked but that age does not ask for.
+- **Mistakes of the others**: in Paramiko CBOMkit takes the generation of an ML-KEM key for X448, Ed448 and Ed25519. The two families that it gets only in this way are not counted. In SSH.NET cdxgen reports DES and RC4 at the lines that use Triple DES.
+
 ## What the comparison corrected { #corrections }
 
 These defects of chark were found by this work, and each has now a test:
@@ -44,10 +63,11 @@ These defects of chark were found by this work, and each has now a test:
 - in `pnpm-lock.yaml`, the names with a `_` were wrong;
 - a jar with only one library inside could take the identity of that library;
 - groups taken from the manifest were wrong for libraries such as `jna`, `caffeine` and `tomcat-embed-core`;
-- a scan did not say, without `-v`, that something had not been read.
+- a scan did not say, without `-v`, that something had not been read;
+- the inventory of the cryptography of a Python or JavaScript project was empty, and nothing said that the code had not been analyzed.
 
 ## Limits
 
 - It is a small sample, chosen by the authors of chark. NuGet and Gradle lock files were not compared.
-- It measures the components, not the vulnerabilities nor the cryptography.
+- It does not measure the vulnerabilities. For the cryptography there is one project for each language.
 - Container images are not in these measures. On four of them (Alpine, Debian, Python, UBI 9) chark found every vulnerability that Grype found in the packages of Debian and Alpine with the data of the distribution; of the 464 of an old UBI 9 it did not find the 132 [without a correction](../guida/vulnerabilita.md#distributions).

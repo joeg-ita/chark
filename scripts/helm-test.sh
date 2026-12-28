@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 chart=deploy/helm/chark
 kube=1.34.0
 tmp=$(mktemp -d)
+mkdir "$tmp/schemas"
 trap 'rm -rf "$tmp"' EXIT
 export GOBIN="$tmp/bin"
 PATH="$PATH:$GOBIN"
@@ -39,7 +40,13 @@ YAML
 for v in default full small; do
 	helm lint --quiet --strict --kube-version "$kube" $chart -f "$tmp/$v.yaml"
 	helm template chark --kube-version "$kube" $chart -f "$tmp/$v.yaml" >"$tmp/$v.out.yaml"
-	"$GOBIN/kubeconform" -strict -ignore-missing-schemas -summary "$tmp/$v.out.yaml" | tee "$tmp/summary"
+	# "Errors" are the schemas that could not be downloaded: try again, but never for an invalid object.
+	for try in 1 2 3; do
+		"$GOBIN/kubeconform" -strict -ignore-missing-schemas -summary -cache "$tmp/schemas" "$tmp/$v.out.yaml" >"$tmp/summary" || true
+		cat "$tmp/summary"
+		grep -q "Errors: 0" "$tmp/summary" && break
+		sleep $((try * 5))
+	done
 	grep -q "Valid: [1-9].*Invalid: 0, Errors: 0" "$tmp/summary"
 	# The files of the secrets are not here: only their name is taken away.
 	sed -n '/^  chark-server.yml: |/,/^---/p' "$tmp/$v.out.yaml" | sed -n 's/^    //p' | grep -v '^secrets_key_file:' >"$tmp/$v.yml"

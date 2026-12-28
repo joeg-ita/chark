@@ -168,6 +168,23 @@ func TestDirectoryExcludeAndManifests(t *testing.T) {
 	}
 }
 
+// An empty inventory of the cryptography must not look like a program without it.
+func TestSourcesNotAnalyzed(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "requirements.txt", []byte("django==4.2.7\n"))
+	if s := run(t, dir, nil); len(s.Metadata.Warnings) != 0 {
+		t.Errorf("no source code, but %+v", s.Metadata.Warnings)
+	}
+	writeFile(t, dir, "app/a.py", []byte("import hashlib\n"))
+	writeFile(t, dir, "app/b.PY", []byte("import hashlib\n"))
+	writeFile(t, dir, "vendor/c.py", []byte("import hashlib\n"))
+	writeFile(t, dir, "web.zip", plugintest.Zip(map[string][]byte{"a.js": []byte("1"), "b.mjs": []byte("1"), "a.css": []byte("1")}))
+	s := run(t, dir, func(c *config.Scan) { c.Exclude = append(c.Exclude, "vendor/**") })
+	if w := s.Metadata.Warnings; len(w) != 1 || !strings.HasSuffix(w[0].Message, "Files not analyzed: JavaScript (2), Python (2)") {
+		t.Errorf("warnings: %+v", w)
+	}
+}
+
 func TestTarGzWithWheel(t *testing.T) {
 	wheel := plugintest.Zip(map[string][]byte{
 		"requests-2.31.0.dist-info/METADATA": []byte("Metadata-Version: 2.1\nName: requests\nVersion: 2.31.0\n"),

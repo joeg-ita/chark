@@ -52,6 +52,6 @@ plugins:
 ## Limiti
 
 - Un programma Go con `crypto/tls` contiene quasi tutti gli algoritmi della standard library, anche quelli vecchi: collegato non significa eseguito.
-- Si analizza solo il codice di Java e Go. Gli altri linguaggi sono coperti attraverso le loro librerie.
+- Si analizza solo il codice **compilato** di Java e Go: dai a chark il jar o il programma, non il repository. Gli altri linguaggi sono coperti attraverso le loro librerie, e solo se c'è un lock file. Un avviso conta i file sorgente non analizzati. Come chark si [confronta con altri strumenti](../concetti/accuratezza.md#cryptography).
 - Un nome passato tra classi, o letto da un file, è segnalato come scelto a runtime. Le cipher string come `HIGH` non vengono espanse.
 - I file `.p7b` e BKS non vengono letti.

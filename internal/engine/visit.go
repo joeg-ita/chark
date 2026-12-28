@@ -91,6 +91,8 @@ func (v *visitor) file(tree fs.FS, p, prefix string, depth int, d fs.DirEntry) {
 	}
 	fi := plugin.FileInfo{Path: p, Location: loc, Size: info.Size(), Mode: info.Mode(), Depth: depth}
 
+	v.sources.add(fi.Ext())
+
 	var cats []plugin.Cataloger
 	var dets []plugin.CryptoDetector
 	archive := v.archiveKind(fi) != ""

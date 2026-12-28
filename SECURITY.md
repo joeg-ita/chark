@@ -8,7 +8,7 @@ Say which version you used, how to reproduce the problem, and what someone could
 
 What to expect:
 
-1. An answer within 5 working days, saying whether the problem is confirmed.
+1. An answer within 10 working days, saying whether the problem is confirmed.
 2. A fix, or a way to avoid the problem, before the details are public. The aim is within 30 days for what is critical or high, and 90 for the rest.
 3. A security advisory with a CVE, that thanks you unless you prefer otherwise.
 

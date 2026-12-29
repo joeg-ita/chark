@@ -1,0 +1,37 @@
+# Interfaccia web
+
+Il server ha delle pagine per il browser in `/ui/`: `https://chark.example.com/ui/`. Mostrano i risultati a chi non usa la riga di comando. I testi delle pagine sono in inglese.
+
+| Pagina | Cosa ci fai |
+|---|---|
+| Projects | Target, scansioni, policy, eccezioni e membri dei progetti che puoi vedere. |
+| Una scansione | Vulnerabilità, componenti, crittografia, piano post-quantum, esito delle [policy](policy.md), download dei report. |
+| Search | [Componenti e vulnerabilità](ricerca.md) in tutti i progetti. |
+| Policies | Quelle del server. |
+| Users, Groups, Audit | Per gli amministratori. |
+
+Accedi con la stessa password, o con quella della [directory](../integrazioni/ldap.md). I ruoli sono gli stessi: ciò che non puoi fare non ha un pulsante, e comunque il server lo rifiuta.
+
+Con un repository git o un'immagine container la scansione può partire da qui. File e directory si inviano con [`chark scan`](scansioni.md). Chiavi API, documenti VEX, webhook e credenziali git si gestiscono dalla riga di comando.
+
+## Accettare una violazione
+
+In una scansione, **Policies** elenca le violazioni. **Accept…** chiede perché, per quanti giorni e per quale target, e aggiunge un'[eccezione](policy.md#eccezioni).
+
+## L'identity provider { #oidc }
+
+Per accedere con il [provider OIDC](../integrazioni/oidc.md) il server deve conoscere il proprio indirizzo:
+
+```yaml title="chark-server.yml"
+web:
+  public_url: https://chark.example.com
+```
+
+Nel provider, aggiungi `https://chark.example.com/ui/oidc` agli indirizzi di ritorno del client. Senza `public_url` la pagina di accesso chiede solo una password.
+
+## Da sapere
+
+- **Serve `https`**. Il browser conserva la sessione solo da un indirizzo sicuro, o dalla macchina del server stesso (`localhost`).
+- La sessione è in un cookie che gli script della pagina non possono leggere, e le richieste di altri siti sono rifiutate. Dura quanto quella della riga di comando, 12 ore.
+- Le pagine non caricano nulla da altri siti: funzionano anche senza internet.
+- `web.enabled: false` le spegne. L'API e la riga di comando restano uguali.

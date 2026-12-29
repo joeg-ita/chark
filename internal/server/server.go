@@ -29,6 +29,7 @@ import (
 	"github.com/joeg-ita/chark/internal/metrics"
 	"github.com/joeg-ita/chark/internal/oidc"
 	"github.com/joeg-ita/chark/internal/store"
+	"github.com/joeg-ita/chark/internal/web"
 	"github.com/joeg-ita/chark/pkg/api"
 )
 
@@ -49,6 +50,7 @@ type Options struct {
 	// LoginWindow is what Retry-After says when there are too many login attempts.
 	LoginWindow time.Duration
 	Metrics     *metrics.Metrics // can be nil
+	Web         bool             // serves the pages for the browser
 }
 
 // Server is the http.Handler of the API.
@@ -69,6 +71,10 @@ func New(o Options) (*Server, error) {
 			return nil, err
 		}
 		s.mux.Handle(rt.method+" "+rt.path, s.handler(rt))
+	}
+	if o.Web {
+		s.mux.Handle("GET "+web.Path, web.Handler())
+		s.mux.Handle("GET /{$}", http.RedirectHandler(web.Path, http.StatusSeeOther))
 	}
 	doc, err := json.Marshal(openAPI(s.routes))
 	if err != nil {
@@ -123,6 +129,41 @@ func (rt route) check() error {
 		return fmt.Errorf("route %s: access not declared", name)
 	}
 	return nil
+}
+
+// sessionCookie holds the token of a session of the web interface. With this prefix the
+// browsers want it to be Secure and only of this host. The localhost counts as secure.
+const sessionCookie = "__Host-chark-session"
+
+func (q *request) setSession(token string, expires time.Time) {
+	c := &http.Cookie{Name: sessionCookie, Value: token, Path: "/", Expires: expires, Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode}
+	if token == "" {
+		c.MaxAge = -1
+	}
+	http.SetCookie(q.w, c)
+}
+
+// crossOrigin refuses what another site makes a browser do.
+var crossOrigin = http.NewCrossOriginProtection()
+
+// credential returns the token of the request. The browser adds a cookie by itself, whoever
+// writes the page: it counts only for the pages of this server.
+func (q *request) credential() (string, error) {
+	if h := q.Header.Get("Authorization"); h != "" {
+		scheme, token, _ := strings.Cut(h, " ")
+		if !strings.EqualFold(scheme, "Bearer") {
+			return "", authn.ErrUnauthenticated
+		}
+		return token, nil
+	}
+	c, err := q.Cookie(sessionCookie)
+	if err != nil {
+		return "", authn.ErrUnauthenticated
+	}
+	if err := crossOrigin.Check(q.Request); err != nil {
+		return "", fail(http.StatusForbidden, api.CodeForbidden, "a request of another site")
+	}
+	return c.Value, nil
 }
 
 // request is what a handler receives, once authorized.
@@ -329,9 +370,9 @@ func (s *Server) authorize(rt route, q *request) error {
 	if rt.access == accessPublic {
 		return nil
 	}
-	scheme, token, _ := strings.Cut(q.Header.Get("Authorization"), " ")
-	if !strings.EqualFold(scheme, "Bearer") {
-		return authn.ErrUnauthenticated
+	token, err := q.credential()
+	if err != nil {
+		return err
 	}
 	p, err := s.Auth.Authenticate(q.Context(), token)
 	if err != nil {

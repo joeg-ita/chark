@@ -30,6 +30,7 @@ The [architecture](concetti/architettura.md) says where things are. `CLAUDE.md` 
 - Every feature has its tests, and a task is finished when `make check` is green.
 - A test does not use the Internet: git servers, vulnerability databases and identity providers are reproduced in memory.
 - A new route must be in the table of the permissions in `internal/server/matrix_test.go`, for every role.
+- The web interface is tested in Chrome (`go test ./internal/cli -run TestWeb`). Without Chrome the test is skipped, but not in CI.
 - The SBOM and SARIF reports are checked against the official schemas.
 - Code and comments are in English.
 

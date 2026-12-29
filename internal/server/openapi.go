@@ -75,10 +75,11 @@ func openAPI(routes []route) object {
 		"openapi":  "3.1.0",
 		"info":     object{"title": "chark", "version": version.Version, "license": object{"name": "Apache 2.0", "identifier": "Apache-2.0"}},
 		"paths":    paths,
-		"security": []any{object{"bearer": []any{}}},
+		"security": []any{object{"bearer": []any{}}, object{"session": []any{}}},
 		"components": object{
-			"schemas":         g.schemas,
-			"securitySchemes": object{"bearer": object{"type": "http", "scheme": "bearer", "description": "Session token or API key"}},
+			"schemas": g.schemas,
+			"securitySchemes": object{"bearer": object{"type": "http", "scheme": "bearer", "description": "Session token or API key"},
+				"session": object{"type": "apiKey", "in": "cookie", "name": sessionCookie, "description": "Of the web interface: only for requests of its pages"}},
 		},
 	}
 }

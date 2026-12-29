@@ -91,6 +91,11 @@ webhooks:
   allowed_hosts: []         # if not empty, the only hosts allowed (e.g. [hooks.slack.com])
   private_hosts: []         # hosts that can have a private address (e.g. [chat.corp.example])
 
+# Pages for the browser, at /ui/.
+web:
+  enabled: true
+  public_url: ""            # e.g. https://chark.example.com; only to log in there with the identity provider
+
 # Public databases of vulnerabilities, copied in the database. The scans never use the network.
 vulndb:
   update_every: 0s          # e.g. 24h; 0s = only with chark-server vulndb update

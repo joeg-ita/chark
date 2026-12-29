@@ -84,7 +84,7 @@ func newServerWith(t *testing.T, st store.Store, log io.Writer, provider oidc.Co
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := New(Options{Store: st, Auth: auth, Jobs: js, Logger: logger, MaxDepth: 8, LoginWindow: 15 * time.Minute,
+	s, err := New(Options{Store: st, Auth: auth, Jobs: js, Logger: logger, MaxDepth: 8, LoginWindow: 15 * time.Minute, Web: true,
 		Plugins:        []api.Plugin{{Name: "java", Kinds: []string{"cataloger"}, Active: true}},
 		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
 		Ready:          func(context.Context) error { return nil }})

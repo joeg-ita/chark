@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="chark">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="1" stop-color="#a78bfa"/>
+    </linearGradient>
+  </defs>
+  <!-- The hexagon is the artifact; the graph inside links components, cryptography and vulnerabilities. -->
+  <path d="M32 4 56 18v28L32 60 8 46V18Z" fill="none" stroke="url(#g)" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M32 23 22 40h20Z" fill="none" stroke="url(#g)" stroke-width="3" stroke-linejoin="round"/>
+  <g fill="url(#g)"><circle cx="32" cy="22" r="5"/><circle cx="21" cy="41" r="5"/><circle cx="43" cy="41" r="5"/></g>
+</svg>

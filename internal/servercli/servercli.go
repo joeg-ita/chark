@@ -166,7 +166,7 @@ func authConfig(cfg *config.Server) authn.Config {
 	a := authn.DefaultConfig()
 	a.SessionTTL, a.KeyDefaultTTL, a.KeyMaxTTL = cfg.Auth.SessionTTL, cfg.Auth.APIKeyDefaultTTL, cfg.Auth.APIKeyMaxTTL
 	o := cfg.Auth.OIDC
-	a.OIDC = oidc.Config{Issuer: o.Issuer, ClientID: o.ClientID, UsernameClaim: o.UsernameClaim, GroupsClaim: o.GroupsClaim, Scopes: o.Scopes, CreateUsers: o.CreateUsers, RedirectPort: o.RedirectPort}
+	a.OIDC = oidc.Config{Issuer: o.Issuer, ClientID: o.ClientID, UsernameClaim: o.UsernameClaim, GroupsClaim: o.GroupsClaim, Scopes: o.Scopes, CreateUsers: o.CreateUsers, RedirectPort: o.RedirectPort, WebRedirect: cfg.WebRedirect()}
 	return a
 }
 
@@ -228,7 +228,7 @@ func (c *CLI) serve() error {
 		return err
 	}
 	h, err := server.New(server.Options{Store: st, Auth: auth, Jobs: js, Logger: c.logger, Plugins: plugins(reg), MaxDepth: cfg.Scan.MaxDepth,
-		TrustedProxies: cfg.TrustedProxies, Ready: st.Ping, LoginWindow: ac.LoginWindow, Metrics: m})
+		TrustedProxies: cfg.TrustedProxies, Ready: st.Ping, LoginWindow: ac.LoginWindow, Metrics: m, Web: cfg.Web.Enabled})
 	if err != nil {
 		return err
 	}

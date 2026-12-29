@@ -30,6 +30,12 @@ Nessun segreto compare mai in log, errori o audit, e nessun comando ne accetta u
 - **I webhook portano dati fuori**: nomi di progetti e target, vulnerabilità e componenti, verso l'host scelto da un `project-admin`. Se è troppo, limita gli host.
 - TLS 1.3 usa lo scambio di chiavi ibrido X25519MLKEM768.
 
+## L'interfaccia web
+
+- I nomi nelle pagine vengono dagli artefatti: sono sempre scritti come testo, e la content security policy esegue solo gli script del server, nessuno dentro la pagina.
+- La sessione è in un cookie `HttpOnly`, `Secure` e `SameSite=Strict`. Con il cookie, una richiesta che cambia qualcosa è accettata solo dalle pagine del server.
+- `web.enabled: false` la spegne.
+
 ## La configurazione nel repository
 
 Un `chark.yml` nella directory da scansionare può venire da chi ha scritto quel codice. Per questo `CHARK_API_KEY` non viene inviata a un server indicato solo lì: dai l'indirizzo con `CHARK_SERVER` o `--server`. Per lo stesso motivo il client non segue i redirect.
@@ -43,7 +49,7 @@ Ogni rotta dichiara chi può usarla, e un test le confronta tutte con ogni ruolo
 - **Il processo di una scansione non è una sandbox**: ha lo stesso utente del server, e può leggere gli stessi file. Protegge da ciò che un file fa fare a chark per errore, non da chi vi esegue del codice. Il limite di memoria richiede Linux.
 - **I plugin esterni non sono isolati**: hanno i permessi del server, nel processo della scansione.
 - **Chi amministra il database** può leggere i risultati delle scansioni, e togliere le protezioni dell'audit.
-- **Le policy** sono scritte dagli amministratori dei progetti: hanno un limite di tempo, ma usano la CPU del server.
+- **Le policy** sono scritte dagli amministratori dei progetti e dai `security-admin`: hanno un limite di tempo, ma usano la CPU del server.
 - **`/metrics` non ha autenticazione.**
 
 Per segnalare una vulnerabilità di chark usa una segnalazione privata su GitHub, come indica la [policy di sicurezza](https://github.com/joeg-ita/chark/blob/master/SECURITY.md), e non aprire una issue pubblica con i dettagli. Per controllare che una release sia autentica vedi [Release](installazione.md#releases).

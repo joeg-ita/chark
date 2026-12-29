@@ -120,6 +120,7 @@ plugins:
             Cryptography: Crittografia
             Post-quantum readiness: Readiness post-quantum
             Projects, roles and keys: Progetti, ruoli e chiavi
+            Web interface: Interfaccia web
             Policies in Rego: Policy in Rego
             Notifications: Notifiche
             Searching across projects: Cercare tra i progetti
@@ -188,6 +189,7 @@ nav:
           - Reachability and VEX: guida/vex.md
           - Cryptography: guida/crittografia.md
           - Post-quantum readiness: guida/post-quantum.md
+      - Web interface: guida/web.md
       - Governance:
           - Projects, roles and keys: guida/progetti.md
           - Policies in Rego: guida/policy.md

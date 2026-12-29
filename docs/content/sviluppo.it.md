@@ -30,6 +30,7 @@ L'[architettura](concetti/architettura.md) dice dove sono le cose. `CLAUDE.md`, 
 - Ogni funzionalità ha i suoi test, e un'attività è finita quando `make check` è verde.
 - Un test non usa Internet: server git, database delle vulnerabilità e identity provider sono riprodotti in memoria.
 - Una nuova rotta deve stare nella tabella dei permessi in `internal/server/matrix_test.go`, per ogni ruolo.
+- L'interfaccia web si prova in Chrome (`go test ./internal/cli -run TestWeb`). Senza Chrome il test viene saltato, ma non in CI.
 - I report SBOM e SARIF sono verificati con gli schemi ufficiali.
 - Codice e commenti sono in inglese.
 

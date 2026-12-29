@@ -8,6 +8,7 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 - Roles by group, of the directory or of the identity provider (`auth.oidc.groups_claim`): `chark member set-group` on a project, `chark group set-role` on the server.
 - Policies of the server, that every project must respect besides its own: `chark policy set --global`. A new administrative role, `security-admin`, writes them.
 - Exceptions: a violation of a policy can be accepted until a day, with a reason. `chark exception add`; for the policies of the server only a `security-admin` can. In the API the result of the policies has `global` and `exception`.
+- Web interface at `/ui/`: projects, scans with their results, search, policies, exceptions, users, groups and audit. It is on after the upgrade; `web.enabled: false` turns it off. For the login with the identity provider set `web.public_url`. It needs `https`.
 
 ## 0.1.0-rc.4 (2026-12-28)
 

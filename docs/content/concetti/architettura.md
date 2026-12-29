@@ -51,6 +51,7 @@ Several servers can work on the same database if they also share `data_dir`, whe
 | `pkg/plugin`, `pkg/model`, `pkg/api` | The public contracts: plugins, graph, types of the API. |
 | `internal/engine` | Visit, dispatch to the plugins, order of the analyzers. |
 | `internal/server`, `internal/authn`, `internal/authz` | API, authentication, roles. |
+| `internal/web` | Pages for the browser, static files inside the server. |
 | `internal/jobs`, `internal/store` | Queue, workers and PostgreSQL. |
 | `internal/vulndb`, `internal/versions` | Vulnerability data, snapshots, comparison of versions. |
 | `internal/pqc`, `internal/kb` | Post-quantum profiles, knowledge about algorithms and libraries. |

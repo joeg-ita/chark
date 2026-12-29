@@ -55,7 +55,10 @@ func server(t *testing.T, extra string) *buffer {
 	dir := environment(t)
 	t.Setenv(config.DatabaseURLEnv, pgtest.URL(t))
 	file := filepath.Join(dir, "srv", "s.yml")
-	write(t, file, "listen: 127.0.0.1:0\ndata_dir: "+filepath.Join(dir, "srv", "data")+"\n"+extra)
+	if !strings.Contains(extra, "listen:") {
+		extra += "listen: 127.0.0.1:0\n"
+	}
+	write(t, file, "data_dir: "+filepath.Join(dir, "srv", "data")+"\n"+extra)
 	log := &buffer{}
 	if code := (&servercli.CLI{Stdin: strings.NewReader(password), Stdout: io.Discard, Stderr: log}).Run(context.Background(), []string{"-c", file, "admin", "create", "root"}); code != 0 {
 		t.Fatal(log.String())

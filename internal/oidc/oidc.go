@@ -50,6 +50,8 @@ type Config struct {
 	CreateUsers bool
 	// RedirectPort is the port on which the client waits for the browser; 0 is any.
 	RedirectPort int
+	// WebRedirect is the page of the web interface where the browser comes back; "" if there is none.
+	WebRedirect string
 }
 
 // Identity is a person, for the provider.
@@ -125,7 +127,7 @@ func (p *Provider) Scopes() []string {
 
 // Exchange redeems the code that the client received.
 func (p *Provider) Exchange(ctx context.Context, in api.OIDCLoginRequest) (Identity, error) {
-	if !valid(in) {
+	if !valid(in, p.cfg.WebRedirect) {
 		return Identity{}, ErrRequest
 	}
 	pr, err := p.discover(ctx)
@@ -210,15 +212,21 @@ func groups(claims map[string]any, name string) []string {
 	return nil
 }
 
-// valid accepts only the redirect to the machine of the person (RFC 8252).
-func valid(in api.OIDCLoginRequest) bool {
+// valid accepts only the redirect to the machine of the person (RFC 8252) or to the web interface.
+func valid(in api.OIDCLoginRequest, web string) bool {
 	for _, s := range []string{in.Code, in.Nonce, in.Verifier, in.RedirectURI} {
 		if s == "" || len(s) > maxField {
 			return false
 		}
 	}
+	if len(in.Verifier) < 43 {
+		return false
+	}
+	if in.RedirectURI == web {
+		return true
+	}
 	port, ok := strings.CutPrefix(in.RedirectURI, "http://"+api.OIDCRedirectHost+":")
-	if !ok || len(in.Verifier) < 43 {
+	if !ok {
 		return false
 	}
 	port, ok = strings.CutSuffix(port, api.OIDCRedirectPath)

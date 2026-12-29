@@ -92,6 +92,8 @@ func TestInvalidServer(t *testing.T) {
 		"auth: {ldap: {url: 'ldaps://x', user_base: x, group_base: x, group_filter: (cn=*)}}": "{dn}",
 		"auth: {ldap: {url: 'ldaps://x', user_base: x, refresh_every: 1s}}":                   "refresh_every",
 		"auth: {ldap: {url: 'ldaps://x', user_base: x, bind_password: hunter2}}":              "bind_password",
+		"web: {public_url: 'http://chark.example'}":                                           "public_url",
+		"web: {public_url: 'https://chark.example/a'}":                                        "public_url",
 		"data_dir: ''":                        "data_dir",
 		"uploads: {max_size: 30GiB}":          "uploads",
 		"scan: {workers: 0}":                  "workers",
@@ -199,6 +201,15 @@ func TestLDAPPassword(t *testing.T) {
 	for _, u := range []string{"ldap://127.0.0.1:389", "ldap://localhost", "ldaps://ldap.example:1636"} {
 		if _, err := loadServer(t, "auth: {ldap: {url: '"+u+"', user_base: x}}"); err != nil {
 			t.Errorf("%s: %v", u, err)
+		}
+	}
+}
+
+func TestWebRedirect(t *testing.T) {
+	for content, want := range map[string]string{"": "", "web: {public_url: 'https://chark.example/'}": "https://chark.example/ui/oidc",
+		"web: {public_url: 'http://localhost:8080'}": "http://localhost:8080/ui/oidc", "web: {enabled: false, public_url: 'https://chark.example'}": ""} {
+		if s, err := loadServer(t, content); err != nil || s.WebRedirect() != want {
+			t.Errorf("%q: %v", content, err)
 		}
 	}
 }

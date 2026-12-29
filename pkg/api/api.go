@@ -57,6 +57,9 @@ type Version struct {
 type LoginRequest struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
+	// Cookie puts the token in a cookie that the scripts cannot read, instead of in the answer:
+	// it is for the web interface.
+	Cookie bool `json:"cookie,omitempty"`
 }
 
 // The browser comes back to the client at http://OIDCRedirectHost:<port>OIDCRedirectPath.
@@ -72,6 +75,8 @@ type OIDC struct {
 	Scopes                []string `json:"scopes"`
 	// RedirectPort is the port on which to wait for the browser; 0 is any.
 	RedirectPort int `json:"redirectPort"`
+	// WebRedirect is where the browser comes back to for the web interface, if it can be used.
+	WebRedirect string `json:"webRedirect,omitempty"`
 }
 
 // OIDCLoginRequest carries the code given by the provider, which the server redeems.
@@ -80,12 +85,13 @@ type OIDCLoginRequest struct {
 	Verifier    string `json:"verifier"` // PKCE
 	Nonce       string `json:"nonce"`
 	RedirectURI string `json:"redirectUri"`
+	Cookie      bool   `json:"cookie,omitempty"` // as in LoginRequest
 }
 
 // LoginResponse carries the token of the session, shown only here.
 type LoginResponse struct {
 	Username  string    `json:"username"`
-	Token     string    `json:"token"`
+	Token     string    `json:"token,omitempty"`
 	ExpiresAt time.Time `json:"expiresAt"`
 }
 

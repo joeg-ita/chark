@@ -14,7 +14,7 @@ Nel provider crea un client (applicazione) di tipo *native* o *web* con:
 | Impostazione | Valore |
 |---|---|
 | Flusso | Authorization code, con PKCE |
-| Indirizzo di ritorno | `http://127.0.0.1/callback`, con qualsiasi porta |
+| Indirizzo di ritorno | `http://127.0.0.1/callback`, con qualsiasi porta. Per l'[interfaccia web](../guida/web.md#oidc) anche `https://chark.example.com/ui/oidc` |
 | Scope | `openid`, `profile`, `email` |
 
 Se il provider vuole un indirizzo esatto, scegli una porta: `http://127.0.0.1:18000/callback`, e imposta `redirect_port: 18000`.

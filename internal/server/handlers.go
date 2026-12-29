@@ -111,7 +111,16 @@ func (s *Server) login(q *request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return api.LoginResponse{Username: username, Token: token, ExpiresAt: expires}, nil
+	return q.opened(username, token, expires, in.Cookie), nil
+}
+
+// opened answers a login.
+func (q *request) opened(username, token string, expires time.Time, cookie bool) api.LoginResponse {
+	if cookie {
+		q.setSession(token, expires)
+		token = ""
+	}
+	return api.LoginResponse{Username: username, Token: token, ExpiresAt: expires}
 }
 
 func (s *Server) oidc(q *request) (any, error) { return s.Auth.OIDC(q.Context()) }
@@ -125,7 +134,7 @@ func (s *Server) loginOIDC(q *request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return api.LoginResponse{Username: username, Token: token, ExpiresAt: expires}, nil
+	return q.opened(username, token, expires, in.Cookie), nil
 }
 
 // setOIDC is also the way to accept a person whose identity at the provider has changed.
@@ -145,7 +154,12 @@ func (s *Server) setLDAP(q *request) (any, error) {
 	return toUser(u), err
 }
 
-func (s *Server) logout(q *request) (any, error) { return nil, s.Auth.Logout(q.Context(), q.token) }
+func (s *Server) logout(q *request) (any, error) {
+	if _, err := q.Cookie(sessionCookie); err == nil {
+		q.setSession("", time.Time{})
+	}
+	return nil, s.Auth.Logout(q.Context(), q.token)
+}
 
 func (s *Server) changePassword(q *request) (any, error) {
 	var in api.ChangePasswordRequest

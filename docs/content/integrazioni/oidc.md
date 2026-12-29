@@ -14,7 +14,7 @@ In the provider, create a client (application) of type *native* or *web* with:
 | Setting | Value |
 |---|---|
 | Flow | Authorization code, with PKCE |
-| Redirect address | `http://127.0.0.1/callback`, with any port |
+| Redirect address | `http://127.0.0.1/callback`, with any port. For the [web interface](../guida/web.md#oidc) also `https://chark.example.com/ui/oidc` |
 | Scopes | `openid`, `profile`, `email` |
 
 If the provider wants an exact address, choose a port: `http://127.0.0.1:18000/callback`, and set `redirect_port: 18000`.

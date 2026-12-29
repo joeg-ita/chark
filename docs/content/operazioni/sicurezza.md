@@ -30,6 +30,12 @@ No secret is ever in the logs, in the errors or in the audit, and no command acc
 - **Webhooks send data out**: names of projects and targets, vulnerabilities and components, to the host chosen by a `project-admin`. If that is too much, limit the hosts.
 - TLS 1.3 uses the hybrid key exchange X25519MLKEM768.
 
+## The web interface
+
+- The names in the pages come from the artifacts: they are always written as text, and the content security policy runs only the scripts of the server, with none in the page.
+- The session is in a cookie that is `HttpOnly`, `Secure` and `SameSite=Strict`. With the cookie, a request that changes something is accepted only from the pages of the server.
+- `web.enabled: false` turns it off.
+
 ## The configuration in the repository
 
 A `chark.yml` in the directory to scan can come from whoever wrote that code. So `CHARK_API_KEY` is not sent to a server named only there: give the address with `CHARK_SERVER` or `--server`. The client follows no redirects, for the same reason.
@@ -43,7 +49,7 @@ Every route declares who can use it, and a test compares all of them with every 
 - **The process of a scan is not a sandbox**: it has the same user of the server, and it can read the same files. It protects from what a file makes chark do by mistake, not from someone who runs code in it. The limit on the memory needs Linux.
 - **External plugins are not isolated**: they have the permissions of the server, in the process of the scan.
 - **Whoever administers the database** can read the results of the scans, and remove the protections of the audit log.
-- **The policies** are written by the project administrators: they have a time limit, but they use the CPU of the server.
+- **The policies** are written by the project administrators and by the `security-admin`: they have a time limit, but they use the CPU of the server.
 - **`/metrics` has no authentication.**
 
 To report a vulnerability in chark, use a private report on GitHub, as the [security policy](https://github.com/joeg-ita/chark/blob/master/SECURITY.md) says, and do not open a public issue with the details. To check that a release is authentic see [Releases](installazione.md#releases).

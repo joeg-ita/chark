@@ -103,8 +103,13 @@ func TestRejected(t *testing.T) {
 
 func TestInvalidRequests(t *testing.T) {
 	good := api.OIDCLoginRequest{Code: "c", Verifier: strings.Repeat("v", 43), Nonce: "n", RedirectURI: "http://127.0.0.1:1/callback"}
-	if !valid(good) {
+	if !valid(good, "") {
 		t.Fatal("good request refused")
+	}
+	web := good
+	web.RedirectURI = "https://chark.example/ui/oidc"
+	if !valid(web, "https://chark.example/ui/oidc") || valid(web, "") || valid(web, "https://chark.example/ui/oidc2") {
+		t.Error("the redirect to the web interface")
 	}
 	p := New(Config{Issuer: "http://127.0.0.1:1"})
 	for name, change := range map[string]func(*api.OIDCLoginRequest){

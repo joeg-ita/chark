@@ -379,7 +379,7 @@ func (s *Service) OIDC(ctx context.Context) (api.OIDC, error) {
 		return api.OIDC{}, err
 	}
 	c := s.oidc.Config()
-	return api.OIDC{AuthorizationEndpoint: ep, ClientID: c.ClientID, Scopes: s.oidc.Scopes(), RedirectPort: c.RedirectPort}, nil
+	return api.OIDC{AuthorizationEndpoint: ep, ClientID: c.ClientID, Scopes: s.oidc.Scopes(), RedirectPort: c.RedirectPort, WebRedirect: c.WebRedirect}, nil
 }
 
 // HasOIDC reports whether there is an identity provider.

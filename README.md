@@ -64,8 +64,9 @@ Exit codes: `0` success, `1` a violation of `--fail-on` or of a policy, `2` erro
 | Post-quantum plan with the NIST, EU, BSI and CNSA 2.0 deadlines | [Read more](https://joeg-ita.github.io/chark/guida/post-quantum/) |
 | Vulnerabilities from a local copy of OSV, KEV, EPSS, NVD and EUVD | [Read more](https://joeg-ita.github.io/chark/guida/vulnerabilita/) |
 | Reachability in Go binaries, and OpenVEX documents | [Read more](https://joeg-ita.github.io/chark/guida/vex/) |
-| Policies in Rego and comparison of releases | [Read more](https://joeg-ita.github.io/chark/guida/policy/) |
-| Projects, roles, API keys, OIDC, audit | [Read more](https://joeg-ita.github.io/chark/guida/progetti/) |
+| Policies in Rego, of the project and of the server, with exceptions, and comparison of releases | [Read more](https://joeg-ita.github.io/chark/guida/policy/) |
+| Web interface | [Read more](https://joeg-ita.github.io/chark/guida/web/) |
+| Projects, roles, API keys, OIDC, LDAP, groups, audit | [Read more](https://joeg-ita.github.io/chark/guida/progetti/) |
 | Built-in and external plugins | [Read more](https://joeg-ita.github.io/chark/plugins/) |
 | Accuracy, compared with Syft | [Read more](https://joeg-ita.github.io/chark/concetti/accuratezza/) |
 | Installation, with Docker Compose, on Kubernetes or as a program | [Read more](https://joeg-ita.github.io/chark/operazioni/installazione/) |

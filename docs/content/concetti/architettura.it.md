@@ -51,6 +51,7 @@ Più server possono lavorare sullo stesso database se condividono anche `data_di
 | `pkg/plugin`, `pkg/model`, `pkg/api` | I contratti pubblici: plugin, grafo, tipi dell'API. |
 | `internal/engine` | Visita, smistamento ai plugin, ordine degli analyzer. |
 | `internal/server`, `internal/authn`, `internal/authz` | API, autenticazione, ruoli. |
+| `internal/web` | Pagine per il browser, file statici dentro il server. |
 | `internal/jobs`, `internal/store` | Coda, worker e PostgreSQL. |
 | `internal/vulndb`, `internal/versions` | Dati sulle vulnerabilità, snapshot, confronto delle versioni. |
 | `internal/pqc`, `internal/kb` | Profili post-quantum, conoscenza su algoritmi e librerie. |

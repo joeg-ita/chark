@@ -73,6 +73,7 @@ type Server struct {
 	Images   Images                    `yaml:"images"`
 	VulnDB   VulnDB                    `yaml:"vulndb"`
 	Webhooks Webhooks                  `yaml:"webhooks"`
+	Web      Web                       `yaml:"web"`
 	Plugins  map[string]map[string]any `yaml:"plugins"`
 	Path     string                    `yaml:"-"`
 }
@@ -127,6 +128,33 @@ type Webhooks struct {
 	PrivateHosts []string `yaml:"private_hosts"`
 }
 
+// Web is the interface for the browser, at /ui/.
+type Web struct {
+	Enabled bool `yaml:"enabled"`
+	// PublicURL is the address of the server for the people, to which the identity provider
+	// sends the browser back.
+	PublicURL string `yaml:"public_url"`
+}
+
+// WebRedirect is the redirect address for the identity provider, "" if the browser cannot use it.
+func (s *Server) WebRedirect() string {
+	if !s.Web.Enabled || s.Web.PublicURL == "" {
+		return ""
+	}
+	return strings.TrimSuffix(s.Web.PublicURL, "/") + "/ui/oidc"
+}
+
+func (w Web) validate() error {
+	if w.PublicURL == "" {
+		return nil
+	}
+	u, err := url.Parse(w.PublicURL)
+	if err != nil || u.Host == "" || u.User != nil || strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.Fragment != "" || u.Scheme != "https" && (u.Scheme != "http" || !isLoopback(u.Hostname())) {
+		return errors.New("web.public_url must be an https URL without a path")
+	}
+	return nil
+}
+
 // LargeEcosystems are left out of the default ones: their data is of hundreds of megabytes.
 var LargeEcosystems = []string{"ubuntu", "wolfi"}
 
@@ -154,6 +182,7 @@ func DefaultServer() *Server {
 		Git:      Git{Enabled: true, AllowedHosts: []string{}, PrivateHosts: []string{}, MaxSize: 2 << 30},
 		Images:   Images{Enabled: true, AllowedHosts: []string{}, PrivateHosts: []string{}, MaxSize: 2 << 30},
 		Webhooks: Webhooks{Enabled: true, AllowedHosts: []string{}, PrivateHosts: []string{}},
+		Web:      Web{Enabled: true},
 		VulnDB: VulnDB{Recheck: true, Ecosystems: []string{"maven", "golang", "pypi", "npm", "nuget", "composer", "cargo", "gem", "debian", "alpine", "redhat", "rocky", "almalinux"},
 			OSVURL:  "https://osv-vulnerabilities.storage.googleapis.com",
 			KEVURL:  "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
@@ -224,7 +253,7 @@ func (s *Server) Validate() error {
 	if a.SessionTTL <= 0 || a.APIKeyDefaultTTL <= 0 || a.APIKeyDefaultTTL > a.APIKeyMaxTTL {
 		errs = append(errs, errors.New("auth: the durations must be positive and api_key_default_ttl at most api_key_max_ttl"))
 	}
-	errs = append(errs, a.OIDC.validate(), a.LDAP.validate())
+	errs = append(errs, a.OIDC.validate(), a.LDAP.validate(), s.Web.validate())
 	if s.DataDir == "" {
 		errs = append(errs, errors.New("data_dir is required"))
 	}
@@ -500,6 +529,11 @@ webhooks:
   enabled: true             # they also need secrets_key_file
   allowed_hosts: []         # if not empty, the only hosts allowed (e.g. [hooks.slack.com])
   private_hosts: []         # hosts that can have a private address (e.g. [chat.corp.example])
+
+# Pages for the browser, at /ui/.
+web:
+  enabled: true
+  public_url: ""            # e.g. https://chark.example.com; only to log in there with the identity provider
 
 # Public databases of vulnerabilities, copied in the database. The scans never use the network.
 vulndb:

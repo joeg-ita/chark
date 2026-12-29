@@ -89,3 +89,52 @@ func TestSessionsOfTheDirectory(t *testing.T) {
 		t.Error("the sessions did not end")
 	}
 }
+
+func TestGlobalPoliciesAndExceptions(t *testing.T) {
+	s := open(t)
+	web, api := addProject(t, s, "web"), addProject(t, s, "api")
+	ada := addUser(t, s, "ada", "")
+	x := must[store.Target](t)(s.CreateTarget(ctx, store.Target{ProjectID: web.ID, Slug: "x", Name: "X", CreatedAt: now}))
+	for _, p := range []store.Policy{{Name: "rule", Rego: "a"}, {Name: "rule", Rego: "b", CreatedBy: ada.ID}, {ProjectID: web.ID, Name: "rule", Rego: "c"}, {ProjectID: api.ID, Name: "rule", Rego: "d"}} {
+		p.UpdatedAt = now
+		ok(t, s.SetPolicy(ctx, p))
+	}
+	if got := must[[]store.Policy](t)(s.ListPolicies(ctx, "")); len(got) != 1 || got[0].Rego != "b" || got[0].ProjectID != "" || got[0].CreatedByName != "ada" {
+		t.Errorf("of the server: %+v", got)
+	}
+	add := func(p store.Project, global bool, target string, days int) store.Exception {
+		t.Helper()
+		return must[store.Exception](t)(s.CreateException(ctx, store.Exception{ProjectID: p.ID, TargetID: target, Policy: "rule", Global: global, Message: "m", Reason: "r",
+			CreatedBy: ada.ID, CreatedAt: now, ExpiresAt: now.AddDate(0, 0, days)}))
+	}
+	own, global, other := add(web, false, x.ID, 1), add(web, true, "", 2), add(api, false, "", 1)
+	if own.Target != "x" || own.CreatedByName != "ada" || global.Target != "" {
+		t.Errorf("%+v, %+v", own, global)
+	}
+	left := func(p store.Project, want ...string) {
+		t.Helper()
+		var ids []string
+		for _, e := range must[[]store.Exception](t)(s.ListExceptions(ctx, p.ID)) {
+			ids = append(ids, e.ID)
+		}
+		if !slices.Equal(ids, want) {
+			t.Errorf("exceptions of %s: %q, want %q", p.Slug, ids, want)
+		}
+	}
+	left(web, global.ID, own.ID)
+	_, err := s.CreateException(ctx, store.Exception{ProjectID: web.ID, Policy: "rule", Message: "m", CreatedAt: now, ExpiresAt: now.Add(time.Hour)})
+	is(t, "without a reason", err, store.ErrInvalid)
+	_, err = s.DeleteException(ctx, api.ID, own.ID)
+	is(t, "of another project", err, store.ErrNotFound)
+	ok(t, s.DeletePolicy(ctx, web.ID, "rule"))
+	left(web, global.ID)
+	left(api, other.ID)
+	ok(t, s.DeletePolicy(ctx, "", "rule"))
+	is(t, "deleted twice", s.DeletePolicy(ctx, "", "rule"), store.ErrNotFound)
+	left(web)
+	gone := add(web, false, x.ID, 1)
+	ok(t, s.DeleteTarget(ctx, web.ID, "x"))
+	left(web)
+	_, err = s.DeleteException(ctx, web.ID, gone.ID)
+	is(t, "with its target", err, store.ErrNotFound)
+}

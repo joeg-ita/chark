@@ -56,8 +56,8 @@ The paths come after `/api/v1`. The role is the lowest that can use the route: `
 | `DELETE` | `…/scans/{scan}` | Deletes it. | `project-admin` |
 | `GET` | `…/scans/{scan}/reports/{format}` | A report; `?profile=` for the post-quantum profiles. | `viewer` |
 | `GET` | `…/scans/{scan}/diff/{base}` | What changed since the scan `base`. | `viewer` |
-| `GET` | `…/scans/{scan}/policy` | Applies the policies of the project. | `viewer` |
-| `POST` | `…/scans/{scan}/policy` | Tries a policy without saving it. | `project-admin` |
+| `GET` | `…/scans/{scan}/policy` | Applies the policies of the server and of the project. | `viewer` |
+| `POST` | `…/scans/{scan}/policy` | Tries a policy without saving it. | `project-admin`, `security-admin` |
 
 ### Search
 
@@ -89,9 +89,12 @@ They look in every project that the caller can see. See [Searching across projec
 | `DELETE` | `…/webhooks/{name}` | Removes it with its deliveries. | `project-admin` |
 | `POST` | `…/webhooks/{name}/test` | Sends a trial message at once. | `project-admin` |
 | `GET` | `…/webhooks/{name}/deliveries` | The last 50 messages. | `project-admin`, `auditor` |
-| `GET` | `…/policies` | The policies, with their text. | `viewer` |
+| `GET` | `…/policies` | The policies, with their text; those of the server too. | `viewer` |
 | `PUT` | `…/policies/{name}` | Adds or replaces one. | `project-admin` |
-| `DELETE` | `…/policies/{name}` | Removes one. | `project-admin` |
+| `DELETE` | `…/policies/{name}` | Removes one, with its exceptions. | `project-admin` |
+| `GET` | `…/exceptions` | The accepted violations. | `viewer` |
+| `POST` | `…/exceptions` | Accepts one until a day. | `project-admin`, `security-admin` |
+| `DELETE` | `…/exceptions/{exception}` | Removes one. | `project-admin`, `security-admin` |
 | `GET` | `…/vex` | The VEX documents. | `viewer` |
 | `GET` | `…/vex/{name}` | One, in OpenVEX. | `viewer` |
 | `PUT` | `…/vex/{name}` | Adds or replaces one. | `project-admin` |
@@ -131,6 +134,9 @@ They look in every project that the caller can see. See [Searching across projec
 | `GET` | `/groups` | The groups with an administrative role. | `user-admin`, `auditor` |
 | `PUT` | `/groups/{group}` | Gives one to a group. | `system-admin` |
 | `DELETE` | `/groups/{group}` | Removes it. | `system-admin` |
+| `GET` | `/policies` | The policies of the server. | anybody logged in |
+| `PUT` | `/policies/{name}` | Adds or replaces one. | `security-admin` |
+| `DELETE` | `/policies/{name}` | Removes one, with its exceptions. | `security-admin` |
 | `GET` | `/audit` | The events, the newest first; `?project=`. | `auditor` |
 
 ### Session and server

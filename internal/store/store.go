@@ -191,12 +191,28 @@ type VEXDocument struct {
 
 // Policy is a rule in Rego that the scans of a project must respect.
 type Policy struct {
-	ProjectID     string    `db:"project_id"`
+	ProjectID     string    `db:"project_id"` // "" for a policy of the server, that is of every project
 	Name          string    `db:"name"`
 	Rego          string    `db:"rego"`
 	CreatedBy     string    `db:"created_by"`      // user ID, "" if the user no longer exists
 	CreatedByName string    `db:"created_by_name"` // filled when reading
 	UpdatedAt     time.Time `db:"updated_at"`
+}
+
+// Exception accepts a violation of a policy until a day.
+type Exception struct {
+	ID            string    `db:"id"`
+	ProjectID     string    `db:"project_id"`
+	TargetID      string    `db:"target_id"` // "" for every target of the project
+	Target        string    `db:"target"`    // its slug, filled when reading
+	Policy        string    `db:"policy"`
+	Global        bool      `db:"global"` // the policy is of the server
+	Message       string    `db:"message"`
+	Reason        string    `db:"reason"`
+	CreatedBy     string    `db:"created_by"`
+	CreatedByName string    `db:"created_by_name"`
+	CreatedAt     time.Time `db:"created_at"`
+	ExpiresAt     time.Time `db:"expires_at"`
 }
 
 // Webhook is a service told when something gets worse in the targets of a project.
@@ -454,10 +470,15 @@ type Store interface {
 	ListVEX(ctx context.Context, projectID string) ([]VEXDocument, error)
 	DeleteVEX(ctx context.Context, projectID, name string) error
 
-	// SetPolicy adds or replaces a policy.
+	// SetPolicy adds or replaces a policy. Without a project they are those of the server.
 	SetPolicy(ctx context.Context, p Policy) error
 	ListPolicies(ctx context.Context, projectID string) ([]Policy, error)
+	// DeletePolicy also deletes its exceptions: they were not for another policy with that name.
 	DeletePolicy(ctx context.Context, projectID, name string) error
+	CreateException(ctx context.Context, e Exception) (Exception, error)
+	// ListExceptions returns also the expired ones, the last to expire first.
+	ListExceptions(ctx context.Context, projectID string) ([]Exception, error)
+	DeleteException(ctx context.Context, projectID, id string) (Exception, error)
 
 	// SetWebhook adds or replaces a webhook.
 	SetWebhook(ctx context.Context, w Webhook) error

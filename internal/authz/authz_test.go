@@ -19,7 +19,7 @@ func TestPermissionMatrix(t *testing.T) {
 	}
 	everyServer := []Permission{"users:read", "users:write", "users:role", "projects:manage", "audit:read", "global-policies:write"}
 	everyProject := []Permission{"project:read", "project:write", "targets:write", "members:read", "members:write", "keys:read", "keys:write",
-		"keys:revoke", "git-credentials:read", "git-credentials:write", "vex:read", "vex:write", "policies:read", "policies:write", "exceptions:read", "exceptions:write", "webhooks:read", "webhooks:write", "scans:read", "scans:create", "scans:manage"}
+		"keys:revoke", "git-credentials:read", "git-credentials:write", "vex:read", "vex:write", "policies:read", "policies:write", "policies:try", "exceptions:read", "exceptions:write", "webhooks:read", "webhooks:write", "scans:read", "scans:create", "scans:manage"}
 	readAll := []Permission{"project:read", "vex:read", "policies:read", "exceptions:read", "scans:read", "members:read", "keys:read", "git-credentials:read", "webhooks:read"}
 	view := []Permission{"project:read", "vex:read", "policies:read", "exceptions:read", "scans:read"}
 	scan := []Permission{"project:read", "vex:read", "policies:read", "exceptions:read", "scans:read", "scans:create"}
@@ -32,10 +32,10 @@ func TestPermissionMatrix(t *testing.T) {
 		{"anonymous", Principal{}, nil, nil, nil, nil},
 		{"no role", user("", ""), nil, nil, nil, nil},
 		{"system-admin", user(SystemAdmin, ""), everyServer, everyProject, append(slices.Clone(readAll), "keys:revoke"), everyProject},
-		{"security-admin", user(SecurityAdmin, ""), []Permission{"global-policies:write"}, append(slices.Clone(view), "exceptions:write"), view, append(slices.Clone(view), "exceptions:write")},
+		{"security-admin", user(SecurityAdmin, ""), []Permission{"global-policies:write"}, append(slices.Clone(view), "policies:try", "exceptions:write"), view, append(slices.Clone(view), "policies:try", "exceptions:write")},
 		{"auditor by a group", Principal{Kind: KindUser, ByGroup: []GlobalRole{Auditor}}, []Permission{"users:read", "audit:read"}, readAll, readAll, readAll},
 		{"two roles", Principal{Kind: KindUser, Global: UserAdmin, ByGroup: []GlobalRole{"root", SecurityAdmin}}, []Permission{"users:read", "users:write", "global-policies:write"},
-			append(slices.Clone(view), "exceptions:write"), view, append(slices.Clone(view), "exceptions:write")},
+			append(slices.Clone(view), "policies:try", "exceptions:write"), view, append(slices.Clone(view), "policies:try", "exceptions:write")},
 		{"key with a role by a group", Principal{Kind: KindAPIKey, ByGroup: []GlobalRole{SystemAdmin}}, nil, nil, nil, nil},
 		{"user-admin", user(UserAdmin, ""), []Permission{"users:read", "users:write"}, nil, nil, nil},
 		{"auditor", user(Auditor, ""), []Permission{"users:read", "audit:read"}, readAll, readAll, readAll},

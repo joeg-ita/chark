@@ -47,7 +47,7 @@ Opzioni di `scan`, `sbom`, `cbom` e `pqc`. Quelle con ● valgono anche per `rep
 | `-f`, `--format FORMAT[=FILE]` | ● | [Formato](report.md), ripetibile. Senza `=FILE` scrive su stdout. |
 | `-o`, `--output DIR` | ● | Directory dei file relativi. |
 | `--fail-on LEVEL` | ● | `critical`, `high`, `medium`, `low`, `unknown` o `kev`: vedi [Vulnerabilità](vulnerabilita.md). |
-| `--policy` | ● | Applica le [policy](policy.md) del progetto. |
+| `--policy` | ● | Applica le [policy](policy.md) del server e del progetto. |
 | `--profile ID` | ● | [Profili](post-quantum.md) post-quantum, ripetibile o separati da virgole. |
 | `-t`, `--target SLUG` |  | Target del progetto (`CHARK_TARGET`). Senza percorso, ne scansiona il repository. |
 | `--ref REF` |  | Branch, tag o commit di un repository. |
@@ -117,11 +117,14 @@ Ctrl-C annulla la scansione, anche sul server.
 
 | Comando | Cosa fa |
 |---|---|
-| `chark policy list` | Le policy del progetto. |
+| `chark policy list` | Le policy che il progetto deve rispettare. Con `--global`, qui e sotto, quelle del server. |
 | `chark policy show NAME` | Ne scrive una. |
 | `chark policy set NAME FILE` | La aggiunge o la sostituisce. |
-| `chark policy remove NAME` | La toglie. |
+| `chark policy remove NAME` | La toglie, con le sue eccezioni. |
 | `chark policy check SCAN_ID` | Applica le policy a una scansione; `--file` ne prova una senza salvarla. |
+| `chark exception list` | Le violazioni accettate, anche scadute. |
+| `chark exception add POLICY MESSAGE` | Ne accetta una per `--days` giorni, con un motivo in `--reason`; `--target` la limita a uno, `--global` è per una policy del server. |
+| `chark exception remove ID` | Toglie un'eccezione. |
 | `chark vex list` | I documenti VEX del progetto. |
 | `chark vex show NAME` | Ne scrive uno. |
 | `chark vex set NAME FILE` | Lo aggiunge o lo sostituisce; `-` è stdin. |

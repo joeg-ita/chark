@@ -303,13 +303,15 @@ type GitCredentialList struct {
 
 // Policy is a rule in Rego that the scans of a project must respect.
 type Policy struct {
-	Name      string    `json:"name"`
+	Name string `json:"name"`
+	// Global: it is of the server, and every project must respect it.
+	Global    bool      `json:"global,omitempty"`
 	Rego      string    `json:"rego"`
 	CreatedBy string    `json:"createdBy,omitempty"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
-// PolicyList lists the policies of a project.
+// PolicyList lists the policies of a project, with those of the server, or only the latter.
 type PolicyList struct {
 	Items []Policy `json:"items"`
 }
@@ -328,7 +330,8 @@ type TestPolicyRequest struct {
 type PolicyResult struct {
 	// Passed: no policy denies the scan. Without policies it is false.
 	Passed     bool              `json:"passed"`
-	Policies   []string          `json:"policies"` // those applied
+	Policies   []string          `json:"policies"`         // those applied, of the server first
+	Global     []string          `json:"global,omitempty"` // which of them are of the server
 	Violations []PolicyViolation `json:"violations"`
 }
 
@@ -337,6 +340,39 @@ type PolicyViolation struct {
 	Policy  string `json:"policy"`
 	Level   string `json:"level" enum:"deny,warn"` // only deny fails
 	Message string `json:"message"`
+	Global  bool   `json:"global,omitempty"` // the policy is of the server
+	// Exception accepts the violation, that does not fail.
+	Exception *Exception `json:"exception,omitempty"`
+}
+
+// Exception accepts a violation of a policy until a day.
+type Exception struct {
+	ID      string `json:"id"`
+	Policy  string `json:"policy"`
+	Global  bool   `json:"global,omitempty"`
+	Message string `json:"message"`
+	// Target is the only one for which it counts; every one of the project if it is missing.
+	Target    string    `json:"target,omitempty"`
+	Reason    string    `json:"reason"`
+	CreatedBy string    `json:"createdBy,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	ExpiresAt time.Time `json:"expiresAt"`
+	Expired   bool      `json:"expired,omitempty"`
+}
+
+// ExceptionList lists the exceptions of a project, the expired ones too.
+type ExceptionList struct {
+	Items []Exception `json:"items"`
+}
+
+// CreateExceptionRequest accepts a violation. Message is that of the violation, whole.
+type CreateExceptionRequest struct {
+	Policy    string    `json:"policy"`
+	Global    bool      `json:"global,omitempty"`
+	Message   string    `json:"message"`
+	Target    string    `json:"target,omitempty"`
+	Reason    string    `json:"reason"`
+	ExpiresAt time.Time `json:"expiresAt"`
 }
 
 // Webhook tells another service what gets worse in the targets of a project. The URL is not

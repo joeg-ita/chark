@@ -6,7 +6,8 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 
 - People can log in with the password of an LDAP directory: new section `auth.ldap` of the configuration, `chark user create --ldap`, `chark user set-ldap`. Every 15 minutes the server reads again who has a session and logs out who is no longer in the directory.
 - Roles by group, of the directory or of the identity provider (`auth.oidc.groups_claim`): `chark member set-group` on a project, `chark group set-role` on the server.
-- New administrative role `security-admin`, that reads every project.
+- Policies of the server, that every project must respect besides its own: `chark policy set --global`. A new administrative role, `security-admin`, writes them.
+- Exceptions: a violation of a policy can be accepted until a day, with a reason. `chark exception add`; for the policies of the server only a `security-admin` can. In the API the result of the policies has `global` and `exception`.
 
 ## 0.1.0-rc.4 (2026-12-28)
 

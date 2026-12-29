@@ -5,7 +5,7 @@ People can log in with the username and password that they have in a directory, 
 !!! abstract "What you need"
     The address of the directory, with TLS · an account that can only search · a `system-admin` **with a password** in chark, for when the directory does not answer
 
-chark is tested with a small directory of its own that follows the protocol. OpenLDAP and Active Directory have not been tried yet: try the configuration before you count on it.
+chark was tried with OpenLDAP. Active Directory speaks the same protocol but has not been tried yet: verify the configuration before you count on it.
 
 ## 1. Configure the server
 

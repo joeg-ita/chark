@@ -5,7 +5,7 @@ Le persone possono entrare con username e password che hanno in una directory, c
 !!! abstract "Cosa serve"
     L'indirizzo della directory, con TLS · un account che può solo cercare · un `system-admin` **con password** in chark, per quando la directory non risponde
 
-chark è provato con una piccola directory propria che segue il protocollo. OpenLDAP e Active Directory non sono ancora stati provati: verifica la configurazione prima di farci affidamento.
+chark è stato provato con OpenLDAP. Active Directory parla lo stesso protocollo ma non è ancora stato provato: verifica la configurazione prima di farci affidamento.
 
 ## 1. Configurare il server
 

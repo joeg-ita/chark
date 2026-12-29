@@ -39,11 +39,17 @@ const (
 var ErrInvalid = errors.New("invalid policy")
 
 // Policy is a Rego module with its name.
-type Policy struct{ Name, Rego string }
+type Policy struct {
+	Name, Rego string
+	Global     bool // of the server, not of the project
+}
 
 // Violation is something that a policy does not accept.
 type Violation struct {
 	Policy, Level, Message string
+	Global                 bool
+	// Rest stands for violations that were too many to be listed: nobody can accept them.
+	Rest bool
 }
 
 // slots limits the evaluations at once: each can use a processor for as long as the limit.
@@ -161,24 +167,14 @@ func run(ctx context.Context, p Policy, c *ast.Compiler, input ast.Value, now ti
 			messages = append(messages, msg)
 		}
 		slices.Sort(messages)
-		if n := len(messages); n > maxMessages {
-			messages = append(messages[:maxMessages], fmt.Sprintf("… and %d more", n-maxMessages))
+		for _, m := range messages[:min(len(messages), maxMessages)] {
+			out = append(out, Violation{Policy: p.Name, Level: level, Message: m, Global: p.Global})
 		}
-		for _, m := range messages {
-			out = append(out, Violation{p.Name, level, m})
+		if n := len(messages) - maxMessages; n > 0 {
+			out = append(out, Violation{Policy: p.Name, Level: level, Message: fmt.Sprintf("… and %d more", n), Global: p.Global, Rest: true})
 		}
 	}
 	return out, nil
-}
-
-// Denied counts the violations that fail the check.
-func Denied(all []Violation) (n int) {
-	for _, v := range all {
-		if v.Level == Deny {
-			n++
-		}
-	}
-	return n
 }
 
 // Compare orders the violations: the denials first.

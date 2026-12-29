@@ -20,6 +20,7 @@ func (s *Server) table() []route {
 		key        = project + "/keys/{key}"
 		cred       = project + "/git-credentials/{host}"
 		vexDoc     = project + "/vex/{name}"
+		globalRule = v1 + "/policies/{name}"
 		policyPath = project + "/policies/{name}"
 		hook       = project + "/webhooks/{name}"
 		target     = project + "/targets/{target}"
@@ -85,9 +86,17 @@ func (s *Server) table() []route {
 		{method: "PUT", path: vexDoc, access: accessProject, perm: authz.VEXWrite, summary: "Add or replace a VEX document (OpenVEX 0.2.0); it applies to the scans that start later", in: map[string]any{}, out: api.VEXDocument{}, handle: s.setVEX},
 		{method: "DELETE", path: vexDoc, access: accessProject, perm: authz.VEXWrite, summary: "Remove a VEX document", status: empty, handle: s.removeVEX},
 
-		{method: "GET", path: project + "/policies", access: accessProject, perm: authz.PoliciesRead, summary: "List the policies", out: api.PolicyList{}, handle: s.listPolicies},
+		{method: "GET", path: v1 + "/policies", access: accessAny, summary: "List the policies of the server, that every project must respect", out: api.PolicyList{}, handle: s.listGlobalPolicies},
+		{method: "PUT", path: globalRule, access: accessServer, perm: authz.GlobalPoliciesWrite, summary: "Add or replace a policy of the server, in Rego", in: api.SetPolicyRequest{}, out: api.Policy{}, handle: s.setPolicy},
+		{method: "DELETE", path: globalRule, access: accessServer, perm: authz.GlobalPoliciesWrite, summary: "Remove a policy of the server and its exceptions", status: empty, handle: s.removePolicy},
+
+		{method: "GET", path: project + "/policies", access: accessProject, perm: authz.PoliciesRead, summary: "List the policies, with those of the server", out: api.PolicyList{}, handle: s.listPolicies},
 		{method: "PUT", path: policyPath, access: accessProject, perm: authz.PoliciesWrite, summary: "Add or replace a policy, in Rego", in: api.SetPolicyRequest{}, out: api.Policy{}, handle: s.setPolicy},
-		{method: "DELETE", path: policyPath, access: accessProject, perm: authz.PoliciesWrite, summary: "Remove a policy", status: empty, handle: s.removePolicy},
+		{method: "DELETE", path: policyPath, access: accessProject, perm: authz.PoliciesWrite, summary: "Remove a policy and its exceptions", status: empty, handle: s.removePolicy},
+
+		{method: "GET", path: project + "/exceptions", access: accessProject, perm: authz.ExceptionsRead, summary: "List the violations accepted until a day", out: api.ExceptionList{}, handle: s.listExceptions},
+		{method: "POST", path: project + "/exceptions", access: accessProject, perm: authz.ExceptionsWrite, summary: "Accept a violation until a day; of a policy of the server only a security-admin can", in: api.CreateExceptionRequest{}, out: api.Exception{}, status: created, handle: s.createException},
+		{method: "DELETE", path: project + "/exceptions/{exception}", access: accessProject, perm: authz.ExceptionsWrite, summary: "Remove an exception", status: empty, handle: s.removeException},
 
 		{method: "GET", path: project + "/webhooks", access: accessProject, perm: authz.WebhooksRead, summary: "List the webhooks", out: api.WebhookList{}, handle: s.listWebhooks},
 		{method: "PUT", path: hook, access: accessProject, perm: authz.WebhooksWrite, summary: "Add or change a webhook; the secret of the signature is only in the answer that creates it", in: api.SetWebhookRequest{}, out: api.Webhook{}, handle: s.setWebhook},
@@ -107,8 +116,8 @@ func (s *Server) table() []route {
 		{method: "POST", path: scan + "/cancel", access: accessProject, perm: authz.ScansCreate, summary: "Cancel a scan, one's own unless project-admin", out: api.Scan{}, handle: s.cancelScan},
 		{method: "DELETE", path: scan, access: accessProject, perm: authz.ScansManage, summary: "Delete a finished scan", status: empty, handle: s.deleteScan},
 		{method: "GET", path: scan + "/reports/{format}", access: accessProject, perm: authz.ScansRead, summary: "Download a report; the formats are in GET /plugins. profile is a list, separated by commas, of profiles for post-quantum cryptography", query: []string{"profile"}, report: true, handle: s.getReport},
-		{method: "GET", path: scan + "/policy", access: accessProject, perm: authz.ScansRead, summary: "Apply the policies of the project to a scan", out: api.PolicyResult{}, handle: s.checkPolicies},
-		{method: "POST", path: scan + "/policy", access: accessProject, perm: authz.PoliciesWrite, summary: "Try a policy on a scan without saving it", in: api.TestPolicyRequest{}, out: api.PolicyResult{}, handle: s.testPolicy},
+		{method: "GET", path: scan + "/policy", access: accessProject, perm: authz.ScansRead, summary: "Apply the policies of the server and of the project to a scan", out: api.PolicyResult{}, handle: s.checkPolicies},
+		{method: "POST", path: scan + "/policy", access: accessProject, perm: authz.PoliciesTry, summary: "Try a policy on a scan without saving it", in: api.TestPolicyRequest{}, out: api.PolicyResult{}, handle: s.testPolicy},
 		{method: "GET", path: scan + "/diff/{base}", access: accessProject, perm: authz.ScansRead, summary: "What changed since another scan of the project, the base", out: api.ScanDiff{}, handle: s.diffScans},
 
 		{method: "GET", path: v1 + "/search/components", access: accessAny, summary: "Look for a component in the last result of every target that the caller can see. * is a wildcard in name; version is like 2.14.1, 2.14.* or >=2.0,<2.15", query: append(page, "name", "version", "ecosystem"), out: api.ComponentMatchList{}, handle: s.searchComponents},

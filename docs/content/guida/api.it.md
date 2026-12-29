@@ -56,8 +56,8 @@ I percorsi vengono dopo `/api/v1`. Il ruolo è il minimo che può usare la rotta
 | `DELETE` | `…/scans/{scan}` | La elimina. | `project-admin` |
 | `GET` | `…/scans/{scan}/reports/{format}` | Un report; `?profile=` per i profili post-quantum. | `viewer` |
 | `GET` | `…/scans/{scan}/diff/{base}` | Cosa è cambiato dalla scansione `base`. | `viewer` |
-| `GET` | `…/scans/{scan}/policy` | Applica le policy del progetto. | `viewer` |
-| `POST` | `…/scans/{scan}/policy` | Prova una policy senza salvarla. | `project-admin` |
+| `GET` | `…/scans/{scan}/policy` | Applica le policy del server e del progetto. | `viewer` |
+| `POST` | `…/scans/{scan}/policy` | Prova una policy senza salvarla. | `project-admin`, `security-admin` |
 
 ### Ricerca
 
@@ -89,9 +89,12 @@ Cercano in ogni progetto che il chiamante può vedere. Vedi [Cercare tra i proge
 | `DELETE` | `…/webhooks/{name}` | Lo elimina con le sue consegne. | `project-admin` |
 | `POST` | `…/webhooks/{name}/test` | Invia subito un messaggio di prova. | `project-admin` |
 | `GET` | `…/webhooks/{name}/deliveries` | Gli ultimi 50 messaggi. | `project-admin`, `auditor` |
-| `GET` | `…/policies` | Le policy, con il testo. | `viewer` |
+| `GET` | `…/policies` | Le policy, con il testo; anche quelle del server. | `viewer` |
 | `PUT` | `…/policies/{name}` | Ne aggiunge o sostituisce una. | `project-admin` |
-| `DELETE` | `…/policies/{name}` | Ne toglie una. | `project-admin` |
+| `DELETE` | `…/policies/{name}` | Ne toglie una, con le sue eccezioni. | `project-admin` |
+| `GET` | `…/exceptions` | Le violazioni accettate. | `viewer` |
+| `POST` | `…/exceptions` | Ne accetta una fino a un giorno. | `project-admin`, `security-admin` |
+| `DELETE` | `…/exceptions/{exception}` | Ne toglie una. | `project-admin`, `security-admin` |
 | `GET` | `…/vex` | I documenti VEX. | `viewer` |
 | `GET` | `…/vex/{name}` | Uno, in OpenVEX. | `viewer` |
 | `PUT` | `…/vex/{name}` | Ne aggiunge o sostituisce uno. | `project-admin` |
@@ -131,6 +134,9 @@ Cercano in ogni progetto che il chiamante può vedere. Vedi [Cercare tra i proge
 | `GET` | `/groups` | I gruppi con un ruolo amministrativo. | `user-admin`, `auditor` |
 | `PUT` | `/groups/{group}` | Ne dà uno a un gruppo. | `system-admin` |
 | `DELETE` | `/groups/{group}` | Lo toglie. | `system-admin` |
+| `GET` | `/policies` | Le policy del server. | chiunque sia autenticato |
+| `PUT` | `/policies/{name}` | Ne aggiunge o sostituisce una. | `security-admin` |
+| `DELETE` | `/policies/{name}` | Ne toglie una, con le sue eccezioni. | `security-admin` |
 | `GET` | `/audit` | Gli eventi, dai più recenti; `?project=`. | `auditor` |
 
 ### Sessione e server

@@ -100,14 +100,19 @@ func (c *CLI) addCommands(p *flags.Parser) {
 	add(g, "set", "Set the token for a host, read from the terminal or stdin", "", &gitCredentialSetCmd{cli: c})
 	add(g, "remove", "Remove the credential of a host", "", &named{run: c.gitCredentialRemove})
 
-	g = group("policy", "Policies of the project, in Rego: when a scan is acceptable")
-	add(g, "list", "List the policies", "", &command{c.policyList})
-	add(g, "show", "Write a policy", "", &named{run: c.policyShow})
+	g = group("policy", "Policies in Rego, of the project and of the server: when a scan is acceptable")
+	add(g, "list", "List the policies that the project must respect", "", &policyListCmd{cli: c})
+	add(g, "show", "Write a policy", "", &policyNameCmd{cli: c, run: policyShow})
 	add(g, "set", "Add or replace a policy",
 		"The module has the package chark and the rules deny and warn, which are sets of messages:\n"+
 			"  deny contains msg if { ... }\nThe input is the scan, as in the format chark-json.", &policySetCmd{cli: c})
-	add(g, "remove", "Remove a policy", "", &named{run: c.policyRemove})
+	add(g, "remove", "Remove a policy and its exceptions", "", &policyNameCmd{cli: c, run: policyRemove})
 	add(g, "check", "Apply the policies to a scan, or try one on it", "Exits with 1 if a policy denies the scan.", &policyCheckCmd{cli: c})
+
+	g = group("exception", "Violations of a policy that are accepted until a day")
+	add(g, "list", "List the exceptions, the expired ones too", "", &command{c.exceptionList})
+	add(g, "add", "Accept a violation until a day", "The violation is still shown, but does not fail the check.\nFor a policy of the server add --global.", &exceptionAddCmd{cli: c})
+	add(g, "remove", "Remove an exception", "", &named{run: c.exceptionRemove})
 
 	g = group("webhook", "Webhooks of the project: who is told when a target gets new vulnerabilities")
 	add(g, "list", "List the webhooks", "", &command{c.webhookList})

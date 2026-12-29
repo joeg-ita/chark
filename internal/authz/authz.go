@@ -78,6 +78,7 @@ const (
 	VEXWrite            Permission = "vex:write" // it hides vulnerabilities from the gates
 	PoliciesRead        Permission = "policies:read"
 	PoliciesWrite       Permission = "policies:write"
+	PoliciesTry         Permission = "policies:try" // on a scan, without saving
 	ExceptionsRead      Permission = "exceptions:read"
 	ExceptionsWrite     Permission = "exceptions:write" // those to the policies of the server need GlobalPoliciesWrite too
 	WebhooksRead        Permission = "webhooks:read"
@@ -94,7 +95,7 @@ var projectReads = []Permission{ProjectRead, VEXRead, PoliciesRead, ExceptionsRe
 var projectAdminReads = []Permission{MembersRead, KeysRead, GitCredentialsRead, WebhooksRead}
 
 // projectWrites change a project: nobody has them while it is archived.
-var projectWrites = []Permission{ProjectWrite, TargetsWrite, MembersWrite, KeysWrite, GitCredentialsWrite, VEXWrite, PoliciesWrite, ExceptionsWrite, WebhooksWrite, ScansCreate, ScansManage}
+var projectWrites = []Permission{ProjectWrite, TargetsWrite, MembersWrite, KeysWrite, GitCredentialsWrite, VEXWrite, PoliciesWrite, PoliciesTry, ExceptionsWrite, WebhooksWrite, ScansCreate, ScansManage}
 
 // ProjectPermissions are the permissions that refer to a project. KeysRevoke is not among
 // the writes: a leaked key must be revocable in an archived project too.
@@ -103,7 +104,7 @@ var ProjectPermissions = slices.Concat(projectReads, projectAdminReads, projectW
 var globalGrants = map[GlobalRole][]Permission{
 	SystemAdmin: slices.Concat(ServerPermissions, ProjectPermissions),
 	// It judges the scans of every project, but does not change the projects.
-	SecurityAdmin: slices.Concat([]Permission{GlobalPoliciesWrite, ExceptionsWrite}, projectReads),
+	SecurityAdmin: slices.Concat([]Permission{GlobalPoliciesWrite, PoliciesTry, ExceptionsWrite}, projectReads),
 	UserAdmin:     {UsersRead, UsersWrite},
 	Auditor:       slices.Concat([]Permission{UsersRead, AuditRead}, projectReads, projectAdminReads),
 }

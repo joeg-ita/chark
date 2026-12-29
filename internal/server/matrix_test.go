@@ -118,6 +118,14 @@ var matrix = map[string]struct {
 	"POST /api/v1/projects/{project}/webhooks/{name}/test":      {"/api/v1/projects/web/webhooks/app/test", "", []string{systemAdmin, admin}},
 	"GET /api/v1/projects/{project}/webhooks/{name}/deliveries": {"/api/v1/projects/web/webhooks/app/deliveries", "", []string{systemAdmin, auditor, admin}},
 
+	"GET /api/v1/policies":           {"/api/v1/policies", "", signedIn},
+	"PUT /api/v1/policies/{name}":    {"/api/v1/policies/new", regoPolicy, []string{systemAdmin, secAdmin}},
+	"DELETE /api/v1/policies/{name}": {"/api/v1/policies/company", "", []string{systemAdmin, secAdmin}},
+
+	"GET /api/v1/projects/{project}/exceptions":                {"/api/v1/projects/web/exceptions", "", insiders},
+	"POST /api/v1/projects/{project}/exceptions":               {"/api/v1/projects/web/exceptions", `{"policy":"release","message":"x","reason":"y","expiresAt":"TOMORROW"}`, []string{systemAdmin, secAdmin, admin}},
+	"DELETE /api/v1/projects/{project}/exceptions/{exception}": {"/api/v1/projects/web/exceptions/EXCEPTION", "", []string{systemAdmin, secAdmin, admin}},
+
 	"GET /api/v1/projects/{project}/policies":           {"/api/v1/projects/web/policies", "", insiders},
 	"PUT /api/v1/projects/{project}/policies/{name}":    {"/api/v1/projects/web/policies/new", regoPolicy, []string{systemAdmin, admin}},
 	"DELETE /api/v1/projects/{project}/policies/{name}": {"/api/v1/projects/web/policies/release", "", []string{systemAdmin, admin}},
@@ -135,7 +143,7 @@ var matrix = map[string]struct {
 	"DELETE /api/v1/projects/{project}/scans/{scan}":               {"/api/v1/projects/web/scans/DONE", "", []string{systemAdmin, admin}},
 	"GET /api/v1/projects/{project}/scans/{scan}/reports/{format}": {"/api/v1/projects/web/scans/DONE/reports/spdx-json", "", insiders},
 	"GET /api/v1/projects/{project}/scans/{scan}/policy":           {"/api/v1/projects/web/scans/DONE/policy", "", insiders},
-	"POST /api/v1/projects/{project}/scans/{scan}/policy":          {"/api/v1/projects/web/scans/DONE/policy", regoPolicy, []string{systemAdmin, admin}},
+	"POST /api/v1/projects/{project}/scans/{scan}/policy":          {"/api/v1/projects/web/scans/DONE/policy", regoPolicy, []string{systemAdmin, secAdmin, admin}},
 	"GET /api/v1/projects/{project}/scans/{scan}/diff/{base}":      {"/api/v1/projects/web/scans/DONE/diff/DONE", "", insiders},
 }
 
@@ -209,6 +217,13 @@ func TestAuthorizationMatrix(t *testing.T) {
 	if err := f.store.SetPolicy(ctx, store.Policy{ProjectID: web.ID, Name: "release", Rego: "package chark\ndeny contains \"x\" if false", UpdatedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
+	if err := f.store.SetPolicy(ctx, store.Policy{Name: "company", Rego: "package chark\ndeny contains \"x\" if false", UpdatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	accepted, err := f.store.CreateException(ctx, store.Exception{ProjectID: web.ID, Policy: "release", Message: "x", Reason: "y", CreatedAt: time.Now(), ExpiresAt: time.Now().Add(time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := f.store.SetVEX(ctx, store.VEXDocument{ProjectID: web.ID, Name: "triage", Data: []byte(vexDocument), Statements: 1, UpdatedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +244,7 @@ func TestAuthorizationMatrix(t *testing.T) {
 		scans[i] = sc.ID
 	}
 	finish(t, f.store, true) // the first one
-	ids := strings.NewReplacer("KEY", keyID, "DONE", scans[0], "WAITING", scans[1])
+	ids := strings.NewReplacer("KEY", keyID, "EXCEPTION", accepted.ID, "TOMORROW", time.Now().Add(24*time.Hour).Format(time.RFC3339), "DONE", scans[0], "WAITING", scans[1])
 
 	seen := 0
 	for _, rt := range f.srv.routes {
@@ -245,7 +260,7 @@ func TestAuthorizationMatrix(t *testing.T) {
 		for _, who := range callers {
 			// Each call runs in a transaction that is undone, so they do not affect each other.
 			err := f.store.Tx(ctx, func(tx store.Store) error {
-				body := m.body
+				body := ids.Replace(m.body)
 				if body == "OIDC" {
 					body = oidcLogin(t, idp)
 				}

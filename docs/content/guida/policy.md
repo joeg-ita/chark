@@ -1,6 +1,6 @@
 # Policies in Rego
 
-A policy says when a scan is acceptable. It is written in [Rego](https://www.openpolicyagent.org/docs/policy-language), belongs to the project, and is evaluated by the server.
+A policy says when a scan is acceptable. It is written in [Rego](https://www.openpolicyagent.org/docs/policy-language), belongs to a project or to the whole server, and is evaluated by the server.
 
 ```rego title="exploited.rego"
 package chark
@@ -29,7 +29,7 @@ The package is `chark`. Two rules matter, and both are sets of messages:
 
 An element can also be an object with `msg` and other fields of your choice.
 
-A project can have 20 policies, of 256 KiB at most. All of them are evaluated.
+A project can have 20 policies, of 256 KiB at most, and the server as many. All of them are evaluated.
 
 ## Input
 
@@ -57,12 +57,46 @@ chark report SCAN_ID -f chark-json | jq '.vulnerabilities[0]'
     dismissed(a) if a.assessment.status in {"not_affected", "fixed"}
     ```
 
+## Policies of the server
+
+A `security-admin` writes the rules that every project must respect. They are evaluated together with those of the project, which can add others but not remove these.
+
+```sh
+chark policy check SCAN_ID --file company.rego       # try it on some scans first
+chark policy set --global company company.rego       # it counts at once, for every project
+chark policy list                                    # those of the project and of the server
+```
+
+!!! warning "It counts from the next check"
+    A new policy of the server can stop the pipelines of everybody. Begin with `warn`, and change it to `deny` when the projects are ready.
+
+The projects still decide what is scanned (`--exclude`, `--disable-plugin`) and write the [VEX documents](vex.md), which change what a policy sees. Both are in the audit log.
+
+## Exceptions
+
+A violation that cannot be fixed now can be accepted until a day, saying why.
+
+```sh
+chark policy check SCAN_ID
+# deny  company (server): CVE-2026-1234 is known to be exploited
+chark exception add company "CVE-2026-1234 is known to be exploited" \
+  --global --target web --days 30 --reason "Not reachable, fixed in the release of March"
+```
+
+- It counts for that message, whole, of that policy. If the message changes, for example because it quotes a new version, the violation counts again.
+- It lasts one year at most. Then the violation counts again by itself.
+- The violation is still shown, as `accepted`, with who accepted it, why and until when.
+- For the policies of the project a `project-admin` is enough. For those of the server (`--global`) it takes a `security-admin`: whoever must respect a rule cannot excuse themselves.
+- Removing a policy removes its exceptions. `chark exception list` shows the expired ones too.
+
+A stable message makes useful exceptions: name the vulnerability and the component, not a count or a date.
+
 ## An error is never an approval
 
 | What happens | Exit code |
 |---|:-:|
 | No policy denies | `0` |
 | A policy denies | `1` |
-| The project has no policies, one has an error or takes more than 10 seconds | `2` |
+| There are no policies, one has an error or takes more than 10 seconds | `2` |
 
-A violation wins over an error of another policy. The policies have no access to the network or to the environment of the server.
+If one policy has an error there is no answer, not even from the others. The policies have no access to the network or to the environment of the server.

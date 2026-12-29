@@ -18,7 +18,7 @@ var now = time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC)
 
 func evaluate(t *testing.T, s *model.Scan, rego string) []string {
 	t.Helper()
-	vs, err := Evaluate(context.Background(), s, []Policy{{"p", rego}}, now)
+	vs, err := Evaluate(context.Background(), s, []Policy{{Name: "p", Rego: rego}}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,8 +68,9 @@ func TestMessages(t *testing.T) {
 	if len(got) != maxMessages+2 || !slices.Contains(got, "deny: … and 500 more") || !strings.HasSuffix(got[len(got)-1], "x…") {
 		t.Errorf("%d messages, %q", len(got), got[len(got)-2:])
 	}
-	if n := Denied([]Violation{{Level: Deny}, {Level: Warn}}); n != 1 {
-		t.Errorf("%d denied", n)
+	vs, err := Evaluate(context.Background(), s, []Policy{{Name: "p", Rego: "package chark\ndeny contains sprintf(\"%d\", [i]) if some i in numbers.range(1, 1001)", Global: true}}, now)
+	if last := vs[len(vs)-1]; err != nil || !last.Rest || !last.Global || vs[0].Rest {
+		t.Errorf("what is not listed: %+v, %v", last, err)
 	}
 }
 
@@ -84,10 +85,10 @@ func TestInvalid(t *testing.T) {
 		"names":        {"package chark\ndeny contains \"x\" if net.lookup_ip_addr(\"example.org\")", "net.lookup_ip_addr"},
 		"environment":  {"package chark\ndeny contains \"x\" if opa.runtime().env.HOME", "opa.runtime"},
 	} {
-		if err := Check(Policy{"p", c.rego}); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), c.want) {
+		if err := Check(Policy{Name: "p", Rego: c.rego}); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", name, err, c.want)
 		}
-		if _, err := Evaluate(context.Background(), testutil.SampleScan(), []Policy{{"p", c.rego}}, now); err == nil {
+		if _, err := Evaluate(context.Background(), testutil.SampleScan(), []Policy{{Name: "p", Rego: c.rego}}, now); err == nil {
 			t.Errorf("%s: evaluated", name)
 		}
 	}
@@ -98,17 +99,17 @@ func TestInvalid(t *testing.T) {
 		"empty message":   {"package chark\ndeny contains \"\" if true", "must be a text"},
 		"failing builtin": {"package chark\ndeny contains \"x\" if time.parse_rfc3339_ns(\"yesterday\") > 0", "invalid policy"},
 	} {
-		if err := Check(Policy{"p", c.rego}); err != nil {
+		if err := Check(Policy{Name: "p", Rego: c.rego}); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
-		if vs, err := Evaluate(context.Background(), testutil.SampleScan(), []Policy{{"p", c.rego}}, now); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), c.want) {
+		if vs, err := Evaluate(context.Background(), testutil.SampleScan(), []Policy{{Name: "p", Rego: c.rego}}, now); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, %v; want %q", name, vs, err, c.want)
 		}
 	}
 }
 
 func TestLimits(t *testing.T) {
-	endless := []Policy{{"p", "package chark\ndeny contains \"x\" if { some i in numbers.range(1, 100000); some j in numbers.range(1, 100000); i * j == -1 }"}}
+	endless := []Policy{{Name: "p", Rego: "package chark\ndeny contains \"x\" if { some i in numbers.range(1, 100000); some j in numbers.range(1, 100000); i * j == -1 }"}}
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
 	start := time.Now()
@@ -123,7 +124,7 @@ func TestLimits(t *testing.T) {
 			<-slots
 		}
 	}()
-	if _, err := Evaluate(ctx, testutil.SampleScan(), []Policy{{"p", "package chark\ndeny contains \"x\" if true"}}, now); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := Evaluate(ctx, testutil.SampleScan(), []Policy{{Name: "p", Rego: "package chark\ndeny contains \"x\" if true"}}, now); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("without a free slot: %v", err)
 	}
 }

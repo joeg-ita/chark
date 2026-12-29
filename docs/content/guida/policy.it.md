@@ -29,7 +29,7 @@ Il package è `chark`. Contano due regole, entrambe insiemi di messaggi:
 
 Un elemento può essere anche un oggetto con `msg` e altri campi a tua scelta.
 
-Un progetto può avere 20 policy, al massimo di 256 KiB. Vengono valutate tutte.
+Un progetto può avere 20 policy, al massimo di 256 KiB, e il server altrettante. Vengono valutate tutte.
 
 ## Input
 
@@ -57,12 +57,46 @@ chark report SCAN_ID -f chark-json | jq '.vulnerabilities[0]'
     dismissed(a) if a.assessment.status in {"not_affected", "fixed"}
     ```
 
+## Policy del server
+
+Un `security-admin` scrive le regole che ogni progetto deve rispettare. Vengono valutate insieme a quelle del progetto, che può aggiungerne altre ma non togliere queste.
+
+```sh
+chark policy check SCAN_ID --file company.rego       # prima provala su qualche scansione
+chark policy set --global company company.rego       # vale subito, per ogni progetto
+chark policy list                                    # quelle del progetto e del server
+```
+
+!!! warning "Vale dal controllo successivo"
+    Una nuova policy del server può fermare le pipeline di tutti. Comincia con `warn`, e passa a `deny` quando i progetti sono pronti.
+
+I progetti decidono comunque cosa scansionare (`--exclude`, `--disable-plugin`) e scrivono i [documenti VEX](vex.md), che cambiano ciò che una policy vede. Entrambe le cose sono nell'audit.
+
+## Eccezioni
+
+Una violazione che ora non si può correggere si può accettare fino a un giorno, dicendo perché.
+
+```sh
+chark policy check SCAN_ID
+# deny  company (server): CVE-2026-1234 is known to be exploited
+chark exception add company "CVE-2026-1234 is known to be exploited" \
+  --global --target web --days 30 --reason "Non raggiungibile, corretta nella release di marzo"
+```
+
+- Vale per quel messaggio, intero, di quella policy. Se il messaggio cambia, per esempio perché cita una nuova versione, la violazione conta di nuovo.
+- Dura al massimo un anno. Poi la violazione torna a contare da sola.
+- La violazione si vede ancora, come `accepted`, con chi l'ha accettata, perché e fino a quando.
+- Per le policy del progetto basta un `project-admin`. Per quelle del server (`--global`) serve un `security-admin`: chi deve rispettare una regola non può esentarsi da solo.
+- Togliere una policy toglie le sue eccezioni. `chark exception list` mostra anche quelle scadute.
+
+Un messaggio stabile rende utili le eccezioni: nomina la vulnerabilità e il componente, non un conteggio o una data.
+
 ## Un errore non è mai un'approvazione
 
 | Cosa succede | Codice di uscita |
 |---|:-:|
 | Nessuna policy nega | `0` |
 | Una policy nega | `1` |
-| Il progetto non ha policy, una è in errore o impiega più di 10 secondi | `2` |
+| Non ci sono policy, una è in errore o impiega più di 10 secondi | `2` |
 
-Una violazione prevale sull'errore di un'altra policy. Le policy non accedono alla rete né all'ambiente del server.
+Se una policy è in errore non c'è risposta, nemmeno dalle altre. Le policy non accedono alla rete né all'ambiente del server.

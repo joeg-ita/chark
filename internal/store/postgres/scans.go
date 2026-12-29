@@ -56,22 +56,6 @@ func (q queries) DeleteVEX(ctx context.Context, projectID, name string) error {
 	return q.exec(ctx, `DELETE FROM vex_documents WHERE project_id = $1 AND name = $2`, projectID, name)
 }
 
-func (q queries) SetPolicy(ctx context.Context, p store.Policy) error {
-	return q.exec(ctx, `INSERT INTO policies (project_id, name, rego, created_by, updated_at) VALUES ($1, $2, $3, nullif($4, '')::uuid, $5)
-		ON CONFLICT (project_id, name) DO UPDATE SET rego = excluded.rego, created_by = excluded.created_by, updated_at = excluded.updated_at`,
-		p.ProjectID, p.Name, p.Rego, p.CreatedBy, p.UpdatedAt)
-}
-
-func (q queries) ListPolicies(ctx context.Context, projectID string) ([]store.Policy, error) {
-	return many[store.Policy](ctx, q, `SELECT project_id::text, name, rego, coalesce(created_by::text, '') AS created_by,
-		coalesce((SELECT username FROM users WHERE users.id = created_by), '') AS created_by_name, updated_at
-		FROM policies WHERE project_id = $1 ORDER BY name COLLATE "C"`, projectID)
-}
-
-func (q queries) DeletePolicy(ctx context.Context, projectID, name string) error {
-	return q.exec(ctx, `DELETE FROM policies WHERE project_id = $1 AND name = $2`, projectID, name)
-}
-
 const scanCols = `id::text, seq, project_id::text, created_by_kind, created_by_id, created_by_name, created_at, target_id::text,
 	(SELECT slug FROM targets WHERE targets.id = scans.target_id) AS target, name, kind,
 	upload, sha256, size, git_url, git_ref, git_commit, image_ref, image_digest, options, status, error, started_at, finished_at, attempts, lease,

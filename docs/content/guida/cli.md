@@ -15,7 +15,7 @@ chark [OPTIONS] COMMAND
 |  | `CHARK_API_KEY` | API key, instead of the session of `chark login`. No option accepts it. |
 | `-c`, `--config FILE` | `CHARK_CONFIG` | Configuration file: see [Configuration](../operazioni/configurazione.md#client). |
 | `--json` |  | Writes lists and objects as JSON, for scripts. |
-| `-v`, `-q`, `--log-format text\|json` |  | More log, only errors, format of the log on stderr. |
+| `-v`, `-q`, `--log-format text\|json` |  | More log, only errors, format of the log on stderr. `-q` and `json` also leave out the line with the ID of the scan. |
 
 ## Exit codes { #exit-codes }
 

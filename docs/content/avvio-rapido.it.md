@@ -68,7 +68,13 @@ post-quantum: 2 of these must be migrated (chark report -f pqc has the plan)
 4 components in shop.war · 7078 files, 4 archives, 0 skipped · 0.4s
 ```
 
-La scansione resta sul server: `chark scans list` la ritrova, e `chark report SCAN_ID -f FORMATO` scrive ogni altro formato senza scansionare di nuovo.
+L'ultima riga è l'ID della scansione. Va su stderr, quindi non finisce in un report salvato da stdout:
+
+```text
+scan 0b7e3c52-6d1f-4c1b-9a57-2f0c8d1e4a90 · target shop-war
+```
+
+La scansione resta sul server: `chark report SCAN_ID -f FORMATO` scrive ogni altro formato senza scansionare di nuovo, e `chark scans list` ritrova l'ID in seguito.
 
 ## Nel browser
 

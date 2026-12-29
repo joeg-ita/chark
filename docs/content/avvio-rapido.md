@@ -68,7 +68,13 @@ post-quantum: 2 of these must be migrated (chark report -f pqc has the plan)
 4 components in shop.war · 7078 files, 4 archives, 0 skipped · 0.4s
 ```
 
-A scan stays on the server: `chark scans list` finds it, and `chark report SCAN_ID -f FORMAT` writes any other format without scanning again.
+The last line is the ID of the scan. It goes to stderr, so it is not in a report that you save from stdout:
+
+```text
+scan 0b7e3c52-6d1f-4c1b-9a57-2f0c8d1e4a90 · target shop-war
+```
+
+A scan stays on the server: `chark report SCAN_ID -f FORMAT` writes any other format without scanning again, and `chark scans list` finds the ID later.
 
 ## In the browser
 

@@ -133,10 +133,20 @@ func (s *scanCmd) Execute([]string) error {
 		return err
 	}
 	c.logWarnings(cl, project, sc.ID)
-	if err := c.writeReports(cl, project, sc.ID, outs, s.Profile); err != nil {
+	err = c.writeReports(cl, project, sc.ID, outs, s.Profile)
+	c.logScan(sc)
+	if err != nil {
 		return err
 	}
 	return c.gates(s.OutputFlags, sc)
+}
+
+// logScan says which scan it was, to find it again. stdout has only the report, that a
+// program may read.
+func (c *CLI) logScan(sc api.Scan) {
+	if !c.global.Quiet && c.global.LogFormat != "json" {
+		fmt.Fprintf(c.Stderr, "scan %s · target %s\n", printable(sc.ID), printable(sc.Target))
+	}
 }
 
 // gates applies --fail-on and --policy. A violation wins over what could not be checked.

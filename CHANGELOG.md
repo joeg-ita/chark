@@ -4,6 +4,14 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 
 ## Unreleased
 
+## 0.1.0-rc.6 (2026-12-29)
+
+Sixth candidate for the first version: do not use it in production. The database does not change since 0.1.0-rc.5. Changes since then:
+
+- `chark scan`, `sbom`, `cbom` and `pqc` end with the ID of the scan, on stderr: `chark report ID` writes it again in another format. `-q` and `--log-format json` leave it out.
+- Web interface: the outcome of the policies no longer says that a scan was denied by a policy that only gave a warning.
+- Documentation: images of the web interface, the browser in the quick start, and what a reverse proxy or an ingress needs for it.
+
 ## 0.1.0-rc.5 (2026-12-29)
 
 Fifth candidate for the first version: do not use it in production. Make a backup before the upgrade: the database is migrated. Changes since 0.1.0-rc.4:

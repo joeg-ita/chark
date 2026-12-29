@@ -414,3 +414,34 @@ func TestDependencies(t *testing.T) {
 		}
 	}
 }
+
+// Who scans must be able to find the scan again, without the ID in what a program reads.
+func TestScanID(t *testing.T) {
+	server(t, "")
+	ok(t, password, "login", "-u", "root")
+	ok(t, "", "project", "create", "web")
+	t.Setenv("CHARK_PROJECT", "web")
+	write(t, "requirements.txt", "django==4.2.7\n")
+	said := regexp.MustCompile(`(?m)^scan (\S+) · target app$`)
+	code, out, errs := run(t, "scan", "requirements.txt", "-t", "app")
+	m := said.FindStringSubmatch(errs)
+	if code != ExitOK || m == nil || strings.Contains(out, m[1]) {
+		t.Fatalf("%d %q %q", code, out, errs)
+	}
+	if out := ok(t, "", "report", m[1]); !strings.Contains(out, "django") {
+		t.Errorf("report: %q", out)
+	}
+	code, out, errs = run(t, "sbom", "requirements.txt", "-t", "app")
+	if code != ExitOK || !json.Valid([]byte(out)) || !said.MatchString(errs) {
+		t.Errorf("sbom: %d %q", code, errs)
+	}
+	// Also when the report cannot be written: the scan is there.
+	if code, _, errs := run(t, "scan", "requirements.txt", "-t", "app", "-f", "table=requirements.txt/report"); code != ExitError || !said.MatchString(errs) {
+		t.Errorf("no report: %d %q", code, errs)
+	}
+	for _, quiet := range [][]string{{"-q"}, {"--log-format", "json"}} {
+		if code, _, errs := run(t, append(quiet, "scan", "requirements.txt", "-t", "app")...); code != ExitOK || strings.Contains(errs, "target app") {
+			t.Errorf("%v: %d %q", quiet, code, errs)
+		}
+	}
+}

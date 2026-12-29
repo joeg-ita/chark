@@ -70,6 +70,12 @@ post-quantum: 2 of these must be migrated (chark report -f pqc has the plan)
 
 A scan stays on the server: `chark scans list` finds it, and `chark report SCAN_ID -f FORMAT` writes any other format without scanning again.
 
+## In the browser
+
+Open <http://127.0.0.1:8080/ui/> and log in as `alice`: the scan is in the project `shop`, with its vulnerabilities, cryptography and post-quantum plan. The [web interface](guida/web.md) can also start scans of git repositories and images.
+
+![A scan in the web interface](assets/ui/vulnerabilities.png)
+
 ## Next steps
 
 - Put it in the pipeline: [Scan in the pipeline](tutorial/ci.md).

@@ -345,3 +345,6 @@ body::before {
 
 /* Room for the text beside the long paths of the API. */
 .md-typeset table:not([class]) td:nth-child(3):nth-last-child(2) { min-width: 9rem; }
+
+/* ---------- Screenshots of the web interface ---------- */
+.md-typeset img[src*="assets/ui/"] { border: 1px solid var(--ch-border); border-radius: 8px; }

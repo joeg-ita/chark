@@ -98,7 +98,7 @@ async function policy(o, s) {
         }), h("button", { onclick: () => show(box) }, "Cancel"));
     box.querySelector("input").focus();
   };
-  return [h("p", { class: "verdict" }, badge(r.passed ? "accepted" : "denied"), " by " + r.policies.join(", ")),
+  return [h("p", { class: "verdict" }, badge(r.passed ? "accepted" : "denied"), " Policies applied: " + r.policies.join(", ")),
     table([["Level", (v) => badge(v.exception ? "excepted" : v.level)], ["Policy", (v) => v.policy + (v.global ? " (server)" : "")], ["Violation", (v) => [v.message, v.exception && h("small", null, `Accepted by ${v.exception.createdBy ?? "?"} until ${day(v.exception.expiresAt)}: ${v.exception.reason}`)]],
       ["", (v) => !v.exception && (v.global ? o.canAcceptGlobal : o.canAccept || o.canAcceptGlobal) && h("button", { onclick: () => accept(v) }, "Accept…")]], r.violations, { empty: "No violations.", filter: (v) => v.policy + " " + v.message }), box];
 }

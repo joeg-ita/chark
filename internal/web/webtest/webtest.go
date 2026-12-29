@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -261,9 +262,25 @@ func (b *Browser) Fill(name, value string) {
 // Problems returns the errors of the scripts and what the content security policy blocked.
 func (b *Browser) Problems() []string { b.mu.Lock(); defer b.mu.Unlock(); return b.problems }
 
-// Screenshot writes the page in a PNG.
+// Dark asks the pages for their dark colors.
+func (b *Browser) Dark() {
+	b.t.Helper()
+	b.call("Emulation.setEmulatedMedia", map[string]any{"features": []any{map[string]string{"name": "prefers-color-scheme", "value": "dark"}}}, nil)
+}
+
+// Screenshot writes the whole page in a PNG, as high as its content.
 func (b *Browser) Screenshot(file string) {
 	b.t.Helper()
+	size := func(height int) {
+		b.call("Emulation.setDeviceMetricsOverride", map[string]any{"width": 1200, "height": height, "deviceScaleFactor": 1, "mobile": false}, nil)
+	}
+	b.call("Emulation.setScrollbarsHidden", map[string]any{"hidden": true}, nil)
+	size(400) // the page is at least as high as the window
+	height, err := strconv.Atoi(b.Eval("document.documentElement.scrollHeight"))
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	size(height)
 	var r struct {
 		Data string `json:"data"`
 	}

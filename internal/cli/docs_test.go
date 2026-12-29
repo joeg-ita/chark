@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -44,5 +46,29 @@ func TestDocsCommands(t *testing.T) {
 				t.Errorf("%s does not have %s", f, w)
 			}
 		}
+	}
+}
+
+// The site would show a page in English in place of one that is not translated.
+func TestDocsLanguages(t *testing.T) {
+	const root = "../../docs/content"
+	pages := 0
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		page, ok := strings.CutSuffix(p, ".md")
+		if err != nil || d.IsDir() || !ok {
+			return err
+		}
+		pages++
+		other := page + ".it.md"
+		if en, italian := strings.CutSuffix(page, ".it"); italian {
+			other = en + ".md"
+		}
+		if _, err := os.Stat(other); err != nil {
+			t.Errorf("%s has no %s", p, filepath.Base(other))
+		}
+		return nil
+	})
+	if err != nil || pages == 0 {
+		t.Errorf("%d pages, %v", pages, err)
 	}
 }

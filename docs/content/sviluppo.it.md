@@ -18,6 +18,7 @@ make check      # tutto ciò che una modifica deve superare
 | `make image`, `make image-test` | Costruisce l'immagine container; la avvia e fa una scansione. |
 | `make helm-test` | Controlla il chart Helm con gli schemi di Kubernetes, e la sua configurazione con `chark-server`. |
 | `make docs`, `make docs-serve` | Genera questo sito; lo serve mentre scrivi. |
+| `make screenshots` | Rifà le immagini dell'interfaccia web in questo sito, con Chrome. |
 | `make vuln` | Vulnerabilità note nel codice che chark chiama. Usa la rete. |
 | `make lint-ci` | Controlla script e workflow. Richiede shellcheck. |
 | `make release-test` | Prepara una release in `dist/` senza pubblicarla, e la controlla. |

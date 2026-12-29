@@ -18,6 +18,7 @@ make check      # everything a change must pass
 | `make image`, `make image-test` | Builds the container image; starts it and makes a scan. |
 | `make helm-test` | Checks the Helm chart against the schemas of Kubernetes, and its configuration with `chark-server`. |
 | `make docs`, `make docs-serve` | Builds this site; serves it while you write. |
+| `make screenshots` | Takes again the images of the web interface in this site, with Chrome. |
 | `make vuln` | Known vulnerabilities in the code that chark calls. Uses the network. |
 | `make lint-ci` | Checks scripts and workflows. Needs shellcheck. |
 | `make release-test` | Makes a release in `dist/` without publishing it, and checks it. |

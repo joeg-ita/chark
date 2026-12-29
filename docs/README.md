@@ -35,7 +35,8 @@ La build è `--strict`: un link interno rotto, un'ancora inesistente o una pagin
 
 ## Scrivere
 
-- Una pagina nuova va aggiunta a `nav` e scritta in entrambe le lingue.
+- Una pagina nuova va aggiunta a `nav` e scritta in entrambe le lingue (`TestDocsLanguages`).
+- Le immagini dell'interfaccia web sono in `content/assets/ui`, uguali per le due lingue. Le rifà `make screenshots`.
 - Una guida dice come si fa una cosa; l'elenco completo di comandi, rotte e chiavi sta solo nel riferimento.
 - Un esempio si prova prima di scriverlo.
 - `guida/cli`, `guida/api` e `operazioni/configurazione` sono verificate dai test Go (`TestDocs…`): devono contenere ogni comando, ogni rotta e la configurazione di `config init` parola per parola.

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net"
 	"os"
@@ -13,17 +14,12 @@ import (
 	"github.com/joeg-ita/chark/internal/servercli"
 	"github.com/joeg-ita/chark/internal/vulndb/vulntest"
 	"github.com/joeg-ita/chark/internal/web/webtest"
+	"github.com/joeg-ita/chark/pkg/api"
 )
 
-// The web interface in a real browser. CHARK_TEST_SCREENSHOTS is a directory for its pages.
+// The web interface in a real browser.
 func TestWeb(t *testing.T) {
 	b := webtest.New(t)
-	shots := os.Getenv("CHARK_TEST_SCREENSHOTS")
-	shot := func(name string) {
-		if shots != "" {
-			b.Screenshot(filepath.Join(shots, name+".png"))
-		}
-	}
 	idp := oidctest.New(t)
 	t.Setenv(config.OIDCSecretEnv, oidctest.ClientSecret)
 	l, err := net.Listen("tcp", "127.0.0.1:0") // the provider must know the address before
@@ -39,7 +35,6 @@ func TestWeb(t *testing.T) {
 
 	b.Open("http://" + address + "/")
 	b.See("Log in to chark", "Log in with the identity provider")
-	shot("login")
 	b.Fill("username", "root")
 	b.Fill("password", "wrong password")
 	b.Press("Log in")
@@ -81,18 +76,14 @@ func TestWeb(t *testing.T) {
 	b.See("shop", "succeeded")
 	b.Eval("location.hash = '#/projects/web/scans'")
 	b.See("1 critical")
-	shot("scans")
 	b.Eval("document.querySelector('main td a').click()")
 	b.See("CVE-2021-35042", "django 3.2.0", "exploited")
-	shot("vulnerabilities")
 	b.Press("Components")
 	b.See("pypi")
 	b.Press("Cryptography")
 	b.See("MD5", evil)
-	shot("cryptography")
 	b.Press("Post-quantum")
 	b.See("What to do", "RSA-2048")
-	shot("quantum")
 	b.Press("Reports")
 	b.See("cyclonedx-json")
 	if got := b.Eval("fetch([...document.querySelectorAll('main a')].find((a) => a.textContent === 'cyclonedx-json').href).then((r) => r.json()).then((r) => r.bomFormat)"); got != "CycloneDX" {
@@ -102,7 +93,6 @@ func TestWeb(t *testing.T) {
 	b.See("denied", "company (server)", "no <i>django</i>")
 	b.Press("Accept…")
 	b.Fill("reason", "migration in January")
-	shot("policy")
 	b.Press("Accept")
 	b.See("accepted", "Accepted by root until", "migration in January")
 	b.Eval("location.hash = '#/projects/web/exceptions'")
@@ -124,7 +114,6 @@ func TestWeb(t *testing.T) {
 	b.Fill("name", "djan*")
 	b.Eval("document.querySelector('main form button').click()")
 	b.See("Looked in the last result of 1 targets.", "django 3.2.0")
-	shot("search")
 	b.Eval("location.hash = '#/search/vulnerabilities/CVE-2021-35042'")
 	b.See("django 3.2.0", "critical")
 	b.Press("Users")
@@ -133,7 +122,6 @@ func TestWeb(t *testing.T) {
 	b.Eval("document.getElementsByName('login')[0].value = 'oidc'")
 	b.Press("Create")
 	b.See("ada")
-	shot("users")
 	b.Press("Groups")
 	b.Press("Give a role to a group")
 	b.Fill("name", "Security, Rome")
@@ -141,7 +129,6 @@ func TestWeb(t *testing.T) {
 	b.See("ldap:security, rome") // the directory does not tell the case
 	b.Press("Audit")
 	b.See("exception.create", "group.role")
-	shot("audit")
 	b.Eval("location.hash = '#/nope/%E0'")
 	b.See("There is no such page.")
 	b.Eval("location.hash = '#/projects/nope'")
@@ -171,4 +158,56 @@ func TestWeb(t *testing.T) {
 	for _, p := range b.Problems() {
 		t.Errorf("in the browser: %s", p)
 	}
+}
+
+// The images of the documentation: make screenshots.
+func TestScreenshots(t *testing.T) {
+	dir := os.Getenv("CHARK_SCREENSHOTS")
+	if dir == "" {
+		t.Skip("CHARK_SCREENSHOTS is not set")
+	}
+	b := webtest.New(t)
+	b.Dark()
+	server(t, vulntest.New(t).Config())
+	if code := (&servercli.CLI{Stdout: io.Discard, Stderr: io.Discard}).Run(context.Background(), []string{"-c", "srv/s.yml", "vulndb", "update"}); code != 0 {
+		t.Fatal("update failed")
+	}
+	ok(t, password, "login", "-u", "root")
+	ok(t, password, "user", "create", "alice", "--role", "system-admin")
+	ok(t, password, "login", "-u", "alice")
+	ok(t, "", "project", "create", "shop", "--name", "Online shop")
+	t.Setenv("CHARK_PROJECT", "shop")
+	write(t, "checkout/requirements.txt", "Django==3.2.0\nrequests==2.32.3\ncryptography==43.0.1\n")
+	write(t, "checkout/pom.xml", `<project><modelVersion>4.0.0</modelVersion><groupId>com.example</groupId><artifactId>invoices</artifactId><version>1.4.0</version><dependencies>
+<dependency><groupId>org.apache.logging.log4j</groupId><artifactId>log4j-core</artifactId><version>2.14.1</version></dependency>
+<dependency><groupId>org.springframework</groupId><artifactId>spring-beans</artifactId><version>5.3.17</version></dependency></dependencies></project>`)
+	write(t, "checkout/package-lock.json", `{"name":"storefront","version":"2.1.0","lockfileVersion":3,"packages":{"":{"name":"storefront","version":"2.1.0"},"node_modules/lodash":{"version":"4.17.20"}}}`)
+	write(t, "checkout/payments/tokens.py", "import hashlib\nfrom cryptography.hazmat.primitives.asymmetric import rsa, ec\n\nkey = rsa.generate_private_key(public_exponent=65537, key_size=2048)\nsigner = ec.generate_private_key(ec.SECP256R1())\netag = hashlib.md5(b'cart').hexdigest()\ndigest = hashlib.sha256(b'order').digest()\n")
+	ok(t, "", "policy", "set", "--global", "company", write(t, "company.rego", "package chark\ndeny contains msg if {\n\tsome v in input.vulnerabilities\n\tv.severity == \"critical\"\n\tmsg := sprintf(\"%s is critical\", [v.id])\n}\n"))
+	ok(t, "", "policy", "set", "release", write(t, "release.rego", "package chark\nwarn contains msg if {\n\tsome a in input.cryptoAssets\n\ta.name == \"MD5\"\n\tmsg := \"MD5 is used\"\n}\n"))
+	ok(t, "", "exception", "add", "company", "CVE-2021-35042 is critical", "--global", "--days", "30", "--reason", "The query is never built from user input")
+	ok(t, "", "scan", "checkout", "-t", "checkout")
+	var scans []api.Scan
+	if err := json.Unmarshal([]byte(ok(t, "", "--json", "scans", "list")), &scans); err != nil {
+		t.Fatal(err)
+	}
+
+	address := os.Getenv("CHARK_SERVER") + "/ui/"
+	b.Open(address)
+	b.See("Log in to chark")
+	b.Screenshot(filepath.Join(dir, "login.png"))
+	b.Fill("username", "alice")
+	b.Fill("password", password)
+	b.Press("Log in")
+	b.See("Online shop")
+	for _, p := range []struct{ name, hash, text string }{
+		{"vulnerabilities", "/vulnerabilities", "lodash"}, {"quantum", "/quantum", "What to do"}, {"policy", "/policy", "Accepted by alice"},
+	} {
+		b.Eval("location.hash = '#/projects/shop/scans/" + scans[0].ID + p.hash + "'")
+		b.See(p.text)
+		b.Screenshot(filepath.Join(dir, p.name+".png"))
+	}
+	b.Eval("location.hash = '#/projects/shop/exceptions'")
+	b.See("The query is never built")
+	b.Screenshot(filepath.Join(dir, "exceptions.png"))
 }

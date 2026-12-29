@@ -2,6 +2,8 @@
 
 Il server ha delle pagine per il browser in `/ui/`: `https://chark.example.com/ui/`. Mostrano i risultati a chi non usa la riga di comando. I testi delle pagine sono in inglese.
 
+![Le vulnerabilità di una scansione: gravità, componente, versione che le corregge](../assets/ui/vulnerabilities.png)
+
 | Pagina | Cosa ci fai |
 |---|---|
 | Projects | Target, scansioni, policy, eccezioni e membri dei progetti che puoi vedere. |
@@ -12,11 +14,25 @@ Il server ha delle pagine per il browser in `/ui/`: `https://chark.example.com/u
 
 Accedi con la stessa password, o con quella della [directory](../integrazioni/ldap.md). I ruoli sono gli stessi: ciò che non puoi fare non ha un pulsante, e comunque il server lo rifiuta.
 
+![La pagina di accesso](../assets/ui/login.png)
+
 Con un repository git o un'immagine container la scansione può partire da qui. File e directory si inviano con [`chark scan`](scansioni.md). Chiavi API, documenti VEX, webhook e credenziali git si gestiscono dalla riga di comando.
+
+## Il piano post-quantum
+
+In una scansione, **Post-quantum** dice cosa migrare, entro quando e verso cosa. Le date vengono dai [profili](post-quantum.md).
+
+![Il piano post-quantum di una scansione](../assets/ui/quantum.png)
 
 ## Accettare una violazione
 
-In una scansione, **Policies** elenca le violazioni. **Accept…** chiede perché, per quanti giorni e per quale target, e aggiunge un'[eccezione](policy.md#eccezioni).
+In una scansione, **Policies** elenca le violazioni. **Accept…** chiede perché, per quanti giorni e per quale target, e aggiunge un'[eccezione](policy.md#eccezioni). La violazione resta nell'elenco, come `excepted`.
+
+![L'esito delle policy, con una violazione accettata](../assets/ui/policy.png)
+
+**Exceptions**, nel progetto, le mostra tutte, con il motivo e il giorno in cui scadono. **Remove** fa contare di nuovo la violazione.
+
+![Le eccezioni di un progetto](../assets/ui/exceptions.png)
 
 ## L'identity provider { #oidc }
 

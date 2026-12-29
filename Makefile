@@ -4,7 +4,7 @@ LDFLAGS := -s -w -X github.com/joeg-ita/chark/internal/version.Version=$(VERSION
 # Database of the tests: started by make db-up, or an existing one.
 export CHARK_TEST_DATABASE_URL ?= postgres://chark:chark@127.0.0.1:55432/chark?sslmode=disable
 
-.PHONY: helm-test docs docs-serve vuln lint-ci release-test proto db-up db-down image image-test build check test race cover lint fmt clean
+.PHONY: helm-test docs docs-serve screenshots vuln lint-ci release-test proto db-up db-down image image-test build check test race cover lint fmt clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/ ./cmd/chark ./cmd/chark-server
@@ -60,6 +60,11 @@ release-test:
 # Documentation site, see docs/README.md. Needs the packages of docs/requirements.txt.
 docs:
 	cd docs && mkdocs build --strict
+
+# The images of the web interface in the documentation. Needs Chrome and the database.
+screenshots:
+	mkdir -p docs/content/assets/ui
+	CHARK_SCREENSHOTS=$(CURDIR)/docs/content/assets/ui go test -count=1 -run TestScreenshots ./internal/cli
 
 DOCS_ADDR ?= 127.0.0.1:8000
 docs-serve:

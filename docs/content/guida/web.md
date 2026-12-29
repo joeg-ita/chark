@@ -2,6 +2,8 @@
 
 The server has pages for the browser at `/ui/`: `https://chark.example.com/ui/`. They show the results to who does not use the command line.
 
+![The vulnerabilities of a scan: severity, component, version that fixes them](../assets/ui/vulnerabilities.png)
+
 | Page | What you do there |
 |---|---|
 | Projects | Targets, scans, policies, exceptions and members of the projects that you can see. |
@@ -12,11 +14,25 @@ The server has pages for the browser at `/ui/`: `https://chark.example.com/ui/`.
 
 You log in with the same password, or that of the [directory](../integrazioni/ldap.md). The roles are the same: what you cannot do has no button, and in any case the server refuses it.
 
+![The login page](../assets/ui/login.png)
+
 With a git repository or a container image a scan can start from here. Files and directories are sent with [`chark scan`](scansioni.md). The API keys, the VEX documents, the webhooks and the git credentials are managed with the command line.
+
+## The post-quantum plan
+
+In a scan, **Post-quantum** says what to migrate, until when and to what. The dates come from the [profiles](post-quantum.md).
+
+![The post-quantum plan of a scan](../assets/ui/quantum.png)
 
 ## Accept a violation
 
-In a scan, **Policies** lists the violations. **Accept…** asks why, for how many days and for which target, and adds an [exception](policy.md#exceptions).
+In a scan, **Policies** lists the violations. **Accept…** asks why, for how many days and for which target, and adds an [exception](policy.md#exceptions). The violation stays in the list, as `excepted`.
+
+![The outcome of the policies, with an accepted violation](../assets/ui/policy.png)
+
+The **Exceptions** of the project shows them all, with the reason and the day when they end. **Remove** makes the violation count again.
+
+![The exceptions of a project](../assets/ui/exceptions.png)
 
 ## The identity provider { #oidc }
 

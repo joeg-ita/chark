@@ -112,6 +112,22 @@ Su un indirizzo che non è loopback il server rifiuta di partire senza TLS, e il
 
     Senza `trusted_proxies` tutti i client condividono lo stesso limite di tentativi di login. Il proxy deve accettare upload grandi quanto `uploads.max_size`.
 
+## Interfaccia web { #web }
+
+Le [pagine per il browser](../guida/web.md) sono in `/ui/`, allo stesso indirizzo dell'API, e `/` porta lì. Non c'è altro da installare.
+
+- **Si deve raggiungere in `https`**: da un indirizzo `http` che non è `localhost` il browser non conserva la sessione, e l'accesso fallisce. Dietro un proxy o un ingress il TLS può finire lì; fagli reindirizzare `http` a `https`.
+- **Pubblicala alla radice di un host**, come `https://chark.example.com/`. Sotto un percorso, come `/chark/`, non funziona.
+- **Il proxy deve inoltrare `/ui/` e `/api/`**, con l'`Host` originale, e lasciare intatti i cookie e l'header `Content-Security-Policy`.
+- **Per l'accesso con l'identity provider** imposta `web.public_url` su quell'indirizzo. Nel chart Helm va sotto `config`.
+
+```yaml title="chark-server.yml"
+web:
+  public_url: https://chark.example.com
+```
+
+Se non la vuoi, `web.enabled: false` la spegne.
+
 ## Repository privati
 
 Per conservare i token di git, il server ha bisogno di una chiave di cifratura, fuori dal database:
@@ -133,6 +149,8 @@ curl https://chark.example.com/readyz
 chark --server https://chark.example.com login -u alice
 chark --server https://chark.example.com whoami
 ```
+
+Poi apri `https://chark.example.com/` nel browser e accedi.
 
 ## Passi successivi
 

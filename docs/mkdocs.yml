@@ -70,7 +70,7 @@ plugins:
   # English by default (page.md, at the root); Italian in page.it.md, served under /it/.
   - i18n:
       docs_structure: suffix
-      fallback_to_default: false
+      fallback_to_default: true # for the images; TestDocsLanguages wants every page in both languages
       reconfigure_material: true
       reconfigure_search: true
       languages:

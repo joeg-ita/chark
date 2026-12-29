@@ -14,19 +14,29 @@ Un argomento con `docker://` è un'[immagine](#images), un altro con `://` è un
 
 | Ecosistema | Cosa viene letto |
 |---|---|
-| **Java, Kotlin, Scala** | jar, war, ear, sar, hpi/jpi e aar annidati a ogni livello; jar shaded nei fat jar; `MANIFEST.MF`; `pom.xml` con proprietà e dependencyManagement; `gradle.lockfile`. |
+| **Java, Kotlin, Scala** | jar, war, ear, sar, hpi/jpi e aar annidati a ogni livello; jar shaded nei fat jar; `MANIFEST.MF`; `pom.xml` con proprietà, dependencyManagement e i parent e i BOM nello stesso repository; `gradle.lockfile`. |
 | **Go** | Informazioni di build dei binari (ELF, PE, Mach-O): moduli, sostituzioni, versione della standard library; `go.mod`. |
-| **Python** | `METADATA` e `PKG-INFO`, anche dentro i wheel; `requirements*.txt`, `poetry.lock`, `uv.lock`, `Pipfile.lock`. |
-| **JavaScript, TypeScript** | `package-lock.json` v1–v3, `npm-shrinkwrap.json`, `yarn.lock` (Yarn 1 e successivi), `pnpm-lock.yaml`. |
-| **C#, .NET** | `*.deps.json` delle applicazioni pubblicate, `packages.lock.json`, `project.assets.json`, `packages.config`, `.nuspec` nei pacchetti; `.csproj`, `.fsproj` e `.vbproj` con `Directory.Packages.props`. |
-| **C, C++** | Conan: `conan.lock`, `conanfile.txt`. vcpkg: `vcpkg.json`, elenco dei pacchetti installati. |
-| **PHP** | `composer.lock`, `vendor/composer/installed.json`. |
-| **Rust** | `Cargo.lock`; binari (ELF, PE, Mach-O), vedi sotto. |
-| **Ruby** | `Gemfile.lock`, `gems.locked`, gem installate, file `.gem`. |
+| **Python** | `METADATA` e `PKG-INFO`, anche dentro i wheel; `requirements*.txt`, `poetry.lock`, `uv.lock`, `Pipfile.lock`; `pyproject.toml`, `Pipfile`, `setup.cfg`, `setup.py`. |
+| **JavaScript, TypeScript** | `package-lock.json` v1–v3, `npm-shrinkwrap.json`, `yarn.lock` (Yarn 1 e successivi), `pnpm-lock.yaml`, `bun.lock`, `deno.lock`; pacchetti installati in `node_modules`; `package.json`. |
+| **C#, .NET** | `*.deps.json` delle applicazioni pubblicate, `packages.lock.json`, `project.assets.json`, `packages.config`, `.nuspec` nei pacchetti; gli assembly (`.dll`, `.exe`); `.csproj`, `.fsproj` e `.vbproj` con `Directory.Packages.props`. |
+| **C, C++** | Conan: `conan.lock`, `conanfile.txt`. vcpkg: `vcpkg.json`, elenco dei pacchetti installati. I port tenuti nel repository contano con la loro versione. |
+| **PHP** | `composer.lock`, `vendor/composer/installed.json`; `composer.json`. |
+| **Rust** | `Cargo.lock`; binari (ELF, PE, Mach-O), vedi sotto; `Cargo.toml`. |
+| **Ruby** | `Gemfile.lock`, `gems.locked`, gem installate, file `.gem`; `Gemfile`, `*.gemspec`. |
+| **Dart, Flutter** | `pubspec.lock`. |
+| **Swift, Objective-C** | `Podfile.lock` di CocoaPods. |
+| **GitHub Actions** | Le action usate dai workflow, come dipendenze di sviluppo. |
 
 Gli archivi zip e tar vengono aperti ovunque si trovino. Per un altro ecosistema basta un [plugin](../plugins/scrivere.md).
 
-Ciò che un manifest chiede non è ciò che viene installato. Un `package.json`, `Cargo.toml`, `composer.json` o `Gemfile` senza il suo lock file non viene letto; un progetto .NET dà solo i suoi pacchetti diretti.
+Ciò che un manifest chiede non è ciò che viene installato. Un `package.json`, `Cargo.toml`, `composer.json`, `Gemfile` o `pyproject.toml` viene letto solo se manca il suo lock file: dà le dipendenze dirette, e la versione solo se è esatta. Un avviso dice `no lock file`, e [`--fail-on`](vulnerabilita.md#unchecked) esce con `2`. Anche un progetto .NET dà solo i suoi pacchetti diretti.
+
+!!! note "Dipendenze delle dipendenze in Maven"
+    Un `pom.xml` nomina solo quelle dirette. Per averle tutte scansiona l'artefatto compilato, oppure accendi `plugins.java.resolve_transitive`: il server legge i POM da Maven Central, o dal tuo `repository_url`. Questo usa la rete.
+
+## Test { #tests }
+
+Un lock file o una libreria in una directory di test (`test`, `tests`, `testdata`, `fixtures`, `spec`…) non viene distribuito. I suoi componenti sono elencati con scope `excluded` e la proprietà `chark:test`, e non contano per `--fail-on`. `scan.mark_tests: false` li tratta come gli altri.
 
 !!! warning "C e C++: le librerie più comuni"
     Nessun database pubblico ha i pacchetti di Conan e vcpkg. chark conosce i nomi nel NVD di circa 220 librerie, come OpenSSL, zlib e curl, e [confronta quelle](vulnerabilita.md#cpp). Le altre sono nominate in un avviso come non controllate, e `--fail-on` esce con `2`. Per accettarlo, escludi quei file o spegni il plugin `cpp`.

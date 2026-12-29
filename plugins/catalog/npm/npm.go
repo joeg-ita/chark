@@ -1,5 +1,6 @@
 // Package npm catalogs JavaScript packages from package-lock.json (lockfile versions 1, 2
-// and 3), npm-shrinkwrap.json, yarn.lock and pnpm-lock.yaml.
+// and 3), npm-shrinkwrap.json, yarn.lock, pnpm-lock.yaml, bun.lock and deno.lock; without them,
+// from the packages in node_modules or from what package.json asks for.
 package npm
 
 import (
@@ -14,6 +15,7 @@ import (
 
 	"github.com/package-url/packageurl-go"
 
+	"github.com/joeg-ita/chark/internal/locks"
 	"github.com/joeg-ita/chark/pkg/model"
 	"github.com/joeg-ita/chark/pkg/plugin"
 )
@@ -45,8 +47,10 @@ func (*cataloger) Offline() bool { return true }
 
 func (*cataloger) Match(f plugin.FileInfo) bool {
 	switch f.Name() {
-	case "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml":
+	case "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "deno.lock":
 		return !strings.Contains(f.Path, "node_modules/")
+	case "package.json":
+		return isInstalled(f.Path) || locks.Ours(f.Path)
 	}
 	return false
 }
@@ -85,6 +89,15 @@ func (c *cataloger) Catalog(_ context.Context, in plugin.Input) (*model.Partial,
 		return c.catalogYarn(in, b)
 	case "pnpm-lock.yaml":
 		return c.catalogPnpm(in, b)
+	case "bun.lock":
+		return c.catalogBun(in, b)
+	case "deno.lock":
+		return c.catalogDeno(in, b)
+	case "package.json":
+		if isInstalled(in.File().Path) {
+			return c.catalogInstalled(in, b)
+		}
+		return c.catalogManifest(in, b)
 	}
 	var l lockFile
 	if err := json.Unmarshal(b, &l); err != nil {

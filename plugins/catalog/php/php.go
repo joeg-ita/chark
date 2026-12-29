@@ -1,5 +1,5 @@
 // Package php catalogs the PHP packages of Composer: those of composer.lock, and those
-// installed in vendor (installed.json).
+// installed in vendor (installed.json). Without them, what composer.json asks for.
 package php
 
 import (
@@ -8,12 +8,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/package-url/packageurl-go"
 
+	"github.com/joeg-ita/chark/internal/locks"
 	"github.com/joeg-ita/chark/pkg/model"
 	"github.com/joeg-ita/chark/pkg/plugin"
 )
@@ -45,7 +48,7 @@ func (*cataloger) Offline() bool { return true }
 
 func (*cataloger) Match(f plugin.FileInfo) bool {
 	n := f.Name()
-	return n == "composer.lock" || n == "installed.json" && path.Base(path.Dir(f.Path)) == "composer"
+	return n == "composer.lock" || n == "composer.json" && locks.Ours(f.Path) || n == "installed.json" && path.Base(path.Dir(f.Path)) == "composer"
 }
 
 type pkg struct {
@@ -66,6 +69,9 @@ func (c *cataloger) Catalog(_ context.Context, in plugin.Input) (*model.Partial,
 		return nil, err
 	}
 	f := in.File()
+	if f.Name() == "composer.json" {
+		return c.catalogManifest(in, b)
+	}
 	var l lock
 	if t := bytes.TrimSpace(b); len(t) > 0 && t[0] == '[' { // installed.json of Composer 1
 		err = json.Unmarshal(b, &l.Packages)
@@ -101,6 +107,50 @@ func (c *cataloger) Catalog(_ context.Context, in plugin.Input) (*model.Partial,
 	}
 	return part, nil
 }
+
+// catalogManifest lists what a project without a lock file asks for. The versions are chosen when
+// it is installed.
+func (c *cataloger) catalogManifest(in plugin.Input, b []byte) (*model.Partial, error) {
+	f := in.File()
+	if locks.Here(in.Tree(), path.Dir(f.Path), "composer.lock", "vendor/composer/installed.json") {
+		return nil, nil
+	}
+	var m struct {
+		Require map[string]string `json:"require"`
+		Dev     map[string]string `json:"require-dev"`
+	}
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, fmt.Errorf("parsing composer.json: %w", err)
+	}
+	part := &model.Partial{}
+	add := func(deps map[string]string, scope string) {
+		for _, n := range slices.Sorted(maps.Keys(deps)) {
+			vendor, name, ok := strings.Cut(strings.ToLower(n), "/") // the others are PHP and its extensions
+			if !ok || name == "" {
+				continue
+			}
+			comp := &model.Component{
+				Type: model.TypeLibrary, Ecosystem: "composer", Group: vendor, Name: name, Scope: scope,
+				Locations: []string{f.Location}, FoundBy: Name,
+				Identified: model.Identification{Method: model.IDManifest, Confidence: 0.4, Evidence: f.Name()},
+			}
+			if asked := strings.TrimSpace(deps[n]); exactRe.MatchString(asked) {
+				comp.Version, comp.Identified.Confidence = asked, 0.8
+			} else {
+				comp.Properties = map[string]string{locks.Unresolved: asked}
+			}
+			comp.PURL = packageurl.NewPackageURL(packageurl.TypeComposer, vendor, name, comp.Version, nil, "").ToString()
+			part.AddComponent(comp)
+		}
+	}
+	add(m.Require, "required")
+	if c.cfg.IncludeDev {
+		add(m.Dev, model.ScopeExcluded)
+	}
+	return part, locks.Missing(f.Path, len(part.Components))
+}
+
+var exactRe = regexp.MustCompile(`^v?\d+\.\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.]+)?$`)
 
 func licenses(raw json.RawMessage) []string {
 	var list []string

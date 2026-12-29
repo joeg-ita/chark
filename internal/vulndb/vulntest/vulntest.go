@@ -74,6 +74,8 @@ func New(t testing.TB) *Server {
 		}
 		s.Files["/"+eco+"/all.zip"] = Zip(t, files)
 	}
+	s.Files["/php.zip"] = Zip(t, community(t, "security-advisories-master/"))
+	s.Files["/ruby.zip"] = Zip(t, community(t, "ruby-advisory-db-master/"))
 	s.Files["/kev.json"] = []byte(`{"dateReleased":"2026-12-19T12:00:00.5Z","vulnerabilities":[
 		{"cveID":"CVE-2021-44228","dateAdded":"2021-12-10","dueDate":"2021-12-24","knownRansomwareCampaignUse":"Known"},
 		{"cveID":"CVE-2022-22965","dateAdded":"2022-04-04","dueDate":"2022-04-25","knownRansomwareCampaignUse":"Unknown"}]}`)
@@ -121,13 +123,34 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // Config is the vulndb section of chark-server.yml for this server.
 func (s *Server) Config() string {
-	return "vulndb: {osv_url: '" + s.URL + "', kev_url: '" + s.URL + "/kev.json', epss_url: '" + s.URL + "/epss.csv.gz', nvd_url: '" + s.URL + "', euvd_url: '" + s.URL + "/euvd.csv'}\n"
+	return "vulndb: {osv_url: '" + s.URL + "', kev_url: '" + s.URL + "/kev.json', epss_url: '" + s.URL + "/epss.csv.gz', nvd_url: '" + s.URL + "', euvd_url: '" + s.URL + "/euvd.csv', friendsofphp_url: '" + s.URL + "/php.zip', rubysec_url: '" + s.URL + "/ruby.zip'}\n"
 }
 
 // Updater loads every feed of this server.
 func (s *Server) Updater(t testing.TB, db vulndb.DB) *vulndb.Updater {
 	return &vulndb.Updater{DB: db, Dir: t.TempDir(), Logger: slog.New(slog.DiscardHandler), Client: vulndb.NewClient(), Pause: time.Millisecond, Now: time.Now,
-		Sources: vulndb.Sources{OSV: s.URL, KEV: s.URL + "/kev.json", EPSS: s.URL + "/epss.csv.gz", NVD: s.URL, EUVD: s.URL + "/euvd.csv", Ecosystems: slices.Sorted(maps.Keys(vulndb.Ecosystems))}}
+		Sources: vulndb.Sources{OSV: s.URL, KEV: s.URL + "/kev.json", EPSS: s.URL + "/epss.csv.gz", NVD: s.URL, EUVD: s.URL + "/euvd.csv", FriendsOfPHP: s.URL + "/php.zip", RubySec: s.URL + "/ruby.zip", Ecosystems: slices.Sorted(maps.Keys(vulndb.Ecosystems))}}
+}
+
+//go:embed community
+var communities embed.FS
+
+// community returns the files of a repository, by their names in its archive.
+func community(t testing.TB, root string) map[string][]byte {
+	t.Helper()
+	files := map[string][]byte{root + "README.md": []byte("x")}
+	err := fs.WalkDir(communities, "community/"+strings.TrimSuffix(root, "/"), func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := communities.ReadFile(p)
+		files[strings.TrimPrefix(p, "community/")] = b
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
 }
 
 // Zip returns an archive with the files.

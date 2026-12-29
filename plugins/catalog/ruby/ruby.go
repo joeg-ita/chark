@@ -1,4 +1,5 @@
-// Package ruby catalogs RubyGems packages: Gemfile.lock, the specifications of the installed
+// Package ruby catalogs RubyGems packages: Gemfile.lock (without it, what Gemfile and the
+// specification of the project ask for), the specifications of the installed
 // gems and .gem files.
 package ruby
 
@@ -19,6 +20,7 @@ import (
 	"github.com/package-url/packageurl-go"
 	"gopkg.in/yaml.v3"
 
+	"github.com/joeg-ita/chark/internal/locks"
 	"github.com/joeg-ita/chark/pkg/model"
 	"github.com/joeg-ita/chark/pkg/plugin"
 )
@@ -42,15 +44,23 @@ func (cataloger) Match(f plugin.FileInfo) bool {
 	switch f.Name() {
 	case "Gemfile.lock", "gems.locked":
 		return true
+	case "Gemfile", "gems.rb":
+		return locks.Ours(f.Path)
 	}
 	switch f.Ext() {
 	case ".gem":
 		return true
-	case ".gemspec": // the others are source code, evaluated when the gem is built
-		d := path.Dir(f.Path)
-		return path.Base(d) == "specifications" || path.Base(d) == "default" && path.Base(path.Dir(d)) == "specifications"
+	case ".gemspec":
+		return isInstalled(f.Path) || locks.Ours(f.Path)
 	}
 	return false
+}
+
+// isInstalled reports whether RubyGems wrote a specification: the others are source code,
+// evaluated when the gem is built.
+func isInstalled(p string) bool {
+	d := path.Dir(p)
+	return path.Base(d) == "specifications" || path.Base(d) == "default" && path.Base(path.Dir(d)) == "specifications"
 }
 
 func (cataloger) Catalog(_ context.Context, in plugin.Input) (*model.Partial, error) {
@@ -62,7 +72,10 @@ func (cataloger) Catalog(_ context.Context, in plugin.Input) (*model.Partial, er
 	if err != nil {
 		return nil, err
 	}
-	if f.Ext() == ".gemspec" {
+	switch {
+	case f.Name() == "Gemfile" || f.Name() == "gems.rb" || f.Ext() == ".gemspec" && !isInstalled(f.Path):
+		return catalogManifest(in, b)
+	case f.Ext() == ".gemspec":
 		return catalogSpec(f, b), nil
 	}
 	return catalogLock(f, b), nil

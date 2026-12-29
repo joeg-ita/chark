@@ -471,7 +471,7 @@ func summary(scan *model.Scan) *api.VulnSummary {
 	if db == nil {
 		return nil
 	}
-	out := &api.VulnSummary{Unchecked: db.Unchecked}
+	out := &api.VulnSummary{Unchecked: db.Unchecked, UncheckedComponents: db.UncheckedComponents, NoneChecked: db.NoneChecked}
 	used := map[string]bool{}
 	for _, c := range scan.Components {
 		used[c.ID] = c.Scope != model.ScopeExcluded
@@ -724,6 +724,29 @@ func (s *Service) checkSpace() error {
 // spaceEvery is how many bytes are written between two checks of the space.
 const spaceEvery = 16 << 20
 
+// copyHash copies to w and h at the same time: for a large file both take long.
+func copyHash(w, h io.Writer, r io.Reader, buf []byte) (n int64, err error) {
+	for {
+		k, rerr := io.ReadFull(r, buf)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			_, _ = h.Write(buf[:k]) // a hash never fails
+		}()
+		_, err := w.Write(buf[:k])
+		<-done
+		n += int64(k)
+		switch {
+		case err != nil:
+			return n, err
+		case rerr == io.EOF || rerr == io.ErrUnexpectedEOF:
+			return n, nil
+		case rerr != nil:
+			return n, rerr
+		}
+	}
+}
+
 // Receive writes an upload to the disk. On an error nothing is left.
 func (s *Service) Receive(r io.Reader) (up Upload, err error) {
 	f, err := os.OpenFile(filepath.Join(s.uploads(), rand.Text()), os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o600)
@@ -739,18 +762,19 @@ func (s *Service) Receive(r io.Reader) (up Upload, err error) {
 	}()
 	h := sha256.New()
 	src := readError{r: r}
+	buf := make([]byte, 1<<20)
 	for {
 		if err := s.checkSpace(); err != nil {
 			return up, err
 		}
-		n, err := io.CopyN(io.MultiWriter(f, h), &src, spaceEvery)
+		n, err := copyHash(f, h, io.LimitReader(&src, spaceEvery), buf)
 		if up.Size += n; up.Size > s.MaxUpload {
 			return up, ErrUploadTooLarge
 		}
 		switch {
 		case src.err != nil:
 			return up, fmt.Errorf("%w: %w", ErrInterrupted, src.err)
-		case err == io.EOF:
+		case err == nil && n < spaceEvery:
 			up.SHA256 = hex.EncodeToString(h.Sum(nil))
 			return up, nil
 		case err != nil:

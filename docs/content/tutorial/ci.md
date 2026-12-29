@@ -45,7 +45,7 @@ $ echo $?
 1
 ```
 
-The reports are written before the gate decides, so they are there also when the build fails. A server without data for the ecosystem of the artifact gives `2`: "not checked" never looks like "no vulnerabilities".
+The reports are written before the gate decides, so they are there also when the build fails. A server without data for the ecosystem of the artifact, or components without an exact version, give `2`: "not checked" never looks like "no vulnerabilities". Scan the built artifact or commit the lock file; `--allow-unchecked` [accepts it](../guida/vulnerabilita.md#unchecked).
 
 ## 4. Only what is new
 

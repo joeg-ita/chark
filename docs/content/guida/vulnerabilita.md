@@ -6,13 +6,14 @@ The scans compare the components with a copy of the public databases, kept in th
 
 | Source | What it gives |
 |---|---|
-| **OSV** (GitHub, Go, PyPA, RustSec advisories) | Which versions are affected, for Maven, Go, PyPI, npm, NuGet, Packagist, crates.io and RubyGems, and for the packages of the [distributions](#distributions). |
+| **OSV** (GitHub, Go, PyPA, RustSec advisories) | Which versions are affected, for Maven, Go, PyPI, npm, NuGet, Packagist, crates.io, RubyGems and Pub (Dart), for the GitHub Actions, and for the packages of the [distributions](#distributions). |
+| **FriendsOfPHP**, **ruby-advisory-db** | The advisories of two communities, for Composer and RubyGems. They add what OSV does not have. |
 | **CISA KEV** | What is used in real attacks. |
 | **EPSS** | The probability of an attack in the next 30 days. |
 | **NVD** | Severity, CVSS and CWE when no advisory gives them, which is common for Go. The reports say so. For [C and C++](#cpp), also which versions are affected. |
 | **EUVD** | The European identifiers, as aliases. |
 
-Advisories about the same vulnerability are merged, with the CVE as ID. The severity is the highest that a source declares, or that of the CVSS score.
+Advisories about the same vulnerability are merged, with the CVE as ID; an advisory about many CVEs becomes a vulnerability for each. The severity is the highest that a source declares, or that of the CVSS score.
 
 ## C and C++ { #cpp }
 
@@ -47,7 +48,21 @@ chark scan shop.war --fail-on kev      # known to be exploited
 | `unknown` | Any vulnerability, also without a severity. |
 | `kev` | Those in the CISA catalog, whatever their severity. |
 
-These do not count: development dependencies, and what an [assessment](vex.md) says is not affected. If the server has no data for an ecosystem of the artifact the exit code is `2`. For richer rules, use the [policies](policy.md).
+These do not count: development dependencies, what is only in the [tests](scansioni.md#tests), and what an [assessment](vex.md) says is not affected. For richer rules, use the [policies](policy.md).
+
+### What was not checked { #unchecked }
+
+`--fail-on` exits with `2` if it cannot say that all is well:
+
+- the server has no data for an ecosystem of the artifact;
+- some components have no exact name or version, as those of a manifest without its lock file;
+- there was no component to check at all.
+
+A vulnerability over the threshold wins: the exit code is `1`. To accept what is missing, and be only warned, add `--allow-unchecked`:
+
+```sh
+chark scan . --fail-on high --allow-unchecked
+```
 
 ## What we knew that day { #as-of }
 
@@ -85,6 +100,7 @@ Not checked again: the scans `--as-of` a date, those before the last one of a ta
 
 - For C and C++ only the [most common libraries](#cpp) are checked.
 - The RustSec notices about abandoned crates are left out: they are not vulnerabilities.
-- A component without an exact version cannot be compared: the reports say how many there are.
+- A component without an exact version cannot be compared: the reports say how many there are, and [`--fail-on`](#unchecked) exits with `2`.
+- CocoaPods has no public database: its packages are listed, not checked.
 - The match is on the package. Whether the vulnerable code is there is known only for [Go binaries](vex.md#go).
 - A recheck has new data, but the components and the rules of the old scan: after an update of chark, or if the artifact changed, scan again.

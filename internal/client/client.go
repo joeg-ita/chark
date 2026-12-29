@@ -2,6 +2,7 @@
 package client
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -56,6 +57,12 @@ func Server(raw string) (string, error) {
 		return "", errors.New("the server address must be https: credentials are not sent in clear")
 	}
 	return strings.TrimRight(u.Scheme+"://"+strings.ToLower(u.Host)+u.EscapedPath(), "/"), nil
+}
+
+// Local reports whether the server is on this machine: what is sent does not go through a network.
+func (c *Client) Local() bool {
+	u, err := url.Parse(c.base)
+	return err == nil && loopback(u.Hostname())
 }
 
 func loopback(host string) bool {
@@ -164,7 +171,9 @@ func decode(resp *http.Response, out any) error {
 // Upload requests the scan of what write produces.
 func (c *Client) Upload(ctx context.Context, project string, in api.UploadScanRequest, write func(io.Writer) error) (sc api.Scan, err error) {
 	pr, pw := io.Pipe()
-	mw := multipart.NewWriter(pw)
+	// The compression writes a few bytes at a time, and each write waits for the connection.
+	buf := bufio.NewWriterSize(pw, 256<<10)
+	mw := multipart.NewWriter(buf)
 	written := make(chan error, 1)
 	go func() {
 		err := func() error {
@@ -181,7 +190,7 @@ func (c *Client) Upload(ctx context.Context, project string, in api.UploadScanRe
 			if err := write(w); err != nil {
 				return err
 			}
-			return mw.Close()
+			return errors.Join(mw.Close(), buf.Flush())
 		}()
 		pw.CloseWithError(err)
 		written <- err

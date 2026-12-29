@@ -14,8 +14,11 @@ import (
 	"github.com/joeg-ita/chark/pkg/plugin"
 	"github.com/joeg-ita/chark/plugins/analyze/goreach"
 	"github.com/joeg-ita/chark/plugins/analyze/pqc"
+	"github.com/joeg-ita/chark/plugins/catalog/cocoapods"
 	"github.com/joeg-ita/chark/plugins/catalog/cpp"
+	"github.com/joeg-ita/chark/plugins/catalog/dart"
 	"github.com/joeg-ita/chark/plugins/catalog/dotnet"
+	"github.com/joeg-ita/chark/plugins/catalog/ghactions"
 	"github.com/joeg-ita/chark/plugins/catalog/golang"
 	"github.com/joeg-ita/chark/plugins/catalog/java"
 	"github.com/joeg-ita/chark/plugins/catalog/npm"
@@ -51,12 +54,15 @@ var builtin = []struct {
 	{file.Name, file.Factory, plugin.Info{Description: "single file: artifact, archive or manifest", DefaultEnabled: true}},
 	{java.Name, java.Factory, plugin.Info{Description: "jar/war/ear (nested and shaded), pom.xml, gradle.lockfile", DefaultEnabled: true}},
 	{golang.Name, golang.Factory, plugin.Info{Description: "Go binaries (buildinfo) and go.mod", DefaultEnabled: true}},
-	{python.Name, python.Factory, plugin.Info{Description: "dist-info/egg-info, wheels, requirements, poetry/uv/Pipfile locks", DefaultEnabled: true}},
-	{npm.Name, npm.Factory, plugin.Info{Description: "package-lock.json, npm-shrinkwrap.json, yarn.lock, pnpm-lock.yaml", DefaultEnabled: true}},
-	{dotnet.Name, dotnet.Factory, plugin.Info{Description: ".deps.json, packages.lock.json, packages.config, projects, .nuspec", DefaultEnabled: true}},
-	{rust.Name, rust.Factory, plugin.Info{Description: "Cargo.lock and Rust binaries", DefaultEnabled: true}},
-	{php.Name, php.Factory, plugin.Info{Description: "composer.lock and installed.json", DefaultEnabled: true}},
-	{ruby.Name, ruby.Factory, plugin.Info{Description: "Gemfile.lock, installed gems and .gem files", DefaultEnabled: true}},
+	{python.Name, python.Factory, plugin.Info{Description: "dist-info/egg-info, wheels, requirements, poetry/uv/Pipfile locks, pyproject.toml, setup.py", DefaultEnabled: true}},
+	{npm.Name, npm.Factory, plugin.Info{Description: "the locks of npm, Yarn, pnpm, Bun and Deno, node_modules, package.json", DefaultEnabled: true}},
+	{dotnet.Name, dotnet.Factory, plugin.Info{Description: ".deps.json, packages.lock.json, packages.config, projects, .nuspec, assemblies", DefaultEnabled: true}},
+	{rust.Name, rust.Factory, plugin.Info{Description: "Cargo.lock, Cargo.toml and Rust binaries", DefaultEnabled: true}},
+	{php.Name, php.Factory, plugin.Info{Description: "composer.lock, installed.json and composer.json", DefaultEnabled: true}},
+	{ruby.Name, ruby.Factory, plugin.Info{Description: "Gemfile.lock, Gemfile, gemspec, installed gems and .gem files", DefaultEnabled: true}},
+	{dart.Name, dart.Factory, plugin.Info{Description: "Dart and Flutter: pubspec.lock", DefaultEnabled: true}},
+	{cocoapods.Name, cocoapods.Factory, plugin.Info{Description: "libraries for Apple systems: Podfile.lock", DefaultEnabled: true}},
+	{ghactions.Name, ghactions.Factory, plugin.Info{Description: "actions used by the workflows of GitHub", DefaultEnabled: true}},
 	{ospkg.Name, ospkg.Factory, plugin.Info{Description: "packages of Linux distributions: dpkg, apk, RPM", DefaultEnabled: true}},
 	{cpp.Name, cpp.Factory, plugin.Info{Description: "C and C++: Conan and vcpkg", DefaultEnabled: true}},
 	{javabytecode.Name, javabytecode.Factory, plugin.Info{Description: "cryptography used by compiled Java classes", DefaultEnabled: true}},

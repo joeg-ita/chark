@@ -57,7 +57,11 @@ func (reporter) Write(_ context.Context, s *model.Scan, _ string, w io.Writer) e
 		if version == "" {
 			version = "-"
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", name, version, c.Type, dash(c.Ecosystem), dash(c.Scope), loc)
+		scope := c.Scope
+		if c.Properties[model.PropTest] != "" {
+			scope = "test"
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", name, version, c.Type, dash(c.Ecosystem), dash(scope), loc)
 	}
 	if err := tw.Flush(); err != nil {
 		return err
@@ -89,12 +93,22 @@ func vulnerabilities(s *model.Scan, w io.Writer) error {
 	if s.Metadata.VulnDB == nil {
 		return nil
 	}
+	db := s.Metadata.VulnDB
 	if len(s.Vulnerabilities) == 0 {
 		missing := ""
-		if u := s.Metadata.VulnDB.Unchecked; len(u) > 0 {
-			missing = " (without data for: " + strings.Join(u, ", ") + ")"
+		if len(db.Unchecked) > 0 {
+			missing = " (without data for: " + strings.Join(db.Unchecked, ", ") + ")"
 		}
-		_, err := fmt.Fprintf(w, "\nno known vulnerabilities%s\n", missing)
+		text := "no known vulnerabilities" + missing
+		switch {
+		case db.NoneChecked && db.UncheckedComponents == 0:
+			text = "vulnerabilities not checked: no component to compare was found"
+		case db.NoneChecked:
+			text = fmt.Sprintf("vulnerabilities not checked: the exact name or version of the %d components is not known", db.UncheckedComponents)
+		case db.UncheckedComponents > 0:
+			text = fmt.Sprintf("no known vulnerabilities in the components checked%s, but %d were not: their exact name or version is not known", missing, db.UncheckedComponents)
+		}
+		_, err := fmt.Fprintf(w, "\n%s\n", text)
 		return err
 	}
 	comps := map[string]*model.Component{}
@@ -133,7 +147,11 @@ func vulnerabilities(s *model.Scan, w io.Writer) error {
 				name = c.Group + ":" + name
 			}
 			if c.Scope == model.ScopeExcluded {
-				name += " (dev)"
+				if c.Properties[model.PropTest] != "" {
+					name += " (test)"
+				} else {
+					name += " (dev)"
+				}
 			}
 			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", v.ID, v.Severity, score, epss, exploited, name, c.Version, dash(strings.Join(a.Fixed, ", ")), dash(a.Describe()))
 		}
@@ -151,6 +169,9 @@ func vulnerabilities(s *model.Scan, w io.Writer) error {
 		parts = append(parts, fmt.Sprintf("%d more that do not affect it", dismissed))
 	}
 	_, err := fmt.Fprintf(w, "\n%d vulnerabilities: %s\n", n, strings.Join(parts, ", "))
+	if err == nil && db.UncheckedComponents > 0 {
+		_, err = fmt.Fprintf(w, "%d components were not checked: their exact name or version is not known\n", db.UncheckedComponents)
+	}
 	return err
 }
 

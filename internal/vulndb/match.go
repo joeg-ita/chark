@@ -33,6 +33,13 @@ type pkg struct {
 	ecosystem, name, version string
 	label                    string // name to show, if it is not the one of the records
 	components               []string
+	// own is set for a project of the target, known only from its manifest: nobody downloaded it
+	// from the registry where the name can be of someone else.
+	own bool
+}
+
+func own(c *model.Component) bool {
+	return c.Type == model.TypeApplication && c.Identified.Method == model.IDManifest
 }
 
 func (p *pkg) shown() string { return cmp.Or(p.label, p.name) }
@@ -64,9 +71,14 @@ func (m *Matcher) Match(ctx context.Context, s *model.Scan) error {
 	}
 	s.Metadata.VulnDB = info
 
-	byEcosystem, unnamed := packages(s)
-	if unnamed > 0 {
-		s.Warn("vulndb", "", fmt.Sprintf("%d components were not checked for vulnerabilities: their exact name or version is not known", unnamed))
+	byEcosystem, unnamed, development := packages(s)
+	info.UncheckedComponents, info.NoneChecked = unnamed, !anyCompared(byEcosystem)
+	if n := unnamed + development; n > 0 {
+		text := fmt.Sprintf("%d components were not checked for vulnerabilities: their exact name or version is not known", n)
+		if development > 0 {
+			text += fmt.Sprintf(" (%d of them are only for development or tests)", development)
+		}
+		s.Warn("vulndb", "", text)
 	}
 	stale := func(f Feed, what string) {
 		if age := m.Now().Sub(f.CheckedAt); age > staleAfter {
@@ -91,6 +103,8 @@ func (m *Matcher) Match(ctx context.Context, s *model.Scan) error {
 			why := "no vulnerability data for the ecosystem " + eco
 			if Ecosystems[eco] == "" {
 				why = "no source of vulnerabilities covers the ecosystem " + eco
+			} else if slices.Contains(NotDefault, eco) {
+				why = fmt.Sprintf("no vulnerability data for the ecosystem %s, which is not loaded by default: add %s to vulndb.ecosystems in chark-server.yml and run \"chark-server vulndb update\"", eco, eco)
 			}
 			s.Warn("vulndb", "", why+": its components were not checked")
 			continue
@@ -112,6 +126,13 @@ func (m *Matcher) Match(ctx context.Context, s *model.Scan) error {
 			return fmt.Errorf("vulnerability database: %w", err)
 		}
 		hits = append(hits, found...)
+		if extra, ok := loaded[community[eco]]; ok {
+			stale(extra, extra.Name)
+			if found, err = m.advisories(ctx, s, extra.Name, eco, byEcosystem[eco]); err != nil {
+				return fmt.Errorf("vulnerability database: %w", err)
+			}
+			hits = append(hits, found...)
+		}
 	}
 	slices.Sort(info.Unchecked)
 	groups := group(hits)
@@ -151,8 +172,8 @@ func (m *Matcher) uncovered(ctx context.Context, feed string, pkgs map[string]*p
 }
 
 // packages returns, by ecosystem, the packages with a version among the components, and how
-// many components are not known well enough.
-func packages(s *model.Scan) (out map[string]map[string]*pkg, unnamed int) {
+// many components are not known well enough: those that are used, and those only for development.
+func packages(s *model.Scan) (out map[string]map[string]*pkg, unnamed, development int) {
 	out = map[string]map[string]*pkg{}
 	for _, c := range s.Components {
 		if c.ID == s.Metadata.Target.Root || c.Ecosystem == "" || c.Type == model.TypeApplication && c.Version == "" {
@@ -163,7 +184,11 @@ func packages(s *model.Scan) (out map[string]map[string]*pkg, unnamed int) {
 		}
 		p, err := packageurl.FromString(c.PURL)
 		if err != nil || p.Version == "" || p.Type == "maven" && p.Namespace == "" {
-			unnamed++
+			if c.Scope == model.ScopeExcluded {
+				development++
+			} else {
+				unnamed++
+			}
 			continue
 		}
 		if p.Type == "deb" || p.Type == "apk" || p.Type == "rpm" {
@@ -179,9 +204,22 @@ func packages(s *model.Scan) (out map[string]map[string]*pkg, unnamed int) {
 			}
 			name = p.Namespace + sep + name
 		}
-		add(out, pkg{ecosystem: p.Type, name: packageName(p.Type, name), version: p.Version}, c.ID)
+		add(out, pkg{ecosystem: p.Type, name: packageName(p.Type, name), version: p.Version, own: own(c)}, c.ID)
 	}
-	return out, unnamed
+	return out, unnamed, development
+}
+
+// anyCompared reports whether there is something besides the projects of the target: that one of
+// these has no advisories says nothing of what it uses.
+func anyCompared(byEcosystem map[string]map[string]*pkg) bool {
+	for _, pkgs := range byEcosystem {
+		for _, p := range pkgs {
+			if !p.own {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // add adds a component to the packages that it is.
@@ -190,6 +228,9 @@ func add(to map[string]map[string]*pkg, p pkg, component string) {
 		to[p.ecosystem] = map[string]*pkg{}
 	}
 	key := p.name + "@" + p.version
+	if p.own {
+		key += " own"
+	}
 	if to[p.ecosystem][key] == nil {
 		to[p.ecosystem][key] = &p
 	}
@@ -218,16 +259,25 @@ func (m *Matcher) advisories(ctx context.Context, s *model.Scan, feed, eco strin
 	for name, ps := range byName {
 		for _, p := range ps {
 			pending(s, p, about[name])
-			failed := false
+			var failed []string
 			for _, a := range about[name] {
+				if p.own && strings.HasPrefix(a.ID, "MAL-") {
+					continue // a malicious package that has the same name
+				}
 				yes, fixed, err := a.affects(eco, p.version)
-				failed = failed || err != nil
+				if err != nil && !yes {
+					failed = append(failed, fmt.Sprintf("%s (%v)", a.by(), err))
+				}
 				if yes && !(a.Unmapped && contradicted(a, about[name])) {
 					out = append(out, &hit{Advisory: *a, pkg: p, fixed: fixed})
 				}
 			}
-			if failed {
-				s.Warn("vulndb", "", fmt.Sprintf("%s %s: this version cannot be compared with those of some advisories", p.shown(), p.version))
+			if len(failed) > 0 {
+				slices.Sort(failed)
+				if n := len(failed); n > 3 {
+					failed = append(failed[:3], fmt.Sprintf("%d more", n-3))
+				}
+				s.Warn("vulndb", "", fmt.Sprintf("%s %s: this version cannot be compared with those of %s", p.shown(), p.version, strings.Join(failed, ", ")))
 			}
 		}
 	}
@@ -277,7 +327,57 @@ func group(hits []*hit) [][]*hit {
 		slices.SortFunc(g, func(a, b *hit) int {
 			return cmp.Or(compareNames(a.ID, b.ID), strings.Compare(a.pkg.name, b.pkg.name), strings.Compare(a.pkg.version, b.pkg.version))
 		})
-		out = append(out, g)
+		out = append(out, divide(g)...)
+	}
+	return out
+}
+
+// divide separates the CVEs of a group: an advisory can be about more than one, and each has
+// its own severity, and can be exploited or not. What has no CVE stays with those that share a
+// name with it.
+func divide(g []*hit) [][]*hit {
+	isCVE := func(n string) bool { return strings.HasPrefix(n, "CVE-") }
+	var cves []string
+	for _, n := range names(g) {
+		if isCVE(n) {
+			cves = append(cves, n)
+		}
+	}
+	if len(cves) < 2 {
+		return [][]*hit{g}
+	}
+	var out [][]*hit
+	placed := map[*hit]bool{}
+	for _, cve := range cves {
+		var part []*hit
+		known := map[string]bool{}
+		for _, h := range g {
+			if ns := h.names(); slices.Contains(ns, cve) {
+				one := *h
+				one.ID, one.By = h.ID, h.by()
+				if isCVE(h.ID) {
+					one.ID = cve
+				}
+				one.Aliases = slices.DeleteFunc(slices.Clone(ns), func(n string) bool { return n == one.ID || isCVE(n) && n != cve })
+				part = append(part, &one)
+				placed[h] = true
+				for _, n := range one.names() {
+					known[n] = !isCVE(n)
+				}
+			}
+		}
+		for _, h := range g {
+			if ns := h.names(); !slices.ContainsFunc(ns, isCVE) && slices.ContainsFunc(ns, func(n string) bool { return known[n] }) {
+				part = append(part, h)
+				placed[h] = true
+			}
+		}
+		out = append(out, part)
+	}
+	for _, h := range g { // linked only by another without a CVE
+		if !placed[h] {
+			out[0] = append(out[0], h)
+		}
 	}
 	return out
 }
@@ -321,7 +421,12 @@ func (m *Matcher) exploits(ctx context.Context, groups [][]*hit) (map[string]Exp
 
 func merge(g []*hit, exploits map[string]Exploit) *model.Vulnerability {
 	ns := names(g)
-	v := &model.Vulnerability{ID: ns[0], Aliases: ns[1:], Severity: model.SeverityUnknown, URL: "https://osv.dev/vulnerability/" + g[0].by()}
+	v := &model.Vulnerability{ID: ns[0], Aliases: ns[1:], Severity: model.SeverityUnknown}
+	if i := slices.IndexFunc(g, func(h *hit) bool { return h.URL == "" }); i >= 0 {
+		v.URL = "https://osv.dev/vulnerability/" + g[i].by()
+	} else {
+		v.URL = g[0].URL
+	}
 	if slices.Contains(nativeEcosystems, g[0].pkg.ecosystem) {
 		v.URL = "https://nvd.nist.gov/vuln/detail/" + g[0].ID
 	}

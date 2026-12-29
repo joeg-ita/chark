@@ -21,25 +21,32 @@ func TestFailOn(t *testing.T) {
 		sum       *api.VulnSummary
 		code      int
 		message   string
+		allow     bool
 	}{
-		{"", nil, ExitOK, ""},
-		{"low", nil, ExitError, "did not look for vulnerabilities"},
-		{"low", none, ExitOK, ""},
-		{"critical", some, ExitOK, "unknown severity"},
-		{"high", some, ExitPolicy, "1 vulnerabilities with severity high or higher"},
-		{"medium", some, ExitPolicy, ": 1 "},
-		{"low", some, ExitPolicy, ": 3 "},
-		{"unknown", some, ExitPolicy, ": 4 vulnerabilities of any severity"},
-		{"kev", some, ExitOK, ""},
-		{"kev", &api.VulnSummary{Low: 1, Exploited: 1}, ExitPolicy, "known to be exploited"},
-		{"critical", &api.VulnSummary{Unchecked: []string{"kev", "npm"}}, ExitError, "data for npm:"},
-		{"critical", &api.VulnSummary{Unchecked: []string{"conan"}}, ExitError, "disable their plugin"},
-		{"critical", &api.VulnSummary{Unchecked: []string{"kev"}}, ExitOK, ""},
-		{"kev", &api.VulnSummary{Unchecked: []string{"kev"}}, ExitError, "kev"},
-		{"critical", &api.VulnSummary{Critical: 1, Unchecked: []string{"npm"}}, ExitPolicy, ""}, // certain anyway
+		{"", nil, ExitOK, "", false},
+		{"low", nil, ExitError, "did not look for vulnerabilities", false},
+		{"low", none, ExitOK, "", false},
+		{"critical", some, ExitOK, "unknown severity", false},
+		{"high", some, ExitPolicy, "1 vulnerabilities with severity high or higher", false},
+		{"medium", some, ExitPolicy, ": 1 ", false},
+		{"low", some, ExitPolicy, ": 3 ", false},
+		{"unknown", some, ExitPolicy, ": 4 vulnerabilities of any severity", false},
+		{"kev", some, ExitOK, "", false},
+		{"kev", &api.VulnSummary{Low: 1, Exploited: 1}, ExitPolicy, "known to be exploited", false},
+		{"critical", &api.VulnSummary{Unchecked: []string{"kev", "npm"}}, ExitError, "data for npm:", false},
+		{"critical", &api.VulnSummary{Unchecked: []string{"conan"}}, ExitError, "disable their plugin", false},
+		{"critical", &api.VulnSummary{Unchecked: []string{"kev"}}, ExitOK, "", false},
+		{"kev", &api.VulnSummary{Unchecked: []string{"kev"}}, ExitError, "kev", false},
+		{"critical", &api.VulnSummary{Critical: 1, Unchecked: []string{"npm"}}, ExitPolicy, "", false}, // certain anyway
+		{"critical", &api.VulnSummary{UncheckedComponents: 3, NoneChecked: true}, ExitError, "3 components were not checked", false},
+		{"kev", &api.VulnSummary{NoneChecked: true}, ExitError, "no component to check", false},
+		{"critical", &api.VulnSummary{Critical: 1, UncheckedComponents: 3}, ExitPolicy, "", false},
+		{"critical", &api.VulnSummary{UncheckedComponents: 3}, ExitOK, "3 components were not checked", true},
+		{"critical", &api.VulnSummary{Unchecked: []string{"npm"}}, ExitOK, "data for npm", true},
+		{"critical", &api.VulnSummary{Critical: 1, NoneChecked: true}, ExitPolicy, "", true},
 	} {
 		var log bytes.Buffer
-		err := (&CLI{logger: newLogger(&log, Global{})}).failOn(c.threshold, api.Scan{ID: "1", Vulnerabilities: c.sum})
+		err := (&CLI{logger: newLogger(&log, Global{})}).failOn(c.threshold, c.allow, api.Scan{ID: "1", Vulnerabilities: c.sum})
 		code, msg := ExitOK, log.String()
 		if err != nil {
 			code, msg = ExitError, err.Error()
@@ -128,4 +135,19 @@ func TestFailOnEndToEnd(t *testing.T) {
 	}
 	refused(t, "--no-wait", "scan", "requirements.txt", "--no-wait", "--fail-on", "low")
 	refused(t, "nvalid", "scan", "requirements.txt", "--fail-on", "awful")
+	refused(t, "only for --fail-on", "scan", "requirements.txt", "--allow-unchecked")
+	refused(t, "only for --fail-on", "report", id, "--allow-unchecked")
+
+	// Nothing to check is not a pass.
+	write(t, "requirements.txt", "Django\n")
+	if code, out, errs := run(t, "scan", "requirements.txt", "--fail-on", "low"); code != ExitError || !strings.Contains(errs, "1 components were not checked") || !strings.Contains(out, "vulnerabilities not checked") {
+		t.Errorf("no version: %d %q %q", code, out, errs)
+	}
+	if code, _, errs := run(t, "scan", "requirements.txt", "--fail-on", "low", "--allow-unchecked"); code != ExitOK || !strings.Contains(errs, "1 components were not checked") {
+		t.Errorf("--allow-unchecked: %d %q", code, errs)
+	}
+	write(t, "requirements.txt", "\n")
+	if code, out, errs := run(t, "scan", "requirements.txt", "--fail-on", "low"); code != ExitError || !strings.Contains(errs, "no component to check") || !strings.Contains(out, "no component to compare") {
+		t.Errorf("nothing: %d %q %q", code, out, errs)
+	}
 }

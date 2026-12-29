@@ -17,6 +17,7 @@ import (
 
 	"github.com/package-url/packageurl-go"
 
+	"github.com/joeg-ita/chark/internal/locks"
 	"github.com/joeg-ita/chark/pkg/model"
 	"github.com/joeg-ita/chark/pkg/plugin"
 )
@@ -58,7 +59,7 @@ func (cataloger) Catalog(_ context.Context, in plugin.Input) (*model.Partial, er
 	case "conanfile.txt":
 		return catalogConanfile(f, b), nil
 	case "vcpkg.json":
-		return catalogVcpkg(f, b)
+		return catalogVcpkg(in, b)
 	}
 	return catalogInstalled(f, b), nil
 }
@@ -167,29 +168,53 @@ func (d *dependency) UnmarshalJSON(b []byte) error {
 
 // catalogVcpkg reads a manifest. Its versions come from a baseline that is not in the file:
 // only those of the overrides are certain.
-func catalogVcpkg(f plugin.FileInfo, b []byte) (*model.Partial, error) {
+func catalogVcpkg(in plugin.Input, b []byte) (*model.Partial, error) {
+	f := in.File()
 	var m struct {
+		Name         string                       `json:"name"`
 		Dependencies []dependency                 `json:"dependencies"`
 		Overrides    []map[string]json.RawMessage `json:"overrides"`
 	}
 	if err := json.Unmarshal(b, &m); err != nil {
 		return nil, fmt.Errorf("parsing vcpkg.json: %w", err)
 	}
+	versionOf := func(o map[string]json.RawMessage) string {
+		for _, k := range []string{"version", "version-semver", "version-date", "version-string"} {
+			var version string
+			if json.Unmarshal(o[k], &version) == nil && version != "" {
+				return port(version)
+			}
+		}
+		return ""
+	}
 	exact := map[string]string{}
 	for _, o := range m.Overrides {
-		var name, version string
+		var name string
 		_ = json.Unmarshal(o["name"], &name)
-		for _, k := range []string{"version", "version-semver", "version-date", "version-string"} {
-			if json.Unmarshal(o[k], &version) == nil && version != "" {
-				exact[name] = port(version)
-			}
+		if v := versionOf(o); v != "" {
+			exact[name] = v
 		}
 	}
 	part := &model.Partial{}
-	for _, d := range m.Dependencies {
-		if d.Name == "" {
-			continue
+	// The recipe of a port, in a registry or in an overlay: it says what is built.
+	if m.Name != "" && locks.Here(in.Tree(), path.Dir(f.Path), "portfile.cmake") {
+		var own map[string]json.RawMessage
+		if err := json.Unmarshal(b, &own); err != nil {
+			return nil, fmt.Errorf("parsing vcpkg.json: %w", err)
 		}
+		c := component(f, packageurl.TypeVcpkg, m.Name, versionOf(own), model.IDManifest, 0.8)
+		part.AddComponent(c)
+	}
+	normal := map[string]bool{}
+	for _, d := range m.Dependencies {
+		normal[d.Name] = normal[d.Name] || !d.Host
+	}
+	seen := map[string]bool{}
+	for _, d := range m.Dependencies {
+		if d.Name == "" || d.Host && normal[d.Name] || seen[d.Name] {
+			continue // what the build uses and the program too is of the program
+		}
+		seen[d.Name] = true
 		c := component(f, packageurl.TypeVcpkg, d.Name, "", model.IDManifest, 0.4)
 		if v := exact[d.Name]; v != "" {
 			c = component(f, packageurl.TypeVcpkg, d.Name, v, model.IDManifest, 0.8)

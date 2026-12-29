@@ -68,6 +68,7 @@ code { font-size: .85em; overflow-wrap: anywhere; }
 <h2 id="vulnerabilities">Vulnerabilities</h2>
 {{if not .Metadata.VulnDB}}<p>They were not looked for.</p>{{else}}
 {{if .Metadata.VulnDB.Unchecked}}<p class="medium">Without data for: {{join .Metadata.VulnDB.Unchecked ", "}}.</p>{{end}}
+{{if .Metadata.VulnDB.UncheckedComponents}}<p class="medium">{{.Metadata.VulnDB.UncheckedComponents}} components were not checked: their exact name or version is not known.</p>{{else if .Metadata.VulnDB.NoneChecked}}<p class="medium">No component to compare was found.</p>{{end}}
 {{if .Vulns}}<p>{{range $i, $c := .Severities}}{{if $i}}, {{end}}<span class="{{.Name}}">{{.N}} {{.Name}}</span>{{end}}{{if .Dismissed}}{{if .Severities}}, {{end}}{{.Dismissed}} that do not affect it{{end}}</p>
 <div class="scroll"><table><tr><th>ID</th><th>Severity</th><th>Component</th><th>Fixed in</th><th>Summary</th></tr>
 {{range .Vulns}}<tr><td>{{if .URL}}<a href="{{.URL}}" rel="noreferrer">{{.ID}}</a>{{else}}{{.ID}}{{end}}{{if .Exploited}}<br><small class="critical">exploited</small>{{end}}</td><td><span class="{{.Severity}}">{{.Severity}}</span>{{if .Score}} {{printf "%.1f" .Score}}{{end}}</td><td>{{range .Components}}{{.Name}}{{if .Status}} <small>({{.Status}})</small>{{end}}<br>{{end}}</td><td>{{range .Components}}{{if .Fixed}}{{.Fixed}}{{else}}-{{end}}<br>{{end}}</td><td>{{.Summary}}</td></tr>

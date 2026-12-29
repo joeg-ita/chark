@@ -46,6 +46,20 @@ func compareCargo(a, b string) (int, error) {
 	return semver.Compare("v"+a, "v"+b), nil
 }
 
+// comparePub follows Dart: Semantic Versioning, but 1.0.0+2 comes after 1.0.0+1.
+func comparePub(a, b string) (int, error) {
+	c, err := compareCargo(a, b)
+	if err != nil || c != 0 {
+		return c, err
+	}
+	_, x, _ := strings.Cut(a, "+")
+	_, y, _ := strings.Cut(b, "+")
+	if x == "" || y == "" {
+		return strings.Compare(x, y), nil
+	}
+	return semver.Compare("v0.0.0-"+x, "v0.0.0-"+y), nil // the parts are compared as those of a preview
+}
+
 var nugetRe = regexp.MustCompile(`^v?(\d+(?:\.\d+){0,3})(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z.-]+)?$`)
 
 // compareNuGet follows NuGet: Semantic Versioning with one to four numbers, and labels that

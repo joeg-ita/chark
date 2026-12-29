@@ -30,7 +30,7 @@ chark diff $OLD $NEW --fail-on kev       # new, or newly known to be exploited
 chark diff $OLD $NEW --fail-on crypto    # new uses of weak or quantum-vulnerable cryptography
 ```
 
-It exits with `1` if there is something new, with `2` if one of the scans did not check the vulnerabilities. Development dependencies do not count.
+It exits with `1` if there is something new, with `2` if one of the scans did not check the vulnerabilities, or if the second has more components that [could not be checked](vulnerabilita.md#unchecked). Development dependencies do not count.
 
 !!! tip "Same name, same application"
     The application itself is a component, with the name of its file. If the two scans are of `shop-1.4.war` and `shop-1.5.war`, it looks removed and added, together with the cryptography it uses. In the pipeline, scan a file with a constant name.

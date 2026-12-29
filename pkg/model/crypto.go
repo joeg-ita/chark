@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -145,8 +146,72 @@ func (s *Scan) mergeAsset(a *CryptoAsset) {
 		return
 	}
 	prev.Evidence = append(prev.Evidence, a.Evidence...)
-	if prev.Protocol != nil && a.Protocol != nil {
-		prev.Protocol.CipherSuites = append(prev.Protocol.CipherSuites, a.Protocol.CipherSuites...)
+	// Who finds an asset may know less than who found it before: the files are read in
+	// parallel, and the result must not depend on which one came first.
+	fill(&prev.OID, a.OID)
+	fill(&prev.Name, a.Name)
+	fillStruct(&prev.Algorithm, a.Algorithm, func(p, q *Algorithm) {
+		fill(&p.Primitive, q.Primitive)
+		fill(&p.Family, q.Family)
+		fill(&p.Parameter, q.Parameter)
+		fill(&p.Curve, q.Curve)
+		fill(&p.Mode, q.Mode)
+		fill(&p.Padding, q.Padding)
+		fill(&p.Hash, q.Hash)
+		fillLevel(&p.ClassicalLevel, q.ClassicalLevel)
+		fillLevel(&p.QuantumLevel, q.QuantumLevel)
+	})
+	fillStruct(&prev.Certificate, a.Certificate, func(p, q *Certificate) {
+		fill(&p.Signature, q.Signature)
+		fill(&p.PublicKey, q.PublicKey)
+	})
+	fillStruct(&prev.Material, a.Material, func(p, q *Material) {
+		fill(&p.Type, q.Type)
+		fill(&p.Algorithm, q.Algorithm)
+		p.Size = max(p.Size, q.Size)
+		fill(&p.Format, q.Format)
+		p.Encrypted = p.Encrypted && q.Encrypted // one copy in the clear is enough
+		fill(&p.Fingerprint, q.Fingerprint)
+	})
+	fillStruct(&prev.Protocol, a.Protocol, func(p, q *Protocol) {
+		fill(&p.Type, q.Type)
+		fill(&p.Version, q.Version)
+		p.CipherSuites = append(p.CipherSuites, q.CipherSuites...)
+	})
+	if len(a.Properties) > 0 {
+		if prev.Properties = maps.Clone(prev.Properties); prev.Properties == nil {
+			prev.Properties = map[string]string{}
+		}
+	}
+	for k, v := range a.Properties {
+		p := prev.Properties[k]
+		fill(&p, v)
+		prev.Properties[k] = p
+	}
+}
+
+// fill takes the value that is known or, of two, always the same one.
+func fill(to *string, from string) {
+	if *to == "" || from != "" && from < *to {
+		*to = from
+	}
+}
+
+func fillLevel(to **int, from *int) {
+	if *to == nil || from != nil && *from < **to {
+		*to = from
+	}
+}
+
+func fillStruct[T any](to **T, from *T, merge func(to, from *T)) {
+	switch {
+	case from == nil:
+	case *to == nil:
+		*to = from
+	default:
+		c := **to // the description of an algorithm is shared by many assets
+		merge(&c, from)
+		*to = &c
 	}
 }
 

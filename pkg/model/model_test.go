@@ -1,8 +1,10 @@
 package model
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -61,6 +63,46 @@ func TestMergeUnitesLocations(t *testing.T) {
 	}
 	if len(s.CryptoAssets) != 1 || len(s.Relationships) != 1 {
 		t.Errorf("assets %v, relationships %v", s.CryptoAssets, s.Relationships)
+	}
+}
+
+// The result does not depend on which file was read first.
+func TestMergeAssetsInAnyOrder(t *testing.T) {
+	one, two := 1, 2
+	all := []func() *CryptoAsset{
+		func() *CryptoAsset { return &CryptoAsset{ID: "k", Name: "AES", Algorithm: &Algorithm{Primitive: "ae"}} },
+		func() *CryptoAsset {
+			return &CryptoAsset{ID: "k", Name: "AES", OID: "1.2", Algorithm: &Algorithm{Primitive: "ae", Mode: "gcm", QuantumLevel: &two}, Properties: map[string]string{"a": "y"}}
+		},
+		func() *CryptoAsset {
+			return &CryptoAsset{ID: "k", Name: "AES", Material: &Material{Format: "PKCS#8", Encrypted: true, Size: 1}, Algorithm: &Algorithm{QuantumLevel: &one}, Properties: map[string]string{"a": "x", "b": "z"}}
+		},
+		func() *CryptoAsset {
+			return &CryptoAsset{ID: "k", Name: "AES", Material: &Material{Size: 2}, Certificate: &Certificate{Signature: "s"}}
+		},
+	}
+	var want string
+	for _, order := range [][]int{{0, 1, 2, 3}, {3, 2, 1, 0}, {2, 0, 3, 1}, {1, 3, 0, 2}} {
+		s := New()
+		for _, i := range order {
+			s.Merge(&Partial{CryptoAssets: []*CryptoAsset{all[i]()}})
+		}
+		b, err := json.Marshal(s.CryptoAssets)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want == "" {
+			want = string(b)
+		}
+		if string(b) != want || !strings.Contains(want, `"oid":"1.2"`) || !strings.Contains(want, `"quantumLevel":1`) {
+			t.Errorf("order %v:\n%s\n%s", order, b, want)
+		}
+	}
+	shared := &Algorithm{Primitive: "ae"}
+	s := New()
+	s.Merge(&Partial{CryptoAssets: []*CryptoAsset{{ID: "k", Algorithm: shared}, all[1]()}})
+	if shared.Mode != "" {
+		t.Error("a shared description was changed")
 	}
 }
 

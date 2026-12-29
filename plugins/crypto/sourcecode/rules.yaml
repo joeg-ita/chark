@@ -1878,8 +1878,16 @@ PHP:
     openssl_pbkdf2: PBKDF2
     openssl_sign: {as: signature, arg: 3, default: sha1}
     openssl_verify: {as: signature, arg: 3, default: sha1}
-    openssl_public_encrypt: RSAES-PKCS1
-    openssl_private_decrypt: RSAES-PKCS1
+    openssl_public_encrypt: &rsa_padding
+      alg: RSAES-PKCS1
+      arg: 3
+      constants:
+        OPENSSL_PKCS1_PADDING: RSAES-PKCS1
+        OPENSSL_SSLV23_PADDING: RSAES-PKCS1
+        OPENSSL_PKCS1_OAEP_PADDING: RSAES-OAEP
+        OPENSSL_NO_PADDING: RSA
+        "?": RSA
+    openssl_private_decrypt: *rsa_padding
     openssl_private_encrypt: RSASSA-PKCS1
     openssl_public_decrypt: RSASSA-PKCS1
     openssl_dh_compute_key: DH
@@ -1940,23 +1948,23 @@ C/C++:
     EVP_PKEY_CTX_new_from_name: {as: any, arg: 1}
     EVP_SIGNATURE_fetch: {as: any, arg: 1}
     EVP_PKEY_Q_keygen: {as: any, arg: 2}
-    MD2: MD2
+    MD2: {alg: MD2, call: true}
     MD2_Init: MD2
-    MD4: MD4
+    MD4: {alg: MD4, call: true}
     MD4_Init: MD4
-    MD5: MD5
+    MD5: {alg: MD5, call: true}
     MD5_Init: MD5
-    SHA1: SHA-1
+    SHA1: {alg: SHA-1, call: true}
     SHA1_Init: SHA-1
-    SHA224: SHA-224
+    SHA224: {alg: SHA-224, call: true}
     SHA224_Init: SHA-224
-    SHA256: SHA-256
+    SHA256: {alg: SHA-256, call: true}
     SHA256_Init: SHA-256
-    SHA384: SHA-384
+    SHA384: {alg: SHA-384, call: true}
     SHA384_Init: SHA-384
-    SHA512: SHA-512
+    SHA512: {alg: SHA-512, call: true}
     SHA512_Init: SHA-512
-    RIPEMD160: RIPEMD-160
+    RIPEMD160: {alg: RIPEMD-160, call: true}
     RIPEMD160_Init: RIPEMD-160
     AES_set_encrypt_key: {alg: AES, size: 1}
     AES_set_decrypt_key: {alg: AES, size: 1}
@@ -1968,7 +1976,7 @@ C/C++:
     DES_ncbc_encrypt: DES
     DES_ede3_cbc_encrypt: 3DES
     DES_ecb3_encrypt: 3DES
-    RC4: RC4
+    RC4: {alg: RC4, call: true}
     RC4_set_key: RC4
     BF_set_key: Blowfish
     CAST_set_key: CAST5
@@ -2005,11 +2013,11 @@ C/C++:
     ED25519_sign: Ed25519
     ED25519_verify: Ed25519
     EVP_PKEY_X25519: X25519
-    X25519: X25519
+    X25519: {alg: X25519, call: true}
     EVP_PKEY_ED448: Ed448
     EVP_PKEY_X448: X448
     EVP_EC_gen: {as: curve, arg: 0}
-    HMAC: HMAC
+    HMAC: {alg: HMAC, call: true}
     HMAC_Init_ex: HMAC
     HMAC_CTX_new: HMAC
     CMAC_Init: AES-CMAC

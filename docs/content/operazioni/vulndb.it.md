@@ -19,7 +19,7 @@ vulndb:
 
 Dopo un aggiornamento di chark che aggiunge ecosistemi, esegui `vulndb update`: fino ad allora le scansioni li segnalano come non controllati. Se `ecosystems` è nel tuo file di configurazione, aggiungi lì quelli nuovi. Per C e C++ non c'è nulla da aggiungere, ma serve il NVD: quando chark ha un nuovo elenco di librerie, l'aggiornamento successivo ne rilegge tutti i file.
 
-L'elenco ha gli ecosistemi e le distribuzioni che usi. `ubuntu` (1 GB da scaricare) e `wolfi` (350 MB) non sono in quello predefinito.
+L'elenco ha gli ecosistemi e le distribuzioni che usi. `ubuntu` (1 GB da scaricare) e `wolfi` (350 MB) non sono in quello predefinito. Senza, la scansione di un'immagine di quelle distribuzioni dice cosa aggiungere.
 
 Più server sullo stesso database si dividono il lavoro.
 
@@ -29,7 +29,7 @@ Le vecchie versioni dei record vengono conservate, per le [scansioni a una data 
 
 ## Mirror e proxy
 
-I download rispettano `HTTPS_PROXY`. Ogni fonte ha il suo indirizzo (`osv_url`, `kev_url`, `epss_url`, `nvd_url`, `euvd_url`), che può essere quello di un mirror; `""` la spegne.
+I download rispettano `HTTPS_PROXY`. Ogni fonte ha il suo indirizzo (`osv_url`, `kev_url`, `epss_url`, `nvd_url`, `euvd_url`, `friendsofphp_url`, `rubysec_url`), che può essere quello di un mirror; `""` la spegne.
 
 ## Server senza Internet
 

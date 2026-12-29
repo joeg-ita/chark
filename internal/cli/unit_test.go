@@ -131,7 +131,7 @@ func TestPack(t *testing.T) {
 	}
 	log := slog.New(slog.DiscardHandler)
 	var buf bytes.Buffer
-	if err := pack(context.Background(), &buf, dir, []string{".git", "node_modules/**"}, log); err != nil {
+	if err := pack(context.Background(), &buf, dir, []string{".git", "node_modules/**"}, gzip.BestSpeed, log); err != nil {
 		t.Fatal(err)
 	}
 	gz, err := gzip.NewReader(&buf)
@@ -157,10 +157,10 @@ func TestPack(t *testing.T) {
 	}
 	stopped, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := pack(stopped, io.Discard, dir, nil, log); !errors.Is(err, context.Canceled) {
+	if err := pack(stopped, io.Discard, dir, nil, gzip.BestSpeed, log); !errors.Is(err, context.Canceled) {
 		t.Errorf("canceled: %v", err)
 	}
-	if err := pack(context.Background(), io.Discard, filepath.Join(dir, "missing"), nil, log); err == nil {
+	if err := pack(context.Background(), io.Discard, filepath.Join(dir, "missing"), nil, gzip.NoCompression, log); err == nil {
 		t.Error("missing directory accepted")
 	}
 }
@@ -263,8 +263,10 @@ func TestConfigVersionHelp(t *testing.T) {
 	refused(t, "invalid server", "config", "validate")
 	write(t, "chark.yml", "scan: {}\nplugins: {java: {}}")
 	refused(t, "chark-server.yml", "config", "validate")
-	if out := ok(t, "", "version"); !strings.HasPrefix(out, "chark ") {
-		t.Errorf("version: %s", out)
+	for _, arg := range []string{"version", "--version"} {
+		if out := ok(t, "", arg); !strings.HasPrefix(out, "chark ") {
+			t.Errorf("%s: %s", arg, out)
+		}
 	}
 	if out := ok(t, "", "--help"); !strings.Contains(out, "git-credential") {
 		t.Errorf("help: %s", out)
@@ -282,6 +284,30 @@ func TestWarningsOfAScan(t *testing.T) {
 	for flag, want := range map[string][2]bool{"--log-format=text": {true, false}, "-v": {false, true}, "-q": {}} {
 		if code, _, errs := run(t, flag, "scan", "app"); code != ExitOK || strings.Contains(errs, summary) != want[0] || strings.Contains(errs, detail) != want[1] {
 			t.Errorf("%s: %d %q", flag, code, errs)
+		}
+	}
+}
+
+func TestSmaller(t *testing.T) {
+	dir := t.TempDir()
+	if err := errors.Join(os.Mkdir(filepath.Join(dir, "big"), 0o700), os.WriteFile(filepath.Join(dir, "big", "a"), make([]byte, 100), 0o600),
+		os.WriteFile(filepath.Join(dir, "b"), make([]byte, 10), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	stopped, stop := context.WithCancel(context.Background())
+	stop()
+	for _, c := range []struct {
+		ctx     context.Context
+		dir     string
+		exclude []string
+		limit   int64
+		want    bool
+	}{
+		{t.Context(), dir, nil, 110, true}, {t.Context(), dir, nil, 109, false}, {t.Context(), dir, []string{"big"}, 10, true},
+		{t.Context(), dir, []string{"big/a"}, 10, true}, {stopped, dir, nil, 1000, false}, {t.Context(), filepath.Join(dir, "none"), nil, 1000, false},
+	} {
+		if got := smaller(c.ctx, c.dir, c.exclude, c.limit); got != c.want {
+			t.Errorf("%v %d: %v", c.exclude, c.limit, got)
 		}
 	}
 }

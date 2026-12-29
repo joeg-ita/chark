@@ -39,11 +39,15 @@ type Config struct {
 	// is off by default because it uses the network: the index learns the hashes.
 	CentralLookup bool   `yaml:"central_lookup"`
 	CentralURL    string `yaml:"central_url"`
+	// ResolveTransitive downloads the pom.xml of the dependencies of a pom.xml, to list also
+	// what they depend on. It is off by default because it uses the network.
+	ResolveTransitive bool   `yaml:"resolve_transitive"`
+	RepositoryURL     string `yaml:"repository_url"`
 }
 
 // Factory creates the cataloger.
 func Factory(cfg map[string]any, logger *slog.Logger) (plugin.Plugin, error) {
-	c := Config{IncludeTestScope: true, CentralURL: defaultCentral}
+	c := Config{IncludeTestScope: true, CentralURL: defaultCentral, RepositoryURL: defaultRepository}
 	if err := plugin.DecodeConfig(cfg, &c); err != nil {
 		return nil, err
 	}
@@ -51,6 +55,12 @@ func Factory(cfg map[string]any, logger *slog.Logger) (plugin.Plugin, error) {
 	if c.CentralLookup {
 		var err error
 		if out.central, err = newCentral(c.CentralURL); err != nil {
+			return nil, err
+		}
+	}
+	if c.ResolveTransitive {
+		var err error
+		if out.repository, err = newRepository(c.RepositoryURL); err != nil {
 			return nil, err
 		}
 	}
@@ -62,10 +72,13 @@ type cataloger struct {
 	logger *slog.Logger
 	// central is nil if the lookup is off.
 	central *central
+	// repository is nil if the dependencies of the dependencies are not looked for.
+	repository *repository
+	poms       poms
 }
 
 func (*cataloger) Name() string    { return Name }
-func (c *cataloger) Offline() bool { return c.central == nil }
+func (c *cataloger) Offline() bool { return c.central == nil && c.repository == nil }
 
 var archiveExt = map[string]string{
 	".jar": model.TypeLibrary, ".war": model.TypeApplication, ".ear": model.TypeApplication,
@@ -81,8 +94,9 @@ func (*cataloger) Match(f plugin.FileInfo) bool {
 	switch f.Name() {
 	case "pom.xml":
 		// The pom.xml copied by Maven inside an archive describes the archive itself,
-		// which is cataloged from pom.properties.
-		return !strings.HasPrefix(f.Path, "META-INF/maven/")
+		// which is cataloged from pom.properties; so does the one at its root.
+		_, inside := archiveExt[strings.ToLower(path.Ext(model.ParentLocation(f.Location)))]
+		return !inside && !strings.HasPrefix(f.Path, "META-INF/maven/")
 	case "gradle.lockfile":
 		return true
 	}
@@ -93,7 +107,7 @@ func (c *cataloger) Catalog(ctx context.Context, in plugin.Input) (*model.Partia
 	f := in.File()
 	switch f.Name() {
 	case "pom.xml":
-		return c.catalogPOM(in)
+		return c.catalogPOM(ctx, in)
 	case "gradle.lockfile":
 		return catalogGradleLock(in)
 	}
@@ -159,6 +173,7 @@ func (c *cataloger) catalogArchive(ctx context.Context, in plugin.Input) (*model
 			}
 		}
 	}
+	rename(comp, manifest)
 	if lic := manifest["Bundle-License"]; lic != "" {
 		comp.Licenses = []string{lic}
 	}
@@ -223,8 +238,11 @@ func readPomProperties(zfs fs.FS) []*pomProps {
 		}
 		props := parseProperties(b)
 		p := &pomProps{group: props["groupId"], artifact: props["artifactId"], version: props["version"], path: m}
-		if p.artifact == "" {
+		if p.artifact == "" || strings.Contains(p.group+p.artifact, "${") {
 			continue
+		}
+		if strings.Contains(p.version, "${") {
+			p.version = "" // the build did not replace it
 		}
 		out = append(out, p)
 	}

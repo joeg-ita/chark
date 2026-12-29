@@ -3,11 +3,13 @@ package java
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/xml"
-	"fmt"
+	"errors"
 	"regexp"
 	"strings"
 
+	"github.com/joeg-ita/chark/internal/locks"
 	"github.com/joeg-ita/chark/pkg/model"
 	"github.com/joeg-ita/chark/pkg/plugin"
 )
@@ -23,7 +25,10 @@ type pomXML struct {
 		GroupID    string `xml:"groupId"`
 		ArtifactID string `xml:"artifactId"`
 		Version    string `xml:"version"`
+		// RelativePath is nil for the default, and empty for a parent that is not in the repository.
+		RelativePath *string `xml:"relativePath"`
 	} `xml:"parent"`
+	Modules    []string `xml:"modules>module"`
 	Properties struct {
 		Entries []struct {
 			XMLName xml.Name
@@ -38,67 +43,48 @@ type pomXML struct {
 }
 
 type pomDep struct {
-	GroupID    string `xml:"groupId"`
-	ArtifactID string `xml:"artifactId"`
-	Version    string `xml:"version"`
-	Scope      string `xml:"scope"`
-	Optional   string `xml:"optional"`
-	Type       string `xml:"type"`
+	GroupID    string   `xml:"groupId"`
+	ArtifactID string   `xml:"artifactId"`
+	Version    string   `xml:"version"`
+	Scope      string   `xml:"scope"`
+	Optional   string   `xml:"optional"`
+	Type       string   `xml:"type"`
+	Exclusions []pomDep `xml:"exclusions>exclusion"`
 }
 
 var propRe = regexp.MustCompile(`\$\{([^}]+)\}`)
 
-// catalogPOM lists the project and its declared dependencies. Versions coming from a parent
-// or a BOM not in the file stay unresolved (empty version, property chark:unresolved): only
-// a build resolves them, and chark does not run builds.
-func (c *cataloger) catalogPOM(in plugin.Input) (*model.Partial, error) {
+// catalogPOM lists the project and its declared dependencies. Versions that come from a parent
+// or a BOM that is not in the repository stay unresolved (empty version, property
+// chark:unresolved), unless resolve_transitive downloads them: chark does not run builds.
+func (c *cataloger) catalogPOM(ctx context.Context, in plugin.Input) (*model.Partial, error) {
+	f := in.File()
+	if locks.Here(in.Tree(), ".", "META-INF/MANIFEST.MF") {
+		return nil, nil // the pom.xml that some builds put at the root of a jar: it describes the build
+	}
 	b, err := plugin.ReadAll(in, maxManifestSize)
 	if err != nil {
 		return nil, err
 	}
-	var p pomXML
-	dec := xml.NewDecoder(bytes.NewReader(b))
-	dec.Strict = false
-	if err := dec.Decode(&p); err != nil {
-		return nil, fmt.Errorf("parsing pom.xml: %w", err)
+	p, err := parsePOM(b)
+	if err != nil {
+		return nil, err
 	}
-	props := map[string]string{}
-	for _, e := range p.Properties.Entries {
-		props[e.XMLName.Local] = strings.TrimSpace(e.Value)
-	}
-	group := firstNonEmpty(p.GroupID, p.Parent.GroupID)
-	ver := firstNonEmpty(p.Version, p.Parent.Version)
-	props["project.groupId"], props["pom.groupId"] = group, group
-	props["project.version"], props["pom.version"] = ver, ver
-	props["project.artifactId"] = p.ArtifactID
-	props["project.parent.version"] = p.Parent.Version
-	resolve := func(s string) (string, bool) {
-		s = strings.TrimSpace(s)
-		for range 5 { // properties may refer to other properties
-			if !strings.Contains(s, "${") {
-				return s, true
-			}
-			s = propRe.ReplaceAllStringFunc(s, func(m string) string {
-				if v, ok := props[m[2:len(m)-1]]; ok {
-					return v
-				}
-				return m
-			})
-		}
-		return s, !strings.Contains(s, "${")
-	}
-
-	f := in.File()
+	e := c.effective(ctx, &project{pomXML: p, tree: in.Tree(), prefix: strings.TrimSuffix(f.Location, f.Path), path: f.Path}, nil)
 	part := &model.Partial{}
-	group, _ = resolve(group)
-	ver, _ = resolve(ver)
+	if strings.Contains(e.group+e.artifact, "${") || e.artifact == "" {
+		return nil, nil // a template
+	}
+	if strings.Contains(e.version, "${") {
+		e.version = ""
+	}
 	project := &model.Component{
 		Type:       model.TypeApplication,
 		Ecosystem:  "maven",
-		Group:      group,
-		Name:       p.ArtifactID,
-		Version:    ver,
-		PURL:       purl(group, p.ArtifactID, ver),
+		Group:      e.group,
+		Name:       e.artifact,
+		Version:    e.version,
+		PURL:       purl(e.group, e.artifact, e.version),
 		Locations:  []string{f.Location},
 		FoundBy:    Name,
 		Identified: model.Identification{Method: model.IDManifest, Confidence: 0.8, Evidence: "pom.xml"},
@@ -110,28 +96,26 @@ func (c *cataloger) catalogPOM(in plugin.Input) (*model.Partial, error) {
 	}
 	part.AddComponent(project)
 
-	managed := map[string]string{}
-	for _, d := range p.DependencyManagement {
-		managed[d.GroupID+":"+d.ArtifactID] = d.Version
-	}
-	for _, d := range p.Dependencies {
-		scope := strings.TrimSpace(d.Scope)
+	var roots []node
+	var unnamed error
+	for _, d := range e.dependencies[:e.own] { // the inherited ones are listed by the parent
+		managed := e.managed[d.GroupID+":"+d.ArtifactID]
+		scope := firstNonEmpty(d.Scope, managed.Scope)
 		if scope == "test" && !c.cfg.IncludeTestScope {
 			continue
 		}
-		g, _ := resolve(d.GroupID)
-		a, _ := resolve(d.ArtifactID)
-		raw := d.Version
-		if raw == "" {
-			raw = managed[d.GroupID+":"+d.ArtifactID]
+		if d.ArtifactID == "" || strings.Contains(d.GroupID+d.ArtifactID, "${") {
+			unnamed = errPlaceholder
+			continue
 		}
-		v, ok := resolve(raw)
+		raw := firstNonEmpty(strings.TrimSpace(d.Version), managed.Version)
+		v, ok := e.resolve(raw)
 		dep := &model.Component{
 			Type:       model.TypeLibrary,
 			Ecosystem:  "maven",
-			Group:      g,
-			Name:       a,
-			Scope:      mavenScope(scope, d.Optional),
+			Group:      d.GroupID,
+			Name:       d.ArtifactID,
+			Scope:      mavenScope(scope, firstNonEmpty(d.Optional, managed.Optional)),
 			Locations:  []string{f.Location},
 			FoundBy:    Name,
 			Identified: model.Identification{Method: model.IDManifest, Confidence: 0.7, Evidence: "pom.xml"},
@@ -151,8 +135,14 @@ func (c *cataloger) catalogPOM(in plugin.Input) (*model.Partial, error) {
 		dep.PURL = purl(dep.Group, dep.Name, dep.Version)
 		part.AddComponent(dep)
 		part.Relate(project.ID, dep.ID, model.RelDependsOn)
+		d.Exclusions = append(d.Exclusions[:len(d.Exclusions):len(d.Exclusions)], managed.Exclusions...)
+		roots = append(roots, node{component: dep, dep: d})
 	}
-	return part, nil
+	if c.repository != nil {
+		c.transitive(ctx, e, roots, f.Location, part)
+		unnamed = errors.Join(unnamed, c.repository.warning())
+	}
+	return part, unnamed
 }
 
 func mavenScope(scope, optional string) string {

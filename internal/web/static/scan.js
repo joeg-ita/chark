@@ -43,11 +43,14 @@ export async function scanPage(o) {
   const part = Object.hasOwn(parts, o.part ?? "") ? o.part : "vulnerabilities";
   return [top, v && h("ul", { class: "tiles" }, severities.map((k) => h("li", { class: v[k] > 0 && k }, h("strong", null, v[k]), k)), h("li", { class: v.exploited > 0 && "critical" }, h("strong", null, v.exploited), "exploited")),
     v?.unchecked?.length > 0 && h("p", { class: "bad" }, "No vulnerability data for: " + v.unchecked.join(", ") + ". What is in there is not counted."),
+    v?.uncheckedComponents > 0 && h("p", { class: "bad" }, `${v.uncheckedComponents} components were not checked: their exact name or version is not known.`),
+    v?.noneChecked && !v.uncheckedComponents && h("p", { class: "bad" }, "No component to compare with the vulnerabilities was found."),
     o.tabs([["vulnerabilities", "Vulnerabilities"], ["components", "Components"], ["cryptography", "Cryptography"], ["quantum", "Post-quantum"], ["policy", "Policies"], ["reports", "Reports"]], part, "projects", o.project, "scans", o.id),
     await parts[part](o, s)];
 }
 
 const label = (c) => (c ? [c.group, c.name].filter(Boolean).join("/") + " " + (c.version ?? "") : "–");
+const kind = (c) => (c.properties?.["chark:test"] ? "test" : "development");
 const byID = (r) => new Map(r.components.map((c) => [c.id, c]));
 
 async function vulnerabilities(o, s) {
@@ -57,7 +60,7 @@ async function vulnerabilities(o, s) {
   const dismissed = (x) => ["not_affected", "fixed"].includes(x.a.assessment?.status);
   rows.sort((x, y) => dismissed(x) - dismissed(y) || !!y.v.exploited - !!x.v.exploited || severities.indexOf(x.v.severity) - severities.indexOf(y.v.severity) || (y.v.epss?.score ?? 0) - (x.v.epss?.score ?? 0));
   return table([["Severity", (x) => [badge(x.v.severity), x.v.exploited && [" ", badge("exploited", "critical")]]], ["Vulnerability", (x) => [external(x.v.url, x.v.id), x.v.summary && h("small", null, x.v.summary)]],
-    ["Component", (x) => [label(x.c), x.c?.scope === "excluded" && [" ", badge("development")]]], ["Fixed in", (x) => x.a.fixed?.join(", ") || "–"],
+    ["Component", (x) => [label(x.c), x.c?.scope === "excluded" && [" ", badge(kind(x.c))]]], ["Fixed in", (x) => x.a.fixed?.join(", ") || "–"],
     ["EPSS", (x) => (x.v.epss ? (x.v.epss.score * 100).toFixed(1) + "%" : "–")], ["Assessment", (x) => (x.a.assessment ? [badge(x.a.assessment.status), x.a.assessment.statement && h("small", null, x.a.assessment.statement)] : "–")]],
   rows, { empty: "No known vulnerabilities.", filter: (x) => [x.v.id, ...(x.v.aliases ?? []), x.v.severity, label(x.c), x.v.summary].join(" ") });
 }
@@ -65,7 +68,7 @@ async function vulnerabilities(o, s) {
 async function components(o) {
   const r = await result(o.project, o.id);
   return table([["Component", label], ["Ecosystem", (c) => c.ecosystem ?? c.type], ["Licenses", (c) => c.licenses?.join(", ") || "–"], ["Found in", (c) => [c.locations?.[0], c.locations?.length > 1 && ` and ${c.locations.length - 1} more`]],
-    ["", (c) => c.scope === "excluded" && badge("development")]], r.components, { empty: "No components.", filter: (c) => [label(c), c.purl, c.ecosystem, ...(c.licenses ?? [])].join(" ") });
+    ["", (c) => c.scope === "excluded" && badge(kind(c))]], r.components, { empty: "No components.", filter: (c) => [label(c), c.purl, c.ecosystem, ...(c.licenses ?? [])].join(" ") });
 }
 
 async function cryptography(o) {

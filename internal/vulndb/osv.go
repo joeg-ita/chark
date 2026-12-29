@@ -1,6 +1,7 @@
 package vulndb
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -153,14 +154,19 @@ func parseOSV(ecosystem string, b []byte) ([]Record, error) {
 			all = byCVE(*adv, slices.Concat(o.Upstream, o.Aliases))
 		}
 		for _, a := range all {
-			data, err := json.Marshal(a)
+			r, err := record(name, a)
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, Record{Key: name, Data: data})
+			out = append(out, r...)
 		}
 	}
 	return out, nil
+}
+
+func record(key string, a Advisory) ([]Record, error) {
+	data, err := json.Marshal(a)
+	return []Record{{Key: key, Data: data}}, err
 }
 
 func short(s string) string {
@@ -260,10 +266,48 @@ func sorted(ecosystem string, events []Event) []Event {
 		case b.Introduced == "0":
 			return 1
 		}
-		c, _ := versions.Compare(ecosystem, x, y)
+		c, _ := versions.Compare(ecosystem, repair(ecosystem, x), repair(ecosystem, y))
 		return c
 	})
 	return events
+}
+
+// compareBound compares a version with a limit written in an advisory. Some limits are not in the
+// form of their ecosystem, but it is clear what they mean.
+func compareBound(ecosystem, version, limit string) (int, error) {
+	c, err := versions.Compare(ecosystem, version, limit)
+	if err != nil {
+		if r := repair(ecosystem, limit); r != limit {
+			return versions.Compare(ecosystem, version, r)
+		}
+	}
+	return c, err
+}
+
+// looseRe is a version like 0.62, 19.03.0 or 9.6.0b1.
+var looseRe = regexp.MustCompile(`^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[-.]?([A-Za-z][0-9A-Za-z.-]*))?(\+[0-9A-Za-z.-]+)?$`)
+
+// repair writes the limit of an advisory in the form of its ecosystem, if it is not.
+func repair(ecosystem, v string) string {
+	if _, err := versions.Compare(ecosystem, v, v); err == nil {
+		return v
+	}
+	switch ecosystem {
+	case "pypi":
+		return strings.TrimSuffix(v, "-NA") // the NVD writes so that there is no update
+	case "golang", "npm", "cargo", "pub", "github":
+		m := looseRe.FindStringSubmatch(v)
+		if m == nil {
+			return v
+		}
+		number := func(s string) string { return cmp.Or(strings.TrimLeft(s, "0"), "0") }
+		out := number(m[1]) + "." + number(m[2]) + "." + number(m[3])
+		if m[4] != "" {
+			out += "-" + m[4]
+		}
+		return out + m[5]
+	}
+	return v
 }
 
 // inRanges reports whether a version is affected and, if so, the versions that fix it.
@@ -274,7 +318,7 @@ func (a *Advisory) inRanges(ecosystem, version string) (hit bool, fixed []string
 			c := 1
 			if e.Introduced != "0" {
 				var cerr error
-				if c, cerr = versions.Compare(ecosystem, version, e.version()); cerr != nil {
+				if c, cerr = compareBound(ecosystem, version, e.version()); cerr != nil {
 					err = cerr
 					in = false
 					break

@@ -173,6 +173,9 @@ type VulnDB struct {
 	// NVDURL is the parent of nvdcve-2.0-<year>.json.gz.
 	NVDURL  string `yaml:"nvd_url"`
 	EUVDURL string `yaml:"euvd_url"`
+	// Archives of two databases of a community, for composer and gem.
+	FriendsOfPHPURL string `yaml:"friendsofphp_url"`
+	RubySecURL      string `yaml:"rubysec_url"`
 }
 
 // DefaultServer returns the configuration used without a file.
@@ -183,12 +186,14 @@ func DefaultServer() *Server {
 		Images:   Images{Enabled: true, AllowedHosts: []string{}, PrivateHosts: []string{}, MaxSize: 2 << 30},
 		Webhooks: Webhooks{Enabled: true, AllowedHosts: []string{}, PrivateHosts: []string{}},
 		Web:      Web{Enabled: true},
-		VulnDB: VulnDB{Recheck: true, Ecosystems: []string{"maven", "golang", "pypi", "npm", "nuget", "composer", "cargo", "gem", "debian", "alpine", "redhat", "rocky", "almalinux"},
-			OSVURL:  "https://osv-vulnerabilities.storage.googleapis.com",
-			KEVURL:  "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
-			EPSSURL: "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz",
-			NVDURL:  "https://nvd.nist.gov/feeds/json/cve/2.0",
-			EUVDURL: "https://euvdservices.enisa.europa.eu/api/dump/cve-euvd-mapping"}}
+		VulnDB: VulnDB{Recheck: true, Ecosystems: []string{"maven", "golang", "pypi", "npm", "nuget", "composer", "cargo", "gem", "pub", "github", "debian", "alpine", "redhat", "rocky", "almalinux"},
+			OSVURL:          "https://osv-vulnerabilities.storage.googleapis.com",
+			KEVURL:          "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+			EPSSURL:         "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz",
+			NVDURL:          "https://nvd.nist.gov/feeds/json/cve/2.0",
+			EUVDURL:         "https://euvdservices.enisa.europa.eu/api/dump/cve-euvd-mapping",
+			FriendsOfPHPURL: "https://codeload.github.com/FriendsOfPHP/security-advisories/zip/refs/heads/master",
+			RubySecURL:      "https://codeload.github.com/rubysec/ruby-advisory-db/zip/refs/heads/master"}}
 	s.Uploads.MaxSize, s.Uploads.MaxTotal, s.Uploads.ProjectTotal = 2<<30, 20<<30, 10<<30
 	s.Database.MaxConns = 10
 	s.Auth.SessionTTL = 12 * time.Hour
@@ -289,7 +294,7 @@ func (s *Server) Validate() error {
 			errs = append(errs, fmt.Errorf("vulndb.ecosystems: unknown ecosystem %q", e))
 		}
 	}
-	for _, v := range []string{s.VulnDB.OSVURL, s.VulnDB.KEVURL, s.VulnDB.EPSSURL, s.VulnDB.NVDURL, s.VulnDB.EUVDURL} {
+	for _, v := range []string{s.VulnDB.OSVURL, s.VulnDB.KEVURL, s.VulnDB.EPSSURL, s.VulnDB.NVDURL, s.VulnDB.EUVDURL, s.VulnDB.FriendsOfPHPURL, s.VulnDB.RubySecURL} {
 		// The value is not shown: it may contain a password.
 		if u, err := url.Parse(v); v != "" && (err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http") {
 			errs = append(errs, errors.New("vulndb: the addresses must be http or https URLs"))
@@ -509,6 +514,7 @@ scan:
   max_total_bytes: 8GiB
   exclude: [.git, .hg, .svn]
   archive_extensions: []
+  mark_tests: true          # what is only in the directories of the tests does not count for --fail-on
 
 # Scans of remote repositories, https only. Private addresses are refused.
 git:
@@ -539,7 +545,7 @@ web:
 vulndb:
   update_every: 0s          # e.g. 24h; 0s = only with chark-server vulndb update
   recheck: true             # after an update, compares again the last scan of each target
-  ecosystems: [maven, golang, pypi, npm, nuget, composer, cargo, gem, debian, alpine, redhat, rocky, almalinux]
+  ecosystems: [maven, golang, pypi, npm, nuget, composer, cargo, gem, pub, github, debian, alpine, redhat, rocky, almalinux]
                             # also ubuntu (1 GB to download) and wolfi (350 MB)
   # The addresses can be those of a mirror; "" turns a source off.
   osv_url: https://osv-vulnerabilities.storage.googleapis.com
@@ -547,6 +553,9 @@ vulndb:
   epss_url: https://epss.empiricalsecurity.com/epss_scores-current.csv.gz
   nvd_url: https://nvd.nist.gov/feeds/json/cve/2.0   # vulnerabilities of C and C++; severity and CWE that the advisories do not say
   euvd_url: https://euvdservices.enisa.europa.eu/api/dump/cve-euvd-mapping   # European identifiers
+  # Advisories of two communities, for PHP and Ruby.
+  friendsofphp_url: https://codeload.github.com/FriendsOfPHP/security-advisories/zip/refs/heads/master
+  rubysec_url: https://codeload.github.com/rubysec/ruby-advisory-db/zip/refs/heads/master
 
 # plugins.<name>: enabled plus the plugin's own options. For example:
 #   java: {groups: {"acme-*": com.acme}}   # groupId of the jars without Maven metadata

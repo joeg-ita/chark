@@ -33,6 +33,10 @@ type token struct {
 	// identifier of a name.
 	path string
 	end  int
+	// column is where the token begins on its line, for the languages where it matters.
+	column int
+	// field is set for @name of Ruby.
+	field bool
 }
 
 // syntax is what changes from a language to another.
@@ -70,6 +74,8 @@ type lexer struct {
 	src    string
 	pos    int
 	line   int
+	begin  int // of the line
+	column int
 	tokens []token
 	// braces has the depth of the templates that are open.
 	braces []int
@@ -105,11 +111,15 @@ func (l *lexer) skip(from int, s string) string {
 }
 
 func (l *lexer) add(k kind, text string, line int) {
-	l.tokens = append(l.tokens, token{kind: k, text: text, line: line})
+	l.tokens = append(l.tokens, token{kind: k, text: text, line: line, column: l.column})
 }
 
 func (l *lexer) next() {
 	c, line := l.src[l.pos], l.line
+	if l.pos == 0 || l.src[l.pos-1] == '\n' {
+		l.begin = l.pos
+	}
+	l.column = l.pos - l.begin
 	switch {
 	case c == '\n':
 		l.line++
@@ -209,6 +219,7 @@ func (l *lexer) word(w string, line int) {
 		return
 	}
 	l.add(ident, strings.TrimLeft(w, "$@"), line)
+	l.tokens[len(l.tokens)-1].field = w[0] == '@'
 }
 
 // quoted reads a string that ends on its line.

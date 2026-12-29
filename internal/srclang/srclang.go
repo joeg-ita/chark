@@ -45,7 +45,7 @@ func Of(name string) string {
 }
 
 var (
-	testDirs = []string{"test", "tests", "testing", "__tests__", "__mocks__", "testdata", "spec", "specs", "e2e", "androidtest"}
+	testDirs = []string{"test", "tests", "testing", "__tests__", "__mocks__", "testdata", "spec", "specs", "e2e", "androidtest", "fixtures", "__fixtures__", "test-fixtures", "testfixtures"}
 	depDirs  = []string{"node_modules", "bower_components", "site-packages", "dist-packages", "vendor", "third_party", "third-party", ".venv", "venv", "gems"}
 )
 

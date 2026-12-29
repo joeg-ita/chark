@@ -31,6 +31,8 @@ chark reads the imports of each file, and recognizes the calls to the libraries 
 | C, C++ | OpenSSL, Mbed TLS, libsodium, Libgcrypt, CNG, CommonCrypto |
 
 - **A name chosen at run time** is reported as `Cipher chosen at run time`. If the same file has names that fit, as in a table of algorithms, they are reported too: the context of the evidence says `near … that takes the name at run time`. They are what the code can use, not what it certainly uses.
+- **The value of a variable** is looked for in the function of the call, in those around it and outside of any function. A parameter without a default is chosen at run time.
+- **In C and C++** a long table of constants, as that of the cipher suites, is what the program knows, not what it uses: the context of the evidence ends with `in a table`.
 - **Tests** are skipped.
 - **Copies of the dependencies** (`node_modules`, `vendor`, `site-packages`…) are skipped, and a warning counts them. To read them too:
 

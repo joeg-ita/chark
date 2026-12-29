@@ -228,7 +228,7 @@ func keepFindings(old, scan *model.Scan) {
 // out: the severities and what was not checked.
 func differ(old, scan *model.Scan) bool {
 	a, b := summary(old), summary(scan)
-	if a == nil || !slices.Equal(a.Unchecked, b.Unchecked) {
+	if a == nil || !slices.Equal(a.Unchecked, b.Unchecked) || a.UncheckedComponents != b.UncheckedComponents {
 		return true
 	}
 	was := places(old)

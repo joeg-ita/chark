@@ -142,6 +142,12 @@ func (c *CLI) scansShow(id string) error {
 		if len(v.Unchecked) > 0 {
 			r = append(r, []string{"not checked", strings.Join(v.Unchecked, ", ")})
 		}
+		switch {
+		case v.UncheckedComponents > 0:
+			r = append(r, []string{"not checked", strconv.Itoa(v.UncheckedComponents) + " components without an exact name or version"})
+		case v.NoneChecked:
+			r = append(r, []string{"not checked", "no component to compare was found"})
+		}
 	}
 	return c.show(s, nil, r)
 }

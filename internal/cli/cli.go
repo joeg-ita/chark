@@ -57,6 +57,9 @@ func Main(args []string) int {
 // Run parses the arguments and runs the command.
 func (c *CLI) Run(ctx context.Context, args []string) int {
 	c.ctx = ctx
+	if len(args) == 1 && args[0] == "--version" { // chark search has an option with the same name
+		args = []string{"version"}
+	}
 	p := flags.NewNamedParser("chark", flags.HelpFlag|flags.PassDoubleDash)
 	p.ShortDescription = "SBOM, CBOM, vulnerabilities and post-quantum readiness of code and artifacts"
 	p.LongDescription = "chark sends a codebase, an artifact (jar, war, ear, wheel, Go binary, archive) or the URL " +

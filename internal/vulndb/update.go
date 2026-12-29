@@ -40,7 +40,9 @@ const (
 type Sources struct {
 	OSV, KEV, EPSS string // OSV is the parent of <ecosystem>/all.zip
 	NVD, EUVD      string // NVD is the parent of nvdcve-2.0-<year>.json.gz
-	Ecosystems     []string
+	// Archives of their repositories, asked for with their ecosystem.
+	FriendsOfPHP, RubySec string
+	Ecosystems            []string
 }
 
 // firstNVD is the first yearly feed of the NVD: it has the previous years too.
@@ -130,6 +132,11 @@ func (u *Updater) Update(ctx context.Context, olderThan time.Duration) error {
 	if u.Sources.OSV != "" {
 		for _, eco := range u.Sources.Ecosystems {
 			todo = append(todo, job{eco, strings.TrimRight(u.Sources.OSV, "/") + "/" + url.PathEscape(Ecosystems[eco]) + "/all.zip", u.loadOSV})
+		}
+	}
+	for _, c := range []struct{ eco, url string }{{"composer", u.Sources.FriendsOfPHP}, {"gem", u.Sources.RubySec}} {
+		if c.url != "" && slices.Contains(u.Sources.Ecosystems, c.eco) {
+			todo = append(todo, job{community[c.eco], c.url, u.loadCommunity})
 		}
 	}
 	if err := os.MkdirAll(u.Dir, 0o700); err != nil {
@@ -267,6 +274,15 @@ func hideURL(err error) error {
 
 // loadOSV reads a zip with one JSON file for each record.
 func (u *Updater) loadOSV(ctx context.Context, f *Feed, file *os.File) error {
+	return u.loadZip(ctx, f, file, func(z *zip.File) bool { return path.Ext(z.Name) == ".json" }, func(_ string, b []byte) ([]Record, error) { return parseOSV(f.Name, b) })
+}
+
+// loadCommunity reads the archive of a repository, with one YAML file for each advisory.
+func (u *Updater) loadCommunity(ctx context.Context, f *Feed, file *os.File) error {
+	return u.loadZip(ctx, f, file, func(z *zip.File) bool { return isAdvisory(f.Name, z) }, communityParser(f.Name))
+}
+
+func (u *Updater) loadZip(ctx context.Context, f *Feed, file *os.File, want func(*zip.File) bool, parse func(string, []byte) ([]Record, error)) error {
 	st, err := file.Stat()
 	if err != nil {
 		return err
@@ -276,7 +292,7 @@ func (u *Updater) loadOSV(ctx context.Context, f *Feed, file *os.File) error {
 		return err
 	}
 	skipped := 0
-	if err := u.DB.ReplaceRecords(ctx, f, readOSV(ctx, f.Name, zr.File, &skipped)); err != nil {
+	if err := u.DB.ReplaceRecords(ctx, f, readRecords(ctx, f.Name, slices.DeleteFunc(zr.File, func(z *zip.File) bool { return !want(z) }), parse, &skipped)); err != nil {
 		return err
 	}
 	if skipped > 0 {
@@ -285,9 +301,9 @@ func (u *Updater) loadOSV(ctx context.Context, f *Feed, file *os.File) error {
 	return nil
 }
 
-// readOSV parses the records in parallel. Few unreadable ones are skipped and counted, many
+// readRecords parses the records in parallel. Few unreadable ones are skipped and counted, many
 // are an error: the format changed.
-func readOSV(ctx context.Context, ecosystem string, files []*zip.File, skipped *int) iter.Seq2[Record, error] {
+func readRecords(ctx context.Context, ecosystem string, files []*zip.File, parse func(string, []byte) ([]Record, error), skipped *int) iter.Seq2[Record, error] {
 	type result struct {
 		records []Record
 		err     error
@@ -295,7 +311,6 @@ func readOSV(ctx context.Context, ecosystem string, files []*zip.File, skipped *
 	return func(yield func(Record, error) bool) {
 		ctx, cancel := context.WithCancel(ctx)
 		defer cancel()
-		files = slices.DeleteFunc(files, func(f *zip.File) bool { return path.Ext(f.Name) != ".json" })
 		in, out := make(chan *zip.File), make(chan result, 64)
 		go func() {
 			defer close(in)
@@ -314,7 +329,7 @@ func readOSV(ctx context.Context, ecosystem string, files []*zip.File, skipped *
 					var r result
 					var b []byte
 					if b, r.err = readZip(f); r.err == nil {
-						r.records, r.err = parseOSV(ecosystem, b)
+						r.records, r.err = parse(f.Name, b)
 					}
 					select {
 					case out <- r:

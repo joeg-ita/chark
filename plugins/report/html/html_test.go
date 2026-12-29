@@ -136,3 +136,13 @@ func TestRechecked(t *testing.T) {
 		t.Error("the two dates are not there")
 	}
 }
+
+func TestUnchecked(t *testing.T) {
+	for want, db := range map[string]model.VulnDB{"2 components were not checked": {UncheckedComponents: 2, NoneChecked: true}, "No component to compare was found": {NoneChecked: true}} {
+		s := testutil.SampleScan()
+		s.Metadata.VulnDB = &db
+		if out := write(t, s); !strings.Contains(out, want) {
+			t.Errorf("no %q", want)
+		}
+	}
+}

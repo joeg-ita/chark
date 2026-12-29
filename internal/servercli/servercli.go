@@ -84,6 +84,9 @@ type initArgs struct {
 // Run parses the arguments and runs the command: 0 success, 2 error.
 func (c *CLI) Run(ctx context.Context, args []string) int {
 	c.ctx = ctx
+	if len(args) == 1 && args[0] == "--version" {
+		args = []string{"version"}
+	}
 	p := flags.NewNamedParser("chark-server", flags.HelpFlag|flags.PassDoubleDash)
 	p.LongDescription = "The chark API server. The database URL is read from " + config.DatabaseURLEnv + " or from the file in database.url_file."
 	if _, err := p.AddGroup("Global options", "", &c.global); err != nil {

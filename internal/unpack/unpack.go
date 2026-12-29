@@ -4,6 +4,7 @@ package unpack
 
 import (
 	"archive/tar"
+	"bufio"
 	"compress/gzip"
 	"context"
 	"errors"
@@ -104,7 +105,19 @@ func TarGz(ctx context.Context, r io.Reader, d *Dir) (skipped int, err error) {
 		return 0, fmt.Errorf("not a tar.gz: %w", err)
 	}
 	defer gz.Close()
-	tr := tar.NewReader(gz)
+	// The decompression goes on while the files are written.
+	pr, pw := io.Pipe()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, err := io.CopyBuffer(struct{ io.Writer }{pw}, struct{ io.Reader }{gz}, make([]byte, 256<<10))
+		pw.CloseWithError(err)
+	}()
+	defer func() {
+		pr.Close() // it stops the copy, that must not read r after the return
+		<-done
+	}()
+	tr := tar.NewReader(bufio.NewReaderSize(pr, 256<<10))
 	for {
 		if err := ctx.Err(); err != nil {
 			return skipped, err

@@ -24,8 +24,12 @@ var Ecosystems = map[string]string{
 	"maven": "Maven", "golang": "Go", "pypi": "PyPI", "npm": "npm",
 	"nuget": "NuGet", "composer": "Packagist", "cargo": "crates.io", "gem": "RubyGems",
 	"debian": "Debian", "ubuntu": "Ubuntu", "alpine": "Alpine", "wolfi": "Wolfi",
+	"pub": "Pub", "github": "GitHub Actions",
 	"redhat": "Red Hat", "rocky": "Rocky Linux", "almalinux": "AlmaLinux",
 }
+
+// NotDefault are those that a server loads only if it is asked to: they are large.
+var NotDefault = []string{"ubuntu", "wolfi"}
 
 // Feed is the state of a source of data. That of an ecosystem has its name.
 type Feed struct {
@@ -42,6 +46,7 @@ type Advisory struct {
 	By        string       `json:"by,omitempty"` // the advisory, if ID is the vulnerability that it is about
 	Aliases   []string     `json:"aliases,omitempty"`
 	Summary   string       `json:"summary,omitempty"`
+	URL       string       `json:"url,omitempty"`      // "" for those of OSV and of the NVD
 	Severity  string       `json:"severity,omitempty"` // "" if it does not say
 	CVSS      []model.CVSS `json:"cvss,omitempty"`
 	CWEs      []string     `json:"cwes,omitempty"`

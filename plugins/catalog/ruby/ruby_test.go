@@ -100,8 +100,8 @@ end
 	if _, got, err := run(t, "specifications/x.gemspec", []byte("Gem::Specification.new")); err != nil || got != nil {
 		t.Errorf("%v, %v", got, err)
 	}
-	if (cataloger{}).Match(plugin.FileInfo{Path: "mine.gemspec"}) || (cataloger{}).Match(plugin.FileInfo{Path: "Gemfile"}) {
-		t.Error("source code matches")
+	if (cataloger{}).Match(plugin.FileInfo{Path: "vendor/x/mine.gemspec"}) || (cataloger{}).Match(plugin.FileInfo{Path: "vendor/x/Gemfile"}) {
+		t.Error("the manifest of a dependency matches")
 	}
 }
 

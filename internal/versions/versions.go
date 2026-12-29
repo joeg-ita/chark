@@ -16,7 +16,9 @@ func Compare(ecosystem, a, b string) (int, error) {
 		return compareMaven(a, b), nil // any string is a version
 	case "pypi":
 		return comparePEP440(a, b)
-	case "golang", "npm":
+	case "pub":
+		return comparePub(a, b)
+	case "golang", "npm", "github":
 		x, y := "v"+strings.TrimPrefix(a, "v"), "v"+strings.TrimPrefix(b, "v")
 		for _, v := range []string{x, y} {
 			if !semver.IsValid(v) {

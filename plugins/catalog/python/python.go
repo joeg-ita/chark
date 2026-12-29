@@ -1,6 +1,6 @@
 // Package python catalogs Python packages: installed distributions (*.dist-info/METADATA,
 // *.egg-info/PKG-INFO, also inside wheels), requirements files and the lockfiles of Poetry,
-// uv and Pipenv.
+// uv and Pipenv; without them, what pyproject.toml, Pipfile, setup.cfg and setup.py ask for.
 package python
 
 import (
@@ -18,6 +18,7 @@ import (
 	"github.com/package-url/packageurl-go"
 	"github.com/pelletier/go-toml/v2"
 
+	"github.com/joeg-ita/chark/internal/locks"
 	"github.com/joeg-ita/chark/pkg/model"
 	"github.com/joeg-ita/chark/pkg/plugin"
 )
@@ -58,10 +59,19 @@ func (*cataloger) Match(f plugin.FileInfo) bool {
 		return true
 	case name == "poetry.lock", name == "uv.lock", name == "Pipfile.lock":
 		return true
-	case strings.HasPrefix(name, "requirements") && strings.HasSuffix(name, ".txt"):
+	case isRequirements(f.Path):
 		return true
+	case name == "pyproject.toml", name == "Pipfile", name == "setup.cfg", name == "setup.py":
+		return locks.Ours(f.Path)
 	}
 	return false
+}
+
+var requirementsRe = regexp.MustCompile(`^(?:.*[-_.])?requirements.*\.txt$`)
+
+// isRequirements accepts requirements-dev.txt, docs-requirements.txt and requirements/dev.txt.
+func isRequirements(p string) bool {
+	return requirementsRe.MatchString(path.Base(p)) || path.Ext(p) == ".txt" && path.Base(path.Dir(p)) == "requirements"
 }
 
 func (c *cataloger) Catalog(_ context.Context, in plugin.Input) (*model.Partial, error) {
@@ -77,6 +87,8 @@ func (c *cataloger) Catalog(_ context.Context, in plugin.Input) (*model.Partial,
 		return catalogTOMLLock(f, b)
 	case name == "Pipfile.lock":
 		return catalogPipfileLock(f, b)
+	case !isRequirements(f.Path):
+		return c.catalogManifest(in, b)
 	default:
 		return c.catalogRequirements(f, b), nil
 	}
@@ -194,18 +206,7 @@ func (c *cataloger) catalogRequirements(f plugin.FileInfo, b []byte) *model.Part
 		if m == nil {
 			continue
 		}
-		name, spec := m[1], strings.TrimSpace(m[3])
-		if v, ok := pinned(spec); ok {
-			part.AddComponent(component(f, name, v, model.IDManifest, 0.8, f.Name()))
-			continue
-		}
-		if c.cfg.IncludeUnpinned {
-			comp := component(f, name, "", model.IDManifest, 0.4, f.Name())
-			if spec != "" {
-				comp.Properties = map[string]string{"python:constraint": spec}
-			}
-			part.AddComponent(comp)
-		}
+		c.add(part, f, requirement{name: m[1], spec: strings.TrimSpace(m[3])})
 	}
 	return part
 }

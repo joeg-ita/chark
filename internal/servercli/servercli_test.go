@@ -287,8 +287,10 @@ func TestConfigVersionHelp(t *testing.T) {
 			t.Errorf("%v: %d", args, code)
 		}
 	}
-	if code, out, _ := run(t, "", "version"); code != 0 || !strings.HasPrefix(out, "chark-server ") {
-		t.Errorf("version: %d %s", code, out)
+	for _, arg := range []string{"version", "--version"} {
+		if code, out, _ := run(t, "", arg); code != 0 || !strings.HasPrefix(out, "chark-server ") {
+			t.Errorf("%s: %d %s", arg, code, out)
+		}
 	}
 	if code, out, _ := run(t, "", "--help"); code != 0 || !strings.Contains(out, "migrate") {
 		t.Errorf("help: %d %s", code, out)

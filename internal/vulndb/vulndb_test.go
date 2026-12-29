@@ -99,11 +99,11 @@ func TestMatch(t *testing.T) {
 		t.Errorf("EUVD: %+v", log4j)
 	}
 	text := fmt.Sprint(s.Metadata.Warnings)
-	if !strings.Contains(text, "2 components were not checked") || !strings.Contains(text, "devel: this version cannot be compared") || strings.Contains(text, "no vulnerability data") ||
+	if !strings.Contains(text, "2 components were not checked") || !strings.Contains(text, "devel: this version cannot be compared with those of G") || strings.Contains(text, "no vulnerability data") ||
 		!strings.Contains(text, "no source of vulnerabilities covers the ecosystem devuan") {
 		t.Errorf("warnings: %s", text)
 	}
-	if db := s.Metadata.VulnDB; len(db.Feeds) != 19 || !slices.Equal(db.Unchecked, []string{"devuan"}) {
+	if db := s.Metadata.VulnDB; len(db.Feeds) != 23 || !slices.Equal(db.Unchecked, []string{"devuan"}) {
 		t.Errorf("metadata: %+v", db)
 	}
 
@@ -155,11 +155,15 @@ func TestMerge(t *testing.T) {
 	}}
 	got := match(t, db, time.Now(), scan("pkg:npm/a@1.0.0"))
 	v := got["CVE-1"]
-	if len(got) != 3 || v == nil || got["SOLO"] == nil || got["SOLO"].Severity != model.SeverityUnknown || got["GO-2"] == nil {
+	if len(got) != 4 || v == nil || got["SOLO"] == nil || got["SOLO"].Severity != model.SeverityUnknown || got["GO-2"] == nil {
 		t.Fatalf("%v", got)
 	}
-	if !slices.Equal(v.Aliases, []string{"CVE-2", "GHSA-1", "OTHER-1"}) || v.Severity != model.SeverityHigh || v.Summary != "one" || v.EPSS.Score != 0.5 ||
-		!slices.Equal(v.Affects[0].Fixed, []string{"1.10.0", "2.0.0"}) {
+	if !slices.Equal(v.Aliases, []string{"GHSA-1", "OTHER-1"}) || v.Severity != model.SeverityHigh || v.EPSS.Score != 0.5 ||
+		!slices.Equal(v.Affects[0].Fixed, []string{"1.10.0", "2.0"}) {
+		t.Errorf("%+v", v)
+	}
+	// Two CVEs are two vulnerabilities, also if an advisory links them.
+	if v := got["CVE-2"]; v == nil || !slices.Equal(v.Aliases, []string{"GHSA-1"}) || v.Severity != model.SeverityLow || v.Summary != "one" || v.EPSS.Score != 0.2 {
 		t.Errorf("%+v", v)
 	}
 
@@ -174,6 +178,94 @@ func TestMerge(t *testing.T) {
 		if err := (&vulndb.Matcher{DB: m, Now: time.Now}).Match(ctx, scan("pkg:npm/a@1.0.0")); err == nil {
 			t.Error("error lost")
 		}
+	}
+}
+
+// An advisory about two CVEs gives two vulnerabilities, each with what is about it.
+func TestManyCVEs(t *testing.T) {
+	db := memory{feeds: []vulndb.Feed{{Name: "npm", CheckedAt: time.Now()}}, records: []vulndb.Record{
+		{Key: "a", Data: []byte(`{"id":"GHSA-1","aliases":["CVE-1","CVE-2"],"severity":"high","ranges":[[{"introduced":"0"}]]}`)},
+		{Key: "a", Data: []byte(`{"id":"CVE-2","aliases":["GHSA-2"],"severity":"critical","ranges":[[{"introduced":"0"}]]}`)},
+		{Key: "a", Data: []byte(`{"id":"X-1","aliases":["GHSA-2"],"ranges":[[{"introduced":"0"}]]}`)},
+		{Key: "a", Data: []byte(`{"id":"X-2","aliases":["X-1"],"ranges":[[{"introduced":"0"}]]}`)},
+	}}
+	got := match(t, db, time.Now(), scan("pkg:npm/a@1.0.0"))
+	one, two := got["CVE-1"], got["CVE-2"]
+	if len(got) != 2 || one == nil || two == nil {
+		t.Fatalf("%v", got)
+	}
+	if !slices.Contains(one.Aliases, "GHSA-1") || slices.Contains(one.Aliases, "CVE-2") || one.Severity != model.SeverityHigh || one.URL != "https://osv.dev/vulnerability/GHSA-1" {
+		t.Errorf("%+v", one)
+	}
+	if !slices.Contains(two.Aliases, "GHSA-1") || !slices.Contains(two.Aliases, "X-1") || slices.Contains(two.Aliases, "CVE-1") || two.Severity != model.SeverityCritical ||
+		!slices.Equal(two.Affects[0].Advisories, []string{"CVE-2", "GHSA-1", "X-1"}) {
+		t.Errorf("%+v", two)
+	}
+}
+
+// What was not compared is counted, and no component is not the same as no vulnerabilities.
+func TestUncheckedComponents(t *testing.T) {
+	db := memory{feeds: []vulndb.Feed{{Name: "npm", CheckedAt: time.Now()}}}
+	s := scan("pkg:npm/a", "pkg:npm/b", "pkg:npm/c@1.0.0")
+	s.Components[2].Scope = model.ScopeExcluded
+	match(t, db, time.Now(), s)
+	if d := s.Metadata.VulnDB; d.UncheckedComponents != 1 || d.NoneChecked || !strings.Contains(fmt.Sprint(s.Metadata.Warnings), "2 components were not checked") ||
+		!strings.Contains(fmt.Sprint(s.Metadata.Warnings), "(1 of them are only for development or tests)") {
+		t.Errorf("%+v %+v", d, s.Metadata.Warnings)
+	}
+	s = scan()
+	if match(t, db, time.Now(), s); !s.Metadata.VulnDB.NoneChecked {
+		t.Error("nothing was compared")
+	}
+	// The project itself is not a package that someone published with a name of someone else.
+	db.records = []vulndb.Record{{Key: "a", Data: []byte(`{"id":"MAL-1","ranges":[[{"introduced":"0"}]]}`)}, {Key: "a", Data: []byte(`{"id":"GHSA-1","ranges":[[{"introduced":"0"}]]}`)}}
+	s = scan("pkg:npm/a@1.0.0", "pkg:npm/a@1.0.0")
+	s.Components[1].Type, s.Components[1].Version, s.Components[1].Identified.Method = model.TypeApplication, "1.0.0", model.IDManifest
+	got := match(t, db, time.Now(), s)
+	if v := got["MAL-1"]; v == nil || len(v.Affects) != 1 || v.Affects[0].Component != "c1" {
+		t.Errorf("%+v", v)
+	}
+	if v := got["GHSA-1"]; v == nil || len(v.Affects) != 2 {
+		t.Errorf("%+v", v)
+	}
+	s.Components = s.Components[:2]
+	if match(t, db, time.Now(), s); !s.Metadata.VulnDB.NoneChecked {
+		t.Error("only the project was compared")
+	}
+}
+
+// The limits that some advisories write in another form.
+func TestRepairedLimits(t *testing.T) {
+	for _, c := range []struct {
+		purl, ranges string
+		hit          bool
+	}{
+		{"pkg:golang/x@v9.21.0", `[{"introduced":"9.6.0b1"},{"fixed":"9.6.3"}]`, false},
+		{"pkg:golang/x@v9.6.1", `[{"introduced":"9.6.0b1"},{"fixed":"9.6.3"}]`, true},
+		{"pkg:golang/x@v29.9.3+incompatible", `[{"introduced":"19.03.0"},{"fixed":"29.2.0"}]`, false},
+		{"pkg:cargo/x@0.90.0", `[{"introduced":"0"},{"fixed":"0.62"}]`, false},
+		{"pkg:cargo/x@0.61.0", `[{"introduced":"0"},{"fixed":"0.62"}]`, true},
+		{"pkg:pypi/x@2.14.0+cpu", `[{"introduced":"0"},{"last_affected":"2.6.0-NA"}]`, false},
+		{"pkg:pypi/x@2.6.0", `[{"introduced":"0"},{"last_affected":"2.6.0-NA"}]`, true},
+	} {
+		s := scan(c.purl)
+		db := memory{feeds: []vulndb.Feed{{Name: s.Components[1].Ecosystem, CheckedAt: time.Now()}}, records: []vulndb.Record{{Key: "x", Data: []byte(`{"id":"GHSA-1","ranges":[` + c.ranges + `]}`)}}}
+		if got := match(t, db, time.Now(), s); len(got) == 1 != c.hit || len(s.Metadata.Warnings) != 1 { // one is for the KEV, or the data
+			for _, w := range s.Metadata.Warnings {
+				if strings.Contains(w.Message, "cannot be compared") {
+					t.Errorf("%s: %s", c.purl, w.Message)
+				}
+			}
+			if len(got) == 1 != c.hit {
+				t.Errorf("%s: %v", c.purl, got)
+			}
+		}
+	}
+	s := scan("pkg:npm/x@1.0.0")
+	db := memory{feeds: []vulndb.Feed{{Name: "npm", CheckedAt: time.Now()}}, records: []vulndb.Record{{Key: "x", Data: []byte(`{"id":"GHSA-1","ranges":[[{"introduced":"0"},{"fixed":"last week"}]]}`)}}}
+	match(t, db, time.Now(), s)
+	if text := fmt.Sprint(s.Metadata.Warnings); !strings.Contains(text, `cannot be compared with those of GHSA-1 ("last week" is not`) {
+		t.Errorf("%s", text)
 	}
 }
 
@@ -205,7 +297,7 @@ func TestUpdate(t *testing.T) {
 		t.Errorf("files left: %v", left)
 	}
 	first := feeds(t, st)
-	if len(first) != len(vulndb.Ecosystems)+3+time.Now().UTC().Year()-2002+1 || first["nvd-2021"].Records != 4 || first["euvd"].Records != 1 || first["maven"].Records == 0 || !first["maven"].UpdatedAt.Equal(vulntest.Date) || first["kev"].Records != 2 || first["kev"].UpdatedAt.Day() != 19 || first["epss"].Records != 2 {
+	if len(first) != len(vulndb.Ecosystems)+5+time.Now().UTC().Year()-2002+1 || first["nvd-2021"].Records != 4 || first["euvd"].Records != 1 || first["maven"].Records == 0 || !first["maven"].UpdatedAt.Equal(vulntest.Date) || first["kev"].Records != 2 || first["kev"].UpdatedAt.Day() != 19 || first["epss"].Records != 2 {
 		t.Errorf("feeds: %+v", first)
 	}
 

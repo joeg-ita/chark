@@ -6,13 +6,14 @@ Le scansioni confrontano i componenti con una copia dei database pubblici, conse
 
 | Fonte | Cosa dà |
 |---|---|
-| **OSV** (avvisi di GitHub, Go, PyPA, RustSec) | Quali versioni sono affette, per Maven, Go, PyPI, npm, NuGet, Packagist, crates.io e RubyGems, e per i pacchetti delle [distribuzioni](#distributions). |
+| **OSV** (avvisi di GitHub, Go, PyPA, RustSec) | Quali versioni sono affette, per Maven, Go, PyPI, npm, NuGet, Packagist, crates.io, RubyGems e Pub (Dart), per le GitHub Actions, e per i pacchetti delle [distribuzioni](#distributions). |
+| **FriendsOfPHP**, **ruby-advisory-db** | Gli avvisi di due comunità, per Composer e RubyGems. Aggiungono ciò che OSV non ha. |
 | **CISA KEV** | Ciò che è usato in attacchi reali. |
 | **EPSS** | La probabilità di un attacco nei prossimi 30 giorni. |
 | **NVD** | Gravità, CVSS e CWE quando nessun avviso li dà, cosa comune per Go. I report lo dicono. Per [C e C++](#cpp), anche quali versioni sono colpite. |
 | **EUVD** | Gli identificativi europei, come alias. |
 
-Gli avvisi sulla stessa vulnerabilità vengono uniti, con il CVE come ID. La gravità è la più alta dichiarata da una fonte, o quella del punteggio CVSS.
+Gli avvisi sulla stessa vulnerabilità vengono uniti, con il CVE come ID; un avviso su più CVE diventa una vulnerabilità per ciascuno. La gravità è la più alta dichiarata da una fonte, o quella del punteggio CVSS.
 
 ## C e C++ { #cpp }
 
@@ -47,7 +48,21 @@ chark scan shop.war --fail-on kev      # note come sfruttate
 | `unknown` | Qualsiasi vulnerabilità, anche senza gravità. |
 | `kev` | Quelle nel catalogo CISA, qualunque sia la gravità. |
 
-Non contano le dipendenze di sviluppo e ciò che una [valutazione](vex.md) dichiara non affetto. Se il server non ha dati per un ecosistema dell'artefatto il codice di uscita è `2`. Per regole più ricche ci sono le [policy](policy.md).
+Non contano le dipendenze di sviluppo, ciò che è solo nei [test](scansioni.md#tests) e ciò che una [valutazione](vex.md) dichiara non affetto. Per regole più ricche ci sono le [policy](policy.md).
+
+### Ciò che non è stato controllato { #unchecked }
+
+`--fail-on` esce con `2` se non può dire che va tutto bene:
+
+- il server non ha dati per un ecosistema dell'artefatto;
+- alcuni componenti non hanno nome o versione esatti, come quelli di un manifest senza il suo lock file;
+- non c'era nessun componente da controllare.
+
+Una vulnerabilità oltre la soglia prevale: il codice di uscita è `1`. Per accettare ciò che manca, e ricevere solo un avviso, aggiungi `--allow-unchecked`:
+
+```sh
+chark scan . --fail-on high --allow-unchecked
+```
 
 ## Cosa sapevamo quel giorno { #as-of }
 
@@ -85,6 +100,7 @@ Non vengono ricontrollate le scansioni `--as-of` una data, quelle precedenti all
 
 - Per C e C++ si controllano solo le [librerie più comuni](#cpp).
 - Gli avvisi di RustSec sui crate abbandonati sono esclusi: non sono vulnerabilità.
-- Un componente senza versione esatta non si può confrontare: i report dicono quanti sono.
+- Un componente senza versione esatta non si può confrontare: i report dicono quanti sono, e [`--fail-on`](#unchecked) esce con `2`.
+- CocoaPods non ha un database pubblico: i suoi pacchetti sono elencati, non controllati.
 - Il confronto è sul pacchetto. Se il codice vulnerabile sia presente si sa solo per i [binari Go](vex.md#go).
 - Un ricontrollo ha dati nuovi, ma i componenti e le regole della vecchia scansione: dopo un aggiornamento di chark, o se l'artefatto è cambiato, scansiona di nuovo.

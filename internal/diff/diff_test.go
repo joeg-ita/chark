@@ -106,6 +106,15 @@ func TestVulnerabilities(t *testing.T) {
 	if d := Compare(b, a); len(d.Vulnerabilities) != 0 || !slices.Contains(d.Unchecked, NoVulnerabilities) || len(d.Notes) != 1 {
 		t.Errorf("%+v", d)
 	}
+	// What cannot be checked may hide something new, unless it was there already.
+	b = sample()
+	b.Metadata.VulnDB.UncheckedComponents = 2
+	if d := Compare(a, b); !slices.Contains(d.Unchecked, UncheckedComponents) || !strings.Contains(strings.Join(d.Notes, "\n"), "2 components more") {
+		t.Errorf("%+v", d)
+	}
+	if d := Compare(b, a); slices.Contains(d.Unchecked, UncheckedComponents) {
+		t.Errorf("%+v", d)
+	}
 	// A copy that is only for development does not hide the other.
 	b = sample()
 	b.Components = append(b.Components, &model.Component{ID: "dev", Ecosystem: "maven", Group: "org.apache.logging.log4j", Name: "log4j-core", Version: "2.14.1", Scope: "excluded"})

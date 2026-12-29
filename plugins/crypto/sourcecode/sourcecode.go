@@ -9,6 +9,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"log/slog"
 	"regexp"
@@ -53,6 +54,10 @@ type rule struct {
 	Size    *int
 	SizeKey []string `yaml:"size_key"`
 	// The curve.
+	// Constants are the names that an argument can have, instead of a text.
+	Constants map[string]string
+	// Call is set for a short name that means something only in a call: SHA1 is also an enum.
+	Call     bool
 	Curve    *int
 	CurveKey []string `yaml:"curve_key"`
 	// found are the algorithms that are known already.
@@ -151,15 +156,20 @@ type options struct {
 	// Tests and dependencies are not analyzed unless they are asked for.
 	Tests        bool `yaml:"tests"`
 	Dependencies bool `yaml:"dependencies"`
+	// MaxSize is that of the longest file that is read.
+	MaxSize int64 `yaml:"max_size"`
 }
 
 type detector struct{ options }
 
 // Factory creates the detector.
 func Factory(cfg map[string]any, _ *slog.Logger) (plugin.Plugin, error) {
-	d := detector{}
+	d := detector{options{MaxSize: maxSize}}
 	if err := plugin.DecodeConfig(cfg, &d.options); err != nil {
 		return nil, err
+	}
+	if d.MaxSize < 1 || d.MaxSize > 256<<20 {
+		return nil, errors.New("max_size must be between 1 and 268435456 bytes")
 	}
 	return d, nil
 }
@@ -176,8 +186,8 @@ func (d detector) Match(f plugin.FileInfo) bool {
 	return catalog[l] != nil && (d.Tests || !srclang.Test(f.Path)) && (d.Dependencies || !srclang.Dependency(f.Path)) && !kb.JavaLibrary(f.Path)
 }
 
-func (detector) Detect(_ context.Context, in plugin.Input) (*model.Partial, error) {
-	b, err := plugin.ReadAll(in, maxSize)
+func (d detector) Detect(_ context.Context, in plugin.Input) (*model.Partial, error) {
+	b, err := plugin.ReadAll(in, d.MaxSize)
 	if err != nil {
 		return nil, err
 	}
@@ -279,6 +289,8 @@ type matcher struct {
 	seen     map[string]bool
 	// used are the strings whose use is known: they are not candidates for another.
 	used map[token]bool
+	// tables are the long lists of C; nil until they are looked for.
+	tables []span
 }
 
 func (m *matcher) add(a *model.CryptoAsset, line int, context string) {
@@ -379,7 +391,7 @@ func (m *matcher) rule(i int) (string, rule, bool) {
 			if to-from == 1 && (member || from > 0 && m.language != srclang.CSharp && m.language != srclang.Java || to == len(parts) && !call && name != strings.ToUpper(name) || to < len(parts) && m.language == srclang.PHP) {
 				continue // a name alone means something only if it is called, or a constant
 			}
-			if r, ok := m.rules.Suffixes[name]; ok {
+			if r, ok := m.rules.Suffixes[name]; ok && (call || !r.Call) {
 				return name, r, true
 			}
 		}
@@ -444,6 +456,12 @@ var tink = regexp.MustCompile(`^(?:Predefined\w+Parameters|\w*KeyTemplates|\w*ke
 
 func (m *matcher) apply(i int, api string, r rule) (pend []pending) {
 	line := m.tokens[i].line
+	if r.Constants != nil {
+		r = m.constant(i, r)
+	}
+	if m.inTable(i) {
+		api += ", in a table"
+	}
 	if r.TLS != "" {
 		if a, ok := kb.TLS(r.TLS); ok {
 			m.add(a, line, api)
@@ -474,6 +492,42 @@ func (m *matcher) apply(i int, api string, r rule) (pend []pending) {
 		}
 	}
 	return nil
+}
+
+// constant reads the rule of a call whose argument is a constant of the library. If it is not
+// there the rule stays as it is; if it is not known, only the family of the algorithm is.
+func (m *matcher) constant(i int, r rule) rule {
+	args := m.arguments(i)
+	pos := *r.Arg
+	names := r.Constants
+	r.Arg, r.Constants = nil, nil
+	if pos >= len(args) {
+		return r
+	}
+	var out []string
+	see := func(s span) {
+		for k := s.from; k < s.to; k++ {
+			t := m.tokens[k]
+			if alg := names[t.text[strings.LastIndexByte(t.text, '\\')+1:]]; alg != "" && t.kind != str && !slices.Contains(out, alg) {
+				out = append(out, alg)
+			}
+		}
+	}
+	a := args[pos]
+	see(a)
+	if t := m.tokens[a.from]; len(out) == 0 && t.path != "" && t.end == a.to { // a variable
+		here := m.around(i)
+		for k := range m.tokens {
+			if t.text == m.tokens[k].text && m.tokens[k].kind == ident && m.is(k+1, "=") && (m.around(k) == here || t.path != t.text) {
+				see(span{k + 2, m.until(k+2, min(k+20, len(m.tokens)))})
+			}
+		}
+	}
+	if len(out) == 0 {
+		out = []string{names["?"]}
+	}
+	r.Alg = strings.Join(out, " ")
+	return r
 }
 
 // named finds the algorithms that an argument of the call names, and reports whether there
@@ -761,7 +815,7 @@ func (m *matcher) value(s span) []token {
 		return nil
 	}
 	if t := m.tokens[s.from]; t.path != "" && t.end == s.to {
-		if c := m.constants[t.path[strings.LastIndexByte(t.path, '.')+1:]]; c != nil {
+		if c := m.lookup(t.path, s.from); c != nil {
 			return c
 		}
 	}

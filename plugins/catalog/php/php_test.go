@@ -75,7 +75,7 @@ func TestInvalid(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	for _, name := range []string{"composer.json", "other/installed.json"} {
+	for _, name := range []string{"vendor/a/b/composer.json", "other/installed.json"} {
 		if (&cataloger{}).Match(plugin.FileInfo{Path: name}) {
 			t.Errorf("%s matches", name)
 		}

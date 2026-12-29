@@ -4,6 +4,18 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 
 ## Unreleased
 
+Mostly corrections found by comparing chark with four other scanners on 100 open source projects.
+
+- **Breaking**: `--fail-on` exits with `2` also when some components have no exact name or version, or when there was nothing to check. Before, it exited with `0` with a warning or none. `--allow-unchecked` accepts it. `chark diff --fail-on` does the same if there are more such components than before.
+- **Breaking**: if `vulndb.ecosystems` is in your configuration file, add `pub` and `github`. Then run `chark-server vulndb update`: until then what is found there is not checked.
+- New ecosystems: Dart and Flutter (`pubspec.lock`), CocoaPods (`Podfile.lock`, listed but not checked) and the actions of the GitHub workflows.
+- New files: `bun.lock`, `deno.lock`, the packages installed in `node_modules`, the .NET assemblies, `pyproject.toml`, `Pipfile`, `setup.cfg` and `setup.py`. The ports of vcpkg kept in a repository. A `package.json`, `composer.json`, `Cargo.toml` or `Gemfile` without its lock file is read, with a warning.
+- Maven: the parents and the BOMs in the same repository are applied. `plugins.java.resolve_transitive` adds the dependencies of the dependencies; it uses the network and is off by default. More libraries without metadata are recognized.
+- Vulnerabilities: new sources FriendsOfPHP and ruby-advisory-db (`vulndb.friendsofphp_url`, `rubysec_url`). An advisory about many CVEs becomes a vulnerability for each. An advisory with a malformed version no longer hides the others. A project with the name of a malicious package is no longer reported as such.
+- What is only in the directories of the tests does not count for `--fail-on`: `scan.mark_tests: false` goes back to the previous behaviour.
+- Cryptography: the padding of `openssl_public_encrypt` and `openssl_private_decrypt` in PHP is read; the value of a parameter no longer comes from another function; fewer false positives in C and C++; large JavaScript files take a fifth of the time; `plugins.source-crypto.max_size`. The same scan always gives the same properties of an algorithm.
+- `chark --version` and `chark-server --version`.
+
 ## 0.1.0 (2026-12-29)
 
 The first version. chark finds the components, the cryptography and the vulnerabilities of what you release, in one pass, and says what to migrate to post-quantum algorithms and until when.

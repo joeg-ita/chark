@@ -1,5 +1,6 @@
 // Package dotnet catalogs NuGet packages: what a published application says of itself
-// (.deps.json), the lock files, packages.config, the projects and the .nuspec of a package.
+// (.deps.json), the lock files, packages.config, the projects, the .nuspec of a package and, for
+// the libraries that none of them names, the assemblies.
 package dotnet
 
 import (
@@ -44,7 +45,7 @@ type cataloger struct{}
 func (cataloger) Name() string  { return Name }
 func (cataloger) Offline() bool { return true }
 
-func (cataloger) Match(f plugin.FileInfo) bool { return reader(f.Name()) != nil }
+func (cataloger) Match(f plugin.FileInfo) bool { return reader(f.Name()) != nil || isAssembly(f) }
 
 // reader returns the function for a file, by its name.
 func reader(name string) func(plugin.Input, []byte) (*model.Partial, error) {
@@ -67,6 +68,9 @@ func reader(name string) func(plugin.Input, []byte) (*model.Partial, error) {
 }
 
 func (cataloger) Catalog(_ context.Context, in plugin.Input) (*model.Partial, error) {
+	if isAssembly(in.File()) {
+		return catalogAssembly(in)
+	}
 	b, err := plugin.ReadAll(in, maxSize)
 	if err != nil {
 		return nil, err
@@ -206,6 +210,9 @@ func catalogSpec(in plugin.Input, b []byte) (*model.Partial, error) {
 	m := s.Metadata
 	if m.ID == "" || strings.Contains(m.ID+m.Version, "$") {
 		return part, nil // a template that the build completes
+	}
+	if strings.Trim(m.Version, "0.") == "" {
+		m.Version = "" // the build writes the real one
 	}
 	c := component(in.File(), m.ID, m.Version, model.IDMetadata, 0.95)
 	if m.License.Type == "expression" {

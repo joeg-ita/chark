@@ -166,6 +166,10 @@ var Severities = []string{SeverityCritical, SeverityHigh, SeverityMedium, Severi
 // ScopeExcluded is the scope of what is only used for development or tests.
 const ScopeExcluded = "excluded"
 
+// PropTest is the property of the components and of the assets that are only in the tests of the
+// target, as sample keys and lock files. Such a component has the scope "excluded" too.
+const PropTest = "chark:test"
+
 // Vulnerability is a known vulnerability of some components. The advisories about the same
 // one are merged: ID is the CVE if there is one, Aliases are the other names.
 type Vulnerability struct {
@@ -293,6 +297,12 @@ type VulnDB struct {
 	Feeds []VulnFeed `json:"feeds"`
 	// Unchecked are the ecosystems of the target without data, plus "kev" if that is missing.
 	Unchecked []string `json:"unchecked,omitempty"`
+	// UncheckedComponents is how many components were not compared, because their exact name or
+	// version is not known. Those with the scope "excluded" are not counted.
+	UncheckedComponents int `json:"uncheckedComponents,omitempty"`
+	// NoneChecked is set if there was no component to compare: finding no vulnerabilities says
+	// nothing then.
+	NoneChecked bool `json:"noneChecked,omitempty"`
 	// AsOf is set if the data is not the current one, but that of a date.
 	AsOf *time.Time `json:"asOf,omitempty"`
 }

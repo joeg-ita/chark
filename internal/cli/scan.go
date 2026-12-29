@@ -29,6 +29,8 @@ type OutputFlags struct {
 	Profile []string `long:"profile" value-name:"ID" description:"profile for post-quantum cryptography, repeatable or separated by commas: nist-ir8547, cnsa2, eu-pqc-roadmap, eu-pqc-high-risk, bsi-tr-02102 or one of the server (default: those of the server)"`
 	Policy  bool     `long:"policy" description:"apply the policies of the project, and exit with 1 if one denies the scan"`
 	FailOn  string   `long:"fail-on" choice:"critical" choice:"high" choice:"medium" choice:"low" choice:"unknown" choice:"kev" description:"exit with 1 if there are vulnerabilities at least this severe; kev: known to be exploited. Development dependencies do not count"`
+	// AllowUnchecked accepts a result that is not complete.
+	AllowUnchecked bool `long:"allow-unchecked" description:"with --fail-on: only warn about what could not be checked for vulnerabilities, instead of exiting with 2"`
 }
 
 type scanCmd struct {
@@ -85,6 +87,9 @@ func (s *scanCmd) Execute([]string) error {
 	isGit := !isImage && (s.Args.Path == "" || strings.Contains(s.Args.Path, "://"))
 	if s.Ref != "" && !isGit {
 		return errors.New("--ref is only for git repositories")
+	}
+	if s.AllowUnchecked && s.FailOn == "" {
+		return errAllowUnchecked
 	}
 	if s.NoWait && (len(s.Format)+len(s.Profile) > 0 || s.FailOn != "" || s.Policy) {
 		return errors.New("--no-wait writes no reports and checks nothing: use chark report once the scan has finished")
@@ -151,7 +156,7 @@ func (c *CLI) logScan(sc api.Scan) {
 
 // gates applies --fail-on and --policy. A violation wins over what could not be checked.
 func (c *CLI) gates(o OutputFlags, sc api.Scan) error {
-	err := c.failOn(o.FailOn, sc)
+	err := c.failOn(o.FailOn, o.AllowUnchecked, sc)
 	if !o.Policy {
 		return err
 	}
@@ -168,8 +173,11 @@ func (c *CLI) gates(o OutputFlags, sc api.Scan) error {
 	return fmt.Errorf("%w; %w", err, perr)
 }
 
-// failOn applies --fail-on. What was not checked is an error: it must not look like a pass.
-func (c *CLI) failOn(threshold string, sc api.Scan) error {
+var errAllowUnchecked = errors.New("--allow-unchecked is only for --fail-on")
+
+// failOn applies --fail-on. What was not checked is an error, unless it is allowed: it must not
+// look like a pass.
+func (c *CLI) failOn(threshold string, allow bool, sc api.Scan) error {
 	if threshold == "" {
 		return nil
 	}
@@ -197,11 +205,27 @@ func (c *CLI) failOn(threshold string, sc api.Scan) error {
 	if n > 0 {
 		return exitCode{ExitPolicy, fmt.Errorf("--fail-on %s: %d vulnerabilities %s", threshold, n, what)}
 	}
-	if missing := slices.DeleteFunc(slices.Clone(v.Unchecked), func(u string) bool { return u == "kev" && !kev }); len(missing) > 0 {
-		return fmt.Errorf("--fail-on: the server has no vulnerability data for %s: run chark-server vulndb update and scan again or, for the libraries that chark does not know (see the warnings of the scan), exclude their files or disable their plugin", strings.Join(missing, ", "))
+	if err := unchecked(v, kev); err != nil && !allow {
+		return fmt.Errorf("%w; --allow-unchecked accepts it", err)
+	} else if err != nil {
+		c.logger.Warn(err.Error())
 	}
 	if v.Unknown > 0 && !kev {
 		c.logger.Warn("vulnerabilities with unknown severity do not reach the threshold of --fail-on", "count", v.Unknown)
+	}
+	return nil
+}
+
+// unchecked says what of a scan was not compared with the vulnerabilities; nil if all was.
+func unchecked(v *api.VulnSummary, kev bool) error {
+	if missing := slices.DeleteFunc(slices.Clone(v.Unchecked), func(u string) bool { return u == "kev" && !kev }); len(missing) > 0 {
+		return fmt.Errorf("--fail-on: the server has no vulnerability data for %s: run chark-server vulndb update and scan again or, for the libraries that chark does not know (see the warnings of the scan), exclude their files or disable their plugin", strings.Join(missing, ", "))
+	}
+	switch {
+	case v.UncheckedComponents > 0:
+		return fmt.Errorf("--fail-on: %d components were not checked for vulnerabilities, because their exact name or version is not known: scan a lock file or the built artifact, that have the versions", v.UncheckedComponents)
+	case v.NoneChecked:
+		return errors.New("--fail-on: no component to check for vulnerabilities was found: scan a lock file or the built artifact")
 	}
 	return nil
 }
@@ -247,7 +271,17 @@ func (c *CLI) upload(ctx context.Context, cl *client.Client, project, target, pa
 		if in.Name == string(filepath.Separator) {
 			in.Name = "root"
 		}
-		return cl.Upload(ctx, project, in, func(w io.Writer) error { return pack(c.ctx, w, abs, exclude, c.logger) })
+		send := func(level int) (api.Scan, error) {
+			return cl.Upload(ctx, project, in, func(w io.Writer) error { return pack(c.ctx, w, abs, exclude, level, c.logger) })
+		}
+		// On the same machine compressing costs more than it saves, but it takes less space.
+		if cl.Local() && smaller(c.ctx, abs, exclude, maxPlain) {
+			sc, err := send(gzip.NoCompression)
+			if !client.HasCode(err, api.CodeTooLarge) && !client.HasCode(err, api.CodeStorageFull) {
+				return sc, err
+			}
+		}
+		return send(gzip.BestSpeed)
 	case !st.Mode().IsRegular():
 		return sc, fmt.Errorf("%s is neither a file nor a directory", path)
 	}
@@ -262,14 +296,46 @@ func (c *CLI) upload(ctx context.Context, cl *client.Client, project, target, pa
 	})
 }
 
+// maxPlain is how large a directory can be to be sent without compression.
+const maxPlain = 512 << 20
+
+// smaller reports whether the files of a directory are at most limit bytes.
+func smaller(ctx context.Context, dir string, exclude []string, limit int64) bool {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return false
+	}
+	defer root.Close()
+	err = fs.WalkDir(root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
+		switch {
+		case ctx.Err() != nil:
+			return ctx.Err()
+		case p == ".":
+			return err
+		case glob.Match(exclude, p) && d.IsDir():
+			return fs.SkipDir
+		case err != nil || !d.Type().IsRegular() || glob.Match(exclude, p):
+			return nil // pack says what cannot be read
+		}
+		if st, err := d.Info(); err == nil {
+			limit -= st.Size()
+		}
+		if limit < 0 {
+			return errors.New("larger")
+		}
+		return nil
+	})
+	return err == nil
+}
+
 // pack writes a directory as a tar.gz. Links are not followed: they may lead outside of it.
-func pack(ctx context.Context, w io.Writer, dir string, exclude []string, log *slog.Logger) error {
+func pack(ctx context.Context, w io.Writer, dir string, exclude []string, level int, log *slog.Logger) error {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return err
 	}
 	defer root.Close()
-	gz, _ := gzip.NewWriterLevel(w, gzip.BestSpeed) // the level is valid
+	gz, _ := gzip.NewWriterLevel(w, level) // the level is valid
 	tw := tar.NewWriter(gz)
 	skipped := 0
 	err = fs.WalkDir(root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
@@ -324,7 +390,7 @@ func pack(ctx context.Context, w io.Writer, dir string, exclude []string, log *s
 }
 
 const (
-	pollMin = 200 * time.Millisecond
+	pollMin = 100 * time.Millisecond
 	pollMax = 3 * time.Second
 	// maxFailures is how many times in a row the server may not answer while waiting.
 	maxFailures = 5
@@ -334,7 +400,10 @@ const (
 func (c *CLI) wait(cl *client.Client, project string, sc api.Scan) (api.Scan, error) {
 	path := client.Path("projects", project, "scans", sc.ID)
 	failures := 0
-	for pause := pollMin; sc.FinishedAt == nil; pause = min(pause*3/2, pollMax) {
+	start := time.Now()
+	// The pause is a part of the time already waited: what is lost at the end is little.
+	for sc.FinishedAt == nil {
+		pause := min(max(pollMin, time.Since(start)/10), pollMax)
 		select {
 		case <-c.ctx.Done():
 			ctx, cancel := context.WithTimeout(context.WithoutCancel(c.ctx), interruptGrace)
@@ -416,6 +485,9 @@ func (r *reportCmd) Execute([]string) error {
 	project, err := c.project(cl, cfg)
 	if err != nil {
 		return err
+	}
+	if r.AllowUnchecked && r.FailOn == "" {
+		return errAllowUnchecked
 	}
 	if err := c.checkFormats(cl, outs); err != nil {
 		return err

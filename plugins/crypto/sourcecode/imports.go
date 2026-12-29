@@ -1,6 +1,7 @@
 package sourcecode
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/joeg-ita/chark/internal/kb"
@@ -15,7 +16,11 @@ type file struct {
 	// all are the modules imported with *.
 	all []string
 	// constants are the strings and the numbers given to a name, by its last part.
-	constants map[string][]token
+	constants map[string][]constant
+	regions   []region
+	language  string
+	inner     []int  // the innermost function of each token
+	pairs     []int  // the index after the bracket that closes each one
 	skip      []bool // tokens of the imports
 	// globals are the names that mean a library without an import.
 	globals map[string]string
@@ -25,11 +30,12 @@ type file struct {
 
 func parse(src, language string) *file {
 	s, ok := syntaxes[language]
-	f := &file{aliases: map[string]string{}, constants: map[string][]token{}, strict: language == srclang.Python || language == srclang.JavaScript || language == srclang.Go}
+	f := &file{language: language, aliases: map[string]string{}, constants: map[string][]constant{}, strict: language == srclang.Python || language == srclang.JavaScript || language == srclang.Go}
 	if !ok {
 		return f
 	}
 	f.tokens = lex(src, s)
+	f.pair()
 	f.skip = make([]bool, len(f.tokens))
 	for i := 0; i < len(f.tokens); i++ {
 		end := i
@@ -66,6 +72,13 @@ func parse(src, language string) *file {
 			if f.is(i, "using") && !f.is(i+1, "(") && !f.is(i+1, "var") || f.is(i, "namespace") {
 				end = f.line(i)
 			}
+		case srclang.C:
+			// #if defined(TLS1_3_VERSION) asks what the library has.
+			if f.is(i, "#") && slices.Contains([]string{"if", "ifdef", "ifndef", "elif", "undef", "error", "warning", "pragma"}, f.at(i+1).text) {
+				for end = f.line(i); f.is(end-1, "\\") && end < len(f.tokens); {
+					end = f.line(end)
+				}
+			}
 		}
 		if end > i {
 			for k := i; k < min(end, len(f.skip)); k++ {
@@ -74,6 +87,7 @@ func parse(src, language string) *file {
 			i = end - 1
 		}
 	}
+	f.functions(language)
 	f.assignments()
 	return f
 }
@@ -148,24 +162,6 @@ func (f *file) python(i int) int {
 			}
 		}
 		return end
-	}
-	return i
-}
-
-// closing returns the index after the bracket that closes the one at i.
-func (f *file) closing(i int) int {
-	depth := 0
-	for ; i < len(f.tokens); i++ {
-		if t := f.tokens[i]; t.kind == punct {
-			switch t.text {
-			case "(", "[", "{":
-				depth++
-			case ")", "]", "}":
-				if depth--; depth <= 0 {
-					return i + 1
-				}
-			}
-		}
 	}
 	return i
 }
@@ -347,7 +343,9 @@ func (f *file) assignments() {
 		if !f.is(i, "=") && !f.is(i, ":=") && !f.is(i, ":") || f.at(i-1).kind != ident && f.at(i-1).kind != str {
 			continue
 		}
-		name := f.at(i - 1).text
+		at := i - 1
+		name := f.at(at).text
+		member := f.field(at)
 		if f.is(i, ":") && f.at(i+1).kind != str && f.at(i+1).kind != number {
 			// a type: "name: str = value", "const NAME: &str = value"
 			k := i + 1
@@ -358,7 +356,9 @@ func (f *file) assignments() {
 			}
 			i = k
 		}
-		f.constants[name] = append(f.constants[name], f.values(i+1)...)
+		if v := f.values(i + 1); len(v) > 0 {
+			f.constants[name] = append(f.constants[name], constant{at, v, member})
+		}
 	}
 }
 

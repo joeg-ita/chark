@@ -31,6 +31,8 @@ chark legge gli import di ogni file e riconosce le chiamate alle librerie che co
 | C, C++ | OpenSSL, Mbed TLS, libsodium, Libgcrypt, CNG, CommonCrypto |
 
 - **Un nome scelto a runtime** è segnalato come `Cipher chosen at run time`. Se lo stesso file contiene nomi adatti, come in una tabella di algoritmi, vengono segnalati anche quelli: il contesto dell'evidenza dice `near … that takes the name at run time`. Sono ciò che il codice può usare, non ciò che usa di certo.
+- **Il valore di una variabile** è cercato nella funzione della chiamata, in quelle che la contengono e fuori da ogni funzione. Un parametro senza valore di default è scelto a runtime.
+- **In C e C++** una lunga tabella di costanti, come quella delle cipher suite, è ciò che il programma conosce, non ciò che usa: il contesto dell'evidenza finisce con `in a table`.
 - **I test** sono saltati.
 - **Le copie delle dipendenze** (`node_modules`, `vendor`, `site-packages`…) sono saltate, e un avviso le conta. Per leggere anche quelle:
 

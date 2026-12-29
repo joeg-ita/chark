@@ -3,6 +3,8 @@ package java
 import (
 	"strconv"
 	"strings"
+
+	"github.com/joeg-ita/chark/pkg/model"
 )
 
 // groupRule assigns a groupId to an artifactId when the archive carries no Maven metadata.
@@ -71,6 +73,10 @@ var knownGroups = []groupRule{
 	{"ant", "org.apache.ant", 0}, {"ant-*", "org.apache.ant", 0}, {"dom4j", "org.dom4j", 0},
 	{"jdom2", "org.jdom", 0}, {"xmlpull", "xmlpull", 0},
 	{"groovy*", "org.apache.groovy", 4}, {"groovy*", "org.codehaus.groovy", 0},
+	{"jetty-jakarta-servlet-api", "org.eclipse.jetty.toolchain", 0}, {"jetty-jakarta-websocket-api", "org.eclipse.jetty.toolchain", 0},
+	{"jetty-javax-websocket-api", "org.eclipse.jetty.toolchain", 0}, {"jetty-servlet-api", "org.eclipse.jetty.toolchain", 0},
+	{"mortbay-apache-el", "org.mortbay.jasper", 0}, {"mortbay-apache-jsp", "org.mortbay.jasper", 0},
+	{"ecj", "org.eclipse.jdt", 0}, {"org.eclipse.osgi", "org.eclipse.platform", 0}, {"wiremock-standalone", "org.wiremock", 0},
 	{"jetty-*", "org.eclipse.jetty", 0}, {"tomcat-embed-*", "org.apache.tomcat.embed", 0},
 	{"snakeyaml", "org.yaml", 0}, {"xstream", "com.thoughtworks.xstream", 0},
 	{"okhttp", "com.squareup.okhttp3", 3}, {"okio", "com.squareup.okio", 0},
@@ -120,6 +126,34 @@ var knownGroups = []groupRule{
 	{"freemarker", "org.freemarker", 0}, {"tomcat-*", "org.apache.tomcat", 0},
 	{"objenesis", "org.objenesis", 0},
 	{"hibernate-core", "org.hibernate.orm", 6}, {"hibernate-core", "org.hibernate", 0},
+}
+
+// artifactNames are the published names: some projects write in the manifest, or give to the file, a name that is not
+// the one of the artifact.
+var artifactNames = map[string]artifact{
+	"org.mortbay.jasper.mortbay-apache-el":  {Group: "org.mortbay.jasper", Name: "mortbay-apache-el"},
+	"org.mortbay.jasper.mortbay-apache-jsp": {Group: "org.mortbay.jasper", Name: "mortbay-apache-jsp"},
+	"catalina-ant":                          {Group: "org.apache.tomcat", Name: "tomcat-catalina-ant"},
+	"org.tanukisoftware.wrapper":            {Group: "tanukisoft", Name: "wrapper"},
+}
+
+// rename corrects the identity taken from a manifest.
+func rename(c *model.Component, manifest map[string]string) {
+	if c.Identified.Method != model.IDManifest && c.Identified.Method != model.IDFilename {
+		return
+	}
+	if a, ok := artifactNames[c.Name]; ok && c.Group != a.Group {
+		c.Group, c.Name = a.Group, a.Name
+	}
+	// Tomcat names the file of the compiler of Eclipse after the release of Eclipse, 4.41; the
+	// artifact has the version of the manifest, 3.46.100.v20260826-1225, without the date.
+	if v, _, ok := strings.Cut(manifest["Bundle-Version"], ".v"); ok && c.Name == "ecj" && c.Group == "org.eclipse.jdt" && majorVersion(c.Version) == 4 {
+		c.Version = v
+	}
+	// The wrapper of Gradle downloads Gradle: it is a tool of the build, not an artifact of Maven.
+	if len(c.Locations) > 0 && strings.HasSuffix(c.Locations[0], "gradle-wrapper.jar") {
+		c.Ecosystem, c.Group, c.Name, c.Scope = "", "", "gradle-wrapper", model.ScopeExcluded
+	}
 }
 
 // guessGroup returns the groupId of an artifactId from the user rules, then the table, and

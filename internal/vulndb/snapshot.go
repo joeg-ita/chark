@@ -48,7 +48,7 @@ type Reader interface {
 var nvdFeed = regexp.MustCompile(`^nvd-[0-9]{4}$`)
 
 func known(feed string) bool {
-	return Ecosystems[feed] != "" || feed == KEV || feed == EPSS || feed == EUVD || nvdFeed.MatchString(feed)
+	return Ecosystems[feed] != "" || feed == FriendsOfPHP || feed == RubySec || feed == KEV || feed == EPSS || feed == EUVD || nvdFeed.MatchString(feed)
 }
 
 // Export writes a snapshot and returns its feeds and its SHA-512, to be signed.
@@ -180,7 +180,7 @@ func (r Record) valid(feed string) bool {
 		var c coverage
 		return json.Unmarshal(r.Data, &c) == nil && c.Feed == feed
 	}
-	if Ecosystems[feed] == "" && !(strings.HasPrefix(feed, NVD+"-") && strings.HasPrefix(r.Key, productKey)) {
+	if Ecosystems[feed] == "" && feed != FriendsOfPHP && feed != RubySec && !(strings.HasPrefix(feed, NVD+"-") && strings.HasPrefix(r.Key, productKey)) {
 		return (&Exploit{}).Add(feed, r.Data) == nil
 	}
 	var a Advisory

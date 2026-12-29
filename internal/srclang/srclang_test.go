@@ -14,6 +14,7 @@ func TestTestsAndDependencies(t *testing.T) {
 	for name, want := range map[string]bool{
 		"src/test/java/A.java": true, "src/ATest.java": true, "src/Latest.java": false, "a_test.go": true, "test_a.py": true, "conftest.py": true, "contest.py": false,
 		"a.spec.ts": true, "a.ts": false, "Acme.Tests/A.cs": true, "spec/a.rb": true, "a_spec.rb": true, "src/protest.rs": false, "src/tests.rs": true, "src/a_tests.rs": true,
+		"pkg/fixtures/a/package-lock.json": true, "lib/__fixtures__/pom.xml": true, "src/fixture.go": false,
 	} {
 		if Test(name) != want {
 			t.Errorf("test: %s", name)

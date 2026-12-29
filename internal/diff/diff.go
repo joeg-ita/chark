@@ -4,6 +4,7 @@ package diff
 
 import (
 	"cmp"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -18,6 +19,8 @@ const (
 	NoVulnerabilities = "vulnerabilities"
 	NoKEV             = "kev"
 	NoCryptography    = "cryptography"
+	// UncheckedComponents is set if there are more of them than before.
+	UncheckedComponents = "unchecked components"
 )
 
 // component is what has the same name in a scan, whatever its version and place.
@@ -89,6 +92,10 @@ func missing(from, to *model.Scan) (unchecked, notes []string) {
 		unchecked = slices.Compact(unchecked)
 		if len(unchecked) > 0 {
 			notes = append(notes, "a scan had no vulnerability data for: "+strings.Join(unchecked, ", "))
+		}
+		if n := y.UncheckedComponents - x.UncheckedComponents; n > 0 {
+			unchecked = append(unchecked, UncheckedComponents)
+			notes = append(notes, fmt.Sprintf("%d components more than before were not checked for vulnerabilities, because their exact name or version is not known", n))
 		}
 	}
 	if from.PQC == nil || to.PQC == nil {

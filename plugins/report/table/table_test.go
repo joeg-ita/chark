@@ -136,3 +136,31 @@ func TestVulnerabilities(t *testing.T) {
 		t.Errorf("not looked for:\n%s", out)
 	}
 }
+
+// What was not checked never looks like what is fine.
+func TestUnchecked(t *testing.T) {
+	for want, db := range map[string]model.VulnDB{
+		"no known vulnerabilities\n":                                                                                                     {},
+		"vulnerabilities not checked: no component to compare was found":                                                                 {NoneChecked: true},
+		"vulnerabilities not checked: the exact name or version of the 2 components is not known":                                        {NoneChecked: true, UncheckedComponents: 2},
+		"no known vulnerabilities in the components checked (without data for: npm), but 2 were not: their exact name or version is not": {UncheckedComponents: 2, Unchecked: []string{"npm"}},
+	} {
+		s := testutil.SampleScan()
+		s.Vulnerabilities, s.Metadata.VulnDB = nil, &db
+		if out := write(t, s); !strings.Contains(out, want) {
+			t.Errorf("no %q in:\n%s", want, out)
+		}
+	}
+	s := testutil.SampleScan()
+	s.Metadata.VulnDB = &model.VulnDB{}
+	s.Vulnerabilities = []*model.Vulnerability{{ID: "CVE-2021-44228", Severity: model.SeverityCritical, Affects: []model.Affected{{Component: "c-lib"}}}}
+	c := s.Component("c-lib")
+	c.Scope, c.Properties = model.ScopeExcluded, map[string]string{model.PropTest: "true"}
+	if out := write(t, s); !strings.Contains(out, " (test)") || strings.Contains(out, " (dev)") {
+		t.Error(out)
+	}
+	s.Metadata.VulnDB.UncheckedComponents = 3
+	if out := write(t, s); !strings.Contains(out, "3 components were not checked") {
+		t.Error(out)
+	}
+}

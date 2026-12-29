@@ -47,6 +47,7 @@ Options of `scan`, `sbom`, `cbom` and `pqc`. Those marked with ● are also of `
 | `-f`, `--format FORMAT[=FILE]` | ● | [Format](report.md), repeatable. Without `=FILE` it writes to stdout. |
 | `-o`, `--output DIR` | ● | Directory of the relative files. |
 | `--fail-on LEVEL` | ● | `critical`, `high`, `medium`, `low`, `unknown` or `kev`: see [Vulnerabilities](vulnerabilita.md). |
+| `--allow-unchecked` | ● | With `--fail-on`: only warns about [what was not checked](vulnerabilita.md#unchecked), instead of exiting with `2`. |
 | `--policy` | ● | Applies the [policies](policy.md) of the server and of the project. |
 | `--profile ID` | ● | Post-quantum [profiles](post-quantum.md), repeatable or separated by commas. |
 | `-t`, `--target SLUG` |  | Target of the project (`CHARK_TARGET`). Without a path, its repository is scanned. |
@@ -148,6 +149,6 @@ Ctrl-C cancels the scan, also on the server.
 | `chark plugin list` | The plugins of the server. |
 | `chark config init [FILE]` | Writes a commented `chark.yml`. |
 | `chark config validate` | Checks the configuration. |
-| `chark version` | Prints the version. |
+| `chark version`, `chark --version` | Prints the version. |
 
 The commands of the server are in [`chark-server`](../operazioni/server.md).

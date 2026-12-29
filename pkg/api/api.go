@@ -626,6 +626,10 @@ type VulnSummary struct {
 	NotAffected int `json:"notAffected,omitempty"`
 	// Unchecked are the ecosystems of the target without data, plus "kev" if that is missing.
 	Unchecked []string `json:"unchecked,omitempty"`
+	// UncheckedComponents were not compared with the data, because their exact name or version is
+	// not known; NoneChecked is set if there was nothing to compare.
+	UncheckedComponents int  `json:"uncheckedComponents,omitempty"`
+	NoneChecked         bool `json:"noneChecked,omitempty"`
 }
 
 // ScannedRepo is a repository and the commit that was scanned.
@@ -675,7 +679,7 @@ type ScanDiff struct {
 	From string `json:"from"` // IDs of the scans
 	To   string `json:"to"`
 	// Unchecked is what could not be compared: ecosystems without vulnerability data, "kev",
-	// "vulnerabilities" or "cryptography". The notes say why.
+	// "vulnerabilities", "cryptography" or "unchecked components". The notes say why.
 	Unchecked       []string              `json:"unchecked,omitempty"`
 	Notes           []string              `json:"notes,omitempty"`
 	Components      []ComponentChange     `json:"components"`

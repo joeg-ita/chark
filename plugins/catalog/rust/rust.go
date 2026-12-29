@@ -1,4 +1,4 @@
-// Package rust catalogs Rust crates: Cargo.lock, the list that cargo-auditable puts in the
+// Package rust catalogs Rust crates: Cargo.lock (without it, what Cargo.toml asks for), the list that cargo-auditable puts in the
 // binaries and, for the others, the crates named in the messages of the program.
 package rust
 
@@ -20,6 +20,7 @@ import (
 	"github.com/package-url/packageurl-go"
 	"github.com/pelletier/go-toml/v2"
 
+	"github.com/joeg-ita/chark/internal/locks"
 	"github.com/joeg-ita/chark/pkg/model"
 	"github.com/joeg-ita/chark/pkg/plugin"
 )
@@ -46,6 +47,9 @@ func (cataloger) Match(f plugin.FileInfo) bool {
 	if f.Name() == "Cargo.lock" {
 		return true
 	}
+	if f.Name() == "Cargo.toml" {
+		return locks.Ours(f.Path)
+	}
 	switch f.Ext() {
 	case ".class", ".jar", ".o", ".a":
 		return false
@@ -54,7 +58,11 @@ func (cataloger) Match(f plugin.FileInfo) bool {
 }
 
 func (cataloger) Catalog(_ context.Context, in plugin.Input) (*model.Partial, error) {
-	if in.File().Name() != "Cargo.lock" {
+	switch in.File().Name() {
+	case "Cargo.lock":
+	case "Cargo.toml":
+		return catalogManifest(in)
+	default:
 		return catalogBinary(in)
 	}
 	b, err := plugin.ReadAll(in, maxSize)

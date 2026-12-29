@@ -39,6 +39,9 @@ type Scan struct {
 	// ArchiveExtensions are the extensions opened as zip archives, in addition to the
 	// defaults (jar, war, ear, ...).
 	ArchiveExtensions []string `yaml:"archive_extensions"`
+	// MarkTests gives the scope "excluded" to the components that are only in the directories of
+	// the tests, so that they do not count for --fail-on.
+	MarkTests bool `yaml:"mark_tests"`
 }
 
 // Default returns the configuration used when no file exists.
@@ -50,6 +53,7 @@ func Default() *Config {
 			MaxNestedSize: 1 << 30,
 			MaxTotalBytes: 8 << 30,
 			Exclude:       []string{".git", ".hg", ".svn"},
+			MarkTests:     true,
 		},
 		Plugins: map[string]map[string]any{},
 	}

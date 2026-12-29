@@ -17,7 +17,7 @@ func (c *CLI) updater(cfg *config.Server, st *postgres.Store) *vulndb.Updater {
 	v := cfg.VulnDB
 	return &vulndb.Updater{DB: st, Dir: filepath.Join(cfg.DataDir, "vulndb"), Logger: c.logger.With(slog.String("component", "vulndb")),
 		Client: vulndb.NewClient(), Pause: 5 * time.Second, Now: time.Now,
-		Sources: vulndb.Sources{OSV: v.OSVURL, KEV: v.KEVURL, EPSS: v.EPSSURL, NVD: v.NVDURL, EUVD: v.EUVDURL, Ecosystems: v.Ecosystems}}
+		Sources: vulndb.Sources{OSV: v.OSVURL, KEV: v.KEVURL, EPSS: v.EPSSURL, NVD: v.NVDURL, EUVD: v.EUVDURL, FriendsOfPHP: v.FriendsOfPHPURL, RubySec: v.RubySecURL, Ecosystems: v.Ecosystems}}
 }
 
 func (c *CLI) vulnUpdate() error {

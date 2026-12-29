@@ -45,7 +45,7 @@ $ echo $?
 1
 ```
 
-I report vengono scritti prima che il gate decida, quindi ci sono anche quando la build fallisce. Un server senza dati per l'ecosistema dell'artefatto dà `2`: "non verificato" non sembra mai "nessuna vulnerabilità".
+I report vengono scritti prima che il gate decida, quindi ci sono anche quando la build fallisce. Un server senza dati per l'ecosistema dell'artefatto, o componenti senza versione esatta, danno `2`: "non verificato" non sembra mai "nessuna vulnerabilità". Scansiona l'artefatto compilato o versiona il lock file; `--allow-unchecked` [lo accetta](../guida/vulnerabilita.md#unchecked).
 
 ## 4. Solo ciò che è nuovo
 

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"os"
 	"runtime"
 	"slices"
@@ -21,6 +22,7 @@ import (
 	"time"
 
 	"github.com/joeg-ita/chark/internal/config"
+	"github.com/joeg-ita/chark/internal/srclang"
 	"github.com/joeg-ita/chark/internal/version"
 	"github.com/joeg-ita/chark/pkg/model"
 	"github.com/joeg-ita/chark/pkg/plugin"
@@ -123,6 +125,9 @@ func (e *Engine) Run(ctx context.Context, opts Options) (*model.Scan, error) {
 	linkContainment(scan, v.installed)
 	dropTrusted(scan, v.installed)
 	linkCrypto(scan)
+	if e.cfg.MarkTests {
+		markTests(scan)
+	}
 	scan.Normalize() // the files are read in parallel: the analyzers must not see in which order
 	if opts.Match != nil {
 		if err := opts.Match(ctx, scan); err != nil {
@@ -372,6 +377,35 @@ func linkCrypto(scan *model.Scan) {
 				seen[r] = true
 				scan.Relationships = append(scan.Relationships, r)
 			}
+		}
+	}
+}
+
+// markTests tells what is only in the tests of the target, that nobody ships. In a system the
+// names of the directories mean something else: /usr/lib/python3/test is installed.
+func markTests(scan *model.Scan) {
+	if slices.ContainsFunc(scan.Components, (*model.Component).OfSystem) {
+		return
+	}
+	test := func(location string) bool {
+		outer, _, _ := strings.Cut(location, model.LocationSep)
+		return srclang.Test(outer)
+	}
+	mark := func(p *map[string]string) {
+		if *p = maps.Clone(*p); *p == nil {
+			*p = map[string]string{}
+		}
+		(*p)[model.PropTest] = "true"
+	}
+	for _, c := range scan.Components {
+		if c.ID != RootID && len(c.Locations) > 0 && !slices.ContainsFunc(c.Locations, func(l string) bool { return !test(l) }) {
+			mark(&c.Properties)
+			c.Scope = model.ScopeExcluded
+		}
+	}
+	for _, a := range scan.CryptoAssets {
+		if len(a.Evidence) > 0 && !slices.ContainsFunc(a.Evidence, func(e model.Evidence) bool { return !test(e.Location) }) {
+			mark(&a.Properties)
 		}
 	}
 }

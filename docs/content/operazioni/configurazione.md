@@ -70,6 +70,7 @@ scan:
   max_total_bytes: 8GiB
   exclude: [.git, .hg, .svn]
   archive_extensions: []
+  mark_tests: true          # what is only in the directories of the tests does not count for --fail-on
 
 # Scans of remote repositories, https only. Private addresses are refused.
 git:
@@ -100,7 +101,7 @@ web:
 vulndb:
   update_every: 0s          # e.g. 24h; 0s = only with chark-server vulndb update
   recheck: true             # after an update, compares again the last scan of each target
-  ecosystems: [maven, golang, pypi, npm, nuget, composer, cargo, gem, debian, alpine, redhat, rocky, almalinux]
+  ecosystems: [maven, golang, pypi, npm, nuget, composer, cargo, gem, pub, github, debian, alpine, redhat, rocky, almalinux]
                             # also ubuntu (1 GB to download) and wolfi (350 MB)
   # The addresses can be those of a mirror; "" turns a source off.
   osv_url: https://osv-vulnerabilities.storage.googleapis.com
@@ -108,6 +109,9 @@ vulndb:
   epss_url: https://epss.empiricalsecurity.com/epss_scores-current.csv.gz
   nvd_url: https://nvd.nist.gov/feeds/json/cve/2.0   # vulnerabilities of C and C++; severity and CWE that the advisories do not say
   euvd_url: https://euvdservices.enisa.europa.eu/api/dump/cve-euvd-mapping   # European identifiers
+  # Advisories of two communities, for PHP and Ruby.
+  friendsofphp_url: https://codeload.github.com/FriendsOfPHP/security-advisories/zip/refs/heads/master
+  rubysec_url: https://codeload.github.com/rubysec/ruby-advisory-db/zip/refs/heads/master
 
 # plugins.<name>: enabled plus the plugin's own options. For example:
 #   java: {groups: {"acme-*": com.acme}}   # groupId of the jars without Maven metadata

@@ -4,6 +4,23 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 
 ## Unreleased
 
+## 0.1.0 (2026-12-29)
+
+The first version. chark finds the components, the cryptography and the vulnerabilities of what you release, in one pass, and says what to migrate to post-quantum algorithms and until when.
+
+- **Server and client**: the server runs the scans and keeps the results in PostgreSQL; the command `chark` and the [web interface](https://joeg-ita.github.io/chark/guida/web/) use it. Projects, targets, roles, API keys, audit.
+- **What it reads**: archives nested at any depth, Go and Rust binaries, wheels, lock files and git repositories of the ten most used languages, and container images with the packages of the distribution.
+- **Reports**: CycloneDX 1.7 (SBOM and CBOM), SPDX 2.3, SARIF, OpenVEX, HTML and a plan for the post-quantum migration with the deadlines of NIST, EU, BSI and CNSA 2.0.
+- **Cryptography** from bytecode, binaries, source code, configurations, certificates, keys and keystores.
+- **Vulnerabilities** from a local copy of OSV, CISA KEV, EPSS, NVD and EUVD, also as of a past date and without the internet. The server checks the last results again when the data changes, and tells the webhooks.
+- **Rules**: policies in Rego of the project and of the server, exceptions with an end, comparison of releases, `--fail-on` for the pipelines.
+- **Access**: passwords, OpenID Connect and LDAP, with roles for the groups.
+- **Installation** as a program, with Docker Compose or on Kubernetes with Helm. The archives and the image are signed, with their SBOM.
+
+Not tried yet in a real environment: Active Directory (LDAP was tried with OpenLDAP), OpenID Connect providers other than Dex, webhooks towards Slack and Mattermost, more than one replica on Kubernetes, and the web interface in browsers other than Chrome. If something there does not work, open an [issue](https://github.com/joeg-ita/chark/issues).
+
+From 0.1.0-rc.6 the program does not change. From an earlier candidate, make a backup before the upgrade: the database is migrated. The sections below say what changed in each one.
+
 ## 0.1.0-rc.6 (2026-12-29)
 
 Sixth candidate for the first version: do not use it in production. The database does not change since 0.1.0-rc.5. Changes since then:

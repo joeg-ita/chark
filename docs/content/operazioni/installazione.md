@@ -4,7 +4,7 @@ The server needs PostgreSQL 16 or later and a directory. It can run in container
 
 ## Releases { #releases }
 
-The [releases](https://github.com/joeg-ita/chark/releases) have the client and the server for Linux and macOS, on amd64 and arm64, and the client for Windows. The image is `ghcr.io/joeg-ita/chark-server`. Until the first one is published, build from the sources as below.
+The [releases](https://github.com/joeg-ita/chark/releases) have the client and the server for Linux and macOS, on amd64 and arm64, and the client for Windows. The image is `ghcr.io/joeg-ita/chark-server`.
 
 Each release comes from the workflow of the repository, which signs with its own identity what it builds: no key to keep or to lose. With the [GitHub client](https://cli.github.com/) check it before installing:
 

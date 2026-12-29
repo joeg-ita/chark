@@ -3,7 +3,7 @@ name: chark
 description: SBOM, CBOM, vulnerabilities and post-quantum readiness of the artifacts that you release
 type: application
 version: 0.1.0
-appVersion: 0.1.0-rc.6 # the last version in CHANGELOG.md
+appVersion: 0.1.0 # the last version in CHANGELOG.md
 home: https://joeg-ita.github.io/chark/
 sources: [https://github.com/joeg-ita/chark]
 kubeVersion: ">=1.27.0-0"

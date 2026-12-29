@@ -71,7 +71,7 @@ They need the same database, the same `data_dir` (a shared filesystem) and the s
 |---|---|
 | The database, with `pg_dump` | Projects, users, scans, audit and vulnerability data. |
 | `secrets_key_file`, somewhere else | Without it the git tokens in the backup cannot be read. With it, whoever has the backup can. |
-| `chark-server.yml` and its files | Configuration, profiles, secret of the OIDC client. |
+| `chark-server.yml` and its files | Configuration, profiles, secret of the OIDC client, password for the directory. |
 
 `data_dir` has only work in progress.
 

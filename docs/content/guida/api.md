@@ -104,6 +104,9 @@ They look in every project that the caller can see. See [Searching across projec
 | `GET` | `…/members` | The members. | `project-admin`, `auditor` |
 | `PUT` | `…/members/{user}` | Adds one or changes the role. | `project-admin` |
 | `DELETE` | `…/members/{user}` | Removes one. | `project-admin` |
+| `GET` | `…/groups` | The groups with a role. | `project-admin`, `auditor` |
+| `PUT` | `…/groups/{group}` | Gives a role to a group: `oidc:NAME` or `ldap:NAME`. | `project-admin` |
+| `DELETE` | `…/groups/{group}` | Removes it. | `project-admin` |
 | `GET` | `…/keys` | The API keys, without their value. | `project-admin`, `auditor` |
 | `POST` | `…/keys` | Issues one: its value is only in this answer. | `project-admin` |
 | `POST` | `…/keys/{key}/rotate` | Replaces it. | `project-admin` |
@@ -122,8 +125,12 @@ They look in every project that the caller can see. See [Searching across projec
 | `PATCH` | `/users/{user}` | Enables or disables. | `user-admin` |
 | `PUT` | `/users/{user}/password` | Resets the password. | `user-admin` |
 | `PUT` | `/users/{user}/oidc` | Login with the identity provider only. | `user-admin` |
+| `PUT` | `/users/{user}/ldap` | Login with the directory only. | `user-admin` |
 | `PUT` | `/users/{user}/role` | Gives an administrative role. | `system-admin` |
 | `DELETE` | `/users/{user}/role` | Removes it. | `system-admin` |
+| `GET` | `/groups` | The groups with an administrative role. | `user-admin`, `auditor` |
+| `PUT` | `/groups/{group}` | Gives one to a group. | `system-admin` |
+| `DELETE` | `/groups/{group}` | Removes it. | `system-admin` |
 | `GET` | `/audit` | The events, the newest first; `?project=`. | `auditor` |
 
 ### Session and server

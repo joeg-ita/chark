@@ -23,6 +23,7 @@ import (
 	"github.com/joeg-ita/chark/internal/authz"
 	"github.com/joeg-ita/chark/internal/config"
 	"github.com/joeg-ita/chark/internal/jobs"
+	"github.com/joeg-ita/chark/internal/ldap"
 	"github.com/joeg-ita/chark/internal/metrics"
 	"github.com/joeg-ita/chark/internal/oidc"
 	"github.com/joeg-ita/chark/internal/prompt"
@@ -165,8 +166,29 @@ func authConfig(cfg *config.Server) authn.Config {
 	a := authn.DefaultConfig()
 	a.SessionTTL, a.KeyDefaultTTL, a.KeyMaxTTL = cfg.Auth.SessionTTL, cfg.Auth.APIKeyDefaultTTL, cfg.Auth.APIKeyMaxTTL
 	o := cfg.Auth.OIDC
-	a.OIDC = oidc.Config{Issuer: o.Issuer, ClientID: o.ClientID, UsernameClaim: o.UsernameClaim, Scopes: o.Scopes, CreateUsers: o.CreateUsers, RedirectPort: o.RedirectPort}
+	a.OIDC = oidc.Config{Issuer: o.Issuer, ClientID: o.ClientID, UsernameClaim: o.UsernameClaim, GroupsClaim: o.GroupsClaim, Scopes: o.Scopes, CreateUsers: o.CreateUsers, RedirectPort: o.RedirectPort}
 	return a
+}
+
+// identity adds to authConfig the secrets for the provider and for the directory.
+func identity(cfg *config.Server) (authn.Config, error) {
+	a := authConfig(cfg)
+	var err error
+	if a.OIDC.ClientSecret, err = cfg.OIDCSecret(); err != nil {
+		return a, err
+	}
+	l := cfg.Auth.LDAP
+	a.LDAP = ldap.Config{URL: l.URL, StartTLS: l.StartTLS, BindDN: l.BindDN, UserBase: l.UserBase, UserFilter: l.UserFilter, UsernameAttribute: l.UsernameAttribute,
+		IDAttribute: l.IDAttribute, GroupBase: l.GroupBase, GroupFilter: l.GroupFilter, GroupName: l.GroupAttribute, CreateUsers: l.CreateUsers}
+	if a.LDAP.BindPassword, err = cfg.LDAPPassword(); err != nil {
+		return a, err
+	}
+	if l.URL != "" && l.CAFile != "" {
+		if a.LDAP.CA, err = os.ReadFile(l.CAFile); err != nil {
+			return a, fmt.Errorf("auth.ldap.ca_file: %w", err)
+		}
+	}
+	return a, nil
 }
 
 func (c *CLI) serve() error {
@@ -180,8 +202,8 @@ func (c *CLI) serve() error {
 		return err
 	}
 	defer reg.Close()
-	ac := authConfig(cfg)
-	if ac.OIDC.ClientSecret, err = cfg.OIDCSecret(); err != nil {
+	ac, err := identity(cfg)
+	if err != nil {
 		return err
 	}
 	auth, err := authn.New(st, ac, c.logger)
@@ -227,7 +249,10 @@ func (c *CLI) serve() error {
 		go func() { _ = srv.Serve(mln) }() // ends with Close
 		c.logger.Info("metrics", "address", mln.Addr().String())
 	}
-	go c.cleanup(auth)
+	go c.every(time.Hour, "deleting the expired sessions", auth.Cleanup)
+	if every := cfg.Auth.LDAP.RefreshEvery; auth.HasLDAP() && every > 0 {
+		go c.every(every, "reading again the groups of the directory", auth.RefreshLDAP)
+	}
 	// The scans stop with the server, also when it is an error that stops it.
 	ctx, stop := context.WithCancel(c.ctx)
 	done := make(chan struct{})
@@ -276,12 +301,13 @@ func (c *CLI) listen(ln net.Listener, h http.Handler, cfg *config.Server) error 
 	return srv.Shutdown(ctx)
 }
 
-func (c *CLI) cleanup(auth *authn.Service) {
-	t := time.NewTicker(time.Hour)
+// every does something now and then periodically, until the server stops.
+func (c *CLI) every(period time.Duration, what string, fn func(context.Context) error) {
+	t := time.NewTicker(period)
 	defer t.Stop()
 	for {
-		if err := auth.Cleanup(c.ctx); err != nil && c.ctx.Err() == nil {
-			c.logger.Error("deleting the expired sessions", "error", err)
+		if err := fn(c.ctx); err != nil && c.ctx.Err() == nil {
+			c.logger.Error(what, "error", err)
 		}
 		select {
 		case <-c.ctx.Done():
@@ -402,6 +428,15 @@ func (c *CLI) configValidate() error {
 	defer reg.Close()
 	if _, err := jobs.FromServer(cfg); err != nil { // reads the key of the credentials
 		return err
+	}
+	ac, err := identity(cfg)
+	if err != nil {
+		return err
+	}
+	if ac.LDAP.URL != "" { // the filters and the authority
+		if _, err := ldap.New(ac.LDAP); err != nil {
+			return fmt.Errorf("auth.ldap: %w", err)
+		}
 	}
 	src := cfg.Path
 	if src == "" {

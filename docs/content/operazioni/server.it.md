@@ -8,7 +8,7 @@ chark-server [-c FILE] COMANDO
 |---|---|
 | `serve` | Avvia API e worker. |
 | `admin create UTENTE` | Crea un `system-admin`. Chiede la password, o la legge da stdin. |
-| `admin reset-password UTENTE` | Dà una password nuova a un utente qualsiasi, anche a chi entra con OIDC. |
+| `admin reset-password UTENTE` | Dà una password nuova a un utente qualsiasi, anche a chi entra con OIDC o LDAP. |
 | `config init [FILE]` | Scrive la configurazione commentata. |
 | `config validate` | Controlla la configurazione, comprese le opzioni dei plugin. |
 | `migrate` | Aggiorna lo schema del database. Lo fa anche `serve`. |
@@ -26,6 +26,7 @@ chark-server [-c FILE] COMANDO
 |---|---|
 | `CHARK_SERVER_CONFIG` | File di configurazione, come `-c`. Default: `./chark-server.yml`. |
 | `CHARK_DATABASE_URL` | URL di PostgreSQL, al posto di `database.url_file`. |
+| `CHARK_LDAP_BIND_PASSWORD` | Password di `auth.ldap.bind_dn`, al posto del file. |
 | `CHARK_OIDC_CLIENT_SECRET` | Segreto del client OIDC, al posto del file. |
 
 Le chiavi del file sono in [Configurazione](configurazione.md).

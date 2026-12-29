@@ -97,6 +97,9 @@ Ctrl-C annulla la scansione, anche sul server.
 | `chark member list` | I membri. |
 | `chark member set USER ROLE` | `project-admin`, `scanner`, `viewer`. |
 | `chark member remove USER` | Toglie un membro. |
+| `chark member groups` | I gruppi con un ruolo sul progetto. |
+| `chark member set-group GROUP ROLE` | Ne dà uno a un gruppo: `oidc:NOME` o `ldap:NOME`. |
+| `chark member remove-group GROUP` | Lo toglie. |
 | `chark key list` | Le API key, senza il valore. |
 | `chark key create NAME` | `--role scanner\|viewer`, `--ttl DURATA`. Su stdout va solo la chiave. |
 | `chark key rotate KEY_ID` | La sostituisce; `--grace` è per quanto funziona ancora la vecchia (24h). |
@@ -129,12 +132,15 @@ Ctrl-C annulla la scansione, anche sul server.
 | Comando | Cosa fa |
 |---|---|
 | `chark user list` | Gli utenti. |
-| `chark user create USER` | `--role` per un ruolo amministrativo, `--oidc` per chi entra con il provider. |
+| `chark user create USER` | `--role` per un ruolo amministrativo, `--oidc` o `--ldap` per chi entra con il provider o con la directory. |
 | `chark user disable USER` | Disabilita un utente e ne chiude le sessioni. |
 | `chark user enable USER` | Riabilita un utente. |
 | `chark user reset-password USER` | Imposta una password nuova. |
 | `chark user set-oidc USER` | Da ora l'utente entra con il provider, senza password. |
-| `chark user set-role USER ROLE` | `system-admin`, `user-admin`, `auditor`, `none`. |
+| `chark user set-ldap USER` | Da ora l'utente entra con la directory, senza password qui. |
+| `chark user set-role USER ROLE` | `system-admin`, `security-admin`, `user-admin`, `auditor`, `none`. |
+| `chark group list` | I gruppi con un ruolo amministrativo. |
+| `chark group set-role GROUP ROLE` | Ne dà uno a un gruppo, o lo toglie con `none`. |
 | `chark audit` | Eventi di audit, dai più recenti. `-n` quanti (50), `-p` solo quelli di un progetto. |
 | `chark plugin list` | I plugin del server. |
 | `chark config init [FILE]` | Scrive un `chark.yml` commentato. |

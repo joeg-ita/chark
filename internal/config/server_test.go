@@ -82,6 +82,16 @@ func TestInvalidServer(t *testing.T) {
 		"auth: {oidc: {issuer: 'https://id.example', client_id: x, username_claim: ''}}":     "username_claim",
 		"auth: {oidc: {issuer: 'https://id.example', client_id: x, redirect_port: 70000}}":   "redirect_port",
 		"auth: {oidc: {issuer: 'https://id.example', client_id: x, client_secret: hunter2}}": "client_secret",
+		"auth: {ldap: {bind_dn: x}}":                                                          "url is required",
+		"auth: {ldap: {url: 'https://x', user_base: x}}":                                      "ldaps://",
+		"auth: {ldap: {url: 'ldaps://u:p@x', user_base: x}}":                                  "ldaps://",
+		"auth: {ldap: {url: 'ldap://ldap.example', user_base: x}}":                            "in the clear",
+		"auth: {ldap: {url: 'ldaps://x', start_tls: true, user_base: x}}":                     "start_tls",
+		"auth: {ldap: {url: 'ldaps://x'}}":                                                    "user_base",
+		"auth: {ldap: {url: 'ldaps://x', user_base: x, user_filter: (uid=*)}}":                "{username}",
+		"auth: {ldap: {url: 'ldaps://x', user_base: x, group_base: x, group_filter: (cn=*)}}": "{dn}",
+		"auth: {ldap: {url: 'ldaps://x', user_base: x, refresh_every: 1s}}":                   "refresh_every",
+		"auth: {ldap: {url: 'ldaps://x', user_base: x, bind_password: hunter2}}":              "bind_password",
 		"data_dir: ''":                        "data_dir",
 		"uploads: {max_size: 30GiB}":          "uploads",
 		"scan: {workers: 0}":                  "workers",
@@ -158,5 +168,37 @@ func TestOIDCSecret(t *testing.T) {
 	t.Setenv(OIDCSecretEnv, "env")
 	if v, _ := s.OIDCSecret(); v != "env" {
 		t.Errorf("from the environment: %q", v)
+	}
+}
+
+func TestLDAPPassword(t *testing.T) {
+	t.Setenv(LDAPPasswordEnv, "")
+	const content = "auth: {ldap: {url: 'ldap://ldap.example', start_tls: true, user_base: x, group_base: y"
+	s, err := loadServer(t, content+"}}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, err := s.LDAPPassword(); v != "" || err != nil {
+		t.Errorf("anonymous: %q, %v", v, err)
+	}
+	s.Auth.LDAP.BindDN = "cn=chark"
+	if _, err := s.LDAPPassword(); err == nil || !strings.Contains(err.Error(), LDAPPasswordEnv) {
+		t.Errorf("a name without a password: %v", err)
+	}
+	s.Auth.LDAP.BindPasswordFile = filepath.Join(t.TempDir(), "pw")
+	if err := os.WriteFile(s.Auth.LDAP.BindPasswordFile, []byte("file\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := s.LDAPPassword(); v != "file" || err != nil {
+		t.Errorf("from the file: %q, %v", v, err)
+	}
+	t.Setenv(LDAPPasswordEnv, "env")
+	if v, err := s.LDAPPassword(); v != "env" || err != nil {
+		t.Errorf("from the environment: %q, %v", v, err)
+	}
+	for _, u := range []string{"ldap://127.0.0.1:389", "ldap://localhost", "ldaps://ldap.example:1636"} {
+		if _, err := loadServer(t, "auth: {ldap: {url: '"+u+"', user_base: x}}"); err != nil {
+			t.Errorf("%s: %v", u, err)
+		}
 	}
 }

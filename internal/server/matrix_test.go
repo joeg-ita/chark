@@ -25,6 +25,7 @@ const (
 	badToken    = "bad token"
 	noRole      = "user without roles"
 	systemAdmin = "system-admin"
+	secAdmin    = "security-admin"
 	userAdmin   = "user-admin"
 	auditor     = "auditor"
 	admin       = "project-admin"
@@ -37,13 +38,13 @@ const (
 )
 
 var (
-	users    = []string{noRole, systemAdmin, userAdmin, auditor, admin, scanner, viewer, otherAdmin}
+	users    = []string{noRole, systemAdmin, secAdmin, userAdmin, auditor, admin, scanner, viewer, otherAdmin}
 	keys     = []string{scannerKey, viewerKey, otherKey}
 	callers  = slices.Concat([]string{anonymous, badToken}, users, keys)
 	anybody  = callers
 	signedIn = slices.Concat(users, keys)
 	// Who can see the project "web". For the others it does not exist.
-	insiders = []string{systemAdmin, auditor, admin, scanner, viewer, scannerKey, viewerKey}
+	insiders = []string{systemAdmin, secAdmin, auditor, admin, scanner, viewer, scannerKey, viewerKey}
 )
 
 const regoPolicy = `{"rego":"package chark\ndeny contains \"x\" if false"}`
@@ -74,6 +75,13 @@ var matrix = map[string]struct {
 	"PATCH /api/v1/users/{user}":                        {"/api/v1/users/target", `{"disabled":true}`, []string{systemAdmin, userAdmin}},
 	"PUT /api/v1/users/{user}/password":                 {"/api/v1/users/target/password", `{"password":"another long password"}`, []string{systemAdmin, userAdmin}},
 	"PUT /api/v1/users/{user}/oidc":                     {"/api/v1/users/target/oidc", "", []string{systemAdmin, userAdmin}},
+	"PUT /api/v1/users/{user}/ldap":                     {"/api/v1/users/target/ldap", "", []string{systemAdmin, userAdmin}},
+	"GET /api/v1/groups":                                {"/api/v1/groups", "", []string{systemAdmin, userAdmin, auditor}},
+	"PUT /api/v1/groups/{group}":                        {"/api/v1/groups/ldap:new", `{"role":"auditor"}`, []string{systemAdmin}},
+	"DELETE /api/v1/groups/{group}":                     {"/api/v1/groups/ldap:known", "", []string{systemAdmin}},
+	"GET /api/v1/projects/{project}/groups":             {"/api/v1/projects/web/groups", "", []string{systemAdmin, auditor, admin}},
+	"PUT /api/v1/projects/{project}/groups/{group}":     {"/api/v1/projects/web/groups/ldap:new", `{"role":"viewer"}`, []string{systemAdmin, admin}},
+	"DELETE /api/v1/projects/{project}/groups/{group}":  {"/api/v1/projects/web/groups/ldap:known", "", []string{systemAdmin, admin}},
 	"PUT /api/v1/users/{user}/role":                     {"/api/v1/users/target/role", `{"role":"auditor"}`, []string{systemAdmin}},
 	"DELETE /api/v1/users/{user}/role":                  {"/api/v1/users/target/role", "", []string{systemAdmin}},
 	"GET /api/v1/projects":                              {"/api/v1/projects", "", signedIn},
@@ -140,7 +148,7 @@ func TestAuthorizationMatrix(t *testing.T) {
 	idp := oidctest.New(t)
 	provider := oidcConfig(idp)
 	idp.As("1", "ada")
-	if _, err := f.store.CreateUser(ctx, store.User{Username: "ada", CreatedAt: time.Now()}); err != nil {
+	if _, err := f.store.CreateUser(ctx, store.User{Username: "ada", Login: store.LoginOIDC, CreatedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	tokens := map[string]string{badToken: "chark_0000000000000000_" + strings.Repeat("0", 64)}
@@ -152,6 +160,7 @@ func TestAuthorizationMatrix(t *testing.T) {
 	}{
 		noRole:      {login: "plain"},
 		systemAdmin: {login: "root", global: authz.SystemAdmin},
+		secAdmin:    {login: "secure", global: authz.SecurityAdmin},
 		userAdmin:   {login: "help", global: authz.UserAdmin},
 		auditor:     {login: "audit", global: authz.Auditor},
 		admin:       {login: "admin", project: web, role: authz.ProjectAdmin},
@@ -182,6 +191,10 @@ func TestAuthorizationMatrix(t *testing.T) {
 		}
 	}
 
+	known := store.Group{Source: store.LoginLDAP, Name: "known"}
+	if err := errors.Join(f.store.SetGroupRole(ctx, known, authz.Auditor), f.store.SetGroupMember(ctx, web.ID, known, authz.Viewer)); err != nil {
+		t.Fatal(err)
+	}
 	if err := f.store.SetGitCredential(ctx, store.GitCredential{ProjectID: web.ID, Host: "github.com", Username: "git", Token: []byte{1}, UpdatedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}

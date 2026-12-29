@@ -27,9 +27,25 @@ auth:
     client_id: ""             # register http://127.0.0.1/callback as redirect address, with any port
     client_secret_file: ""    # or set CHARK_OIDC_CLIENT_SECRET; neither for a public client
     username_claim: preferred_username  # or email, if the provider says that it is verified
-    scopes: [profile, email]  # besides openid
+    groups_claim: ""          # claim with the groups of the person, e.g. groups or realm_access.roles
+    scopes: [profile, email]  # besides openid; some providers want one for the groups
     create_users: false       # true: whoever the provider lets in becomes a user, without roles
     redirect_port: 0          # port of the redirect address, if the provider wants a fixed one
+  ldap:                       # people log in with the password that they have in a directory
+    url: ""                   # e.g. ldaps://ldap.example.com; none if empty
+    start_tls: false          # for ldap://, that is refused without it
+    ca_file: ""               # PEM of the authority, if it is not one of the system
+    bind_dn: ""               # account that searches, read only; empty = anonymous
+    bind_password_file: ""    # or set CHARK_LDAP_BIND_PASSWORD
+    user_base: ""             # e.g. ou=people,dc=example,dc=com
+    user_filter: (uid={username})  # Active Directory: (&(objectClass=user)(sAMAccountName={username}))
+    username_attribute: uid   # Active Directory: sAMAccountName
+    id_attribute: entryUUID   # what does not change with the name; Active Directory: objectGUID
+    group_base: ""            # e.g. ou=groups,dc=example,dc=com; the groups are ignored if empty
+    group_filter: (member={dn})    # or (memberUid={username})
+    group_attribute: cn       # name of the group; dn for the whole name
+    create_users: false       # true: whoever the directory lets in becomes a user, without roles
+    refresh_every: 15m        # who has a session: reads the groups again, and logs out who is gone; 0s = never
 
 data_dir: /var/lib/chark    # pending uploads and working files; shared by the servers of a database
 secrets_key_file: ""        # key for the git credentials and the webhooks of the projects: openssl rand -hex 32

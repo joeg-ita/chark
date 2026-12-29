@@ -26,10 +26,25 @@ The project is given with `-p`, `CHARK_PROJECT` or `chark.yml`. With an API key,
 | Role | Can |
 |---|---|
 | `system-admin` | Everything: projects, users, roles, audit. |
+| `security-admin` | Write the policies of the server and approve the exceptions; read every project. |
 | `user-admin` | Create, disable and reset the users without an administrative role. It does not see the projects. |
 | `auditor` | Read every project, the users and the audit log. |
 
 Who has none sees only the projects of which they are a member. For the others a project does not exist: the answer is `404`. The last active `system-admin` cannot be removed.
+
+## Roles by group
+
+A role can be given to a group of the [identity provider](../integrazioni/oidc.md) or of the [LDAP directory](../integrazioni/ldap.md) instead of to each person.
+
+```sh
+chark -p shop member set-group ldap:developers scanner     # on a project
+chark group set-role oidc:security security-admin          # on the server
+chark whoami                                               # your groups and what they give you
+```
+
+- Whoever is in several groups, or has a role of their own too, gets the sum of them; on a project the highest counts.
+- A change of role counts from the next request. The groups are read at the login and, with LDAP, every 15 minutes.
+- Keep at least one `system-admin` with a password: chark refuses to remove the last one, and those by group do not count.
 
 ## API keys
 

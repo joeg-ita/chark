@@ -17,12 +17,12 @@ func TestPermissionMatrix(t *testing.T) {
 	key := func(r ProjectRole) Principal {
 		return Principal{Kind: KindAPIKey, ID: "k", Projects: map[string]ProjectRole{"p1": r}}
 	}
-	everyServer := []Permission{"users:read", "users:write", "users:role", "projects:manage", "audit:read"}
+	everyServer := []Permission{"users:read", "users:write", "users:role", "projects:manage", "audit:read", "global-policies:write"}
 	everyProject := []Permission{"project:read", "project:write", "targets:write", "members:read", "members:write", "keys:read", "keys:write",
-		"keys:revoke", "git-credentials:read", "git-credentials:write", "vex:read", "vex:write", "policies:read", "policies:write", "webhooks:read", "webhooks:write", "scans:read", "scans:create", "scans:manage"}
-	readAll := []Permission{"project:read", "vex:read", "policies:read", "scans:read", "members:read", "keys:read", "git-credentials:read", "webhooks:read"}
-	view := []Permission{"project:read", "vex:read", "policies:read", "scans:read"}
-	scan := []Permission{"project:read", "vex:read", "policies:read", "scans:read", "scans:create"}
+		"keys:revoke", "git-credentials:read", "git-credentials:write", "vex:read", "vex:write", "policies:read", "policies:write", "exceptions:read", "exceptions:write", "webhooks:read", "webhooks:write", "scans:read", "scans:create", "scans:manage"}
+	readAll := []Permission{"project:read", "vex:read", "policies:read", "exceptions:read", "scans:read", "members:read", "keys:read", "git-credentials:read", "webhooks:read"}
+	view := []Permission{"project:read", "vex:read", "policies:read", "exceptions:read", "scans:read"}
+	scan := []Permission{"project:read", "vex:read", "policies:read", "exceptions:read", "scans:read", "scans:create"}
 
 	cases := []struct {
 		name                          string
@@ -32,6 +32,11 @@ func TestPermissionMatrix(t *testing.T) {
 		{"anonymous", Principal{}, nil, nil, nil, nil},
 		{"no role", user("", ""), nil, nil, nil, nil},
 		{"system-admin", user(SystemAdmin, ""), everyServer, everyProject, append(slices.Clone(readAll), "keys:revoke"), everyProject},
+		{"security-admin", user(SecurityAdmin, ""), []Permission{"global-policies:write"}, append(slices.Clone(view), "exceptions:write"), view, append(slices.Clone(view), "exceptions:write")},
+		{"auditor by a group", Principal{Kind: KindUser, ByGroup: []GlobalRole{Auditor}}, []Permission{"users:read", "audit:read"}, readAll, readAll, readAll},
+		{"two roles", Principal{Kind: KindUser, Global: UserAdmin, ByGroup: []GlobalRole{"root", SecurityAdmin}}, []Permission{"users:read", "users:write", "global-policies:write"},
+			append(slices.Clone(view), "exceptions:write"), view, append(slices.Clone(view), "exceptions:write")},
+		{"key with a role by a group", Principal{Kind: KindAPIKey, ByGroup: []GlobalRole{SystemAdmin}}, nil, nil, nil, nil},
 		{"user-admin", user(UserAdmin, ""), []Permission{"users:read", "users:write"}, nil, nil, nil},
 		{"auditor", user(Auditor, ""), []Permission{"users:read", "audit:read"}, readAll, readAll, readAll},
 		{"auditor and scanner", user(Auditor, Scanner), []Permission{"users:read", "audit:read"}, append(slices.Clone(readAll), "scans:create"), readAll, readAll},
@@ -85,8 +90,19 @@ func TestCanManageUser(t *testing.T) {
 	}
 }
 
+func TestHighest(t *testing.T) {
+	for _, c := range [][3]ProjectRole{{"", Viewer, Viewer}, {Scanner, Viewer, Scanner}, {Viewer, ProjectAdmin, ProjectAdmin}, {"", "owner", ""}} {
+		if c[0].Highest(c[1]) != c[2] || c[1].Highest(c[0]) != c[2] {
+			t.Errorf("%q", c)
+		}
+	}
+	if !CanManageUser(Principal{Kind: KindUser, ByGroup: []GlobalRole{SystemAdmin}}, Auditor) {
+		t.Error("a system-admin by a group cannot manage the users")
+	}
+}
+
 func TestValidRoles(t *testing.T) {
-	for r, want := range map[GlobalRole]bool{SystemAdmin: true, UserAdmin: true, Auditor: true, "": false, "root": false} {
+	for r, want := range map[GlobalRole]bool{SystemAdmin: true, SecurityAdmin: true, UserAdmin: true, Auditor: true, "": false, "root": false} {
 		if r.Valid() != want {
 			t.Errorf("global role %q", r)
 		}

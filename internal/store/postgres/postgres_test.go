@@ -189,7 +189,6 @@ func TestLastSystemAdminConcurrent(t *testing.T) {
 func TestProjects(t *testing.T) {
 	s := open(t)
 	web, api := addProject(t, s, "web"), addProject(t, s, "api")
-	u := addUser(t, s, "ada", "")
 	if string(web.Settings) != "{}" || web.ArchivedAt != nil || web.Authz().Archived {
 		t.Errorf("created = %+v", web)
 	}
@@ -217,16 +216,15 @@ func TestProjects(t *testing.T) {
 		t.Errorf("unarchived = %+v", got)
 	}
 
-	slugs := func(member string, page store.Page) string {
+	slugs := func(all bool, id string, page store.Page) string {
 		t.Helper()
 		var out []string
-		for _, p := range must[[]store.Project](t)(s.ListProjects(ctx, member, page)) {
+		for _, p := range must[[]store.Project](t)(s.ListProjects(ctx, all, []string{id}, page)) {
 			out = append(out, p.Slug)
 		}
 		return strings.Join(out, ",")
 	}
-	ok(t, s.SetMember(ctx, web.ID, u.ID, authz.Viewer))
-	if a, m, p, n := slugs("", store.Page{}), slugs(u.ID, store.Page{}), slugs("", store.Page{After: "api", Limit: 1}), slugs(noID, store.Page{}); a != "api,web" || m != "web" || p != "web" || n != "" {
+	if a, m, p, n := slugs(true, "", store.Page{}), slugs(false, web.ID, store.Page{}), slugs(true, "", store.Page{After: "api", Limit: 1}), slugs(false, noID, store.Page{}); a != "api,web" || m != "web" || p != "web" || n != "" {
 		t.Errorf("lists: %q %q %q %q", a, m, p, n)
 	}
 
@@ -248,7 +246,7 @@ func TestMembers(t *testing.T) {
 	if got := must[[]store.Member](t)(s.ListMembers(ctx, p.ID)); !slices.Equal(got, want) {
 		t.Errorf("members = %+v", got)
 	}
-	if r := must[map[string]authz.ProjectRole](t)(s.Roles(ctx, u.ID)); len(r) != 1 || r[p.ID] != authz.ProjectAdmin {
+	if r := must[store.Roles](t)(s.Roles(ctx, u.ID)).Projects; len(r) != 1 || r[p.ID] != authz.ProjectAdmin {
 		t.Errorf("roles = %v", r)
 	}
 	is(t, "unknown user", s.SetMember(ctx, p.ID, noID, authz.Viewer), store.ErrNotFound)
@@ -317,11 +315,16 @@ func TestSessions(t *testing.T) {
 	s := open(t)
 	u := addUser(t, s, "ada", "")
 	hash := func(b byte) []byte { return append(make([]byte, 31), b) }
+	old := u
+	old.PasswordHash = "old hash"
+	elsewhere := u
+	elsewhere.Login = store.LoginLDAP
 	session := func(b byte) store.Session {
 		return store.Session{TokenHash: hash(b), UserID: u.ID, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}
 	}
-	ok(t, s.CreateSession(ctx, session(1), "h-ada"))
-	is(t, "password changed meanwhile", s.CreateSession(ctx, session(2), "old hash"), store.ErrNotFound)
+	ok(t, s.CreateSession(ctx, session(1), u))
+	is(t, "password changed meanwhile", s.CreateSession(ctx, session(2), old), store.ErrNotFound)
+	is(t, "login changed meanwhile", s.CreateSession(ctx, session(2), elsewhere), store.ErrNotFound)
 	if got := must[store.User](t)(s.SessionUser(ctx, hash(1), now)); got.ID != u.ID {
 		t.Errorf("user = %+v", got)
 	}
@@ -333,12 +336,12 @@ func TestSessions(t *testing.T) {
 	for what, up := range map[string]store.UserUpdate{"password": {PasswordHash: ptr("h-ada")}, "disabled": {Disabled: ptr(true)}} {
 		must[store.User](t)(s.UpdateUser(ctx, u.ID, store.UserUpdate{Disabled: ptr(false)}, now))
 		_ = s.DeleteSession(ctx, hash(3))
-		ok(t, s.CreateSession(ctx, session(3), "h-ada"))
+		ok(t, s.CreateSession(ctx, session(3), u))
 		must[store.User](t)(s.UpdateUser(ctx, u.ID, up, now))
 		is(t, "session after "+what, s.DeleteSession(ctx, hash(3)), store.ErrNotFound)
 	}
 	must[store.User](t)(s.UpdateUser(ctx, u.ID, store.UserUpdate{Disabled: ptr(true)}, now))
-	is(t, "session of a disabled user", s.CreateSession(ctx, session(4), "h-ada"), store.ErrNotFound)
+	is(t, "session of a disabled user", s.CreateSession(ctx, session(4), u), store.ErrNotFound)
 }
 
 func TestLoginAttemptsAndCleanup(t *testing.T) {

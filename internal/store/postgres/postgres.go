@@ -124,11 +124,14 @@ func (q queries) exec(ctx context.Context, sql string, args ...any) error {
 	return nil
 }
 
-const userCols = `id::text, username, password_hash, coalesce(global_role, '') AS global_role, created_at, disabled_at`
+const userCols = `id::text, username, login, password_hash, coalesce(global_role, '') AS global_role, created_at, disabled_at`
 
 func (q queries) CreateUser(ctx context.Context, u store.User) (store.User, error) {
-	return one[store.User](ctx, q, `INSERT INTO users (username, password_hash, global_role, created_at)
-		VALUES ($1, $2, nullif($3, ''), $4) RETURNING `+userCols, u.Username, u.PasswordHash, string(u.GlobalRole), u.CreatedAt)
+	if u.Login == "" {
+		u.Login = store.LoginPassword
+	}
+	return one[store.User](ctx, q, `INSERT INTO users (username, login, password_hash, global_role, created_at)
+		VALUES ($1, $2, $3, nullif($4, ''), $5) RETURNING `+userCols, u.Username, string(u.Login), u.PasswordHash, string(u.GlobalRole), u.CreatedAt)
 }
 
 func (q queries) User(ctx context.Context, id string) (store.User, error) {
@@ -155,15 +158,24 @@ func (q queries) UpdateUser(ctx context.Context, id string, up store.UserUpdate,
 		if err != nil {
 			return err
 		}
-		if up.OnlyWithoutRole && u.GlobalRole != "" {
-			return store.ErrProtected
+		if up.OnlyWithoutRole {
+			var byGroup bool
+			if err := q.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM user_groups JOIN group_roles USING (source, name) WHERE user_id = $1)`, id).Scan(&byGroup); err != nil {
+				return err
+			}
+			if byGroup || u.GlobalRole != "" {
+				return store.ErrProtected
+			}
 		}
 		wasAdmin := u.GlobalRole == authz.SystemAdmin && u.DisabledAt == nil
 		if up.GlobalRole != nil {
 			u.GlobalRole = *up.GlobalRole
 		}
+		newLogin := up.PasswordHash != nil || up.Login != ""
 		if up.PasswordHash != nil {
-			u.PasswordHash = *up.PasswordHash
+			u.Login, u.PasswordHash = store.LoginPassword, *up.PasswordHash
+		} else if up.Login != "" {
+			u.Login, u.PasswordHash = up.Login, ""
 		}
 		if up.Disabled != nil {
 			switch {
@@ -183,15 +195,15 @@ func (q queries) UpdateUser(ctx context.Context, id string, up store.UserUpdate,
 				return store.ErrLastAdmin
 			}
 		}
-		if out, err = one[store.User](ctx, q, `UPDATE users SET password_hash = $2, global_role = nullif($3, ''), disabled_at = $4,
-				oidc_issuer = CASE WHEN $5 THEN NULL ELSE oidc_issuer END, oidc_subject = CASE WHEN $5 THEN NULL ELSE oidc_subject END
-			WHERE id = $1 RETURNING `+userCols, id, u.PasswordHash, string(u.GlobalRole), u.DisabledAt, up.PasswordHash != nil); err != nil {
+		if out, err = one[store.User](ctx, q, `UPDATE users SET password_hash = $2, global_role = nullif($3, ''), disabled_at = $4, login = $6,
+				identity_issuer = CASE WHEN $5 THEN NULL ELSE identity_issuer END, identity_subject = CASE WHEN $5 THEN NULL ELSE identity_subject END
+			WHERE id = $1 RETURNING `+userCols, id, u.PasswordHash, string(u.GlobalRole), u.DisabledAt, newLogin, string(u.Login)); err != nil {
 			return err
 		}
-		if up.PasswordHash != nil || u.DisabledAt != nil {
-			_, err = q.db.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1`, id)
+		if newLogin || u.DisabledAt != nil {
+			return q.EndSessions(ctx, id)
 		}
-		return err
+		return nil
 	})
 	if err != nil {
 		return store.User{}, err
@@ -199,23 +211,23 @@ func (q queries) UpdateUser(ctx context.Context, id string, up store.UserUpdate,
 	return out, nil
 }
 
-func (q queries) OIDCUser(ctx context.Context, issuer, subject, username string, create bool, now time.Time) (store.User, bool, error) {
+func (q queries) IdentityUser(ctx context.Context, id store.Identity, username string, create bool, now time.Time) (store.User, bool, error) {
 	known := func() (store.User, error) {
 		return one[store.User](ctx, q, `SELECT `+userCols+` FROM users
-			WHERE oidc_issuer = $1 AND oidc_subject = $2 AND disabled_at IS NULL FOR UPDATE`, issuer, subject)
+			WHERE login = $1 AND identity_issuer = $2 AND identity_subject = $3 AND disabled_at IS NULL FOR UPDATE`, string(id.Login), id.Issuer, id.Subject)
 	}
 	u, err := known()
 	if username == "" || !errors.Is(err, store.ErrNotFound) {
 		return u, false, err
 	}
 	// NOT EXISTS: the identity may belong to a disabled user.
-	u, err = one[store.User](ctx, q, `UPDATE users SET oidc_issuer = $1, oidc_subject = $2
-		WHERE username = $3 AND password_hash = '' AND oidc_subject IS NULL AND disabled_at IS NULL
-		AND NOT EXISTS (SELECT 1 FROM users WHERE oidc_issuer = $1 AND oidc_subject = $2)
-		RETURNING `+userCols, issuer, subject, username)
+	u, err = one[store.User](ctx, q, `UPDATE users SET identity_issuer = $2, identity_subject = $3
+		WHERE username = $4 AND login = $1 AND identity_subject IS NULL AND disabled_at IS NULL
+		AND NOT EXISTS (SELECT 1 FROM users WHERE identity_issuer = $2 AND identity_subject = $3)
+		RETURNING `+userCols, string(id.Login), id.Issuer, id.Subject, username)
 	if create && errors.Is(err, store.ErrNotFound) {
-		u, err = one[store.User](ctx, q, `INSERT INTO users (username, password_hash, oidc_issuer, oidc_subject, created_at)
-			VALUES ($1, '', $2, $3, $4) ON CONFLICT DO NOTHING RETURNING `+userCols, username, issuer, subject, now)
+		u, err = one[store.User](ctx, q, `INSERT INTO users (username, login, password_hash, identity_issuer, identity_subject, created_at)
+			VALUES ($1, $2, '', $3, $4, $5) ON CONFLICT DO NOTHING RETURNING `+userCols, username, string(id.Login), id.Issuer, id.Subject, now)
 		if err == nil {
 			return u, true, nil
 		}
@@ -244,10 +256,9 @@ func (q queries) ProjectBySlug(ctx context.Context, slug string) (store.Project,
 	return one[store.Project](ctx, q, `SELECT `+projectCols+` FROM projects WHERE slug = $1`, slug)
 }
 
-func (q queries) ListProjects(ctx context.Context, memberID string, page store.Page) ([]store.Project, error) {
-	return many[store.Project](ctx, q, `SELECT `+projectCols+` FROM projects p WHERE slug COLLATE "C" > $1
-		AND ($2 = '' OR EXISTS (SELECT 1 FROM memberships m WHERE m.project_id = p.id AND m.user_id::text = $2))
-		ORDER BY slug COLLATE "C" LIMIT $3`, page.After, memberID, page.Size())
+func (q queries) ListProjects(ctx context.Context, all bool, ids []string, page store.Page) ([]store.Project, error) {
+	return many[store.Project](ctx, q, `SELECT `+projectCols+` FROM projects WHERE slug COLLATE "C" > $1
+		AND ($2 OR id::text = ANY($3)) ORDER BY slug COLLATE "C" LIMIT $4`, page.After, all, ids, page.Size())
 }
 
 func (q queries) UpdateProject(ctx context.Context, id string, up store.ProjectUpdate, now time.Time) (store.Project, error) {
@@ -276,20 +287,6 @@ func (q queries) ListMembers(ctx context.Context, projectID string) ([]store.Mem
 	return many[store.Member](ctx, q, `SELECT u.id::text AS user_id, u.username, m.role
 		FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.project_id = $1
 		ORDER BY u.username COLLATE "C"`, projectID)
-}
-
-func (q queries) Roles(ctx context.Context, userID string) (map[string]authz.ProjectRole, error) {
-	rows, _ := q.db.Query(ctx, `SELECT project_id::text, role FROM memberships WHERE user_id = $1`, userID)
-	roles := map[string]authz.ProjectRole{}
-	var project, role string
-	_, err := pgx.ForEachRow(rows, []any{&project, &role}, func() error {
-		roles[project] = authz.ProjectRole(role)
-		return nil
-	})
-	if err != nil {
-		return nil, translate(err)
-	}
-	return roles, nil
 }
 
 const keyCols = `id, project_id::text, name, role, secret_hash, coalesce(created_by::text, '') AS created_by,
@@ -345,12 +342,12 @@ func (q queries) TouchAPIKey(ctx context.Context, id string, now time.Time) erro
 	return err
 }
 
-func (q queries) CreateSession(ctx context.Context, s store.Session, passwordHash string) error {
+func (q queries) CreateSession(ctx context.Context, s store.Session, u store.User) error {
 	// FOR SHARE waits for a concurrent change of the user, then checks the new values.
 	return q.exec(ctx, `INSERT INTO sessions (token_hash, user_id, created_at, expires_at)
 		SELECT $1, id, $3, $4 FROM users
-		WHERE id = $2 AND password_hash = $5 AND disabled_at IS NULL FOR SHARE`,
-		s.TokenHash, s.UserID, s.CreatedAt, s.ExpiresAt, passwordHash)
+		WHERE id = $2 AND password_hash = $5 AND login = $6 AND disabled_at IS NULL FOR SHARE`,
+		s.TokenHash, u.ID, s.CreatedAt, s.ExpiresAt, u.PasswordHash, string(u.Login))
 }
 
 func (q queries) SessionUser(ctx context.Context, tokenHash []byte, now time.Time) (store.User, error) {

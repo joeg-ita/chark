@@ -449,6 +449,58 @@ func (m *memberSetCmd) Execute([]string) error {
 	return m.cli.done(m.cli.callProject("PUT", api.SetMemberRequest{Role: a.Role}, nil, "members", a.Username), "%s is now %s", a.Username, a.Role)
 }
 
+func (c *CLI) memberGroups() error {
+	var l api.GroupMemberList
+	if err := c.callProject("GET", nil, &l, "groups"); err != nil {
+		return err
+	}
+	return c.show(l.Items, []string{"GROUP", "ROLE", "USERS"}, rows(l.Items, func(g api.GroupMember) []string { return []string{g.Group, g.Role, strconv.Itoa(g.Users)} }))
+}
+
+type memberSetGroupCmd struct {
+	cli  *CLI
+	Args struct {
+		Group string `positional-arg-name:"group" description:"oidc:NAME or ldap:NAME"`
+		Role  string `positional-arg-name:"role" description:"project-admin, scanner or viewer"`
+	} `positional-args:"yes" required:"yes"`
+}
+
+// Execute implements flags.Commander.
+func (m *memberSetGroupCmd) Execute([]string) error {
+	a := m.Args
+	return m.cli.done(m.cli.callProject("PUT", api.SetMemberRequest{Role: a.Role}, nil, "groups", a.Group), "the group %s is now %s", a.Group, a.Role)
+}
+
+func (c *CLI) memberRemoveGroup(name string) error {
+	return c.done(c.callProject("DELETE", nil, nil, "groups", name), "the group %s has no role", name)
+}
+
+func (c *CLI) groupList() error {
+	var l api.GroupRoleList
+	if err := c.call("GET", client.Path("groups"), nil, &l); err != nil {
+		return err
+	}
+	return c.show(l.Items, []string{"GROUP", "ROLE", "USERS"}, rows(l.Items, func(g api.GroupRole) []string { return []string{g.Group, g.Role, strconv.Itoa(g.Users)} }))
+}
+
+type groupSetRoleCmd struct {
+	cli  *CLI
+	Args struct {
+		Group string `positional-arg-name:"group" description:"oidc:NAME or ldap:NAME"`
+		Role  string `positional-arg-name:"role" description:"system-admin, security-admin, user-admin, auditor or none"`
+	} `positional-args:"yes" required:"yes"`
+}
+
+// Execute implements flags.Commander.
+func (g *groupSetRoleCmd) Execute([]string) error {
+	c, a := g.cli, g.Args
+	path := client.Path("groups", a.Group)
+	if a.Role == "none" {
+		return c.done(c.call("DELETE", path, nil, nil), "the group %s has no administrative role", a.Group)
+	}
+	return c.done(c.call("PUT", path, api.SetGlobalRoleRequest{Role: a.Role}, nil), "the group %s is now %s", a.Group, a.Role)
+}
+
 func (c *CLI) memberRemove(name string) error {
 	return c.done(c.callProject("DELETE", nil, nil, "members", name), "%s is no longer a member", name)
 }
@@ -578,8 +630,9 @@ func (c *CLI) userList() error {
 
 type userCreateCmd struct {
 	cli  *CLI
-	Role string `long:"role" choice:"system-admin" choice:"user-admin" choice:"auditor" description:"administrative role (default: none)"`
+	Role string `long:"role" choice:"system-admin" choice:"security-admin" choice:"user-admin" choice:"auditor" description:"administrative role (default: none)"`
 	OIDC bool   `long:"oidc" description:"the user logs in with the identity provider, where they have this username"`
+	LDAP bool   `long:"ldap" description:"the user logs in with the password of the directory, where they have this username"`
 	Args struct {
 		Username string `positional-arg-name:"username" required:"yes"`
 	} `positional-args:"yes"`
@@ -588,8 +641,8 @@ type userCreateCmd struct {
 // Execute implements flags.Commander.
 func (u *userCreateCmd) Execute([]string) error {
 	c := u.cli
-	in := api.CreateUserRequest{Username: u.Args.Username, OIDC: u.OIDC, GlobalRole: u.Role}
-	if !u.OIDC {
+	in := api.CreateUserRequest{Username: u.Args.Username, OIDC: u.OIDC, LDAP: u.LDAP, GlobalRole: u.Role}
+	if !u.OIDC && !u.LDAP {
 		var err error
 		if in.Password, err = prompt.Secret(c.Stdin, c.Stderr, "Password for "+u.Args.Username, true); err != nil {
 			return err
@@ -621,11 +674,15 @@ func (c *CLI) userSetOIDC(name string) error {
 	return c.done(c.call("PUT", client.Path("users", name, "oidc"), nil, nil), "%s now logs in with the identity provider", name)
 }
 
+func (c *CLI) userSetLDAP(name string) error {
+	return c.done(c.call("PUT", client.Path("users", name, "ldap"), nil, nil), "%s now logs in with the directory", name)
+}
+
 type userSetRoleCmd struct {
 	cli  *CLI
 	Args struct {
 		Username string `positional-arg-name:"username"`
-		Role     string `positional-arg-name:"role" description:"system-admin, user-admin, auditor or none"`
+		Role     string `positional-arg-name:"role" description:"system-admin, security-admin, user-admin, auditor or none"`
 	} `positional-args:"yes" required:"yes"`
 }
 

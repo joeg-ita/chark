@@ -104,6 +104,9 @@ Cercano in ogni progetto che il chiamante può vedere. Vedi [Cercare tra i proge
 | `GET` | `…/members` | I membri. | `project-admin`, `auditor` |
 | `PUT` | `…/members/{user}` | Ne aggiunge uno o cambia il ruolo. | `project-admin` |
 | `DELETE` | `…/members/{user}` | Ne toglie uno. | `project-admin` |
+| `GET` | `…/groups` | I gruppi con un ruolo. | `project-admin`, `auditor` |
+| `PUT` | `…/groups/{group}` | Dà un ruolo a un gruppo: `oidc:NOME` o `ldap:NOME`. | `project-admin` |
+| `DELETE` | `…/groups/{group}` | Lo toglie. | `project-admin` |
 | `GET` | `…/keys` | Le API key, senza il valore. | `project-admin`, `auditor` |
 | `POST` | `…/keys` | Ne emette una: il valore è solo in questa risposta. | `project-admin` |
 | `POST` | `…/keys/{key}/rotate` | La sostituisce. | `project-admin` |
@@ -122,8 +125,12 @@ Cercano in ogni progetto che il chiamante può vedere. Vedi [Cercare tra i proge
 | `PATCH` | `/users/{user}` | Abilita o disabilita. | `user-admin` |
 | `PUT` | `/users/{user}/password` | Reimposta la password. | `user-admin` |
 | `PUT` | `/users/{user}/oidc` | Accesso solo con l'identity provider. | `user-admin` |
+| `PUT` | `/users/{user}/ldap` | Accesso solo con la directory. | `user-admin` |
 | `PUT` | `/users/{user}/role` | Dà un ruolo amministrativo. | `system-admin` |
 | `DELETE` | `/users/{user}/role` | Lo toglie. | `system-admin` |
+| `GET` | `/groups` | I gruppi con un ruolo amministrativo. | `user-admin`, `auditor` |
+| `PUT` | `/groups/{group}` | Ne dà uno a un gruppo. | `system-admin` |
+| `DELETE` | `/groups/{group}` | Lo toglie. | `system-admin` |
 | `GET` | `/audit` | Gli eventi, dai più recenti; `?project=`. | `auditor` |
 
 ### Sessione e server

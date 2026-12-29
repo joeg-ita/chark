@@ -38,7 +38,7 @@ func TestExchange(t *testing.T) {
 	}
 	in := request(t, idp)
 	id, err := p.Exchange(ctx, in)
-	if err != nil || id != (Identity{Subject: "42", Username: "Ada"}) {
+	if err != nil || id.Subject != "42" || id.Username != "Ada" || id.Groups != nil {
 		t.Fatalf("%+v, %v", id, err)
 	}
 	if _, err := p.Exchange(ctx, in); !errors.Is(err, ErrRejected) {
@@ -85,7 +85,7 @@ func TestRejected(t *testing.T) {
 		"no subject":     {"sub": ""},
 	} {
 		idp.Set(func(p *oidctest.Provider) { p.Claims = claims })
-		if id, err := p.Exchange(ctx, request(t, idp)); !errors.Is(err, ErrRejected) || id != (Identity{}) {
+		if id, err := p.Exchange(ctx, request(t, idp)); !errors.Is(err, ErrRejected) || id.Subject != "" {
 			t.Errorf("%s: %+v, %v", name, id, err)
 		}
 	}
@@ -173,5 +173,23 @@ func TestUsername(t *testing.T) {
 		if got := username(c.claims, c.name); got != c.want {
 			t.Errorf("%v: %q", c.claims, got)
 		}
+	}
+}
+
+func TestGroups(t *testing.T) {
+	claims := map[string]any{"groups": []any{"dev", 3, "ops"}, "one": "dev", "https://a.example/roles": []any{"x"},
+		"realm_access": map[string]any{"roles": []any{"admin"}, "empty": []any{}}, "number": 1.0}
+	for name, want := range map[string][]string{"groups": {"dev", "ops"}, "one": {"dev"}, "https://a.example/roles": {"x"}, "realm_access.roles": {"admin"}, "realm_access.empty": {},
+		"": nil, "nope": nil, "nope.x": nil, "realm_access": nil, "realm_access.nope": nil, "one.x": nil, "number": nil} {
+		if got := groups(claims, name); !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: %#v, want %#v", name, got, want)
+		}
+	}
+	idp := oidctest.New(t)
+	c := config(idp)
+	c.GroupsClaim = "groups"
+	idp.Set(func(p *oidctest.Provider) { p.Claims = map[string]any{"groups": []string{"dev"}} })
+	if id, err := New(c).Exchange(ctx, request(t, idp)); err != nil || len(id.Groups) != 1 || id.Groups[0] != "dev" {
+		t.Errorf("%+v, %v", id, err)
 	}
 }

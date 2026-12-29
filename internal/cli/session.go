@@ -163,7 +163,7 @@ func (c *CLI) callProject(method string, in, out any, parts ...string) error {
 
 type loginCmd struct {
 	cli       *CLI
-	Username  string `short:"u" long:"username" description:"log in with the password of this user"`
+	Username  string `short:"u" long:"username" description:"log in with the password of this user, that is on the server or in its directory"`
 	NoBrowser bool   `long:"no-browser" description:"do not open the browser: print the address, and accept on stdin the one where the browser ends"`
 }
 
@@ -199,7 +199,7 @@ func (l *loginCmd) Execute([]string) error {
 		}
 		return err
 	}
-	return c.loggedIn(server, l.Username, out)
+	return c.loggedIn(server, out.Username, out)
 }
 
 func (c *CLI) loggedIn(server, username string, out api.LoginResponse) error {
@@ -249,6 +249,12 @@ func (c *CLI) whoami() error {
 	rows := [][]string{{"name", me.Name}, {"kind", me.Kind}}
 	if me.GlobalRole != "" {
 		rows = append(rows, []string{"role", me.GlobalRole})
+	}
+	for _, r := range me.GroupRoles {
+		rows = append(rows, []string{"role by group", r})
+	}
+	for _, g := range me.Groups {
+		rows = append(rows, []string{"group", g})
 	}
 	for _, p := range me.Projects {
 		rows = append(rows, []string{"project", p.Project + " (" + p.Role + ")"})

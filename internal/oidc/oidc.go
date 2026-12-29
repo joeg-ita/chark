@@ -43,6 +43,9 @@ type Config struct {
 	// UsernameClaim is the claim compared with the usernames at the first login.
 	UsernameClaim string
 	Scopes        []string // besides openid
+	// GroupsClaim is the claim with the names of the groups, "" to ignore them. The dots enter
+	// in the objects: realm_access.roles.
+	GroupsClaim string
 	// CreateUsers creates the users that do not exist, without any role.
 	CreateUsers bool
 	// RedirectPort is the port on which the client waits for the browser; 0 is any.
@@ -54,6 +57,8 @@ type Identity struct {
 	Subject string
 	// Username is the value of the claim; "" if it is missing or not verified.
 	Username string
+	// Groups are nil if the provider did not say them.
+	Groups []string
 }
 
 // Provider is an OpenID Connect provider, contacted when it is needed.
@@ -160,7 +165,7 @@ func (p *Provider) Exchange(ctx context.Context, in api.OIDCLoginRequest) (Ident
 	if err := id.Claims(&claims); err != nil {
 		return Identity{}, fmt.Errorf("%w: ID token: %w", ErrRejected, err)
 	}
-	return Identity{Subject: id.Subject, Username: username(claims, p.cfg.UsernameClaim)}, nil
+	return Identity{Subject: id.Subject, Username: username(claims, p.cfg.UsernameClaim), Groups: groups(claims, p.cfg.GroupsClaim)}, nil
 }
 
 // username trusts an email address only if the provider verified it: with some of them
@@ -171,6 +176,38 @@ func username(claims map[string]any, name string) string {
 	}
 	s, _ := claims[name].(string)
 	return s
+}
+
+func groups(claims map[string]any, name string) []string {
+	if name == "" {
+		return nil
+	}
+	v, ok := claims[name] // the name of a claim can be a URL, with dots
+	for rest := name; !ok; {
+		var key string
+		var deeper bool
+		key, rest, deeper = strings.Cut(rest, ".")
+		if v, ok = claims[key]; !ok || !deeper {
+			break
+		}
+		if claims, ok = v.(map[string]any); !ok {
+			return nil
+		}
+		v, ok = nil, false
+	}
+	switch v := v.(type) {
+	case string:
+		return []string{v}
+	case []any:
+		out := []string{}
+		for _, x := range v {
+			if s, ok := x.(string); ok {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
 }
 
 // valid accepts only the redirect to the machine of the person (RFC 8252).

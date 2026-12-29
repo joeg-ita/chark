@@ -4,6 +4,10 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 
 ## Unreleased
 
+- People can log in with the password of an LDAP directory: new section `auth.ldap` of the configuration, `chark user create --ldap`, `chark user set-ldap`. Every 15 minutes the server reads again who has a session and logs out who is no longer in the directory.
+- Roles by group, of the directory or of the identity provider (`auth.oidc.groups_claim`): `chark member set-group` on a project, `chark group set-role` on the server.
+- New administrative role `security-admin`, that reads every project.
+
 ## 0.1.0-rc.4 (2026-12-28)
 
 Fourth candidate for the first version: do not use it in production. Make a backup before the upgrade: the database is migrated. Changes since 0.1.0-rc.3:

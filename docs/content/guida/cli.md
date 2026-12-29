@@ -97,6 +97,9 @@ Ctrl-C cancels the scan, also on the server.
 | `chark member list` | The members. |
 | `chark member set USER ROLE` | `project-admin`, `scanner`, `viewer`. |
 | `chark member remove USER` | Removes a member. |
+| `chark member groups` | The groups with a role on the project. |
+| `chark member set-group GROUP ROLE` | Gives one to a group: `oidc:NAME` or `ldap:NAME`. |
+| `chark member remove-group GROUP` | Removes it. |
 | `chark key list` | The API keys, without their value. |
 | `chark key create NAME` | `--role scanner\|viewer`, `--ttl DURATION`. Only the key goes to stdout. |
 | `chark key rotate KEY_ID` | Replaces it; `--grace` is how long the old one works (24h). |
@@ -129,12 +132,15 @@ Ctrl-C cancels the scan, also on the server.
 | Command | What it does |
 |---|---|
 | `chark user list` | The users. |
-| `chark user create USER` | `--role` for an administrative role, `--oidc` for who logs in with the provider. |
+| `chark user create USER` | `--role` for an administrative role, `--oidc` or `--ldap` for who logs in with the provider or the directory. |
 | `chark user disable USER` | Disables a user and ends the sessions. |
 | `chark user enable USER` | Enables a user again. |
 | `chark user reset-password USER` | Sets a new password. |
 | `chark user set-oidc USER` | From now on the user logs in with the provider, without a password. |
-| `chark user set-role USER ROLE` | `system-admin`, `user-admin`, `auditor`, `none`. |
+| `chark user set-ldap USER` | From now on the user logs in with the directory, without a password here. |
+| `chark user set-role USER ROLE` | `system-admin`, `security-admin`, `user-admin`, `auditor`, `none`. |
+| `chark group list` | The groups with an administrative role. |
+| `chark group set-role GROUP ROLE` | Gives one to a group, or removes it with `none`. |
 | `chark audit` | Audit events, the newest first. `-n` how many (50), `-p` only those of a project. |
 | `chark plugin list` | The plugins of the server. |
 | `chark config init [FILE]` | Writes a commented `chark.yml`. |

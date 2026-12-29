@@ -26,10 +26,25 @@ Il progetto si indica con `-p`, `CHARK_PROJECT` o `chark.yml`. Con una API key, 
 | Ruolo | Può |
 |---|---|
 | `system-admin` | Tutto: progetti, utenti, ruoli, audit. |
+| `security-admin` | Scrivere le policy del server e approvare le eccezioni; leggere tutti i progetti. |
 | `user-admin` | Creare, disabilitare e reimpostare gli utenti senza ruolo amministrativo. Non vede i progetti. |
 | `auditor` | Leggere tutti i progetti, gli utenti e l'audit. |
 
 Chi non ne ha vede solo i progetti di cui è membro. Per gli altri un progetto non esiste: la risposta è `404`. L'ultimo `system-admin` attivo non si può togliere.
+
+## Ruoli per gruppo
+
+Un ruolo si può dare a un gruppo dell'[identity provider](../integrazioni/oidc.md) o della [directory LDAP](../integrazioni/ldap.md) invece che a ogni persona.
+
+```sh
+chark -p shop member set-group ldap:developers scanner     # su un progetto
+chark group set-role oidc:security security-admin          # sul server
+chark whoami                                               # i tuoi gruppi e cosa ti danno
+```
+
+- Chi è in più gruppi, o ha anche un ruolo suo, li somma; su un progetto conta il più alto.
+- Un cambio di ruolo vale dalla richiesta successiva. I gruppi si leggono all'accesso e, con LDAP, ogni 15 minuti.
+- Tieni almeno un `system-admin` con password: chark rifiuta di togliere l'ultimo, e quelli per gruppo non contano.
 
 ## API key
 

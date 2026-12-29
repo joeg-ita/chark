@@ -22,6 +22,7 @@ import (
 	"github.com/joeg-ita/chark/internal/gitfetch"
 	"github.com/joeg-ita/chark/internal/image"
 	"github.com/joeg-ita/chark/internal/jobs"
+	"github.com/joeg-ita/chark/internal/ldap"
 	"github.com/joeg-ita/chark/internal/oidc"
 	"github.com/joeg-ita/chark/internal/secrets"
 	"github.com/joeg-ita/chark/internal/store"
@@ -54,11 +55,22 @@ func newServer(t *testing.T, st store.Store, log io.Writer) *Server {
 	return newServerOIDC(t, st, log, oidc.Config{})
 }
 
+// nowhere is a directory where nobody answers.
+var nowhere = ldap.Config{URL: "ldap://127.0.0.1:1", UserFilter: "(uid={username})", GroupFilter: "(member={dn})"}
+
+var oidcNone oidc.Config
+
 func newServerOIDC(t *testing.T, st store.Store, log io.Writer, provider oidc.Config) *Server {
+	t.Helper()
+	return newServerWith(t, st, log, provider, nowhere)
+}
+
+func newServerWith(t *testing.T, st store.Store, log io.Writer, provider oidc.Config, directory ldap.Config) *Server {
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(log, nil))
 	ac := authConfig()
 	ac.OIDC = provider
+	ac.LDAP = directory
 	auth, err := authn.New(st, ac, logger)
 	if err != nil {
 		t.Fatal(err)
@@ -112,7 +124,7 @@ func (f *fixture) user(name string, role authz.GlobalRole) store.User {
 
 func (f *fixture) login(name string) string {
 	f.t.Helper()
-	token, _, err := f.srv.Auth.Login(ctx, name, password, "test")
+	token, _, _, err := f.srv.Auth.Login(ctx, name, password, "test")
 	if err != nil {
 		f.t.Fatal(err)
 	}

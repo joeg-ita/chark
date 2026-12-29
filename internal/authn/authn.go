@@ -3,6 +3,7 @@
 package authn
 
 import (
+	"cmp"
 	"context"
 	"crypto/subtle"
 	"errors"
@@ -11,9 +12,11 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/joeg-ita/chark/internal/authz"
+	"github.com/joeg-ita/chark/internal/ldap"
 	"github.com/joeg-ita/chark/internal/oidc"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/pkg/api"
@@ -32,7 +35,11 @@ var (
 	// ErrNoOIDC: the server has no identity provider.
 	ErrNoOIDC = errors.New("the server has no identity provider: log in with a password")
 	// ErrNoPassword: the password of the user is not here.
-	ErrNoPassword = errors.New("this user logs in with the identity provider and has no password here")
+	ErrNoPassword = errors.New("this user logs in with the identity provider or with the directory, and has no password here")
+	// ErrNoLDAP: the server has no directory.
+	ErrNoLDAP = errors.New("the server has no LDAP directory")
+	// ErrGroup: the name of a group is not in the form source:name.
+	ErrGroup = errors.New("a group is written oidc:NAME or ldap:NAME")
 )
 
 // NoUserError: the provider says who the person is, but they are not a user of the server.
@@ -49,6 +56,8 @@ func (e *NoUserError) Error() string {
 const (
 	ActionLogin          = "auth.login"
 	ActionPasswordChange = "auth.password"
+	// ActionSessionEnd: the directory no longer has the person.
+	ActionSessionEnd = "auth.session.end"
 )
 
 // Config holds the durations and limits.
@@ -66,6 +75,8 @@ type Config struct {
 	PasswordParallel int
 	// OIDC is the identity provider, if there is an issuer.
 	OIDC oidc.Config
+	// LDAP is the directory, if there is a URL.
+	LDAP ldap.Config
 }
 
 // DefaultConfig returns the defaults of chark-server.yml.
@@ -91,7 +102,8 @@ type Service struct {
 	// dummy is verified for unknown users, so that they take as long as known ones.
 	dummy string
 	now   func() time.Time
-	oidc  *oidc.Provider // nil if there is none
+	oidc  *oidc.Provider  // nil if there is none
+	ldap  *ldap.Directory // nil if there is none
 }
 
 // New creates the service.
@@ -105,6 +117,11 @@ func New(st store.Store, cfg Config, logger *slog.Logger) (*Service, error) {
 	if cfg.OIDC.Issuer != "" {
 		s.oidc = oidc.New(cfg.OIDC)
 	}
+	if cfg.LDAP.URL != "" {
+		if s.ldap, err = ldap.New(cfg.LDAP); err != nil {
+			return nil, fmt.Errorf("auth.ldap: %w", err)
+		}
+	}
 	return s, nil
 }
 
@@ -117,13 +134,36 @@ const maxUsername = 100
 // NormalizeUsername returns the form in which usernames are stored.
 func NormalizeUsername(name string) string { return strings.ToLower(strings.TrimSpace(name)) }
 
-// Login verifies a password and opens a session. The token is returned only here.
-func (s *Service) Login(ctx context.Context, username, password, remoteAddr string) (token string, expires time.Time, err error) {
-	username = NormalizeUsername(username)
+// Login verifies a password, that is here or in the directory, and opens a session. The token
+// is returned only here, with the name of the user, which in the directory can be found with
+// something else.
+func (s *Service) Login(ctx context.Context, typed, password, remoteAddr string) (token, username string, expires time.Time, err error) {
+	username = NormalizeUsername(typed)
 	if len(username) > maxUsername || !utf8.ValidString(username) || strings.ContainsRune(username, 0) {
 		username = "(invalid)" // it cannot exist: do not store what was sent
 	}
 	u, err := s.checkPassword(ctx, username, password, remoteAddr)
+	if errors.Is(err, errElsewhere) {
+		var p ldap.Person
+		p, err = s.ldap.Login(username, password)
+		switch {
+		case errors.Is(err, ldap.ErrRejected):
+			err = ErrUnauthenticated
+		case err != nil:
+			s.logger.Warn("login with the directory", "error", err)
+			return "", "", time.Time{}, errors.Join(err, s.audit(ctx, ActionLogin, "", username, remoteAddr, store.OutcomeFailure))
+		default:
+			c := s.ldap.Config()
+			token, username, expires, err = s.enter(ctx, entry{id: store.Identity{Login: store.LoginLDAP, Issuer: ldapIssuer, Subject: p.ID},
+				username: usable(p.Username), groups: p.Groups, create: c.CreateUsers, typed: username, remote: remoteAddr})
+			if err == nil {
+				return token, username, expires, nil
+			}
+			if _, ok := errors.AsType[*NoUserError](err); ok { // the password was right
+				return "", "", time.Time{}, errors.Join(err, s.audit(ctx, ActionLogin, "", username, remoteAddr, store.OutcomeFailure))
+			}
+		}
+	}
 	if err == nil {
 		token, expires, err = s.openSession(ctx, s.store, u)
 	}
@@ -134,19 +174,151 @@ func (s *Service) Login(ctx context.Context, username, password, remoteAddr stri
 	case errors.Is(err, ErrTooManyAttempts):
 		outcome = store.OutcomeDenied
 	case err != nil:
-		return "", time.Time{}, err
+		return "", "", time.Time{}, err
 	}
 	if aerr := s.audit(ctx, ActionLogin, u.ID, username, remoteAddr, outcome); aerr != nil {
-		return "", time.Time{}, aerr
+		return "", "", time.Time{}, aerr
 	}
-	return token, expires, err
+	return token, username, expires, err
+}
+
+// ldapIssuer is the issuer of the identities of the directory.
+const ldapIssuer = "ldap"
+
+// errElsewhere: the password must be tried on the directory.
+var errElsewhere = errors.New("the password is in the directory")
+
+// usable returns the username in the form accepted by the store, or "".
+func usable(name string) string {
+	if name = NormalizeUsername(name); usernameRE.MatchString(name) {
+		return name
+	}
+	return ""
+}
+
+// entry is a person known by the identity provider or by the directory.
+type entry struct {
+	id            store.Identity
+	username      string // "" if it cannot be one here
+	groups        []string
+	create        bool
+	typed, remote string // for the count of the attempts
+}
+
+// enter opens a session for a person who proved elsewhere who they are, and notes their groups.
+func (s *Service) enter(ctx context.Context, e entry) (token, username string, expires time.Time, err error) {
+	username = e.username
+	err = s.store.Tx(ctx, func(tx store.Store) error {
+		u, created, err := tx.IdentityUser(ctx, e.id, e.username, e.create, s.now())
+		if errors.Is(err, store.ErrNotFound) {
+			return &NoUserError{Username: e.username}
+		}
+		if err != nil {
+			return err
+		}
+		username = u.Username // the name here can be different
+		if created {
+			ev := s.event("user.create", u.ID, username, e.remote, store.OutcomeSuccess)
+			ev.Details = map[string]string{"username": username, "login": string(e.id.Login)}
+			if err := tx.AppendAudit(ctx, ev); err != nil {
+				return err
+			}
+		}
+		if err := tx.SetGroups(ctx, u.ID, e.id.Login, s.usableGroups(u.Username, e.groups)); err != nil {
+			return err
+		}
+		if token, expires, err = s.openSession(ctx, tx, u); err != nil {
+			return err
+		}
+		if err := tx.LoginSucceeded(ctx, "user:"+cmp.Or(e.typed, u.Username), "addr:"+e.remote); err != nil {
+			return err
+		}
+		return tx.AppendAudit(ctx, s.event(ActionLogin, u.ID, u.Username, e.remote, store.OutcomeSuccess))
+	})
+	if err != nil {
+		return "", username, time.Time{}, err
+	}
+	return token, username, expires, nil
+}
+
+const maxGroupName = 500
+
+func validGroup(name string) bool {
+	return name != "" && utf8.RuneCountInString(name) <= maxGroupName && utf8.ValidString(name) && !strings.ContainsFunc(name, unicode.IsControl)
+}
+
+func (s *Service) usableGroups(username string, names []string) []string {
+	out := []string{} // nil would be NULL
+	for _, n := range names {
+		if validGroup(n) {
+			out = append(out, n)
+		}
+	}
+	if len(out) < len(names) {
+		s.logger.Warn("some names of groups are not valid", "user", username, "count", len(names)-len(out))
+	}
+	return out
+}
+
+// ParseGroup reads the name of a group, written source:name. In a directory the case does not
+// count.
+func ParseGroup(v string) (store.Group, error) {
+	source, name, _ := strings.Cut(v, ":")
+	g := store.Group{Source: store.Login(source), Name: strings.TrimSpace(name)}
+	if g.Source == store.LoginLDAP {
+		g.Name = strings.ToLower(g.Name)
+	}
+	if !g.Source.External() || !validGroup(g.Name) {
+		return store.Group{}, ErrGroup
+	}
+	return g, nil
+}
+
+// HasLDAP reports whether there is a directory.
+func (s *Service) HasLDAP() bool { return s.ldap != nil }
+
+// RefreshLDAP reads again the groups of the people of the directory who have a session, and
+// ends those of who is no longer there. If the directory does not answer nothing changes.
+func (s *Service) RefreshLDAP(ctx context.Context) error {
+	if s.ldap == nil {
+		return nil
+	}
+	known, err := s.store.WithSessions(ctx, store.LoginLDAP, s.now())
+	if err != nil {
+		return err
+	}
+	byID, ids := map[string]store.Known{}, []string{}
+	for _, k := range known {
+		byID[k.Subject] = k
+		ids = append(ids, k.Subject)
+	}
+	return s.ldap.Lookup(ids, func(id string, p ldap.Person, gone error) error {
+		u := byID[id]
+		if gone == nil {
+			err := s.store.SetGroups(ctx, u.UserID, store.LoginLDAP, s.usableGroups(u.Username, p.Groups))
+			if errors.Is(err, store.ErrNotFound) { // meanwhile the user logs in in another way
+				return nil
+			}
+			return err
+		}
+		s.logger.Info("session ended: the person is no longer in the directory", "user", u.Username)
+		return s.store.Tx(ctx, func(tx store.Store) error {
+			if err := tx.EndSessions(ctx, u.UserID); err != nil {
+				return err
+			}
+			ev := s.event(ActionSessionEnd, u.UserID, u.Username, "", store.OutcomeSuccess)
+			ev.ActorKind, ev.ActorID, ev.ActorName = string(authz.KindSystem), "", "chark-server"
+			ev.Details = map[string]string{"username": u.Username}
+			return tx.AppendAudit(ctx, ev)
+		})
+	})
 }
 
 func (s *Service) openSession(ctx context.Context, st store.Store, u store.User) (string, time.Time, error) {
 	token, hash := newSessionToken()
 	now := s.now()
 	expires := now.Add(s.cfg.SessionTTL)
-	err := st.CreateSession(ctx, store.Session{TokenHash: hash, UserID: u.ID, CreatedAt: now, ExpiresAt: expires}, u.PasswordHash)
+	err := st.CreateSession(ctx, store.Session{TokenHash: hash, UserID: u.ID, CreatedAt: now, ExpiresAt: expires}, u)
 	if errors.Is(err, store.ErrNotFound) { // disabled, or password changed meanwhile
 		return "", time.Time{}, ErrUnauthenticated
 	}
@@ -177,7 +349,11 @@ func (s *Service) checkPassword(ctx context.Context, username, password, remoteA
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return store.User{}, err
 	}
-	known := err == nil && u.PasswordHash != ""
+	if s.ldap != nil && (err != nil || u.Login == store.LoginLDAP) {
+		// A name that is here with a password never goes to the directory.
+		return store.User{}, errElsewhere
+	}
+	known := err == nil && u.Login == store.LoginPassword
 	hash := s.dummy
 	if known {
 		hash = u.PasswordHash
@@ -236,34 +412,13 @@ func (s *Service) LoginOIDC(ctx context.Context, in api.OIDCLoginRequest, remote
 		s.logger.Warn("login with the identity provider", "error", err)
 		return refuse(err, store.OutcomeFailure)
 	}
-	if name := NormalizeUsername(id.Username); usernameRE.MatchString(name) {
-		username = name
-	}
+	username = usable(id.Username)
 	cfg := s.oidc.Config()
-	err = s.store.Tx(ctx, func(tx store.Store) error {
-		u, created, err := tx.OIDCUser(ctx, cfg.Issuer, id.Subject, username, cfg.CreateUsers, s.now())
-		if errors.Is(err, store.ErrNotFound) {
-			return &NoUserError{Username: username}
-		}
-		if err != nil {
-			return err
-		}
-		username = u.Username // the name here can be different
-		if created {
-			ev := s.event("user.create", u.ID, username, remoteAddr, store.OutcomeSuccess)
-			ev.Details = map[string]string{"username": username, "login": "oidc"}
-			if err := tx.AppendAudit(ctx, ev); err != nil {
-				return err
-			}
-		}
-		if token, expires, err = s.openSession(ctx, tx, u); err != nil {
-			return err
-		}
-		if err := tx.LoginSucceeded(ctx, "user:"+u.Username, aKey); err != nil {
-			return err
-		}
-		return tx.AppendAudit(ctx, s.event(ActionLogin, u.ID, u.Username, remoteAddr, store.OutcomeSuccess))
-	})
+	if cfg.GroupsClaim != "" && id.Groups == nil {
+		s.logger.Warn("the identity provider did not say the groups", "claim", cfg.GroupsClaim, "user", username)
+	}
+	token, username, expires, err = s.enter(ctx, entry{id: store.Identity{Login: store.LoginOIDC, Issuer: cfg.Issuer, Subject: id.Subject},
+		username: username, groups: id.Groups, create: cfg.CreateUsers, remote: remoteAddr})
 	if _, ok := errors.AsType[*NoUserError](err); ok {
 		return refuse(err, store.OutcomeFailure)
 	}
@@ -297,7 +452,7 @@ func (s *Service) ChangePassword(ctx context.Context, p authz.Principal, current
 	}
 	if u, err := s.store.User(ctx, p.ID); err != nil {
 		return err
-	} else if u.PasswordHash == "" {
+	} else if u.Login != store.LoginPassword {
 		return ErrNoPassword
 	}
 	if _, err := s.checkPassword(ctx, p.Name, current, remoteAddr); err != nil {
@@ -344,7 +499,7 @@ func (s *Service) sessionPrincipal(ctx context.Context, secret string) (authz.Pr
 	if err != nil {
 		return authz.Principal{}, err
 	}
-	return authz.Principal{Kind: authz.KindUser, ID: u.ID, Name: u.Username, Global: u.GlobalRole, Projects: roles}, nil
+	return authz.Principal{Kind: authz.KindUser, ID: u.ID, Name: u.Username, Global: u.GlobalRole, ByGroup: roles.ByGroup, Projects: roles.Projects}, nil
 }
 
 func (s *Service) keyPrincipal(ctx context.Context, id, secret string) (authz.Principal, error) {

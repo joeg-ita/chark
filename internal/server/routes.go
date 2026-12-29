@@ -15,6 +15,8 @@ func (s *Server) table() []route {
 		user       = v1 + "/users/{user}"
 		project    = v1 + "/projects/{project}"
 		member     = project + "/members/{user}"
+		groupPath  = v1 + "/groups/{group}"
+		groupMem   = project + "/groups/{group}"
 		key        = project + "/keys/{key}"
 		cred       = project + "/git-credentials/{host}"
 		vexDoc     = project + "/vex/{name}"
@@ -45,8 +47,13 @@ func (s *Server) table() []route {
 		{method: "PATCH", path: user, access: accessServer, perm: authz.UsersWrite, summary: "Enable or disable a user", in: api.UpdateUserRequest{}, out: api.User{}, handle: s.updateUser},
 		{method: "PUT", path: user + "/password", access: accessServer, perm: authz.UsersWrite, summary: "Reset the password of a user", in: api.SetPasswordRequest{}, status: empty, handle: s.setPassword},
 		{method: "PUT", path: user + "/oidc", access: accessServer, perm: authz.UsersWrite, summary: "Make a user log in with the identity provider, removing the password and any previous identity", out: api.User{}, handle: s.setOIDC},
+		{method: "PUT", path: user + "/ldap", access: accessServer, perm: authz.UsersWrite, summary: "Make a user log in with the directory, removing the password and any previous identity", out: api.User{}, handle: s.setLDAP},
 		{method: "PUT", path: user + "/role", access: accessServer, perm: authz.GlobalRoleWrite, summary: "Give an administrative role", in: api.SetGlobalRoleRequest{}, out: api.User{}, handle: s.setGlobalRole},
 		{method: "DELETE", path: user + "/role", access: accessServer, perm: authz.GlobalRoleWrite, summary: "Remove the administrative role", out: api.User{}, handle: s.removeGlobalRole},
+
+		{method: "GET", path: v1 + "/groups", access: accessServer, perm: authz.UsersRead, summary: "List the groups with an administrative role", out: api.GroupRoleList{}, handle: s.listGroupRoles},
+		{method: "PUT", path: groupPath, access: accessServer, perm: authz.GlobalRoleWrite, summary: "Give an administrative role to a group, written oidc:NAME or ldap:NAME", in: api.SetGlobalRoleRequest{}, out: api.GroupRole{}, handle: s.setGroupRole},
+		{method: "DELETE", path: groupPath, access: accessServer, perm: authz.GlobalRoleWrite, summary: "Remove the administrative role of a group", status: empty, handle: s.removeGroupRole},
 
 		{method: "GET", path: v1 + "/projects", access: accessAny, summary: "List the visible projects", query: page, out: api.ProjectList{}, handle: s.listProjects},
 		{method: "POST", path: v1 + "/projects", access: accessServer, perm: authz.ProjectsManage, summary: "Create a project", in: api.CreateProjectRequest{}, out: api.Project{}, status: created, handle: s.createProject},
@@ -59,6 +66,10 @@ func (s *Server) table() []route {
 		{method: "GET", path: project + "/members", access: accessProject, perm: authz.MembersRead, summary: "List the members", out: api.MemberList{}, handle: s.listMembers},
 		{method: "PUT", path: member, access: accessProject, perm: authz.MembersWrite, summary: "Add a member or change the role", in: api.SetMemberRequest{}, out: api.Member{}, handle: s.setMember},
 		{method: "DELETE", path: member, access: accessProject, perm: authz.MembersWrite, summary: "Remove a member", status: empty, handle: s.removeMember},
+
+		{method: "GET", path: project + "/groups", access: accessProject, perm: authz.MembersRead, summary: "List the groups with a role on the project", out: api.GroupMemberList{}, handle: s.listGroupMembers},
+		{method: "PUT", path: groupMem, access: accessProject, perm: authz.MembersWrite, summary: "Give a role on the project to a group, written oidc:NAME or ldap:NAME", in: api.SetMemberRequest{}, out: api.GroupMember{}, handle: s.setGroupMember},
+		{method: "DELETE", path: groupMem, access: accessProject, perm: authz.MembersWrite, summary: "Remove the role of a group on the project", status: empty, handle: s.removeGroupMember},
 
 		{method: "GET", path: project + "/keys", access: accessProject, perm: authz.KeysRead, summary: "List the API keys", out: api.APIKeyList{}, handle: s.listKeys},
 		{method: "POST", path: project + "/keys", access: accessProject, perm: authz.KeysWrite, summary: "Issue an API key", in: api.CreateAPIKeyRequest{}, out: api.NewAPIKey{}, status: created, handle: s.createKey},

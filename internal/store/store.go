@@ -33,11 +33,66 @@ var (
 	ErrActive = errors.New("the scan has not ended yet")
 )
 
+// Login is how a user proves who they are.
+type Login string
+
+// Ways to log in. The last two are also the sources of the groups.
+const (
+	LoginPassword Login = "password"
+	LoginOIDC     Login = "oidc"
+	LoginLDAP     Login = "ldap"
+)
+
+// External reports whether somebody else than this server knows the user.
+func (l Login) External() bool { return l == LoginOIDC || l == LoginLDAP }
+
+// Group is a group of the identity provider or of the directory. Here it is only a name.
+type Group struct {
+	Source Login  `db:"source"`
+	Name   string `db:"name"`
+}
+
+// GroupRole is what a group can do on the server.
+type GroupRole struct {
+	Group
+	Role authz.GlobalRole `db:"role"`
+	// Users is how many enabled users were in the group at their last login. Filled when reading.
+	Users int `db:"users"`
+}
+
+// GroupMember is what a group can do on a project.
+type GroupMember struct {
+	Group
+	Role  authz.ProjectRole `db:"role"`
+	Users int               `db:"users"`
+}
+
+// Roles are those of a user, by themselves and by the groups.
+type Roles struct {
+	ByGroup  []authz.GlobalRole
+	Projects map[string]authz.ProjectRole // by project ID, the highest
+}
+
+// Identity is who a user is for the provider or for the directory.
+type Identity struct {
+	Login   Login
+	Issuer  string
+	Subject string
+}
+
+// Known is a user with an identity.
+type Known struct {
+	UserID   string `db:"user_id"`
+	Username string `db:"username"`
+	Subject  string `db:"subject"`
+}
+
 // User is a person.
 type User struct {
 	ID           string           `db:"id"`
 	Username     string           `db:"username"`
-	PasswordHash string           `db:"password_hash"` // "" for who logs in with the OIDC provider
+	Login        Login            `db:"login"`
+	PasswordHash string           `db:"password_hash"` // "" unless Login is LoginPassword
 	GlobalRole   authz.GlobalRole `db:"global_role"`
 	CreatedAt    time.Time        `db:"created_at"`
 	DisabledAt   *time.Time       `db:"disabled_at"`
@@ -45,11 +100,14 @@ type User struct {
 
 // UserUpdate holds the changes to a user; nil fields are left alone.
 type UserUpdate struct {
-	Disabled     *bool
-	PasswordHash *string           // any value forgets the OIDC identity
+	Disabled *bool
+	// PasswordHash makes the user log in with a password. Login makes them log in elsewhere,
+	// without a password. Both forget the identity and the groups that the user had.
+	PasswordHash *string
+	Login        Login
 	GlobalRole   *authz.GlobalRole // "" removes the role
 	// OnlyWithoutRole makes the update fail with ErrProtected if the user has a global
-	// role. It is checked in the same transaction, for callers that are not system-admin.
+	// role, also by a group. It is checked in the same transaction, for callers that are not system-admin.
 	OnlyWithoutRole bool
 }
 
@@ -321,26 +379,42 @@ type Store interface {
 	// UpdateUser also ends the sessions of the user when it changes the password or
 	// disables the user.
 	UpdateUser(ctx context.Context, id string, up UserUpdate, now time.Time) (User, error)
-	// OIDCUser returns the enabled user with an identity of the OIDC provider, and locks it
-	// until the end of the transaction. If there is none, the identity is given to the user
-	// with that name, when they have no password and no identity yet; or, with create, to a
-	// new user (created). Otherwise it fails with ErrNotFound. An empty username matches nobody.
-	OIDCUser(ctx context.Context, issuer, subject, username string, create bool, now time.Time) (u User, created bool, err error)
+	// IdentityUser returns the enabled user with an identity, and locks it until the end of the
+	// transaction. If there is none, the identity is given to the user with that name, when they
+	// log in that way and have no identity yet; or, with create, to a new user (created).
+	// Otherwise it fails with ErrNotFound. An empty username matches nobody.
+	IdentityUser(ctx context.Context, id Identity, username string, create bool, now time.Time) (u User, created bool, err error)
+	// WithSessions returns the users who log in that way and have an open session.
+	WithSessions(ctx context.Context, login Login, now time.Time) ([]Known, error)
+	// EndSessions ends the sessions of a user and forgets their groups.
+	EndSessions(ctx context.Context, userID string) error
+	// SetGroups replaces the groups of a user, who must log in in that way.
+	SetGroups(ctx context.Context, userID string, source Login, names []string) error
+
+	// SetGroupRole gives an administrative role to a group.
+	SetGroupRole(ctx context.Context, g Group, role authz.GlobalRole) error
+	RemoveGroupRole(ctx context.Context, g Group) error
+	ListGroupRoles(ctx context.Context) ([]GroupRole, error)
 
 	CreateProject(ctx context.Context, p Project) (Project, error)
 	Project(ctx context.Context, id string) (Project, error)
 	ProjectBySlug(ctx context.Context, slug string) (Project, error)
-	// ListProjects sorts by slug; Page.After is a slug. With a memberID only the projects
-	// of that user are returned.
-	ListProjects(ctx context.Context, memberID string, page Page) ([]Project, error)
+	// ListProjects sorts by slug; Page.After is a slug. Unless all is true only
+	// the projects in ids are returned.
+	ListProjects(ctx context.Context, all bool, ids []string, page Page) ([]Project, error)
 	UpdateProject(ctx context.Context, id string, up ProjectUpdate, now time.Time) (Project, error)
 	DeleteProject(ctx context.Context, id string) error
 
 	SetMember(ctx context.Context, projectID, userID string, role authz.ProjectRole) error
 	RemoveMember(ctx context.Context, projectID, userID string) error
 	ListMembers(ctx context.Context, projectID string) ([]Member, error)
-	// Roles returns the roles of a user by project ID.
-	Roles(ctx context.Context, userID string) (map[string]authz.ProjectRole, error)
+	SetGroupMember(ctx context.Context, projectID string, g Group, role authz.ProjectRole) error
+	RemoveGroupMember(ctx context.Context, projectID string, g Group) error
+	ListGroupMembers(ctx context.Context, projectID string) ([]GroupMember, error)
+	// Roles returns the roles of a user, besides the administrative one that is in User.
+	Roles(ctx context.Context, userID string) (Roles, error)
+	// Groups returns the names of the groups of a user.
+	Groups(ctx context.Context, userID string) ([]string, error)
 
 	CreateAPIKey(ctx context.Context, k APIKey) error
 	APIKey(ctx context.Context, id string) (APIKey, error)
@@ -352,9 +426,9 @@ type Store interface {
 	// TouchAPIKey records the use of a key, at most once a minute.
 	TouchAPIKey(ctx context.Context, id string, now time.Time) error
 
-	// CreateSession fails with ErrNotFound if the user was disabled or the password is no
-	// longer the one with the given hash.
-	CreateSession(ctx context.Context, s Session, passwordHash string) error
+	// CreateSession fails with ErrNotFound if the user was disabled, or logs in in another way
+	// or with another password than u.
+	CreateSession(ctx context.Context, s Session, u User) error
 	// SessionUser returns the user of a valid session; disabled users have none.
 	SessionUser(ctx context.Context, tokenHash []byte, now time.Time) (User, error)
 	DeleteSession(ctx context.Context, tokenHash []byte) error

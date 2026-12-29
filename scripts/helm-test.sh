@@ -21,8 +21,8 @@ last=$(sed -n 's/^## \([0-9][^ ]*\).*/\1/p' CHANGELOG.md | head -1)
 cat >"$tmp/full.yaml" <<-'YAML'
 	replicas: 2
 	persistence: {accessModes: [ReadWriteMany], storageClass: nfs}
-	secretKeys: {oidcClientSecret: oidc}
-	config: {auth: {oidc: {issuer: "https://id.example.com", client_id: chark}}, scan: {project_workers: 1}}
+	secretKeys: {oidcClientSecret: oidc, ldapBindPassword: ldap}
+	config: {auth: {oidc: {issuer: "https://id.example.com", client_id: chark}, ldap: {url: "ldaps://ldap.example.com", bind_dn: cn=chark, user_base: dc=example}}, scan: {project_workers: 1}}
 	image: {digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}
 	ingress: {enabled: true, className: nginx, tlsSecret: tls, annotations: {a: b}}
 	metrics: {podMonitor: true}
@@ -51,7 +51,7 @@ for v in default full small; do
 	# The files of the secrets are not here: only their name is taken away.
 	sed -n '/^  chark-server.yml: |/,/^---/p' "$tmp/$v.out.yaml" | sed -n 's/^    //p' | grep -v '^secrets_key_file:' >"$tmp/$v.yml"
 	grep -q '^listen: :8080' "$tmp/$v.yml"
-	"$GOBIN/chark-server" -c "$tmp/$v.yml" config validate
+	CHARK_LDAP_BIND_PASSWORD=x "$GOBIN/chark-server" -c "$tmp/$v.yml" config validate
 done
 if helm template chark --kube-version "$kube" $chart --set replicas=2 >/dev/null 2>"$tmp/err"; then
 	echo "helm-test: two replicas without a shared volume were accepted" >&2

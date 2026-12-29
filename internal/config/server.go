@@ -26,6 +26,9 @@ const DatabaseURLEnv = "CHARK_DATABASE_URL"
 // OIDCSecretEnv holds the secret of the server for the identity provider.
 const OIDCSecretEnv = "CHARK_OIDC_CLIENT_SECRET"
 
+// LDAPPasswordEnv holds the password of the account that searches in the directory.
+const LDAPPasswordEnv = "CHARK_LDAP_BIND_PASSWORD"
+
 // Server is the content of chark-server.yml.
 type Server struct {
 	Listen string `yaml:"listen"`
@@ -52,6 +55,7 @@ type Server struct {
 		APIKeyDefaultTTL time.Duration `yaml:"api_key_default_ttl"`
 		APIKeyMaxTTL     time.Duration `yaml:"api_key_max_ttl"`
 		OIDC             OIDC          `yaml:"oidc"`
+		LDAP             LDAP          `yaml:"ldap"`
 	} `yaml:"auth"`
 	// DataDir holds the uploads waiting for a scan and the working files of the scans. The
 	// servers sharing a database must share it too.
@@ -162,6 +166,7 @@ func DefaultServer() *Server {
 	s.Auth.APIKeyDefaultTTL = 90 * 24 * time.Hour
 	s.Auth.APIKeyMaxTTL = 365 * 24 * time.Hour
 	s.Auth.OIDC = OIDC{UsernameClaim: "preferred_username", Scopes: []string{"profile", "email"}}
+	s.Auth.LDAP = LDAP{UserFilter: "(uid={username})", UsernameAttribute: "uid", IDAttribute: "entryUUID", GroupFilter: "(member={dn})", GroupAttribute: "cn", RefreshEvery: 15 * time.Minute}
 	return s
 }
 
@@ -219,7 +224,7 @@ func (s *Server) Validate() error {
 	if a.SessionTTL <= 0 || a.APIKeyDefaultTTL <= 0 || a.APIKeyDefaultTTL > a.APIKeyMaxTTL {
 		errs = append(errs, errors.New("auth: the durations must be positive and api_key_default_ttl at most api_key_max_ttl"))
 	}
-	errs = append(errs, a.OIDC.validate())
+	errs = append(errs, a.OIDC.validate(), a.LDAP.validate())
 	if s.DataDir == "" {
 		errs = append(errs, errors.New("data_dir is required"))
 	}
@@ -280,13 +285,15 @@ func (s *Server) Engine() *Config {
 
 // OIDC is the identity provider with which people can log in; none without an issuer.
 type OIDC struct {
-	Issuer           string   `yaml:"issuer"`
-	ClientID         string   `yaml:"client_id"`
-	ClientSecretFile string   `yaml:"client_secret_file"`
-	UsernameClaim    string   `yaml:"username_claim"`
-	Scopes           []string `yaml:"scopes"`
-	CreateUsers      bool     `yaml:"create_users"`
-	RedirectPort     int      `yaml:"redirect_port"`
+	Issuer           string `yaml:"issuer"`
+	ClientID         string `yaml:"client_id"`
+	ClientSecretFile string `yaml:"client_secret_file"`
+	UsernameClaim    string `yaml:"username_claim"`
+	// GroupsClaim has the names of the groups, whose roles are given with chark group.
+	GroupsClaim  string   `yaml:"groups_claim"`
+	Scopes       []string `yaml:"scopes"`
+	CreateUsers  bool     `yaml:"create_users"`
+	RedirectPort int      `yaml:"redirect_port"`
 }
 
 func (o OIDC) validate() error {
@@ -312,19 +319,86 @@ func (o OIDC) validate() error {
 // OIDCSecret returns the secret for the identity provider, from the environment or from
 // auth.oidc.client_secret_file; "" for a public client.
 func (s *Server) OIDCSecret() (string, error) {
-	file := s.Auth.OIDC.ClientSecretFile
-	if v := os.Getenv(OIDCSecretEnv); v != "" || file == "" {
+	return secret("auth.oidc.client_secret_file", OIDCSecretEnv, s.Auth.OIDC.ClientSecretFile)
+}
+
+// secret reads the variable or, without it, the file.
+func secret(key, env, file string) (string, error) {
+	if v := os.Getenv(env); v != "" || file == "" {
 		return v, nil
 	}
 	b, err := os.ReadFile(file)
 	if err != nil {
-		return "", fmt.Errorf("auth.oidc.client_secret_file: %w", err)
+		return "", fmt.Errorf("%s: %w", key, err)
 	}
 	v := strings.TrimSpace(string(b))
 	if v == "" {
-		return "", errors.New("auth.oidc.client_secret_file: the file is empty")
+		return "", fmt.Errorf("%s: the file is empty", key)
 	}
 	return v, nil
+}
+
+// LDAP is the directory with whose passwords people can log in; none without a URL.
+type LDAP struct {
+	URL              string `yaml:"url"`
+	StartTLS         bool   `yaml:"start_tls"`
+	CAFile           string `yaml:"ca_file"`
+	BindDN           string `yaml:"bind_dn"`
+	BindPasswordFile string `yaml:"bind_password_file"`
+
+	UserBase          string `yaml:"user_base"`
+	UserFilter        string `yaml:"user_filter"`
+	UsernameAttribute string `yaml:"username_attribute"`
+	IDAttribute       string `yaml:"id_attribute"`
+	GroupBase         string `yaml:"group_base"`
+	GroupFilter       string `yaml:"group_filter"`
+	GroupAttribute    string `yaml:"group_attribute"`
+	CreateUsers       bool   `yaml:"create_users"`
+	// RefreshEvery is how often the groups of who has a session are read again.
+	RefreshEvery time.Duration `yaml:"refresh_every"`
+}
+
+func (l LDAP) validate() error {
+	if l.URL == "" {
+		if l.BindDN != "" || l.UserBase != "" || l.GroupBase != "" || l.CreateUsers {
+			return errors.New("auth.ldap: url is required")
+		}
+		return nil
+	}
+	u, err := url.Parse(l.URL)
+	if err != nil || u.Hostname() == "" || u.User != nil || strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.Fragment != "" || u.Scheme != "ldaps" && u.Scheme != "ldap" {
+		return errors.New("auth.ldap: the url must be ldaps://host or ldap://host, with the port if it is not the usual one")
+	}
+	switch {
+	case u.Scheme == "ldap" && !l.StartTLS && !isLoopback(u.Hostname()):
+		return errors.New("auth.ldap: the passwords would travel in the clear: use ldaps:// or start_tls")
+	case u.Scheme == "ldaps" && l.StartTLS:
+		return errors.New("auth.ldap: start_tls is for ldap://, not for ldaps://")
+	case l.UserBase == "" || l.UsernameAttribute == "" || l.IDAttribute == "":
+		return errors.New("auth.ldap: user_base, username_attribute and id_attribute are required")
+	case !strings.Contains(l.UserFilter, "{username}"):
+		return errors.New("auth.ldap: user_filter must contain {username}")
+	case l.GroupBase != "" && (l.GroupAttribute == "" || !strings.Contains(l.GroupFilter, "{dn}") && !strings.Contains(l.GroupFilter, "{username}")):
+		return errors.New("auth.ldap: group_filter must contain {dn} or {username}, and group_attribute is required")
+	case l.RefreshEvery != 0 && l.RefreshEvery < time.Minute:
+		return errors.New("auth.ldap: refresh_every must be 0 or at least 1m")
+	}
+	return nil
+}
+
+// LDAPPassword returns the password of auth.ldap.bind_dn, from the environment or from
+// auth.ldap.bind_password_file; "" for an anonymous search.
+func (s *Server) LDAPPassword() (string, error) {
+	l := s.Auth.LDAP
+	if l.URL == "" || l.BindDN == "" {
+		return "", nil
+	}
+	v, err := secret("auth.ldap.bind_password_file", LDAPPasswordEnv, l.BindPasswordFile)
+	if err == nil && v == "" {
+		// A name without a password would be an anonymous login that seems to work.
+		err = fmt.Errorf("auth.ldap: bind_dn needs a password: set %s or bind_password_file", LDAPPasswordEnv)
+	}
+	return v, err
 }
 
 // DatabaseURL returns the URL from the environment or from database.url_file.
@@ -363,9 +437,25 @@ auth:
     client_id: ""             # register http://127.0.0.1/callback as redirect address, with any port
     client_secret_file: ""    # or set CHARK_OIDC_CLIENT_SECRET; neither for a public client
     username_claim: preferred_username  # or email, if the provider says that it is verified
-    scopes: [profile, email]  # besides openid
+    groups_claim: ""          # claim with the groups of the person, e.g. groups or realm_access.roles
+    scopes: [profile, email]  # besides openid; some providers want one for the groups
     create_users: false       # true: whoever the provider lets in becomes a user, without roles
     redirect_port: 0          # port of the redirect address, if the provider wants a fixed one
+  ldap:                       # people log in with the password that they have in a directory
+    url: ""                   # e.g. ldaps://ldap.example.com; none if empty
+    start_tls: false          # for ldap://, that is refused without it
+    ca_file: ""               # PEM of the authority, if it is not one of the system
+    bind_dn: ""               # account that searches, read only; empty = anonymous
+    bind_password_file: ""    # or set CHARK_LDAP_BIND_PASSWORD
+    user_base: ""             # e.g. ou=people,dc=example,dc=com
+    user_filter: (uid={username})  # Active Directory: (&(objectClass=user)(sAMAccountName={username}))
+    username_attribute: uid   # Active Directory: sAMAccountName
+    id_attribute: entryUUID   # what does not change with the name; Active Directory: objectGUID
+    group_base: ""            # e.g. ou=groups,dc=example,dc=com; the groups are ignored if empty
+    group_filter: (member={dn})    # or (memberUid={username})
+    group_attribute: cn       # name of the group; dn for the whole name
+    create_users: false       # true: whoever the directory lets in becomes a user, without roles
+    refresh_every: 15m        # who has a session: reads the groups again, and logs out who is gone; 0s = never
 
 data_dir: /var/lib/chark    # pending uploads and working files; shared by the servers of a database
 secrets_key_file: ""        # key for the git credentials and the webhooks of the projects: openssl rand -hex 32

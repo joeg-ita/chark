@@ -127,7 +127,7 @@ chark scan shop.war -f cyclonedx-json=bom.json -f sarif=chark.sarif --policy
 
     ---
 
-    Several repositories and artifacts in a project, API keys bound to one project, passwords or OIDC for people, an append-only audit log.
+    Several repositories and artifacts in a project, API keys bound to one project, passwords, OIDC or LDAP for people, with roles by group, an append-only audit log.
 
     [:octicons-arrow-right-24: Projects, roles and keys](guida/progetti.md)
 

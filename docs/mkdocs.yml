@@ -125,6 +125,7 @@ plugins:
             Searching across projects: Cercare tra i progetti
             Integrations: Integrazioni
             OIDC identity providers: Identity provider OIDC
+            LDAP directories: Directory LDAP
             Plugins: Plugin
             Built-in plugins: Plugin incorporati
             Writing a plugin: Scrivere un plugin
@@ -196,6 +197,7 @@ nav:
       - GitHub Actions: integrazioni/github-actions.md
       - GitLab CI: integrazioni/gitlab-ci.md
       - OIDC identity providers: integrazioni/oidc.md
+      - LDAP directories: integrazioni/ldap.md
   - Plugins:
       - Built-in plugins: plugins/index.md
       - Writing a plugin: plugins/scrivere.md

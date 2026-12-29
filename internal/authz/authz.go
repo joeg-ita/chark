@@ -9,13 +9,16 @@ type GlobalRole string
 
 // Global roles.
 const (
-	SystemAdmin GlobalRole = "system-admin" // everything
-	UserAdmin   GlobalRole = "user-admin"   // users without a global role
-	Auditor     GlobalRole = "auditor"      // reads everything, writes nothing
+	SystemAdmin   GlobalRole = "system-admin"   // everything
+	SecurityAdmin GlobalRole = "security-admin" // the policies of the server and the exceptions
+	UserAdmin     GlobalRole = "user-admin"     // users without a global role
+	Auditor       GlobalRole = "auditor"        // reads everything, writes nothing
 )
 
 // Valid reports whether r is a known role; "" (no role) is not.
-func (r GlobalRole) Valid() bool { return r == SystemAdmin || r == UserAdmin || r == Auditor }
+func (r GlobalRole) Valid() bool {
+	return r == SystemAdmin || r == SecurityAdmin || r == UserAdmin || r == Auditor
+}
 
 // ProjectRole is a role on one project.
 type ProjectRole string
@@ -29,6 +32,16 @@ const (
 
 // Valid reports whether r is a known role.
 func (r ProjectRole) Valid() bool { return r == ProjectAdmin || r == Scanner || r == Viewer }
+
+// Highest returns the role that can do more: each one includes the next.
+func (r ProjectRole) Highest(o ProjectRole) ProjectRole {
+	for _, v := range []ProjectRole{ProjectAdmin, Scanner, Viewer} {
+		if r == v || o == v {
+			return v
+		}
+	}
+	return ""
+}
 
 // ValidForKey reports whether an API key can have the role: never an administrative one, so
 // a key cannot issue other keys.
@@ -44,6 +57,9 @@ const (
 	GlobalRoleWrite Permission = "users:role"
 	ProjectsManage  Permission = "projects:manage" // create, archive, delete
 	AuditRead       Permission = "audit:read"
+	// GlobalPoliciesWrite is for the policies of the server, which every project must respect,
+	// and for the exceptions to them.
+	GlobalPoliciesWrite Permission = "global-policies:write"
 )
 
 // Permissions on a project.
@@ -62,6 +78,8 @@ const (
 	VEXWrite            Permission = "vex:write" // it hides vulnerabilities from the gates
 	PoliciesRead        Permission = "policies:read"
 	PoliciesWrite       Permission = "policies:write"
+	ExceptionsRead      Permission = "exceptions:read"
+	ExceptionsWrite     Permission = "exceptions:write" // those to the policies of the server need GlobalPoliciesWrite too
 	WebhooksRead        Permission = "webhooks:read"
 	WebhooksWrite       Permission = "webhooks:write"
 	ScansRead           Permission = "scans:read"
@@ -70,13 +88,13 @@ const (
 )
 
 // ServerPermissions are the permissions that do not refer to a project.
-var ServerPermissions = []Permission{UsersRead, UsersWrite, GlobalRoleWrite, ProjectsManage, AuditRead}
+var ServerPermissions = []Permission{UsersRead, UsersWrite, GlobalRoleWrite, ProjectsManage, AuditRead, GlobalPoliciesWrite}
 
-var projectReads = []Permission{ProjectRead, VEXRead, PoliciesRead, ScansRead}
+var projectReads = []Permission{ProjectRead, VEXRead, PoliciesRead, ExceptionsRead, ScansRead}
 var projectAdminReads = []Permission{MembersRead, KeysRead, GitCredentialsRead, WebhooksRead}
 
 // projectWrites change a project: nobody has them while it is archived.
-var projectWrites = []Permission{ProjectWrite, TargetsWrite, MembersWrite, KeysWrite, GitCredentialsWrite, VEXWrite, PoliciesWrite, WebhooksWrite, ScansCreate, ScansManage}
+var projectWrites = []Permission{ProjectWrite, TargetsWrite, MembersWrite, KeysWrite, GitCredentialsWrite, VEXWrite, PoliciesWrite, ExceptionsWrite, WebhooksWrite, ScansCreate, ScansManage}
 
 // ProjectPermissions are the permissions that refer to a project. KeysRevoke is not among
 // the writes: a leaked key must be revocable in an archived project too.
@@ -84,8 +102,10 @@ var ProjectPermissions = slices.Concat(projectReads, projectAdminReads, projectW
 
 var globalGrants = map[GlobalRole][]Permission{
 	SystemAdmin: slices.Concat(ServerPermissions, ProjectPermissions),
-	UserAdmin:   {UsersRead, UsersWrite},
-	Auditor:     slices.Concat([]Permission{UsersRead, AuditRead}, projectReads, projectAdminReads),
+	// It judges the scans of every project, but does not change the projects.
+	SecurityAdmin: slices.Concat([]Permission{GlobalPoliciesWrite, ExceptionsWrite}, projectReads),
+	UserAdmin:     {UsersRead, UsersWrite},
+	Auditor:       slices.Concat([]Permission{UsersRead, AuditRead}, projectReads, projectAdminReads),
 }
 
 var projectGrants = map[ProjectRole][]Permission{
@@ -111,8 +131,25 @@ type Principal struct {
 	Name string
 	// Global is the administrative role, always empty for an API key.
 	Global GlobalRole
-	// Projects maps the ID of each project to the role on it.
+	// ByGroup are the administrative roles given by the groups of the user.
+	ByGroup []GlobalRole
+	// Projects maps the ID of each project to the role on it, the highest if there are several.
 	Projects map[string]ProjectRole
+}
+
+// Has reports whether p has an administrative role, of its own or by a group.
+func (p Principal) Has(r GlobalRole) bool {
+	return p.Kind == KindUser && r != "" && (p.Global == r || slices.Contains(p.ByGroup, r))
+}
+
+// granted reports whether an administrative role gives the permission.
+func (p Principal) granted(perm Permission) bool {
+	for r, perms := range globalGrants {
+		if p.Has(r) && slices.Contains(perms, perm) {
+			return true
+		}
+	}
+	return false
 }
 
 // Project is what the decision needs to know of a project.
@@ -125,7 +162,7 @@ type Project struct {
 // server and required for those on a project.
 func Can(p Principal, perm Permission, project *Project) bool {
 	if slices.Contains(ServerPermissions, perm) {
-		return project == nil && p.Kind == KindUser && slices.Contains(globalGrants[p.Global], perm)
+		return project == nil && p.granted(perm)
 	}
 	if project == nil || project.ID == "" {
 		return false
@@ -133,7 +170,7 @@ func Can(p Principal, perm Permission, project *Project) bool {
 	if project.Archived && slices.Contains(projectWrites, perm) {
 		return false
 	}
-	if p.Kind == KindUser && slices.Contains(globalGrants[p.Global], perm) {
+	if p.granted(perm) {
 		return true
 	}
 	role := p.Projects[project.ID]
@@ -146,7 +183,7 @@ func Can(p Principal, perm Permission, project *Project) bool {
 // Projects returns the projects on which p has a permission: all of them, or those listed. The
 // caller must leave out the archived ones, which are not known here, if perm changes something.
 func Projects(p Principal, perm Permission) (all bool, ids []string) {
-	if p.Kind == KindUser && slices.Contains(globalGrants[p.Global], perm) && slices.Contains(ProjectPermissions, perm) {
+	if p.granted(perm) && slices.Contains(ProjectPermissions, perm) {
 		return true, nil
 	}
 	for id := range p.Projects {
@@ -162,5 +199,5 @@ func Projects(p Principal, perm Permission) (all bool, ids []string) {
 // global role. A user-admin cannot touch who has one, otherwise a password reset would be
 // a way to become system-admin.
 func CanManageUser(p Principal, target GlobalRole) bool {
-	return Can(p, UsersWrite, nil) && (p.Global == SystemAdmin || target == "")
+	return Can(p, UsersWrite, nil) && (p.Has(SystemAdmin) || target == "")
 }

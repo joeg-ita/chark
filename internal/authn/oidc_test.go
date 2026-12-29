@@ -15,6 +15,8 @@ import (
 	"github.com/joeg-ita/chark/pkg/api"
 )
 
+func newOIDC(c oidc.Config) *oidc.Provider { return oidc.New(c) }
+
 func setupOIDC(t *testing.T, create bool) (*fixture, *oidctest.Provider) {
 	f, idp := setup(t), oidctest.New(t)
 	f.oidc = oidc.New(oidc.Config{Issuer: idp.URL, ClientID: oidctest.ClientID, ClientSecret: oidctest.ClientSecret, UsernameClaim: "preferred_username", CreateUsers: create})
@@ -41,7 +43,7 @@ func (f *fixture) lastEvent() store.AuditEvent {
 
 func TestLoginOIDC(t *testing.T) {
 	f, idp := setupOIDC(t, false)
-	ada, err := f.store.CreateUser(ctx, store.User{Username: "ada", GlobalRole: authz.Auditor, CreatedAt: f.clock})
+	ada, err := f.store.CreateUser(ctx, store.User{Username: "ada", Login: store.LoginOIDC, GlobalRole: authz.Auditor, CreatedAt: f.clock})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +87,7 @@ func TestLoginOIDC(t *testing.T) {
 
 	// Without a password here, none is good, not even the empty one.
 	for _, pw := range []string{"", password} {
-		if _, _, err := f.Login(ctx, "ada", pw, "192.0.2.9"); !errors.Is(err, ErrUnauthenticated) {
+		if _, _, _, err := f.Login(ctx, "ada", pw, "192.0.2.9"); !errors.Is(err, ErrUnauthenticated) {
 			t.Errorf("password %q: %v", pw, err)
 		}
 	}

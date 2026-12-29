@@ -6,6 +6,7 @@ secretKeys:
   databaseURL: database-url
   secretsKey: secrets-key        # "" = no git credentials nor webhooks
   oidcClientSecret: ""           # the name of the key, if the identity provider wants a secret
+  ldapBindPassword: ""           # the name of the key, for auth.ldap.bind_dn
 
 image:
   repository: ghcr.io/joeg-ita/chark-server

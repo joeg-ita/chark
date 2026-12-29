@@ -35,6 +35,7 @@ auth:
 | `issuer` | | Address of the provider, `https`. Without it, only passwords. |
 | `client_id`, `client_secret_file` | | Those of the client. The secret is not accepted in the file. |
 | `username_claim` | `preferred_username` | The claim compared with the usernames at the first login. `email` works only if the provider says that it is verified. |
+| `groups_claim` | | The claim with the groups of the person, e.g. `groups` or `realm_access.roles`. Empty: ignored. |
 | `scopes` | `[profile, email]` | Besides `openid`. |
 | `create_users` | `false` | Makes a user, without roles, of whoever the provider lets in. |
 | `redirect_port` | `0` | Port of the redirect address; 0 is any. |
@@ -58,6 +59,17 @@ chark login --no-browser          # on a machine without one
 
 With `--no-browser`, open the address elsewhere. The browser ends on a page that does not open: paste its address in the terminal.
 
+## 5. Give roles to the groups
+
+With `groups_claim` the groups in the ID token count, and a role can be given to one instead of to each person. The names are compared as they are, upper and lower case included.
+
+```sh
+chark -p shop member set-group oidc:developers scanner
+chark group set-role oidc:security security-admin
+```
+
+The groups are read at each login. If the provider does not put them in the ID token, the roles by group are lost and the log of the server says so: look for a setting such as *groups claim* or a scope to add. Entra ID gives the IDs of the groups instead of the names, and none to who is in more than 200.
+
 ## How people are recognized
 
 The username counts only at the first login, which records the issuer and the permanent ID of the person. From then on:
@@ -70,6 +82,5 @@ A person with a new identity (the account was created again) needs `chark user s
 
 ## What to know
 
-- Roles are given in chark: the groups of the provider are not read.
-- Who is removed from the provider keeps the open session until it expires (`auth.session_ttl`, 12 hours). `chark user disable` ends it at once.
+- Who is removed from the provider, or from a group, keeps the open session and its roles until it expires (`auth.session_ttl`, 12 hours). `chark user disable` ends it at once.
 - `chark-server admin reset-password USER`, on the machine of the server, gives a password back to anybody.

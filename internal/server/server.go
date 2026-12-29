@@ -25,6 +25,7 @@ import (
 	"github.com/joeg-ita/chark/internal/gitfetch"
 	"github.com/joeg-ita/chark/internal/image"
 	"github.com/joeg-ita/chark/internal/jobs"
+	"github.com/joeg-ita/chark/internal/ldap"
 	"github.com/joeg-ita/chark/internal/metrics"
 	"github.com/joeg-ita/chark/internal/oidc"
 	"github.com/joeg-ita/chark/internal/store"
@@ -172,6 +173,9 @@ func toAPIError(err error) *apiError {
 	}{
 		{authn.ErrTooManyAttempts, http.StatusTooManyRequests, api.CodeTooManyAttempts},
 		{authn.ErrNoOIDC, http.StatusConflict, api.CodeNotConfigured},
+		{authn.ErrNoLDAP, http.StatusConflict, api.CodeNotConfigured},
+		{authn.ErrGroup, http.StatusBadRequest, api.CodeInvalidRequest},
+		{ldap.ErrUnavailable, http.StatusServiceUnavailable, api.CodeProviderUnavailable},
 		{authn.ErrNoPassword, http.StatusConflict, api.CodeConflict},
 		{oidc.ErrRequest, http.StatusBadRequest, api.CodeInvalidRequest},
 		{oidc.ErrRejected, http.StatusUnauthorized, api.CodeUnauthenticated},

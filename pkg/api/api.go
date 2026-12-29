@@ -100,8 +100,12 @@ type Me struct {
 	Kind       string `json:"kind" enum:"user,api-key"`
 	ID         string `json:"id"`
 	Name       string `json:"name"`
-	GlobalRole string `json:"globalRole,omitempty" enum:"system-admin,user-admin,auditor"`
-	// Projects are those on which the caller has a role of its own.
+	GlobalRole string `json:"globalRole,omitempty" enum:"system-admin,security-admin,user-admin,auditor"`
+	// GroupRoles are the administrative roles given by the groups.
+	GroupRoles []string `json:"groupRoles,omitempty"`
+	// Groups are those of the user at the last login with the provider or the directory.
+	Groups []string `json:"groups,omitempty"`
+	// Projects are those on which the caller has a role of its own or by a group.
 	Projects []ProjectRole `json:"projects"`
 }
 
@@ -129,8 +133,8 @@ type PluginList struct {
 type User struct {
 	ID         string     `json:"id"`
 	Username   string     `json:"username"`
-	Login      string     `json:"login" enum:"password,oidc"`
-	GlobalRole string     `json:"globalRole,omitempty" enum:"system-admin,user-admin,auditor"`
+	Login      string     `json:"login" enum:"password,oidc,ldap"`
+	GlobalRole string     `json:"globalRole,omitempty" enum:"system-admin,security-admin,user-admin,auditor"`
 	CreatedAt  time.Time  `json:"createdAt"`
 	DisabledAt *time.Time `json:"disabledAt,omitempty"`
 }
@@ -146,8 +150,10 @@ type CreateUserRequest struct {
 	Username string `json:"username"`
 	Password string `json:"password,omitempty"`
 	// OIDC is for a user of the identity provider, who has no password here.
-	OIDC       bool   `json:"oidc,omitempty"`
-	GlobalRole string `json:"globalRole,omitempty" enum:"system-admin,user-admin,auditor"`
+	OIDC bool `json:"oidc,omitempty"`
+	// LDAP is for a user of the directory, who has no password here.
+	LDAP       bool   `json:"ldap,omitempty"`
+	GlobalRole string `json:"globalRole,omitempty" enum:"system-admin,security-admin,user-admin,auditor"`
 }
 
 // UpdateUserRequest enables or disables a user.
@@ -160,9 +166,22 @@ type SetPasswordRequest struct {
 	Password string `json:"password"`
 }
 
-// SetGlobalRoleRequest gives an administrative role.
+// SetGlobalRoleRequest gives an administrative role to a user or to a group.
 type SetGlobalRoleRequest struct {
-	Role string `json:"role" enum:"system-admin,user-admin,auditor"`
+	Role string `json:"role" enum:"system-admin,security-admin,user-admin,auditor"`
+}
+
+// GroupRole is the administrative role of a group.
+type GroupRole struct {
+	Group string `json:"group"` // oidc:NAME or ldap:NAME
+	Role  string `json:"role" enum:"system-admin,security-admin,user-admin,auditor"`
+	// Users is how many users were in the group at their last login.
+	Users int `json:"users"`
+}
+
+// GroupRoleList lists the groups with an administrative role.
+type GroupRoleList struct {
+	Items []GroupRole `json:"items"`
 }
 
 // ProjectSettings can only restrict what the server allows.
@@ -215,7 +234,19 @@ type MemberList struct {
 	Items []Member `json:"items"`
 }
 
-// SetMemberRequest adds a member or changes the role.
+// GroupMember is a group with a role on a project.
+type GroupMember struct {
+	Group string `json:"group"` // oidc:NAME or ldap:NAME
+	Role  string `json:"role" enum:"project-admin,scanner,viewer"`
+	Users int    `json:"users"`
+}
+
+// GroupMemberList lists the groups with a role on a project.
+type GroupMemberList struct {
+	Items []GroupMember `json:"items"`
+}
+
+// SetMemberRequest adds a member, that can be a group, or changes the role.
 type SetMemberRequest struct {
 	Role string `json:"role" enum:"project-admin,scanner,viewer"`
 }

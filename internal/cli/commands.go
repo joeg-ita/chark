@@ -85,6 +85,9 @@ func (c *CLI) addCommands(p *flags.Parser) {
 	add(g, "list", "List the members", "", &command{c.memberList})
 	add(g, "set", "Add a member or change the role", "", &memberSetCmd{cli: c})
 	add(g, "remove", "Remove a member", "", &named{run: c.memberRemove})
+	add(g, "groups", "List the groups with a role on the project", "", &command{c.memberGroups})
+	add(g, "set-group", "Give a role on the project to a group", "The groups are those of the identity provider or of the directory of the server.", &memberSetGroupCmd{cli: c})
+	add(g, "remove-group", "Remove the role of a group", "", &named{run: c.memberRemoveGroup})
 
 	g = group("key", "API keys of the project")
 	add(g, "list", "List the keys", "", &command{c.keyList})
@@ -124,12 +127,17 @@ func (c *CLI) addCommands(p *flags.Parser) {
 
 	g = group("user", "Users of the server")
 	add(g, "list", "List the users", "", &command{c.userList})
-	add(g, "create", "Create a user; the password is read from the terminal or stdin, unless --oidc", "", &userCreateCmd{cli: c})
+	add(g, "create", "Create a user; the password is read from the terminal or stdin, unless --oidc or --ldap", "", &userCreateCmd{cli: c})
 	add(g, "enable", "Enable a user", "", &named{run: c.userDisabled(false)})
 	add(g, "disable", "Disable a user, ending the sessions", "", &named{run: c.userDisabled(true)})
 	add(g, "reset-password", "Set a new password for a user, read from the terminal or stdin", "", &named{run: c.userResetPassword})
 	add(g, "set-oidc", "Make a user log in with the identity provider, removing the password", "It also forgets the identity recorded at the first login, for who has a new one.", &named{run: c.userSetOIDC})
+	add(g, "set-ldap", "Make a user log in with the directory, removing the password", "It also forgets the identity recorded at the first login, for who has a new one.", &named{run: c.userSetLDAP})
 	add(g, "set-role", "Give an administrative role, or remove it with none", "", &userSetRoleCmd{cli: c})
+
+	g = group("group", "Groups of the identity provider or of the directory, and their administrative roles")
+	add(g, "list", "List the groups with an administrative role", "", &command{c.groupList})
+	add(g, "set-role", "Give an administrative role to a group, or remove it with none", "For the roles on a project see chark member set-group.", &groupSetRoleCmd{cli: c})
 
 	add(p.Command, "audit", "Audit events, the newest first", "Events of every project, or of the one given with --project.", &listCmd{run: c.audit})
 	g = group("plugin", "Plugins of the server")

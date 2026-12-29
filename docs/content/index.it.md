@@ -127,7 +127,7 @@ chark scan shop.war -f cyclonedx-json=bom.json -f sarif=chark.sarif --policy
 
     ---
 
-    Più repository e artefatti in un progetto, API key legate a un solo progetto, password o OIDC per le persone, audit in sola aggiunta.
+    Più repository e artefatti in un progetto, API key legate a un solo progetto, password, OIDC o LDAP per le persone, con ruoli per gruppo, audit in sola aggiunta.
 
     [:octicons-arrow-right-24: Progetti, ruoli e chiavi](guida/progetti.md)
 

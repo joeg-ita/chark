@@ -35,6 +35,7 @@ auth:
 | `issuer` | | Indirizzo del provider, `https`. Senza, solo password. |
 | `client_id`, `client_secret_file` | | Quelli del client. Il segreto non è ammesso nel file. |
 | `username_claim` | `preferred_username` | Il claim confrontato con gli username al primo accesso. `email` funziona solo se il provider la dichiara verificata. |
+| `groups_claim` | | Il claim con i gruppi della persona, per esempio `groups` o `realm_access.roles`. Vuoto: ignorati. |
 | `scopes` | `[profile, email]` | Oltre a `openid`. |
 | `create_users` | `false` | Crea un utente, senza ruoli, per chiunque il provider faccia entrare. |
 | `redirect_port` | `0` | Porta dell'indirizzo di ritorno; 0 è una qualsiasi. |
@@ -58,6 +59,17 @@ chark login --no-browser          # su una macchina che non ne ha uno
 
 Con `--no-browser`, apri l'indirizzo altrove. Il browser finisce su una pagina che non si apre: incollane l'indirizzo nel terminale.
 
+## 5. Dare ruoli ai gruppi
+
+Con `groups_claim` contano i gruppi nell'ID token, e un ruolo si può dare a uno di essi invece che a ogni persona. I nomi si confrontano così come sono, maiuscole comprese.
+
+```sh
+chark -p shop member set-group oidc:developers scanner
+chark group set-role oidc:security security-admin
+```
+
+I gruppi si leggono a ogni accesso. Se il provider non li mette nell'ID token, i ruoli per gruppo si perdono e il log del server lo dice: cerca un'impostazione come *groups claim* o uno scope da aggiungere. Entra ID dà gli ID dei gruppi invece dei nomi, e nessuno a chi è in più di 200.
+
 ## Come vengono riconosciute le persone
 
 L'username conta solo al primo accesso, che registra l'issuer e l'ID permanente della persona. Da lì in poi:
@@ -70,6 +82,5 @@ Per una persona con un'identità nuova (l'account è stato ricreato) serve di nu
 
 ## Cosa sapere
 
-- I ruoli si danno in chark: i gruppi del provider non vengono letti.
-- Chi viene rimosso dal provider conserva la sessione aperta fino alla scadenza (`auth.session_ttl`, 12 ore). `chark user disable` la chiude subito.
+- Chi viene rimosso dal provider, o da un gruppo, conserva la sessione aperta e i suoi ruoli fino alla scadenza (`auth.session_ttl`, 12 ore). `chark user disable` la chiude subito.
 - `chark-server admin reset-password UTENTE`, sulla macchina del server, ridà una password a chiunque.

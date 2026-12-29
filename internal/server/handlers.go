@@ -107,11 +107,11 @@ func (s *Server) login(q *request) (any, error) {
 	if err := q.decode(&in); err != nil {
 		return nil, err
 	}
-	token, expires, err := s.Auth.Login(q.Context(), in.Username, in.Password, q.remote)
+	token, username, expires, err := s.Auth.Login(q.Context(), in.Username, in.Password, q.remote)
 	if err != nil {
 		return nil, err
 	}
-	return api.LoginResponse{Username: authn.NormalizeUsername(in.Username), Token: token, ExpiresAt: expires}, nil
+	return api.LoginResponse{Username: username, Token: token, ExpiresAt: expires}, nil
 }
 
 func (s *Server) oidc(q *request) (any, error) { return s.Auth.OIDC(q.Context()) }
@@ -133,8 +133,15 @@ func (s *Server) setOIDC(q *request) (any, error) {
 	if !s.Auth.HasOIDC() {
 		return nil, authn.ErrNoOIDC
 	}
-	none := ""
-	u, err := s.changeUser(q, "user.oidc", store.UserUpdate{PasswordHash: &none}, nil)
+	u, err := s.changeUser(q, "user.oidc", store.UserUpdate{Login: store.LoginOIDC}, nil)
+	return toUser(u), err
+}
+
+func (s *Server) setLDAP(q *request) (any, error) {
+	if !s.Auth.HasLDAP() {
+		return nil, authn.ErrNoLDAP
+	}
+	u, err := s.changeUser(q, "user.ldap", store.UserUpdate{Login: store.LoginLDAP}, nil)
 	return toUser(u), err
 }
 
@@ -155,6 +162,15 @@ func (s *Server) changePassword(q *request) (any, error) {
 func (s *Server) me(q *request) (any, error) {
 	p := q.principal
 	out := api.Me{Kind: string(p.Kind), ID: p.ID, Name: p.Name, GlobalRole: string(p.Global), Projects: []api.ProjectRole{}}
+	for _, r := range p.ByGroup {
+		out.GroupRoles = append(out.GroupRoles, string(r))
+	}
+	if p.Kind == authz.KindUser {
+		var err error
+		if out.Groups, err = s.Store.Groups(q.Context(), p.ID); err != nil {
+			return nil, err
+		}
+	}
 	for id, role := range p.Projects {
 		pr, err := s.Store.Project(q.Context(), id)
 		if err != nil {
@@ -174,11 +190,7 @@ func (s *Server) me(q *request) (any, error) {
 func (s *Server) plugins(*request) (any, error) { return api.PluginList{Items: s.Plugins}, nil }
 
 func toUser(u store.User) api.User {
-	login := "password"
-	if u.PasswordHash == "" {
-		login = "oidc"
-	}
-	return api.User{ID: u.ID, Username: u.Username, Login: login, GlobalRole: string(u.GlobalRole), CreatedAt: u.CreatedAt, DisabledAt: u.DisabledAt}
+	return api.User{ID: u.ID, Username: u.Username, Login: string(u.Login), GlobalRole: string(u.GlobalRole), CreatedAt: u.CreatedAt, DisabledAt: u.DisabledAt}
 }
 
 func (s *Server) listUsers(q *request) (any, error) {
@@ -207,13 +219,24 @@ func (s *Server) createUser(q *request) (any, error) {
 	}
 	var hash string
 	var err error
+	login := store.LoginPassword
 	switch {
-	case !in.OIDC:
+	case in.OIDC && in.LDAP:
+		err = invalid("a user logs in in one way: oidc or ldap")
+	case !in.OIDC && !in.LDAP:
 		hash, err = s.Auth.HashPassword(in.Password)
 	case in.Password != "":
-		err = invalid("a user of the identity provider has no password")
-	case !s.Auth.HasOIDC():
-		err = authn.ErrNoOIDC
+		err = invalid("a user of the identity provider or of the directory has no password here")
+	case in.OIDC:
+		login = store.LoginOIDC
+		if !s.Auth.HasOIDC() {
+			err = authn.ErrNoOIDC
+		}
+	default:
+		login = store.LoginLDAP
+		if !s.Auth.HasLDAP() {
+			err = authn.ErrNoLDAP
+		}
 	}
 	if err != nil {
 		return nil, err
@@ -221,7 +244,7 @@ func (s *Server) createUser(q *request) (any, error) {
 	var u store.User
 	err = s.change(q, func(ctx context.Context, tx store.Store) (store.AuditEvent, error) {
 		var err error
-		u, err = tx.CreateUser(ctx, store.User{Username: authn.NormalizeUsername(in.Username), PasswordHash: hash, GlobalRole: role, CreatedAt: s.now()})
+		u, err = tx.CreateUser(ctx, store.User{Username: authn.NormalizeUsername(in.Username), Login: login, PasswordHash: hash, GlobalRole: role, CreatedAt: s.now()})
 		ev := s.event(q, "user.create", "user", u.ID)
 		ev.Details = map[string]string{"username": u.Username, "role": string(role)}
 		return ev, err
@@ -314,23 +337,8 @@ func (s *Server) listProjects(q *request) (any, error) {
 		return nil, err
 	}
 	var ps []store.Project
-	switch p := q.principal; {
-	case p.Kind == authz.KindAPIKey:
-		for id := range p.Projects { // exactly one
-			pr, err := s.Store.Project(q.Context(), id)
-			if err != nil {
-				return nil, err
-			}
-			if pr.Slug > pg.After {
-				ps = append(ps, pr)
-			}
-		}
-	case p.Global == authz.SystemAdmin || p.Global == authz.Auditor:
-		ps, err = s.Store.ListProjects(q.Context(), "", pg)
-	default:
-		ps, err = s.Store.ListProjects(q.Context(), p.ID, pg)
-	}
-	if err != nil {
+	all, ids := authz.Projects(q.principal, authz.ProjectRead)
+	if ps, err = s.Store.ListProjects(q.Context(), all, ids, pg); err != nil {
 		return nil, err
 	}
 	out := api.ProjectList{Items: []api.Project{}, NextCursor: next(pg, len(ps), func() string { return ps[len(ps)-1].Slug })}

@@ -71,7 +71,7 @@ func (f *fixture) project(slug string) store.Project {
 
 func (f *fixture) login(name string) string {
 	f.t.Helper()
-	token, _, err := f.Login(ctx, name, password, addr)
+	token, _, _, err := f.Login(ctx, name, password, addr)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestSession(t *testing.T) {
 	f := setup(t)
 	u := f.user("ada", authz.Auditor)
 	pr := f.project("web")
-	token, expires, err := f.Login(ctx, "  ADA ", password, addr)
+	token, _, expires, err := f.Login(ctx, "  ADA ", password, addr)
 	if err != nil || !expires.Equal(f.clock.Add(12*time.Hour)) {
 		t.Fatalf("login: %v, expires %v", err, expires)
 	}
@@ -136,7 +136,7 @@ func TestLoginFailuresLookTheSame(t *testing.T) {
 	}
 	for i, c := range [][2]string{{"ada", "wrong password"}, {"nobody", password}, {"bob", password},
 		{strings.Repeat("é", 80), password}, {"nul\x00", password}, {"\xff", password}} {
-		token, _, err := f.Login(ctx, c[0], c[1], "192.0.2."+string(rune('1'+i)))
+		token, _, _, err := f.Login(ctx, c[0], c[1], "192.0.2."+string(rune('1'+i)))
 		if err != ErrUnauthenticated || token != "" {
 			t.Errorf("%q: %q, %v", c[0], token, err)
 		}
@@ -149,7 +149,7 @@ func TestLoginLimits(t *testing.T) {
 	f.user("bob", "")
 	fail := func(name, from string, want error) {
 		t.Helper()
-		if _, _, err := f.Login(ctx, name, "wrong password", from); !errors.Is(err, want) {
+		if _, _, _, err := f.Login(ctx, name, "wrong password", from); !errors.Is(err, want) {
 			t.Errorf("%s from %s: %v, want %v", name, from, err, want)
 		}
 	}
@@ -159,10 +159,10 @@ func TestLoginLimits(t *testing.T) {
 	for _, a := range []string{"a1", "a2", "a3"} {
 		fail("ada", a, ErrUnauthenticated)
 	}
-	if _, _, err := f.Login(ctx, "ada", password, "a4"); !errors.Is(err, ErrTooManyAttempts) {
+	if _, _, _, err := f.Login(ctx, "ada", password, "a4"); !errors.Is(err, ErrTooManyAttempts) {
 		t.Errorf("right password over the limit of the user: %v", err)
 	}
-	if _, _, err := f.Login(ctx, "bob", password, "a4"); err != nil {
+	if _, _, _, err := f.Login(ctx, "bob", password, "a4"); err != nil {
 		t.Errorf("another user is blocked too: %v", err)
 	}
 	for i := range 6 {
@@ -181,7 +181,7 @@ func TestLoginLimitIsAtomic(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range 20 {
 		wg.Go(func() {
-			_, _, err := f.Login(ctx, "ada", "wrong password", "addr"+string(rune('a'+i)))
+			_, _, _, err := f.Login(ctx, "ada", "wrong password", "addr"+string(rune('a'+i)))
 			switch {
 			case errors.Is(err, ErrUnauthenticated):
 				tried.Add(1)
@@ -234,10 +234,10 @@ func TestChangePassword(t *testing.T) {
 	}
 	f.rejected(one, "session before the change")
 	f.rejected(two, "other session before the change")
-	if _, _, err := f.Login(ctx, "ada", password, addr); !errors.Is(err, ErrUnauthenticated) {
+	if _, _, _, err := f.Login(ctx, "ada", password, addr); !errors.Is(err, ErrUnauthenticated) {
 		t.Errorf("old password: %v", err)
 	}
-	if _, _, err := f.Login(ctx, "ada", next, addr); err != nil {
+	if _, _, _, err := f.Login(ctx, "ada", next, addr); err != nil {
 		t.Errorf("new password: %v", err)
 	}
 	if err := f.ChangePassword(ctx, authz.Principal{Kind: authz.KindAPIKey, Name: "ada"}, next, password, addr); !errors.Is(err, ErrUnauthenticated) {
@@ -338,7 +338,7 @@ func TestAuditHasNoSecrets(t *testing.T) {
 	f := setup(t)
 	f.user("ada", "")
 	token := f.login("ada")
-	_, _, _ = f.Login(ctx, "ada", "a wrong secret", addr)
+	_, _, _, _ = f.Login(ctx, "ada", "a wrong secret", addr)
 	if err := f.ChangePassword(ctx, f.accepted(token), password, "another long password", addr); err != nil {
 		t.Fatal(err)
 	}
@@ -402,7 +402,7 @@ func TestDatabaseFailure(t *testing.T) {
 			t.Errorf("authenticate: %+v, %v", p, err)
 		}
 	}
-	if tok, _, err := f.Login(gone, "ada", password, addr); err == nil || errors.Is(err, ErrUnauthenticated) || tok != "" {
+	if tok, _, _, err := f.Login(gone, "ada", password, addr); err == nil || errors.Is(err, ErrUnauthenticated) || tok != "" {
 		t.Errorf("login: %v", err)
 	}
 	if err := f.Logout(gone, token); err == nil {

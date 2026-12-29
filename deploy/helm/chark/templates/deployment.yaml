@@ -57,6 +57,11 @@ spec:
               valueFrom:
                 secretKeyRef: {name: {{ .Values.existingSecret }}, key: {{ .Values.secretKeys.oidcClientSecret }}}
             {{- end }}
+            {{- if .Values.secretKeys.ldapBindPassword }}
+            - name: CHARK_LDAP_BIND_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.existingSecret }}, key: {{ .Values.secretKeys.ldapBindPassword }}}
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

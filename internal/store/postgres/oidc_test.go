@@ -14,7 +14,7 @@ func TestOIDCUser(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	const iss = "https://id.example"
 	find := func(subject, name string, create bool) (store.User, bool, error) {
-		return s.OIDCUser(ctx, iss, subject, name, create, now)
+		return s.IdentityUser(ctx, store.Identity{Login: store.LoginOIDC, Issuer: iss, Subject: subject}, name, create, now)
 	}
 	refused := func(why, subject, name string, create bool) {
 		t.Helper()
@@ -31,7 +31,7 @@ func TestOIDCUser(t *testing.T) {
 	refused("unknown", "1", "ada", false)
 	refused("no name", "1", "", true)
 
-	ada, err := s.CreateUser(ctx, store.User{Username: "ada", CreatedAt: now})
+	ada, err := s.CreateUser(ctx, store.User{Username: "ada", Login: store.LoginOIDC, CreatedAt: now})
 	ok(t, err)
 	u, created, err := find("1", "ada", false)
 	if err != nil || created || u.ID != ada.ID {
@@ -41,13 +41,13 @@ func TestOIDCUser(t *testing.T) {
 	if u, _, err := find("1", "renamed", true); err != nil || u.ID != ada.ID || u.Username != "ada" {
 		t.Errorf("new name at the provider: %+v, %v", u, err)
 	}
-	if _, _, err := s.OIDCUser(ctx, "https://other.example", "1", "ada", true, now); err == nil {
+	if _, _, err := s.IdentityUser(ctx, store.Identity{Login: store.LoginOIDC, Issuer: "https://other.example", Subject: "1"}, "ada", true, now); err == nil {
 		t.Error("the same subject of another provider is somebody else")
 	}
 
 	_, err = s.UpdateUser(ctx, ada.ID, store.UserUpdate{Disabled: ptr(true)}, now)
 	ok(t, err)
-	_, err = s.CreateUser(ctx, store.User{Username: "spare", CreatedAt: now})
+	_, err = s.CreateUser(ctx, store.User{Username: "spare", Login: store.LoginOIDC, CreatedAt: now})
 	ok(t, err)
 	refused("disabled", "1", "ada", true)
 	refused("disabled, with a new name", "1", "new", true)
@@ -59,7 +59,7 @@ func TestOIDCUser(t *testing.T) {
 	}
 
 	// A new identity for the same user, then a password.
-	_, err = s.UpdateUser(ctx, ada.ID, store.UserUpdate{PasswordHash: ptr("")}, now)
+	_, err = s.UpdateUser(ctx, ada.ID, store.UserUpdate{Login: store.LoginOIDC}, now)
 	ok(t, err)
 	if u, _, err := find("2", "ada", false); err != nil || u.ID != ada.ID {
 		t.Errorf("new identity: %+v, %v", u, err)
@@ -68,6 +68,9 @@ func TestOIDCUser(t *testing.T) {
 	_, err = s.UpdateUser(ctx, ada.ID, store.UserUpdate{PasswordHash: ptr("hash")}, now)
 	ok(t, err)
 	refused("back to a password", "2", "ada", true)
+	_, err = s.UpdateUser(ctx, ada.ID, store.UserUpdate{Login: store.LoginLDAP}, now)
+	ok(t, err)
+	refused("the directory is not the provider", "3", "ada", true)
 	if u, err := s.User(ctx, root.ID); err != nil || u.PasswordHash == "" {
 		t.Errorf("root was changed: %+v, %v", u, err)
 	}
@@ -81,7 +84,7 @@ func TestOIDCUserConcurrent(t *testing.T) {
 	ids, creations := map[string]bool{}, 0
 	for range 8 {
 		wg.Go(func() {
-			u, created, err := s.OIDCUser(ctx, "https://id.example", "1", "ada", true, time.Now())
+			u, created, err := s.IdentityUser(ctx, store.Identity{Login: store.LoginOIDC, Issuer: "https://id.example", Subject: "1"}, "ada", true, time.Now())
 			mu.Lock()
 			defer mu.Unlock()
 			if err != nil {

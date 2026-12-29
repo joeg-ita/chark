@@ -4,7 +4,9 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 
 ## Unreleased
 
-Mostly corrections found by comparing chark with four other scanners on 100 open source projects.
+## 0.2.0 (2026-12-29)
+
+Mostly corrections found by comparing chark with four other scanners on 100 open source projects. The database is not migrated. Upgrade the server and the clients together: `--fail-on` needs both to know what was not checked.
 
 - **Breaking**: `--fail-on` exits with `2` also when some components have no exact name or version, or when there was nothing to check. Before, it exited with `0` with a warning or none. `--allow-unchecked` accepts it. `chark diff --fail-on` does the same if there are more such components than before.
 - **Breaking**: if `vulndb.ecosystems` is in your configuration file, add `pub` and `github`. Then run `chark-server vulndb update`: until then what is found there is not checked.
@@ -14,6 +16,7 @@ Mostly corrections found by comparing chark with four other scanners on 100 open
 - Vulnerabilities: new sources FriendsOfPHP and ruby-advisory-db (`vulndb.friendsofphp_url`, `rubysec_url`). An advisory about many CVEs becomes a vulnerability for each. An advisory with a malformed version no longer hides the others. A project with the name of a malicious package is no longer reported as such.
 - What is only in the directories of the tests does not count for `--fail-on`: `scan.mark_tests: false` goes back to the previous behaviour.
 - Cryptography: the padding of `openssl_public_encrypt` and `openssl_private_decrypt` in PHP is read; the value of a parameter no longer comes from another function; fewer false positives in C and C++; large JavaScript files take a fifth of the time; `plugins.source-crypto.max_size`. The same scan always gives the same properties of an algorithm.
+- Sending a directory or a file to the server is faster, and so is the end of the wait for the scan. A server on the same machine gets the directories up to 512 MiB without compression.
 - `chark --version` and `chark-server --version`.
 
 ## 0.1.0 (2026-12-29)

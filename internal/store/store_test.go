@@ -38,3 +38,19 @@ func TestProjectAuthz(t *testing.T) {
 		t.Errorf("active: %+v", a)
 	}
 }
+
+func TestLoginExternal(t *testing.T) {
+	for l, want := range map[Login]bool{LoginPassword: false, LoginOIDC: true, LoginLDAP: true, "": false} {
+		if l.External() != want {
+			t.Errorf("%q: want %v", l, want)
+		}
+	}
+}
+
+func TestStatusFinished(t *testing.T) {
+	for s, want := range map[Status]bool{Queued: false, Running: false, Succeeded: true, Failed: true, Canceled: true} {
+		if s.Finished() != want {
+			t.Errorf("%q: want %v", s, want)
+		}
+	}
+}

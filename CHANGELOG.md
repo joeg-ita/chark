@@ -2,7 +2,9 @@
 
 The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a minor version can change the API, the configuration and the format `chark-json`: the changes that need an action are marked **Breaking**. The database is migrated by the new version; to go back, restore a backup.
 
-## Unreleased
+## 0.3.0 (2026-12-30)
+
+Mostly cryptography in the source code: four more languages, many more libraries, and a [comparison](docs/content/concetti/accuratezza.md#cryptography) with two other tools on 19 projects. The database is not migrated.
 
 - **Breaking**: if `vulndb.ecosystems` is in your configuration file, add `hex` and `swift`. Then run `chark-server vulndb update`: until then what is found there is not checked.
 - New ecosystems: Swift (`Package.resolved` of the Swift Package Manager and of Xcode), Elixir and Erlang (`mix.lock`, `rebar.lock`), compared with the advisories of OSV.
@@ -19,6 +21,7 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 - Python and Go: almost all the names of pyca/cryptography, PyCryptodome, the standard library of Go and `golang.org/x/crypto` are recognized, among them KangarooTwelve, TurboSHAKE, cSHAKE and HPKE.
 - JavaScript, TypeScript, Python, Java, Kotlin and PHP: the name of an algorithm is followed from a file to another, if it is a constant (`createHash(HashType.SHA256)`) or the argument of a function of the project that gives it to a library (`digest("sha256", data)`). In every language the calls to such a function in its own file are found too.
 - PHP: `hash('xxh128', …)` and the other checksums that are not for cryptography are no longer reported as chosen at run time. Python: the first constant of a class is read.
+- C#: a class named `BCrypt` that calls the API of Windows is no longer reported as bcrypt. Go: `github.com/jzelinskie/whirlpool` is recognized. C: a function such as `mz_crypt_pbkdf2` is recognized as PBKDF2.
 - The names of some findings are more precise, so a comparison with a scan of an earlier version can show an algorithm removed and another added in the same place.
 
 ## 0.2.0 (2026-12-29)

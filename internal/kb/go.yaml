@@ -144,6 +144,7 @@ packages:
   github.com/consensys/gnark-crypto/ecc/secp256r1/ecdsa: ECDSA-P-256
   github.com/supranational/blst/bindings/go: BLS
   github.com/xdg-go/pbkdf2: PBKDF2
+  github.com/jzelinskie/whirlpool: Whirlpool
   github.com/zeebo/blake3: BLAKE3
   go.dedis.ch/kyber/encrypt/ecies: ECIES
   go.dedis.ch/kyber/group/edwards25519: Ed25519

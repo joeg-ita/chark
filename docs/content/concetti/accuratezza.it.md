@@ -3,7 +3,7 @@
 Quanto bene chark trova ciò che c'è in un artefatto, misurato rispetto a [Syft](https://github.com/anchore/syft), il generatore di SBOM open source più usato. Uno scanner dovrebbe mostrare i suoi numeri, compresi quelli che non sono buoni.
 
 !!! note "Quando"
-    Dicembre 2026, chark prima della sua prima versione e Syft 1.58.0, entrambi con le impostazioni predefinite e senza rete.
+    Dicembre 2026, chark prima della sua prima versione e Syft 1.58.0, entrambi con le impostazioni predefinite e senza rete. La crittografia è stata rimisurata prima della versione 0.3.0.
 
 ## Applicazioni Java { #java }
 
@@ -37,26 +37,58 @@ Su 20 lock file e programmi di progetti noti (React, Jest, Vite, Vue, Mastodon, 
 
 ## Crittografia { #cryptography }
 
-Cinque progetti noti, uno per linguaggio, scelti perché usano molta crittografia. Il riferimento è l'elenco delle famiglie di algoritmi (AES, RSA, SHA-2…) che il codice del progetto chiede, scritto leggendo i sorgenti, senza i test. La tabella dice quante ne ha trovate ogni strumento.
+Diciannove progetti open source, i cui sorgenti sono stati letti da ogni strumento il 30 dicembre 2026. Il riferimento è l'elenco delle famiglie di algoritmi (AES, RSA, SHA-2…) che il codice del progetto chiede, scritto leggendo i sorgenti, senza i test, prima di eseguire gli strumenti. La tabella dice quante ne ha trovate ognuno.
 
 | Progetto | Famiglie | chark | CBOMkit | cdxgen |
 |---|--:|--:|--:|--:|
-| Java: Nimbus JOSE+JWT 10.11.1 | 11 | 11 | 7 | 5 |
-| Go: age 1.4.0 | 9 | 9 | 4 | 5 |
-| Python: Paramiko `e930732` | 14 | 13 | 2 | 4 |
-| JavaScript: ssh2 `0bd8191` | 20 | 20 | non supportato | 8 |
-| C#: SSH.NET 2026.0.1 | 17 | 17 | 9 | 7 |
+| Java: cryptomator `ba97d53` | 4 | 4 | 1 | 1 |
+| Java: Aegis `d5b5246` | 8 | 8 | 6 | 4 |
+| Go: rclone `a57c379` | 15 | 13 | – | 2 |
+| Go: kopia `3d1d8ae` | 11 | 11 | – | 8 |
+| Python: algo `f713ef1` | 1 | 1 | 0 | 0 |
+| Python: local-deep-research `a3daa71` | 5 | 5 | non terminato | 0 |
+| JavaScript: gun `6f6a9cd` | 7 | 7 | – | 2 |
+| TypeScript: tutanota `da270cf` | 13 | 12 | – | 3 |
+| C#: Masuit.Tools `4831a0e` | 8 | 8 | 8 | 6 |
+| C#: jose-jwt `4ab9c46` | 9 | 9 | 8 | 7 |
+| Kotlin: android-sms-gateway `91fa8a4` | 6 | 6 | – | 0 |
+| PHP: TeamPass `b7a2a0c` | 9 | 9 | – | 0 |
+| Ruby: backup `86c9b07` | 3 | 1 | – | 1 |
+| Rust: ockam `0435d8d` | 6 | 6 | – | 0 |
+| C: minizip-ng `e980911` | 5 | 4 | – | 3 |
+| C++: securefs `09c0f38` | 9 | 9 | – | 0 |
+| Swift: adamant-iOS `515742a` | 11 | 11 | – | 1 |
+| Dart: syphon `05ef8d4` | 5 | 5 | – | 0 |
+| Elixir: cloak `9a3d10c` | 1 | 1 | – | 0 |
+| **Tutti** | **136** | **130** | | **38** |
+| **I cinque letti da CBOMkit** | **30** | **30** | **23** | **18** |
 
-[CBOMkit](https://github.com/cbomkit/cbomkit) 3.0.0-beta.3 ha il motore del plugin Sonar Cryptography, qui compilato anche per Go. [cdxgen](https://github.com/cdxgen/cdxgen) 13.12 è l'immagine ufficiale. Entrambi leggono i sorgenti; chark il jar di Nimbus, il programma di age e i sorgenti degli altri tre. CBOMkit-theia cerca certificati, chiavi e configurazioni, non chiamate: nella tabella non c'entra.
+Il trattino indica un linguaggio che la versione di CBOMkit usata qui non legge.
 
-**Questi numeri favoriscono chark.** Prima del confronto trovava 7 famiglie su 11 in Nimbus e nessuna negli ultimi tre progetti: le regole per il codice sorgente sono state scritte dopo, guardando anche questi cinque. In un progetto nuovo aspettati di meno.
+**Come sono stati scelti i progetti.** La regola è stata fissata prima delle scansioni: i progetti di GitHub con l'argomento `encryption` e più stelle, due per i linguaggi letti anche dagli altri strumenti, uno per gli altri. Esclusi: i progetti già usati per scrivere le regole, le librerie crittografiche, i repository oltre 300 MB e quelli che non chiamano librerie crittografiche. I progetti letti per la versione 0.2.0 non sono stati tutti annotati, quindi uno di questi potrebbe essere stato tra loro.
 
-- **Altri dieci progetti**, letti dopo aver scritto le regole e senza un riferimento (Authlib, Borg, jose, xml-crypto, OpenPGP.js, JWT.NET, NAPS2, net-ssh, rage, lcobucci/jwt): dove chiamano una libreria direttamente, chark trova gli algoritmi. Alcune lacune emerse lì sono state chiuse. Manca ancora una parte di ciò che passa da un file all'altro: in OpenPGP.js è la libreria stessa ad arrivare da una funzione di un altro file, in jose i nomi vengono da ciò che le funzioni restituiscono. Mancano anche il codice Cython di Borg e ciò che un progetto implementa da sé.
-- **JavaScript**: in ssh2 quasi tutti i nomi vengono da tabelle nello stesso file della chiamata. chark segnala la chiamata come scelta a runtime, e i nomi come candidati.
-- **Python**: a Paramiko manca Diffie-Hellman, calcolato con `pow()`.
-- **Java**: la colonna di chark è il jar; dai sorgenti trova le stesse 11 famiglie. Nessun altro trova X25519 e ChaCha20, che Nimbus chiede a Tink, né PBKDF2, il cui nome è composto a runtime.
-- **Go**: il binario contiene anche il codice delle librerie. chark segnala altre dieci famiglie, come DES e RC4, collegate ma che age non chiede.
-- **Errori degli altri**: in Paramiko CBOMkit scambia la generazione di una chiave ML-KEM per X448, Ed448 ed Ed25519. Le due famiglie che ottiene solo così non sono contate. In SSH.NET cdxgen segnala DES e RC4 nelle righe che usano Triple DES.
+**La versione di chark** è quella precedente alle correzioni suggerite da questo confronto. Con quelle trova 132 famiglie.
+
+### Cosa manca a chark { #crypto-missed }
+
+- **rclone**: Whirlpool, di una libreria che non era nota (ora lo è), e SRP, che il progetto implementa da sé.
+- **tutanota**: bcrypt, una copia del codice in un file JavaScript.
+- **backup**: AES e PBKDF2, che sono argomenti del comando `openssl`.
+- **minizip-ng**: PBKDF2, che il progetto implementa da sé (ora viene trovato).
+- **Un errore**: in jose-jwt ha scambiato per bcrypt una classe di nome `BCrypt`, che chiama l'API di Windows con quel nome. È corretto.
+
+### Le condizioni degli altri { #crypto-others }
+
+- **[CBOMkit](https://github.com/cbomkit/cbomkit)**: `cbomkit-action` 2.4.0, che ha il motore del plugin Sonar Cryptography, senza rete. I progetti Java non sono stati compilati, e a questo motore serve la build per conoscere i tipi: con quella può trovare di più. Su local-deep-research ha esaurito i 5 GB di memoria. Il suo motore per Go non è nell'action.
+- **[cdxgen](https://github.com/cdxgen/cdxgen)**: l'immagine ufficiale 13.12.0, senza rete e con 4,5 GB di memoria. La cifra unisce i risultati di `cbom` e di `cdxgen --include-crypto`. I due progetti Go sono stati riletti con la rete, perché la sua analisi di Go ha bisogno delle dipendenze: le cifre sono quelle. Su rclone quell'analisi non è terminata. Su local-deep-research e TeamPass è stato fermato dopo 8 minuti. cdxgen tralascia di proposito gli algoritmi senza un OID noto, e la sua documentazione promette di leggere gli algoritmi nel codice solo per alcuni linguaggi.
+- **Errori degli altri**: cdxgen segnala RC4 in due righe di Masuit.Tools che usano DES, e DSA in due righe dei test di jose-jwt che usano ML-DSA.
+
+### Quanto fidarsi di queste cifre { #crypto-trust }
+
+- Il riferimento è stato scritto dagli autori di chark. Dopo le scansioni tre voci sono state corrette rileggendo il codice: bcrypt in TeamPass, che è solo nei test, e ChaCha20 e BLAKE2 in ockam, dietro un'opzione che il progetto rifiuta di compilare, sono stati tolti; AES in adamant-iOS è stato aggiunto, perché l'aveva trovato chark. Sono tutte a favore di chark: con il primo riferimento ne ha 129 su 138.
+- Le famiglie dubbie, come quelle presenti solo nella copia di una libreria o in un testo di aiuto, non contano per nessuno.
+- Una famiglia conta una volta per progetto, qualunque sia il numero di chiamate. La tabella non dice se modo, dimensione della chiave e riga sono giusti.
+- In un progetto privato, con librerie usate da pochi, aspettati di meno.
 
 ## Cosa ha corretto il confronto { #corrections }
 
@@ -70,10 +102,11 @@ Questi difetti di chark sono emersi da questo lavoro, e ora ognuno ha un test:
 - una scansione non diceva, senza `-v`, che qualcosa non era stato letto;
 - l'inventario della crittografia di un progetto Python, JavaScript o C# era vuoto, e nulla diceva che il codice non era stato analizzato: ora il codice viene letto;
 - in Java le classi di Tink e i nomi composti a runtime, come `"PBKDF2With" + …`, non erano riconosciuti;
-- in Java e Go erano riconosciute poche librerie oltre a quelle della piattaforma.
+- in Java e Go erano riconosciute poche librerie oltre a quelle della piattaforma;
+- una classe C# di nome `BCrypt` che chiama l'API di Windows era scambiata per l'hash delle password.
 
 ## Limiti
 
 - È un campione piccolo, scelto dagli autori di chark. I lock file di NuGet e Gradle non sono stati confrontati.
-- Non misura le vulnerabilità. Per la crittografia c'è un progetto per linguaggio.
+- Non misura le vulnerabilità. Per la crittografia ci sono uno o due progetti per linguaggio.
 - Le immagini container non sono in queste misure. Su quattro (Alpine, Debian, Python, UBI 9) chark ha trovato tutte le vulnerabilità che Grype trova nei pacchetti di Debian e Alpine con i dati della distribuzione; delle 464 di una vecchia UBI 9 non ha trovato le 132 [senza una correzione](../guida/vulnerabilita.md#distributions).

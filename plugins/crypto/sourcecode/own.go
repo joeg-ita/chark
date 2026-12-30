@@ -81,12 +81,21 @@ var ownedForms = func() []ownedForm {
 	for i, n := range owned {
 		// The name of the project can be before, if the rest says what the function does.
 		out[i] = ownedForm{
-			regexp.MustCompile(`^_*(?:(?:[a-z][a-z0-9]*_(?:[a-z0-9]+_)?)?(?:` + n.match + `)(?:_[a-z0-9]+_|_?)` + steps + `|(?:` + n.match + `))(?:_(?:c|ref|generic|internal|impl|ex|ctx|soft))?$`),
+			regexp.MustCompile(`^_*(?:(?:[a-z][a-z0-9]*_(?:[a-z0-9]+_)?)?(?:` + n.match + `)(?:_[a-z0-9]+_|_?)` + steps + prefixed(n) + `|(?:` + n.match + `))(?:_(?:c|ref|generic|internal|impl|ex|ctx|soft))?$`),
 			regexp.MustCompile(`^(?:c|aead_?|[a-z]{2,8}_)?(?:` + n.match + `)(?:_?` + parts + `)?$`), n.alg,
 		}
 	}
 	return out
 }()
+
+// prefixed lets a function that derives keys have only a prefix, as in mz_crypt_pbkdf2: its name
+// is also what it does.
+func prefixed(n ownedName) string {
+	if n.alg != "PBKDF2" && n.alg != "HKDF" {
+		return ""
+	}
+	return `|(?:[a-z][a-z0-9]*_){1,2}(?:` + n.match + `)`
+}
 
 // hints are parts of the names of owned, one at least in each: almost no function has one, and
 // looking for them takes much less time than the expressions.
@@ -165,6 +174,9 @@ func (m *matcher) implemented() {
 		t := m.at(i)
 		if t.kind != ident || m.skip[i] {
 			return
+		}
+		if class && t.text == "BCrypt" && strings.Contains(m.lower, "bcrypt.dll") {
+			return // the API of Windows that has this name, not the hash of the passwords
 		}
 		if a, ok := own(t.text, class); ok && !seen[a.Name] && !families[a.Family] {
 			seen[a.Name] = true

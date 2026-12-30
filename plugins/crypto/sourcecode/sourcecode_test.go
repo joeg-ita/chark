@@ -1274,3 +1274,30 @@ function a(type) { return crypto.createHmac(type, key); } // want: Mac chosen at
 function b(type) { return crypto.createHash(type); } // want: MessageDigest chosen at run time
 `)
 }
+
+// These gaps came out of the comparison with other tools, on projects that were not used to write
+// the rules.
+func TestFromTheComparison(t *testing.T) {
+	check(t, "a.cs", `using Jose.native;
+class A { void F() {
+  var h = OpenAlgorithmProvider(BCrypt.BCRYPT_CHAIN_MODE_GCM, BCrypt.MS_PRIMITIVE_PROVIDER);
+  uint status = BCrypt.BCryptEncrypt(h, p, p.Length);
+  var ok = BCrypt.CheckPassword(p, hash); // want: bcrypt
+} }`)
+	check(t, "b.cs", `namespace Jose.native {
+public static class BCrypt {
+  [DllImport("bcrypt.dll")]
+  public static extern uint BCryptCloseAlgorithmProvider(IntPtr h, uint flags);
+} }`)
+	check(t, "c.cs", `public static class BCrypt { // want: bcrypt
+  static byte[] salt; static int rounds;
+}`)
+	check(t, "a.c", `int32_t mz_crypt_pbkdf2(const uint8_t *password, int32_t n) { // want: PBKDF2
+  return mz_x(password, n);
+}
+int my_check_md5(int a) { return a; }
+int32_t mz_crypt_pbkdf2(const uint8_t *password, int32_t n);`)
+	check(t, "a.go", `package a
+import "github.com/jzelinskie/whirlpool"
+var h = whirlpool.New() // want: Whirlpool`)
+}

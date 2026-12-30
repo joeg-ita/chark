@@ -1618,7 +1618,12 @@ C#:
     SecurityProtocolType.Tls12: {tls: TLSv1.2}
     SslProtocols.Tls13: {tls: TLSv1.3}
     SecurityProtocolType.Tls13: {tls: TLSv1.3}
-    BCrypt: bcrypt
+    # Not BCrypt alone: it is also the name of the classes that call the API of Windows.
+    BCrypt.GenerateSalt: bcrypt
+    BCrypt.CheckPassword: bcrypt
+    BCrypt.HashString: bcrypt
+    BCrypt.ValidateAndReplacePassword: bcrypt
+    BCrypt.PasswordNeedsRehash: bcrypt
     Ed25519.Sign: Ed25519
     Ed25519.Verify: Ed25519
     X25519.ScalarMult: X25519

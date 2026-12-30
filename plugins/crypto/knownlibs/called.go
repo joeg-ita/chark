@@ -108,36 +108,16 @@ func (l *linker) module(api string) string {
 	return ""
 }
 
-// installed are the directories where the package managers put the libraries of the one above.
-var installed = []string{"node_modules/", "vendor/"}
-
-// archives are the files that are a library themselves: they serve the archive that they are in.
-var archives = []string{".jar", ".aar", ".war", ".ear"}
-
 // distance says how near to a file a component is: the length of the path that they share, -1 if
 // the code cannot see it. A lock file serves its directory and those below, a jar the archive
 // that has it, or its own classes if it was made of more libraries.
 func distance(c *model.Component, location string) int {
 	best := -1
 	for _, at := range c.Locations {
-		scope := path.Dir(at) + "/"
-		if parent := model.ParentLocation(at); slices.Contains(archives, path.Ext(at)) {
-			if strings.HasPrefix(location, at+model.LocationSep) {
-				return len(at) + len(model.LocationSep)
-			}
-			if parent != "" {
-				scope = parent + model.LocationSep
-			}
+		if slices.Contains([]string{".jar", ".aar", ".war", ".ear"}, path.Ext(at)) && strings.HasPrefix(location, at+model.LocationSep) {
+			return len(at) + len(model.LocationSep)
 		}
-		for _, dir := range installed {
-			if i := strings.LastIndex("/"+scope, "/"+dir); i >= 0 {
-				scope = scope[:i]
-			}
-		}
-		if scope == "./" {
-			scope = ""
-		}
-		if strings.HasPrefix(location, scope) {
+		if scope := srclang.Scope(at); strings.HasPrefix(location, scope) {
 			best = max(best, len(scope))
 		}
 	}

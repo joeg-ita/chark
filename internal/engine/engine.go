@@ -111,6 +111,7 @@ func (e *Engine) Run(ctx context.Context, opts Options) (*model.Scan, error) {
 		return nil, err
 	}
 	v.sources.warn(scan)
+	scan.Metadata.Modules = slices.Sorted(maps.Keys(v.modules))
 	scan.Metadata.Stats = model.Stats{
 		Files:    int(v.files.Load()),
 		Archives: int(v.archives.Load()),
@@ -477,6 +478,21 @@ type visitor struct {
 
 	mu        sync.Mutex
 	installed map[string]string // location → ID of the package with the file
+	modules   map[string]bool   // the directories with a manifest
+}
+
+// module records the directory of a manifest.
+func (v *visitor) module(location string) {
+	dir := srclang.Directory(location)
+	if dir == "" || !srclang.Manifest(location) {
+		return
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.modules == nil {
+		v.modules = map[string]bool{}
+	}
+	v.modules[dir] = true
 }
 
 // merge adds what a plugin found.

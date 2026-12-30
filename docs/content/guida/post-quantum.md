@@ -62,6 +62,7 @@ The [built-in profiles](https://github.com/joeg-ita/chark/tree/master/internal/p
 ## Reading it well
 
 - Under each step there is how to do it: first the libraries that [your code calls](crittografia.md#called), then the others of the target in the same languages, and the platform. `no version known to chark has a post-quantum replacement` means that upgrading that library is not enough: the code has to use another one, or wait.
+- In a repository with more modules the steps are of each module: `shop, in services/web` is the code under the nearest directory with a manifest, such as `package.json`, `pom.xml` or `go.mod`. Only the libraries that the module can use are named.
 - An RSA or EC key can sign or establish keys: if the code does not say which, the nearest date counts.
 - What is only linked in a Go binary is apart, because nothing shows that it runs.
 - With TLS 1.3 and SSH the key exchange is negotiated: without a configuration that names the groups, the plan says that it is not known.

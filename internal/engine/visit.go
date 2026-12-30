@@ -85,6 +85,7 @@ func (v *visitor) file(tree fs.FS, p, prefix string, depth int, d fs.DirEntry) {
 	}
 	v.files.Add(1)
 	v.bytes.Add(info.Size())
+	v.module(loc)
 	if info.Size() > int64(v.cfg.MaxFileSize) {
 		v.skipped.Add(1)
 		return

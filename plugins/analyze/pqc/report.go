@@ -151,6 +151,9 @@ func Groups(s *model.Scan) []*Group {
 			out = append(out, g)
 		}
 		c := GroupComponent{Name: names[st.Component], Count: 1, Status: st.Status, Deprecated: st.Deprecated, Deadline: st.Deadline}
+		if st.Module != "" {
+			c.Name += ", in " + printable(st.Module)
+		}
 		for _, id := range st.Assets {
 			c.Assets = append(c.Assets, names[id])
 		}

@@ -8,6 +8,30 @@ import (
 	"github.com/joeg-ita/chark/pkg/model"
 )
 
+// The same algorithm in two modules is two steps, each with the libraries of its own.
+func TestStepsByModule(t *testing.T) {
+	sign := find(t, "RSA-PSS-3072-SHA-256").Asset(model.Evidence{Location: "a/x.py"}, model.Evidence{Location: "b/y.py"}, model.Evidence{Location: "b/z.py"}, model.Evidence{Location: "c/z.py"})
+	s := model.New()
+	s.Metadata.Target.Root, s.Metadata.Modules = "root", []string{"a", "b"}
+	s.Components = []*model.Component{
+		{ID: "root", Name: "repo", Locations: []string{"."}},
+		{ID: "old", Ecosystem: "pypi", Name: "cryptography", Version: "41.0.0", Locations: []string{"a/poetry.lock"}},
+		{ID: "new", Ecosystem: "pypi", Name: "cryptography", Version: "49.0.0", Locations: []string{"b/poetry.lock"}},
+	}
+	s.CryptoAssets = []*model.CryptoAsset{sign}
+	s.Relationships = []model.Relationship{{From: "root", To: sign.ID, Type: model.RelUses}}
+	how := map[string]string{}
+	for _, st := range Assess(s, profiles(t, "nist-ir8547")).Plan {
+		how[st.Module] = strings.Join(st.How, "\n")
+		if len(st.Assets) != 1 {
+			t.Errorf("%q: assets = %v", st.Module, st.Assets)
+		}
+	}
+	if len(how) != 3 || !strings.HasPrefix(how["a"], "cryptography 41.0.0: upgrade") || !strings.HasPrefix(how["b"], "cryptography 49.0.0 has") || how[""] != "" {
+		t.Errorf("how = %q", how)
+	}
+}
+
 // The plan of a repository says how to begin, for the libraries that the code calls.
 func TestStepsOfSource(t *testing.T) {
 	sign := find(t, "RSA-PSS-3072-SHA-256").Asset(

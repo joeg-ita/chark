@@ -306,33 +306,32 @@ func (as *assessor) plan() {
 			if as.scan.Component(u) == nil {
 				continue // a certificate or a key, which has a step of its own
 			}
-			key := fmt.Sprint(u, "|", kind, "|", x.Linked)
-			st := steps[key]
-			if st == nil {
-				st = &model.PQCStep{Component: u, Kind: kind, Linked: x.Linked, Status: x.Status,
-					Classical: slices.Contains([]string{useCipher, useHash, useMAC, useKDF, useOther}, kind)}
-				steps[key] = st
-			}
-			st.Assets = append(st.Assets, x.Asset)
-			for _, e := range a.Evidence {
-				if as.user(e, users[x.Asset]) != u {
-					continue
+			for module, evidence := range as.modules(a, u, users[x.Asset]) {
+				key := fmt.Sprint(u, "|", module, "|", kind, "|", x.Linked)
+				st := steps[key]
+				if st == nil {
+					st = &model.PQCStep{Component: u, Module: module, Kind: kind, Linked: x.Linked, Status: x.Status,
+						Classical: slices.Contains([]string{useCipher, useHash, useMAC, useKDF, useOther}, kind)}
+					steps[key] = st
 				}
-				if e.Library != "" && as.scan.Component(e.Library) != nil {
-					st.Libraries = append(st.Libraries, e.Library)
+				st.Assets = append(st.Assets, x.Asset)
+				for _, e := range evidence {
+					if e.Library != "" && as.scan.Component(e.Library) != nil {
+						st.Libraries = append(st.Libraries, e.Library)
+					}
+					if eco := srclang.Ecosystem(e.Location); eco != "" {
+						languages[key] = append(languages[key], eco)
+					}
 				}
-				if eco := srclang.Ecosystem(e.Location); eco != "" {
-					languages[key] = append(languages[key], eco)
+				if model.ComparePQC(x.Status, "", st.Status, "") < 0 {
+					st.Status = x.Status
 				}
-			}
-			if model.ComparePQC(x.Status, "", st.Status, "") < 0 {
-				st.Status = x.Status
-			}
-			if x.Deadline != "" && (st.Deadline == "" || x.Deadline < st.Deadline) {
-				st.Deadline = x.Deadline
-			}
-			if x.Deprecated != "" && (st.Deprecated == "" || x.Deprecated < st.Deprecated) {
-				st.Deprecated = x.Deprecated
+				if x.Deadline != "" && (st.Deadline == "" || x.Deadline < st.Deadline) {
+					st.Deadline = x.Deadline
+				}
+				if x.Deprecated != "" && (st.Deprecated == "" || x.Deprecated < st.Deprecated) {
+					st.Deprecated = x.Deprecated
+				}
 			}
 		}
 	}
@@ -356,6 +355,32 @@ func (as *assessor) plan() {
 		}
 		return model.ComparePQC(a.Status, a.Deadline, b.Status, b.Deadline)
 	})
+}
+
+// modules returns the evidence that a component uses an asset, by module. Only the target has
+// modules: an archive is what someone built.
+func (as *assessor) modules(a *model.CryptoAsset, user string, users []string) map[string][]model.Evidence {
+	out := map[string][]model.Evidence{}
+	for _, e := range a.Evidence {
+		if as.user(e, users) != user {
+			continue
+		}
+		module := ""
+		if user == as.scan.Metadata.Target.Root {
+			module = srclang.Module(as.scan.Metadata.Modules, e.Location)
+		}
+		out[module] = append(out[module], e)
+	}
+	if len(out) == 0 {
+		out[""] = nil
+	}
+	return out
+}
+
+// sees reports whether the files of a step can use a library.
+func (as *assessor) sees(st *model.PQCStep, lib *model.Component) bool {
+	return st.Component != as.scan.Metadata.Target.Root || len(lib.Locations) == 0 ||
+		slices.ContainsFunc(lib.Locations, func(at string) bool { return srclang.Visible(as.scan.Metadata.Modules, st.Module, at) })
 }
 
 // user returns the one, of the components that use an asset, whose file has the evidence: the
@@ -483,7 +508,7 @@ func (as *assessor) enablers(st *model.PQCStep, languages []string) []string {
 	}
 	for _, l := range as.out.Libraries {
 		lib := as.scan.Component(l.Component)
-		if slices.Contains(st.Libraries, l.Component) || !slices.Contains(ecosystems, lib.Ecosystem) || lib.Ecosystem == "golang" && !as.linkedWith(lib, c) {
+		if slices.Contains(st.Libraries, l.Component) || !slices.Contains(ecosystems, lib.Ecosystem) || !as.sees(st, lib) || lib.Ecosystem == "golang" && !as.linkedWith(lib, c) {
 			continue
 		}
 		others = append(others, offers(l)...)

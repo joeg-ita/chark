@@ -11,6 +11,7 @@ import (
 
 	"github.com/joeg-ita/chark/internal/config"
 	"github.com/joeg-ita/chark/internal/engine"
+	"github.com/joeg-ita/chark/pkg/model"
 	"github.com/joeg-ita/chark/pkg/plugin"
 )
 
@@ -84,6 +85,9 @@ func TestPlanNamesTheLibrary(t *testing.T) {
 	dir := t.TempDir()
 	for name, text := range map[string]string{
 		"svc/requirements.txt": "cryptography==41.0.0\n",
+		"web/package.json":     `{"dependencies": {"node-forge": "1.3.1"}}`,
+		"web/sign.js":          "const forge = require('node-forge');\nforge.pki.rsa.generateKeyPair({bits: 2048});\n",
+		"top.py":               "import hashlib\nhashlib.md5()\n",
 		"svc/src/key.py":       "from cryptography.hazmat.primitives.asymmetric import rsa\nk = rsa.generate_private_key(public_exponent=65537, key_size=2048)\n",
 	} {
 		f := filepath.Join(dir, name)
@@ -102,10 +106,23 @@ func TestPlanNamesTheLibrary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(s.PQC.Plan) != 1 || len(s.PQC.Plan[0].Libraries) != 1 {
+	if !slices.Equal(s.Metadata.Modules, []string{"svc", "web"}) {
+		t.Errorf("modules = %q", s.Metadata.Modules)
+	}
+	steps := map[string]model.PQCStep{}
+	for _, st := range s.PQC.Plan {
+		steps[st.Module] = st
+	}
+	if len(s.PQC.Plan) != 3 || len(steps) != 3 || len(steps["svc"].Libraries) != 1 {
 		t.Fatalf("plan = %+v", s.PQC.Plan)
 	}
-	st := s.PQC.Plan[0]
+	if web := steps["web"]; len(web.Libraries) != 1 || strings.Contains(strings.Join(web.How, "\n"), "cryptography") {
+		t.Errorf("web = %+v", web)
+	}
+	if top := steps[""]; !top.Classical || top.Libraries != nil {
+		t.Errorf("top = %+v", top)
+	}
+	st := steps["svc"]
 	if c := s.Component(st.Libraries[0]); c == nil || c.Name != "cryptography" {
 		t.Errorf("library = %+v", c)
 	}

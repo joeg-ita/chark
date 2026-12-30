@@ -72,7 +72,10 @@ type Metadata struct {
 	Duration  float64      `json:"durationSeconds"`
 	Plugins   []PluginInfo `json:"plugins"`
 	Stats     Stats        `json:"stats"`
-	Warnings  []Warning    `json:"warnings,omitempty"`
+	// Modules are the directories with the manifest of a build tool, such as package.json. The top
+	// of the target is not among them.
+	Modules  []string  `json:"modules,omitempty"`
+	Warnings []Warning `json:"warnings,omitempty"`
 	// VulnDB is nil if the vulnerabilities were not looked for.
 	VulnDB *VulnDB `json:"vulnDB,omitempty"`
 	// RecheckedAt is set if the vulnerabilities were looked for again, later than StartedAt,

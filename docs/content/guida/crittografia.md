@@ -32,12 +32,12 @@ chark reads the imports of each file, and recognizes the calls to the libraries 
 | Language | Libraries |
 |---|---|
 | Python, JavaScript, TypeScript | The main libraries, [listed below](#libraries) |
-| C# | `System.Security.Cryptography`, Bouncy Castle, Microsoft.IdentityModel, ASP.NET Core Identity and Data Protection, NSec, Sodium.Core, Geralt, NaCl.Core, jose-jwt, JWT.NET, BCrypt.Net, Argon2, Scrypt.NET, Blake2Fast, Blake3, Otp.NET, Pkcs11Interop, MimeKit, Certes, WebPush, Fido2, Azure Key Vault, AWS KMS, Google Cloud KMS |
+| C# | `System.Security.Cryptography`, Bouncy Castle, Microsoft.IdentityModel, ASP.NET Core Identity and Data Protection, NSec, Sodium.Core, Geralt, NaCl.Core, jose-jwt, JWT.NET, BCrypt.Net, Argon2, Scrypt.NET, Blake2Fast, Blake3, Otp.NET, SSH.NET, Chaos.NaCl, IdentityServer, Pkcs11Interop, MimeKit, Certes, WebPush, Fido2, Azure Key Vault, AWS KMS, Google Cloud KMS |
 | Java, Kotlin, Scala, Go | The main libraries, [listed below](#libraries-java-go) |
 | PHP | OpenSSL, `hash`, sodium, `password_hash`, phpseclib, Firebase JWT, lcobucci/jwt, web-token, Defuse, Halite, PASETO, Laravel, Symfony, Laminas, CodeIgniter, CakePHP, Yii, OTPHP, Google2FA |
 | Ruby | OpenSSL, `Digest`, RbNaCl, bcrypt, Argon2, scrypt, JWT, json-jwt, JWE, PASETO, Rails and Active Record Encryption, Lockbox, Blind Index, attr_encrypted, symmetric-encryption, Fernet, Devise, Authlogic, ROTP, WebAuthn, net-ssh, SSHKey, ssh_data, GPGME, ruby-saml, Xmlenc, Web Push |
 | Rust | RustCrypto, dalek, ring, aws-lc-rs, openssl, boring, rustls, native-tls, rcgen, libcrux, orion, sodiumoxide, dryoc, cryptoxide, `crypto_box`, secp256k1, blst, snow, russh, ssh-key, sequoia-openpgp, rPGP, age, jsonwebtoken, jwt-simple, josekit, biscuit, openidconnect, pasetors, totp-rs, hpke, cryptoki, FIPS 203–205, pqcrypto, oqs |
-| C, C++ | OpenSSL, BoringSSL, AWS-LC, wolfSSL and wolfCrypt, Mbed TLS and PSA, GnuTLS, Nettle, Libgcrypt, libsodium, NSS, PKCS #11, Botan, Crypto++, liboqs, s2n-tls, Qt, GLib, CNG and CryptoAPI, CommonCrypto |
+| C, C++ | OpenSSL, BoringSSL, AWS-LC, wolfSSL and wolfCrypt, Mbed TLS and PSA, GnuTLS, Nettle, Libgcrypt, libsodium, NSS, PKCS #11, Botan, Crypto++, liboqs, s2n-tls, Qt, GLib, CNG and CryptoAPI, CommonCrypto, libsecp256k1, libargon2, libssh, libssh2 |
 
 - **A name chosen at run time** is reported as `Cipher chosen at run time`. If the same file has names that fit, as in a table of algorithms, they are reported too: the context of the evidence says `near … that takes the name at run time`. They are what the code can use, not what it certainly uses.
 - **The value of a variable** is looked for in the function of the call, in those around it and outside of any function. A parameter without a default is chosen at run time.
@@ -126,6 +126,6 @@ plugins:
 ## Limits
 
 - A Go program with `crypto/tls` contains most of the algorithms of the standard library, old ones included: linked does not mean executed.
-- For Java and Go the compiled artifact says more than the source: it has the dependencies too. In the source code names are followed only inside a file, a library outside the table is not seen, and neither is an algorithm that the project implements by itself, such as Diffie-Hellman with `pow()`. Swift, Objective-C, Dart and Elixir are not read: a warning counts their files. How chark [compares with other tools](../concetti/accuratezza.md#cryptography).
+- For Java and Go the compiled artifact says more than the source: it has the dependencies too. In the source code names are followed only inside a file, a library outside the table is not seen, and neither is an algorithm that the project implements by itself, such as Diffie-Hellman with `pow()`. In C, C++ and C# it is seen if the function or the class has its name: `blowfish_encrypt`, `class RC4`, `CSHA1::Write`. Swift, Objective-C, Dart and Elixir are not read: a warning counts their files. How chark [compares with other tools](../concetti/accuratezza.md#cryptography).
 - A name passed between classes, or read from a file, is reported as chosen at run time. Cipher strings such as `HIGH` are not expanded.
 - `.p7b` and BKS files are not read.

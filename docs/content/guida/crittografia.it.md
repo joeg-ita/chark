@@ -32,12 +32,12 @@ chark legge gli import di ogni file e riconosce le chiamate alle librerie che co
 | Linguaggio | Librerie |
 |---|---|
 | Python, JavaScript, TypeScript | Le principali librerie, [elencate sotto](#libraries) |
-| C# | `System.Security.Cryptography`, Bouncy Castle, Microsoft.IdentityModel, ASP.NET Core Identity e Data Protection, NSec, Sodium.Core, Geralt, NaCl.Core, jose-jwt, JWT.NET, BCrypt.Net, Argon2, Scrypt.NET, Blake2Fast, Blake3, Otp.NET, Pkcs11Interop, MimeKit, Certes, WebPush, Fido2, Azure Key Vault, AWS KMS, Google Cloud KMS |
+| C# | `System.Security.Cryptography`, Bouncy Castle, Microsoft.IdentityModel, ASP.NET Core Identity e Data Protection, NSec, Sodium.Core, Geralt, NaCl.Core, jose-jwt, JWT.NET, BCrypt.Net, Argon2, Scrypt.NET, Blake2Fast, Blake3, Otp.NET, SSH.NET, Chaos.NaCl, IdentityServer, Pkcs11Interop, MimeKit, Certes, WebPush, Fido2, Azure Key Vault, AWS KMS, Google Cloud KMS |
 | Java, Kotlin, Scala, Go | Le principali librerie, [elencate sotto](#libraries-java-go) |
 | PHP | OpenSSL, `hash`, sodium, `password_hash`, phpseclib, Firebase JWT, lcobucci/jwt, web-token, Defuse, Halite, PASETO, Laravel, Symfony, Laminas, CodeIgniter, CakePHP, Yii, OTPHP, Google2FA |
 | Ruby | OpenSSL, `Digest`, RbNaCl, bcrypt, Argon2, scrypt, JWT, json-jwt, JWE, PASETO, Rails e Active Record Encryption, Lockbox, Blind Index, attr_encrypted, symmetric-encryption, Fernet, Devise, Authlogic, ROTP, WebAuthn, net-ssh, SSHKey, ssh_data, GPGME, ruby-saml, Xmlenc, Web Push |
 | Rust | RustCrypto, dalek, ring, aws-lc-rs, openssl, boring, rustls, native-tls, rcgen, libcrux, orion, sodiumoxide, dryoc, cryptoxide, `crypto_box`, secp256k1, blst, snow, russh, ssh-key, sequoia-openpgp, rPGP, age, jsonwebtoken, jwt-simple, josekit, biscuit, openidconnect, pasetors, totp-rs, hpke, cryptoki, FIPS 203–205, pqcrypto, oqs |
-| C, C++ | OpenSSL, BoringSSL, AWS-LC, wolfSSL e wolfCrypt, Mbed TLS e PSA, GnuTLS, Nettle, Libgcrypt, libsodium, NSS, PKCS #11, Botan, Crypto++, liboqs, s2n-tls, Qt, GLib, CNG e CryptoAPI, CommonCrypto |
+| C, C++ | OpenSSL, BoringSSL, AWS-LC, wolfSSL e wolfCrypt, Mbed TLS e PSA, GnuTLS, Nettle, Libgcrypt, libsodium, NSS, PKCS #11, Botan, Crypto++, liboqs, s2n-tls, Qt, GLib, CNG e CryptoAPI, CommonCrypto, libsecp256k1, libargon2, libssh, libssh2 |
 
 - **Un nome scelto a runtime** è segnalato come `Cipher chosen at run time`. Se lo stesso file contiene nomi adatti, come in una tabella di algoritmi, vengono segnalati anche quelli: il contesto dell'evidenza dice `near … that takes the name at run time`. Sono ciò che il codice può usare, non ciò che usa di certo.
 - **Il valore di una variabile** è cercato nella funzione della chiamata, in quelle che la contengono e fuori da ogni funzione. Un parametro senza valore di default è scelto a runtime.
@@ -126,6 +126,6 @@ plugins:
 ## Limiti
 
 - Un programma Go con `crypto/tls` contiene quasi tutti gli algoritmi della standard library, anche quelli vecchi: collegato non significa eseguito.
-- Per Java e Go l'artefatto compilato dice più del sorgente: contiene anche le dipendenze. Nel codice sorgente i nomi sono seguiti solo dentro un file, una libreria fuori dalla tabella non è vista, e nemmeno un algoritmo che il progetto implementa da sé, come Diffie-Hellman con `pow()`. Swift, Objective-C, Dart ed Elixir non vengono letti: un avviso ne conta i file. Come chark si [confronta con altri strumenti](../concetti/accuratezza.md#cryptography).
+- Per Java e Go l'artefatto compilato dice più del sorgente: contiene anche le dipendenze. Nel codice sorgente i nomi sono seguiti solo dentro un file, una libreria fuori dalla tabella non è vista, e nemmeno un algoritmo che il progetto implementa da sé, come Diffie-Hellman con `pow()`. In C, C++ e C# lo è se la funzione o la classe ne ha il nome: `blowfish_encrypt`, `class RC4`, `CSHA1::Write`. Swift, Objective-C, Dart ed Elixir non vengono letti: un avviso ne conta i file. Come chark si [confronta con altri strumenti](../concetti/accuratezza.md#cryptography).
 - Un nome passato tra classi, o letto da un file, è segnalato come scelto a runtime. Le cipher string come `HIGH` non vengono espanse.
 - I file `.p7b` e BKS non vengono letti.

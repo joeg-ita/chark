@@ -244,6 +244,34 @@ var (
 	suiteHash   = map[string]string{"SHA": "SHA-1", "SHA1": "SHA-1", "SHA256": "SHA-256", "SHA384": "SHA-384", "MD5": "MD5", "SM3": "SM3"}
 )
 
+// suiteSets are the words of OpenSSL that say one algorithm, in what a list puts together.
+var suiteSets = map[string][]string{
+	"EECDH": {"ECDH"}, "ECDHE": {"ECDH"}, "kEECDH": {"ECDH"}, "kECDHE": {"ECDH"}, "EDH": {"DH"}, "DHE": {"DH"}, "kEDH": {"DH"}, "kDHE": {"DH"},
+	"aECDSA": {"ECDSA"}, "ECDSA": {"ECDSA"}, "aRSA": {"RSASSA-PKCS1"}, "AESGCM": {"AES-GCM"}, "CHACHA20": {"ChaCha20-Poly1305"}, "3DES": {"3DES-CBC"}, "RC4": {"RC4"},
+}
+
+// Suites returns the algorithms of a list of cipher suites, in the way of OpenSSL. The sets,
+// such as HIGH, are not expanded, and what the list removes is not there.
+func Suites(list string) []Algorithm {
+	var out []Algorithm
+	seen := map[string]bool{}
+	for _, name := range strings.FieldsFunc(list, func(r rune) bool { return strings.ContainsRune(":, ;", r) }) {
+		algs, _ := Suite(name)
+		if strings.Contains(name, "+") { // EECDH+AESGCM
+			for _, part := range strings.Split(strings.TrimLeft(name, "+"), "+") {
+				algs = append(algs, findAll(suiteSets[part])...)
+			}
+		}
+		for _, a := range algs {
+			if !seen[a.Name] && !strings.ContainsAny(name[:1], "!-+@") {
+				seen[a.Name] = true
+				out = append(out, a)
+			}
+		}
+	}
+	return out
+}
+
 // Suite returns the algorithms of a cipher suite, with the name of IANA or of OpenSSL:
 // "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", "ECDHE-RSA-AES128-GCM-SHA256".
 func Suite(name string) ([]Algorithm, bool) {

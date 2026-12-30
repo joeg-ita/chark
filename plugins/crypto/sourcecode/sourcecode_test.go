@@ -1110,3 +1110,158 @@ const g = ml_kem768_x25519.keygen(); // want: ML-KEM-768, X25519
 const h = bytesToHex(randomBytes(32)); unzip(h); schnorrkel(h);
 `)
 }
+
+// What a project implements by itself is there, whatever it is called by the libraries.
+func TestOwnImplementations(t *testing.T) {
+	check(t, "a.c", `#include "blake2.h"
+void blowfish_encrypt(ctx *c, u32 *x) { // want: Blowfish
+  x[0] ^= c->p[0];
+}
+static inline uint64_t siphash(const void *d, size_t n) { return 0; } // want: SipHash
+int blake2s_final(blake2s_state *S, void *out, size_t n) { return 0; } // want: BLAKE2s
+static void vpn_hmac_md5_init(struct x *c) { } // want: HMAC-MD5
+void SHA256_Transform(SHA256_CTX *c) { } // want: SHA-256
+void curve25519_scalarmult(u8 *o) { } // want: X25519
+void aes256_key_expansion(u8 *k) { } // want: AES-256
+int my_sha512_256_init(void *c) { return 1; } // want: SHA-512/256
+static void SHA1(benchmark::Bench& bench) { }
+const char *name(int v) { switch (v) { case TLS1_VERSION: return "TLSv1"; } }
+int blake2s_init(blake2s_state *S, size_t n);
+int get_sha1(const char *name) { return blake2s_update(name); }
+int test_md5_update(void) { return 0; }
+int sha1_file_name(int a) { return a; }
+void arc4random_init(void) { }
+void describe(void) { }
+void des_moines(void) { }
+void design_init(void) { }
+int is_aes_encrypt(int a) { return a; }
+struct sha256 { unsigned char b[32]; };
+`)
+	check(t, "a.cpp", `class RC4 { public: RC4(); }; // want: RC4
+class Sha1Hash { char b[20]; };
+class MD5;
+class AesSettings { };
+`)
+	check(t, "a.cs", `using System.IO;
+sealed class RC4 : SymmetricAlgorithm, ICryptoTransform { byte x; } // want: RC4
+class MD4Managed : HashAlgorithm { byte x; } // want: MD4
+class BlowfishKeyProvider { byte[] key; }
+class Sha256Checksum { byte[] b; }
+class AesOptions { }
+`)
+}
+
+func TestSSHLibraries(t *testing.T) {
+	check(t, "a.c", `#include <libssh/libssh.h>
+#include <libssh2.h>
+void f(void) {
+  ssh_options_set(s, SSH_OPTIONS_CIPHERS_C_S, "aes256-ctr"); // want: AES-256-CTR
+  ssh_options_set(s, SSH_OPTIONS_HOST, "example.com");
+  switch (ssh_key_type(k)) { case SSH_KEYTYPE_ED25519: break; } // want: Ed25519
+  ssh_pki_generate(SSH_KEYTYPE_ECDSA_P384, 0, &k); // want: ECDSA-P-384
+  h = libssh2_hostkey_hash(s, LIBSSH2_HOSTKEY_HASH_SHA1); // want: SHA-1
+  libssh2_session_method_pref(s, LIBSSH2_METHOD_KEX, "curve25519-sha256"); // want: SHA-256, X25519
+  SSL_CTX_set_dh_auto(ctx, 1); // want: FFDH
+  x = SSH_KEYTYPE_UNKNOWN;
+}
+`)
+}
+
+func TestSSHNet(t *testing.T) {
+	check(t, "a.cs", `using Renci.SshNet;
+using Renci.SshNet.Security;
+class A { void F() {
+  var k = new RsaKey(data); // want: RSA
+  var e = new ED25519Key(data); // want: Ed25519
+  var c = new AesGcmCipher(key, iv, 4); // want: AES-GCM
+  var o = new Arc4Cipher(key, true); // want: RC4
+  var f = new PrivateKeyFile("id_rsa");
+} }
+`)
+	check(t, "b.cs", `using Shop.Doors;
+class A { void F() { var k = new RsaKey(data); var c = new AesCipher(key); var s = new Ed25519Signer(); Sha512.Hash(x); } }
+`)
+	check(t, "c.cs", `using Chaos.NaCl;
+class A { void F() {
+  var s = new Ed25519Signer(); // want: Ed25519
+  MontgomeryCurve25519.KeyExchange(pub, key); // want: X25519
+  Sha512.Hash(x); // want: SHA-512
+} }
+`)
+}
+
+func TestCipherLists(t *testing.T) {
+	check(t, "a.c", `#include <openssl/ssl.h>
+#define CIPHERS "ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-SHA:!RC4" // want: AES-128-CBC, ChaCha20-Poly1305, ECDH, FFDH, HMAC-SHA-1, RSA-PKCS1-1.5
+void f(void) {
+  SSL_CTX_set_cipher_list(ctx, "ECDHE-ECDSA-AES256-GCM-SHA384"); // want: AES-256-GCM, ECDH, ECDSA, SHA-384
+  SSL_CTX_set_cipher_list(ctx, "HIGH:!aNULL:!RC4-MD5");
+  SSL_CTX_set_ecdh_auto(ctx, 1); // want: ECDH
+  SSL_set_ecdh_auto(ssl, 0);
+  p = "ECDHE-RSA is not a suite";
+}
+`)
+	check(t, "a.cs", `using Duende.IdentityServer.Models;
+class A { void F() { new Secret("x".Sha256()); } } // want: SHA-256
+`)
+	check(t, "b.cs", `class A { void F() { new Secret("x".Sha256()); } }`)
+	check(t, "c.cs", `class A { void F() { c.ClientSecrets = [new Secret("x".Sha256())]; } } // want: SHA-256
+`)
+}
+
+func TestSecp256k1(t *testing.T) {
+	check(t, "a.cpp", `#include <secp256k1.h>
+void f() {
+  secp256k1_ecdsa_sign(ctx, &sig, h, key, nullptr, nullptr); // want: ECDSA-secp256k1
+  secp256k1_ellswift_xdh(ctx, o, a, b, key, 0, h, n); // want: ECDH-secp256k1
+  secp256k1_schnorrsig_verify(ctx, s, m, 32, &pk); // want: Schnorr
+  secp256k1_context_create(0);
+}
+`)
+}
+
+func TestOwnClasses(t *testing.T) {
+	check(t, "a.cpp", `#include "x.h"
+CSHA1& CSHA1::Write(const unsigned char* d, size_t n) { return *this; } // want: SHA-1
+void CSHA1::Finalize(unsigned char* h) { }
+void ChaCha20Aligned::Crypt(span in) noexcept { } // want: ChaCha20
+void CHKDF_HMAC_SHA256_L32::Expand32(int a) { } // want: HKDF
+AEADChaCha20Poly1305::AEADChaCha20Poly1305(span key) { } // want: ChaCha20-Poly1305
+void Sha1Info::Write(int a) { }
+bool ecdh_compute_shared(ecdh_t *e) { return 1; } // want: ECDH
+void design::Encrypt() { }
+`)
+	check(t, "b.cpp", `#include <botan/cipher_mode.h>
+std::string name(int m) { return m ? "ChaCha20" : "Twofish/CBC"; } // want: ChaCha20, Twofish-CBC
+void f(int m) { auto c = Botan::Cipher_Mode::create_or_throw(name(m), dir); }
+`)
+}
+
+func TestForeign(t *testing.T) {
+	check(t, "a.cs", `using System.Runtime.InteropServices;
+class A {
+  [DllImport("sodium")]
+  public static extern int crypto_aead_chacha20poly1305_ietf_encrypt(byte[] c, ref ulong n); // want: ChaCha20-Poly1305
+  [DllImport("mbed", EntryPoint = "mbedtls_md5_ret")] // want: MD5
+  public static extern int md5_ret(byte[] input);
+  [DllImport("kernel32.dll")]
+  private static extern IntPtr LoadLibrary(string path);
+  int crypto_box_easy(int a) { return a; }
+}
+`)
+}
+
+func TestSetsOfSuites(t *testing.T) {
+	check(t, "a.cpp", `#include <argon2.h>
+const char *c = "TLS_CHACHA20_POLY1305_SHA256:EECDH+AESGCM:" // want: AES-GCM, ChaCha20-Poly1305, ECDH, HKDF-SHA-256
+   "EDH+aRSA+AESGCM";
+class DHKeyExchange { int a; }; // want: FFDH
+class tr_arc4 { int a; }; // want: RC4
+class dh_settings { int a; };
+void f() {
+  argon2id_hash_raw(t, m, p, pwd, n, salt, k, out, l); // want: Argon2
+  argon2_error_message(1);
+  QSslDiffieHellmanParameters::fromEncoded(d); // want: FFDH
+}
+`)
+}

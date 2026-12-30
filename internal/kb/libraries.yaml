@@ -305,6 +305,9 @@ libraries:
       - {since: "1.1.1", algorithms: [ARIA, SHA-3, Ed25519, X448, Ed448]}
       - {since: "3.5.0", algorithms: [ML-KEM-512, ML-KEM-768, ML-KEM-1024, ML-DSA-44, ML-DSA-65, ML-DSA-87, SLH-DSA]}
   - ecosystem: conan
+    packages: [libssh2]
+    provides: [{algorithms: [AES-CBC, AES-CTR, 3DES-CBC, Blowfish-CBC, RC4, CAST5-CBC, DH, ECDH, HMAC, MD5, SHA-1, SHA-2, RSASSA-PKCS1, DSA, ECDSA]}]
+  - ecosystem: conan
     packages: [mbedtls]
     provides: [{algorithms: [AES, CAMELLIA, MD5, SHA-1, SHA-2, HMAC, PBKDF2, RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP, ECDSA, ECDH]}]
   - ecosystem: conan
@@ -2158,6 +2161,7 @@ libraries:
       - {since: "8.19.0", algorithms: [ML-DSA-44, ML-DSA-65, ML-DSA-87]}
   - ecosystem: nuget
     packages: [SSH.NET]
+    imports: [Renci.SshNet]
     provides:
       - algorithms: [AES, 3DES, AES-CTR, AES-GCM, HMAC, SHA-1, SHA-2, RSASSA-PKCS1, ECDSA, ECDH, DH, Ed25519, X25519]
       - {since: "2024.2.0", algorithms: [ChaCha20-Poly1305]}
@@ -2280,9 +2284,14 @@ libraries:
     provides:
       - algorithms: [XSalsa20-Poly1305, X25519]
   - ecosystem: nuget
-    packages: [Chaos.NaCl.Standard]
+    packages: [Chaos.NaCl.Standard, NetSparkleUpdater.Chaos.NaCl]
+    imports: [Chaos.NaCl]
     provides:
       - algorithms: [Ed25519, X25519, XSalsa20-Poly1305]
+  - ecosystem: nuget
+    packages: [Duende.IdentityServer, IdentityServer4]
+    imports: [Duende.IdentityServer, IdentityServer4]
+    provides: [{algorithms: [SHA-2]}]
   - ecosystem: composer
     packages: [firebase/php-jwt]
     imports: [Firebase]

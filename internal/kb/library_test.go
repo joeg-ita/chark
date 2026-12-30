@@ -14,7 +14,7 @@ func list(as []Algorithm) string {
 	return strings.Join(out, " + ")
 }
 
-var kinds = []string{APIHash, APIMAC, APIPBKDF2, APIHKDF, APICipher, APICurve, APIECDH, APIKey, APISignature, APIJWA, APIWeb, APISodium, APIPKCS11, APIXML, APIPassword, APISSH, APIRSAScheme, APIAny, APIConst, APISuite, APIGroup, APITLS}
+var kinds = []string{APIHash, APIMAC, APIPBKDF2, APIHKDF, APICipher, APICurve, APIECDH, APIKey, APISignature, APIJWA, APIWeb, APISodium, APIPKCS11, APIXML, APIPassword, APISSH, APIRSAScheme, APIAny, APIConst, APISuite, APISuites, APIGroup, APITLS}
 
 func TestJavaTable(t *testing.T) {
 	for _, libs := range javaLibs {

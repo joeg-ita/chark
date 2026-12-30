@@ -357,7 +357,7 @@ func (m *matcher) run() {
 		if t.path == "" || m.skip[i] || m.at(i-1).kind == ident && slices.Contains(definitions, m.at(i-1).text) {
 			continue
 		}
-		if m.language == srclang.C && m.at(i-1).kind == ident && m.at(i-1).text != "return" && m.at(i-1).text != "else" || m.is(i, "define") {
+		if m.language == srclang.C && m.at(i-1).kind == ident && m.at(i-1).text != "return" && m.at(i-1).text != "else" && !m.keyType(i) || m.is(i, "define") {
 			continue // a declaration: the type is before the name
 		}
 		if parts := strings.Split(t.path, "."); len(parts) > 1 && tink.MatchString(parts[len(parts)-2]) {
@@ -374,6 +374,8 @@ func (m *matcher) run() {
 		}
 		open = append(open, m.apply(i, name, r)...)
 	}
+	m.implemented()
+	m.foreign()
 	m.candidates(open)
 }
 
@@ -630,6 +632,9 @@ func (m *matcher) named(i int, api string, r rule) (bool, []pending) {
 		return true, nil
 	}
 	if quiet {
+		if r.As == kb.APIBotan { // the names of Botan can be in another function of the file
+			return false, []pending{{r.As, api, line, true}}
+		}
 		return false, nil
 	}
 	return false, []pending{{r.As, api, line, r.Alg != ""}}

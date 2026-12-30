@@ -39,7 +39,7 @@ var classes = map[string]map[string]string{
 		"AddDataProtection": "Microsoft.AspNetCore.DataProtection", "PasswordHasher": "Microsoft.AspNetCore.Identity",
 		"CreateRsaKey": "Azure.Security.KeyVault.Keys", "CreateEcKey": "Azure.Security.KeyVault.Keys", "SigningAlgorithmSpec": "Amazon.KeyManagementService",
 		"CryptoKeyVersionAlgorithm": "Google.Cloud.Kms", "using nsec": "NSec", "using sodium": "Sodium", "using geralt": "Geralt", "using nacl": "NaCl.Core",
-		"using jose": "Jose", "using jwt": "JWT", "using certes": "Certes", "using mimekit": "MimeKit", "using liboqs": "LibOQS.NET", "CK[MK]": "Net.Pkcs11Interop",
+		"using identityserver4": "IdentityServer4", "using duende": "Duende.IdentityServer", "using renci": "Renci.SshNet", "using chaos": "Chaos.NaCl", "using jose": "Jose", "using jwt": "JWT", "using certes": "Certes", "using mimekit": "MimeKit", "using liboqs": "LibOQS.NET", "CK[MK]": "Net.Pkcs11Interop",
 		`COSE\.Algorithm`: "Fido2NetLib",
 	},
 	srclang.Ruby: {

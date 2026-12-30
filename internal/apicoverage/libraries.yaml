@@ -322,6 +322,64 @@
     - {match: '_IS_|_GET_|_FROM_', why: a question}
   min: 98
 
+- id: libssh
+  language: C
+  package: libssh 0.11.3
+  sources:
+    - {url: "https://gitlab.com/libssh/libssh-mirror/-/archive/libssh-0.11.3/libssh-mirror-libssh-0.11.3.tar.gz", sha256: 16f4a54ee1e2d115931204fd45b87589dd8852dbfe48901c5c2dbc0b4b71da9a}
+  names:
+    - {files: '/include/libssh/(libssh)\.h$', module: 'libssh/libssh.h', match: '^\s+(SSH_(?:KEYTYPE|PUBLICKEY_HASH)_\w+)'}
+  file: x.c
+  use: |
+    #include <{module}>
+    void f(void) { x = g({name}); }
+  skip:
+    - {match: 'SSH_KEYTYPE_UNKNOWN', why: not an algorithm}
+  min: 100
+
+- id: libssh2
+  language: C
+  package: libssh2 1.11.1
+  sources:
+    - {url: "https://github.com/libssh2/libssh2/archive/refs/tags/libssh2-1.11.1.tar.gz", sha256: 82b35c61c78b475647bdc981a183c5b5ab0d979e1caee94186e8f9150f2b0d0d}
+  names:
+    - {files: '/include/(libssh2)\.h$', module: 'libssh2.h', match: '^#define (LIBSSH2_HOSTKEY_(?:TYPE|HASH)_\w+)'}
+  file: x.c
+  use: |
+    #include <{module}>
+    void f(void) { x = g({name}); }
+  skip:
+    - {match: 'LIBSSH2_HOSTKEY_TYPE_UNKNOWN', why: not an algorithm}
+  min: 100
+
+- id: secp256k1
+  language: C
+  package: libsecp256k1 0.6.0
+  sources:
+    - {url: "https://github.com/bitcoin-core/secp256k1/archive/refs/tags/v0.6.0.tar.gz", sha256: 785bb98e7d6705c51c8dfa8ac3af6aa2ccfa3774714d51c0b9e28fac1146e9f1}
+  names:
+    - {files: '/include/(secp256k1\w*)\.h$', module: 'secp256k1.h', match: '\b(secp256k1_(?:ecdsa|schnorrsig|ecdh|ellswift|musig|keypair|ec|xonly|tagged)\w*)\($'}
+  file: x.c
+  use: |
+    #include <{module}>
+    void f(void) { x = {name}(a, b); }
+  min: 100
+
+- id: argon2
+  language: C
+  package: phc-winner-argon2 20190702
+  sources:
+    - {url: "https://github.com/P-H-C/phc-winner-argon2/archive/refs/tags/20190702.tar.gz", sha256: daf972a89577f8772602bf2eb38b6a3dd3d922bf5724d45e7f9589b5e830442c}
+  names:
+    - {files: '/include/(argon2)\.h$', module: 'argon2.h', match: '^ARGON2_PUBLIC [\w ]*?\*?\b(argon2\w*)\('}
+  file: x.c
+  use: |
+    #include <{module}>
+    void f(void) { x = {name}(a, b); }
+  skip:
+    - {match: 'argon2_(?:encodedlen|error_message|type2string)$', why: not an algorithm}
+  min: 100
+
 - id: libsodium
   language: C
   package: libsodium 1.0.23

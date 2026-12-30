@@ -11,7 +11,7 @@ import (
 
 // Every rule must name something that exists.
 func TestRules(t *testing.T) {
-	kinds := []string{kb.APIHash, kb.APIMAC, kb.APIPBKDF2, kb.APIHKDF, kb.APICipher, kb.APICurve, kb.APIECDH, kb.APIKey, kb.APISignature, kb.APIJWA, kb.APIWeb, kb.APIAny, kb.APISodium, kb.APIPKCS11, kb.APIXML, kb.APIPassword, kb.APISSH, kb.APIRSAScheme, kb.APITLS, kb.APIConst, kb.APISuite, kb.APIGroup, kb.APIBotan}
+	kinds := []string{kb.APIHash, kb.APIMAC, kb.APIPBKDF2, kb.APIHKDF, kb.APICipher, kb.APICurve, kb.APIECDH, kb.APIKey, kb.APISignature, kb.APIJWA, kb.APIWeb, kb.APIAny, kb.APISodium, kb.APIPKCS11, kb.APIXML, kb.APIPassword, kb.APISSH, kb.APIRSAScheme, kb.APITLS, kb.APIConst, kb.APISuite, kb.APISuites, kb.APIGroup, kb.APIBotan}
 	for lang, rs := range catalog {
 		if _, ok := syntaxes[lang]; !ok {
 			t.Errorf("%s: no syntax", lang)

@@ -30,10 +30,11 @@ const (
 	APIRSAScheme = "rsa-scheme"
 	APIBotan     = "botan" // the names of Botan: AES-256/GCM, HMAC(SHA-256)
 	APIAny       = "any"
-	APIConst     = "const" // the names of constants and functions: RSASSA_PSS_SHA_256
-	APISuite     = "suite" // a cipher suite
-	APIGroup     = "group" // a group of TLS
-	APITLS       = "tls"   // a version of TLS: see TLS
+	APIConst     = "const"  // the names of constants and functions: RSASSA_PSS_SHA_256
+	APISuite     = "suite"  // a cipher suite
+	APISuites    = "suites" // a list of cipher suites: ECDHE-RSA-AES128-GCM-SHA256:!RC4
+	APIGroup     = "group"  // a group of TLS
+	APITLS       = "tls"    // a version of TLS: see TLS
 	// APIJava is followed by the name of a service of the Java API.
 	APIJava = "java:"
 )
@@ -65,6 +66,8 @@ func Names(as, name string) []Algorithm {
 	case APISuite:
 		out, _ := Suite(name)
 		return out
+	case APISuites:
+		return Suites(name)
 	case APIGroup:
 		out, _ := Group(name)
 		return out

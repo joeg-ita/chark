@@ -1534,6 +1534,7 @@ C#:
     Hasher.New: {alg: BLAKE3, of: [using blake3]}
     Secp256k1: {alg: EC-secp256k1, call: true, of: [using secp256k1net]}
   strings:
+    - {match: '^((?:[A-Z0-9_+!@=-]+[: ])*(?:(?:ECDHE|DHE|EDH|ECDH)-(?:RSA|ECDSA|DSS)-[A-Z0-9-]+|TLS_[A-Z0-9_]+_SHA(?:256|384))[: ][A-Z0-9_+!@=: -]*)$', as: suites}
     - {match: '^(http://www\.w3\.org/\S+#\S+)$', as: xml}
   patterns:
     - {match: '^(?:.+\.)?ECCurve\.NamedCurves\.(\w+)$', full: true, as: curve}
@@ -1654,6 +1655,17 @@ C#:
     - {match: '^(?:.+\.)?SlhDsaParameters\.(slh_dsa_(?:sha2|shake)_\d+[sf])(?:_with_\w+)?$', full: true, alg: '$1'}
     - {match: '^(?:.+\.)?(?:KemAlgorithm|SigAlgorithm)\.(\w+)$', full: true, as: any, of: [using liboqs]}
     - {match: '^(?:.+\.)?TlsCipherSuite\.(TLS_\w+)$', full: true, as: suite}
+    # IdentityServer
+    - {match: '^Sha(256|512)$', alg: 'SHA-$1', call: true, of: [using identityserver4, using duende.identityserver, clientsecrets]}
+    # Chaos.NaCl
+    - {match: '^Ed25519Signer$', alg: Ed25519, call: true, of: [using chaos.nacl]}
+    - {match: '^(?:.+\.)?MontgomeryCurve25519\.(?:KeyExchange|GetPublicKey)$', full: true, alg: X25519, of: [using chaos.nacl]}
+    - {match: '^(?:.+\.)?XSalsa20Poly1305\.(?:Try)?(?:Encrypt|Decrypt)$', full: true, alg: XSalsa20-Poly1305, of: [using chaos.nacl]}
+    - {match: '^(?:.+\.)?Sha512\.Hash$', full: true, alg: SHA-512, of: [using chaos.nacl]}
+    # SSH.NET
+    - {match: '^(Rsa|Ecdsa|ED25519|Dsa)(?:Key|DigitalSignature)$', alg: '$1', call: true, of: [using renci.sshnet]}
+    - {match: '^(Aes|AesGcm|ChaCha20Poly1305|TripleDes|Blowfish|Twofish|Arc4)Cipher$', as: any, call: true, of: [using renci.sshnet]}
+    - {match: '^KeyExchangeDiffieHellman(?:GroupExchange)?$', alg: DH, call: true, of: [using renci.sshnet]}
 
 Go: # what needs an argument, or is only in the source: the rest is in go.yaml of internal/kb
   names:
@@ -2759,6 +2771,24 @@ PHP:
 
 C/C++:
   suffixes:
+    SSL_CTX_set_ecdh_auto: {alg: ECDH, arg: 1, constants: {"1": ECDH}}
+    SSL_set_ecdh_auto: {alg: ECDH, arg: 1, constants: {"1": ECDH}}
+    SSL_CTX_set_cipher_list: {as: suites, arg: 1, quiet: true}
+    SSL_set_cipher_list: {as: suites, arg: 1, quiet: true}
+    SSL_CTX_set_ciphersuites: {as: suites, arg: 1, quiet: true}
+    SSL_set_ciphersuites: {as: suites, arg: 1, quiet: true}
+    wolfSSL_CTX_set_cipher_list: {as: suites, arg: 1, quiet: true}
+    wolfSSL_set_cipher_list: {as: suites, arg: 1, quiet: true}
+    SSL_CTX_set_strict_cipher_list: {as: suites, arg: 1, quiet: true}
+    SSL_set_strict_cipher_list: {as: suites, arg: 1, quiet: true}
+    SSL_CTX_set_tmp_dh: DH
+    SSL_CTX_set0_tmp_dh_pkey: DH
+    SSL_CTX_set_tmp_dh_callback: DH
+    SSL_CTX_set_dh_auto: {alg: DH, arg: 1, constants: {"1": DH}}
+    SSL_set_tmp_dh: DH
+    SSL_set_dh_auto: {alg: DH, arg: 1, constants: {"1": DH}}
+    ssh_options_set: {as: ssh, arg: 2, quiet: true}
+    libssh2_session_method_pref: {as: ssh, arg: 2, quiet: true}
     EVP_get_digestbyname: {as: hash, arg: 0}
     EVP_get_cipherbyname: {as: cipher, arg: 0}
     EVP_MD_fetch: {as: hash, arg: 1}
@@ -2983,6 +3013,23 @@ C/C++:
     botan_bcrypt_generate: bcrypt
     botan_bcrypt_is_valid: bcrypt
   patterns:
+    # The reference library of Argon2
+    - {match: '^argon2(?:i|d|id)?_(?:hash|ctx|hash_raw|hash_encoded|verify|verify_ctx)$', alg: Argon2, call: true}
+    # libsecp256k1
+    - {match: '^secp256k1_ecdsa_(?:sign|verify|recover|sign_recoverable|signature_\w+|recoverable_signature_\w+)$', alg: ECDSA-secp256k1, call: true}
+    - {match: '^secp256k1_(?:ecdh|ellswift_xdh)$', alg: ECDH-secp256k1, call: true}
+    - {match: '^secp256k1_(?:schnorrsig_(?:sign|sign32|sign_custom|verify)|musig_\w+)$', alg: Schnorr, call: true}
+    - {match: '^secp256k1_tagged_sha256$', alg: SHA-256, call: true}
+    - {match: '^secp256k1_(?:ec_(?:pubkey|seckey|privkey)_\w+|keypair_\w+|xonly_pubkey_\w+|ellswift_(?:create|encode|decode))$', alg: EC-secp256k1, call: true}
+    # libssh and libssh2
+    - {match: '^SSH_KEYTYPE_(?:SK_)?ECDSA_P(\d+)(?:_CERT01)?$', alg: 'ECDSA-P-$1'}
+    - {match: '^SSH_KEYTYPE_(?:SK_)?(RSA|ECDSA|ED25519)1?(?:_CERT01)?$', alg: '$1'}
+    - {match: '^SSH_KEYTYPE_DSS(?:_CERT01)?$', alg: DSA}
+    - {match: '^(?:SSH_PUBLICKEY|LIBSSH2_HOSTKEY)_HASH_(MD5|SHA1|SHA256)$', as: any}
+    - {match: '^LIBSSH2_HOSTKEY_TYPE_ECDSA_(\d+)$', alg: 'ECDSA-P-$1'}
+    - {match: '^LIBSSH2_HOSTKEY_TYPE_(RSA|ED25519)$', alg: '$1'}
+    - {match: '^LIBSSH2_HOSTKEY_TYPE_DSS$', alg: DSA}
+    - {match: '^MBEDTLS_SSL_IANA_TLS_GROUP_(\w+)$', as: group}
     # OpenSSL, with BoringSSL, AWS-LC and the names of OpenSSL in wolfSSL
     - {match: '^EVP_(?:aead|hpke)_(\w+?)(?:_randnonce|_tls1[23]|_bluetooth(?:_8)?|_matter|_sha\d+_tls(?:_implicit_iv)?)?$', as: const}
     - {match: '^EVP_kem_(\w+)$', as: const}
@@ -3280,6 +3327,7 @@ C/C++:
     - {match: '^QCryptographicHash\.(?:Algorithm\.)?(?:Real)?(\w+)$', full: true, as: hash}
     - {match: '^(QMessageAuthenticationCode)$', full: true, alg: HMAC}
     - {match: '^QSsl\.(?:KeyAlgorithm\.)?(Rsa|Dsa|Ec|Dh)$', full: true, as: key}
+    - {match: '^QSslDiffieHellmanParameters(?:\.\w+)?$', full: true, alg: DH}
     - {match: '^QSsl\.(?:KeyAlgorithm\.)?MlDsa$', full: true, alg: ML-DSA}
     - {match: '^QSsl\.(?:SslProtocol\.)?TlsV1_(\d)(?:OrLater)?$', full: true, tls: TLSv1.$1}
     # liboqs and s2n
@@ -3323,5 +3371,6 @@ C/C++:
     - {match: '^(?:CryptoPP\.)?RSASSA_PKCS1v15_(SHA\d*|MD[25])_(?:Signer|Verifier)$', full: true, alg: RSASSA-PKCS1-$1, of: *cryptopp}
     - {match: '^(?:CryptoPP\.)?(?:RSASS|RSAES)$', full: true, alg: RSA, of: *cryptopp}
   strings:
+    - {match: '^((?:[A-Z0-9_+!@=-]+[: ])*(?:(?:ECDHE|DHE|EDH|ECDH)-(?:RSA|ECDSA|DSS)-[A-Z0-9-]+|TLS_[A-Z0-9_]+_SHA(?:256|384))[: ][A-Z0-9_+!@=: -]*)$', as: suites}
     # The S-expressions of Libgcrypt
     - {match: '\(genkey\s*\((rsa|dsa|ecc|ecdsa|dh)\b', as: key, of: [gcry_]}

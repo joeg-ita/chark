@@ -41,8 +41,8 @@ func TestSearch(t *testing.T) {
 			Components: []store.IndexedComponent{{Ecosystem: "maven", Name: name, Short: "log4j-core", Version: "2.14.1"}, {Ecosystem: "maven", Name: name, Short: "log4j-core", Version: "2.17.0"},
 				{Ecosystem: "npm", Name: "log4j-core", Short: "log4j-core", Version: "latest"}},
 			Vulnerabilities: []store.IndexedVulnerability{{ID: "CVE-2021-44228", Names: []string{"cve-2021-44228"}, Ecosystem: "maven", Component: name, Version: "2.14.1", Severity: "critical", Exploited: true, Fixed: []string{"2.15.0"}}},
-			Crypto: []store.IndexedCrypto{{Type: "related-crypto-material", Name: "RSA-2048 private key", Algorithm: "RSA-2048", Names: []string{"rsa"}, Quantum: "vulnerable", Fingerprint: strings.Repeat("0a", 32), Places: 1}},
-			NoCryptography: slug == "a"}); err != nil {
+			Crypto:          []store.IndexedCrypto{{Type: "related-crypto-material", Name: "RSA-2048 private key", Algorithm: "RSA-2048", Names: []string{"rsa"}, Quantum: "vulnerable", Fingerprint: strings.Repeat("0a", 32), Places: 1}},
+			NoCryptography:  slug == "a"}); err != nil {
 			t.Fatal(err)
 		}
 	}

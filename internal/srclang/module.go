@@ -8,9 +8,11 @@ import (
 	"github.com/joeg-ita/chark/pkg/model"
 )
 
-// manifests are the files that begin a module of a project, for the tool that builds it.
+// manifests are the files that begin a module of a project, for the tool that builds it. A
+// lock file does too: the manifest may not be in the target.
 var manifests = []string{"package.json", "pom.xml", "build.gradle", "build.gradle.kts", "build.sbt", "go.mod", "pyproject.toml", "setup.py", "setup.cfg", "requirements.txt",
-	"Pipfile", "Cargo.toml", "composer.json", "Gemfile", "pubspec.yaml", "Package.swift", "Podfile", "mix.exs", "rebar.config", "CMakeLists.txt", "conanfile.txt", "conanfile.py", "vcpkg.json"}
+	"Pipfile", "Cargo.toml", "composer.json", "Gemfile", "pubspec.yaml", "Package.swift", "Podfile", "mix.exs", "rebar.config", "CMakeLists.txt", "conanfile.txt", "conanfile.py", "vcpkg.json",
+	"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "uv.lock", "Pipfile.lock", "Cargo.lock", "composer.lock", "Gemfile.lock"}
 
 var manifestExts = []string{".csproj", ".fsproj", ".vbproj", ".gemspec"}
 

@@ -60,10 +60,10 @@ func TestIndexOfCryptography(t *testing.T) {
 	}
 	const web, log4j, sum = "com.example:web", "org.apache.logging.log4j:log4j-core", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 	for key, want := range map[string]store.IndexedCrypto{
-		"AES-256-GCM|" + web + "|":         {Type: "algorithm", Names: []string{"aes-256-gcm", "aes"}, Quantum: "resistant", Version: "1.0", Places: 1},
-		"AES-256-GCM|" + web + "|" + log4j: {Type: "algorithm", Names: []string{"aes-256-gcm", "aes"}, Quantum: "resistant", Version: "1.0", LibraryVersion: "2.14.1", Places: 2},
-		"AES-256-GCM||":                    {Type: "algorithm", Names: []string{"aes-256-gcm", "aes"}, Quantum: "resistant", Places: 1, Linked: true},
-		"example.org|" + web + "|":         {Type: "certificate", Algorithm: "EC-P-256", Names: []string{"example.org", "ec-p-256", "ec"}, Quantum: "vulnerable", Fingerprint: sum, Version: "1.0", Places: 1},
+		"AES-256-GCM|" + web + "|":          {Type: "algorithm", Names: []string{"aes-256-gcm", "aes"}, Quantum: "resistant", Version: "1.0", Places: 1},
+		"AES-256-GCM|" + web + "|" + log4j:  {Type: "algorithm", Names: []string{"aes-256-gcm", "aes"}, Quantum: "resistant", Version: "1.0", LibraryVersion: "2.14.1", Places: 2},
+		"AES-256-GCM||":                     {Type: "algorithm", Names: []string{"aes-256-gcm", "aes"}, Quantum: "resistant", Places: 1, Linked: true},
+		"example.org|" + web + "|":          {Type: "certificate", Algorithm: "EC-P-256", Names: []string{"example.org", "ec-p-256", "ec"}, Quantum: "vulnerable", Fingerprint: sum, Version: "1.0", Places: 1},
 		"EC-P-256 private key|" + web + "|": {Type: "related-crypto-material", Algorithm: "EC-P-256", Names: []string{"ec-p-256 private key", "ec-p-256", "ec"}, Quantum: "vulnerable", Fingerprint: sum, Version: "1.0", Places: 1},
 	} {
 		c := got[key]

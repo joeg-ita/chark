@@ -12,7 +12,7 @@ func TestEcosystem(t *testing.T) {
 
 func TestManifest(t *testing.T) {
 	for file, want := range map[string]bool{
-		"package.json": true, "web/package.json": true, "api/Api.csproj": true, "x.gemspec": true, "web/index.js": false,
+		"package.json": true, "web/package.json": true, "api/Api.csproj": true, "x.gemspec": true, "web/package-lock.json": true, "web/index.js": false,
 		"web/node_modules/a/package.json": false, "tests/app/package.json": false, "META-INF/maven/g/a/pom.xml": false,
 	} {
 		if Manifest(file) != want {

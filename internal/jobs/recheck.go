@@ -135,16 +135,9 @@ func (s *Service) rematch(ctx context.Context, data vulndb.Data, result []byte, 
 	old, scan = scans[0], scans[1]
 	at := s.now().UTC().Truncate(time.Second)
 	scan.Metadata.RecheckedAt = &at
-	scan.Vulnerabilities = nil
-	scan.Metadata.Warnings = slices.DeleteFunc(scan.Metadata.Warnings, func(w model.Warning) bool {
-		return w.Plugin == "vulndb" || w.Plugin == recheckWarning || strings.HasPrefix(w.Plugin, vex.SourcePrefix)
-	})
-	if err := (&vulndb.Matcher{DB: data, Now: s.now}).Match(ctx, scan); err != nil {
+	if err := lookAgain(ctx, &vulndb.Matcher{DB: data, Now: s.now}, old, scan, docs); err != nil {
 		return nil, nil, nil, err
 	}
-	keepFindings(old, scan)
-	vex.Apply(scan, docs)
-	scan.Normalize()
 	if len(diff.Compare(old, scan).Vulnerabilities) == 0 && !differ(old, scan) {
 		return nil, old, scan, nil
 	}
@@ -154,6 +147,22 @@ func (s *Service) rematch(ctx context.Context, data vulndb.Data, result []byte, 
 	}
 	out.Result, err = encode(scan)
 	return out, old, scan, err
+}
+
+// lookAgain replaces the vulnerabilities of a scan. What was found about the vulnerable code is
+// kept from the old result.
+func lookAgain(ctx context.Context, m *vulndb.Matcher, old, scan *model.Scan, docs []vex.Named) error {
+	scan.Vulnerabilities = nil
+	scan.Metadata.Warnings = slices.DeleteFunc(scan.Metadata.Warnings, func(w model.Warning) bool {
+		return w.Plugin == "vulndb" || w.Plugin == recheckWarning || strings.HasPrefix(w.Plugin, vex.SourcePrefix)
+	})
+	if err := m.Match(ctx, scan); err != nil {
+		return err
+	}
+	keepFindings(old, scan)
+	vex.Apply(scan, docs)
+	scan.Normalize()
+	return nil
 }
 
 const recheckWarning = "recheck"

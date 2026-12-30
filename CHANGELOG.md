@@ -9,6 +9,8 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 - `chark pqc` and the `html` format: the plan of a repository with more modules has a step for each of them, with the libraries that it can use. A module is a directory with a manifest, such as `package.json` or `pom.xml`, or with a lock file. In `chark-json` a step has `module`, and `metadata.modules` is the list. Scan again to have them.
 - The reports, the comparisons and the policies say what is allowed today for post-quantum cryptography, no longer on the day of the scan: a deadline that has passed counts also without a new scan, so a policy can begin to fail. The profiles are those of the scan, as this version of the server has them. The results that are stored do not change.
 - `chark search crypto`, `GET /search/crypto` and the page Search: which targets of any project use an algorithm, a certificate or a key, by name, by what a quantum computer means for it, by the library that the code calls, or by fingerprint. The new version migrates the database and reads the results again: some minutes.
+- `chark simulate`, `POST …/scans/{scan}/simulate` and the page Upgrades of a scan: what would change with other versions of the components, in the vulnerabilities and in the post-quantum plan. Without versions it suggests, for each component, the lowest one known to solve its vulnerabilities or to have the algorithms that the plan needs. See the [guide](docs/content/guida/simulazione.md).
+- In `chark-json` a step of the post-quantum plan has `ready`, the libraries that have already what it asks for, and `upgrades`, the versions that would.
 
 ## 0.3.0 (2026-12-30)
 

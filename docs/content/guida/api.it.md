@@ -56,6 +56,7 @@ I percorsi vengono dopo `/api/v1`. Il ruolo è il minimo che può usare la rotta
 | `DELETE` | `…/scans/{scan}` | La elimina. | `project-admin` |
 | `GET` | `…/scans/{scan}/reports/{format}` | Un report; `?profile=` per i profili post-quantum. | `viewer` |
 | `GET` | `…/scans/{scan}/diff/{base}` | Cosa è cambiato dalla scansione `base`. | `viewer` |
+| `POST` | `…/scans/{scan}/simulate` | Che cosa [cambierebbe](simulazione.md) con altre versioni, `upgrades`, o con quelle da proporre, `suggest`. Non salva nulla. | `viewer` |
 | `GET` | `…/scans/{scan}/policy` | Applica le policy del server e del progetto. | `viewer` |
 | `POST` | `…/scans/{scan}/policy` | Prova una policy senza salvarla. | `project-admin`, `security-admin` |
 

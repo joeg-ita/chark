@@ -22,6 +22,8 @@ Con un repository git o un'immagine container la scansione può partire da qui. 
 
 In una scansione, **Post-quantum** dice cosa migrare, entro quando e verso cosa. Le date vengono dai [profili](post-quantum.md).
 
+**Upgrades** mostra che cosa cambierebbe con [altre versioni](simulazione.md) dei componenti, e propone quali.
+
 ![Il piano post-quantum di una scansione](../assets/ui/quantum.png)
 
 ## Accettare una violazione

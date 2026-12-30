@@ -39,13 +39,13 @@ export async function scanPage(o) {
   }
   if (s.status !== "succeeded") return top;
   const v = s.vulnerabilities;
-  const parts = { vulnerabilities, components, cryptography, quantum, policy, reports };
+  const parts = { vulnerabilities, components, cryptography, quantum, simulate, policy, reports };
   const part = Object.hasOwn(parts, o.part ?? "") ? o.part : "vulnerabilities";
   return [top, v && h("ul", { class: "tiles" }, severities.map((k) => h("li", { class: v[k] > 0 && k }, h("strong", null, v[k]), k)), h("li", { class: v.exploited > 0 && "critical" }, h("strong", null, v.exploited), "exploited")),
     v?.unchecked?.length > 0 && h("p", { class: "bad" }, "No vulnerability data for: " + v.unchecked.join(", ") + ". What is in there is not counted."),
     v?.uncheckedComponents > 0 && h("p", { class: "bad" }, `${v.uncheckedComponents} components were not checked: their exact name or version is not known.`),
     v?.noneChecked && !v.uncheckedComponents && h("p", { class: "bad" }, "No component to compare with the vulnerabilities was found."),
-    o.tabs([["vulnerabilities", "Vulnerabilities"], ["components", "Components"], ["cryptography", "Cryptography"], ["quantum", "Post-quantum"], ["policy", "Policies"], ["reports", "Reports"]], part, "projects", o.project, "scans", o.id),
+    o.tabs([["vulnerabilities", "Vulnerabilities"], ["components", "Components"], ["cryptography", "Cryptography"], ["quantum", "Post-quantum"], ["simulate", "Upgrades"], ["policy", "Policies"], ["reports", "Reports"]], part, "projects", o.project, "scans", o.id),
     await parts[part](o, s)];
 }
 
@@ -85,6 +85,24 @@ async function quantum(o) {
   return [h("p", { class: "lead" }, "Profiles: " + r.pqc.profiles.map((p) => p.title).join(", ") + ". Statuses of " + r.pqc.asOf + "."),
     table([["Status", (p) => (p.status ? badge(p.status) : "–")], ["Until", (p) => p.deadline ?? "–"], ["Component", (p) => label(comps.get(p.component))], ["Kind", (p) => p.kind], ["Uses", (p) => p.assets.map((a) => names.get(a) ?? a).join(", ")],
       ["What to do", (p) => [p.action, p.how?.map((x) => h("small", null, x))]]], r.pqc.plan ?? [], { empty: "Nothing to migrate." })];
+}
+
+async function simulate(o) {
+  const box = h("div");
+  const count = (n) => n || "–";
+  const run = async (body) => {
+    const r = await call("POST", path("projects", o.project, "scans", o.id, "simulate"), body);
+    show(box, r.before && r.after && h("p", { class: "verdict" }, "Vulnerabilities: ", counts(r.before), " → ", severities.some((k) => r.after[k]) ? counts(r.after) : badge("none", "accepted")),
+      table([["Component", (u) => u.component], ["Ecosystem", (u) => u.ecosystem], ["From", (u) => u.from], ["To", (u) => [u.to, u.major && [" ", badge("major", "warn")]]],
+        ["Resolves", (u) => count(u.resolves)], ["Introduces", (u) => count(u.introduces)], ["Post-quantum steps", (u) => count(u.enables)]], r.upgrades, { empty: "No upgrade to suggest.", filter: (u) => u.component }),
+      r.left.length > 0 && [h("h2", null, "Not solved"), table([["Component", (x) => x.component + " " + x.version], ["Vulnerabilities", (x) => x.vulnerabilities.join(", ")], ["Why", (x) => x.reason]], r.left)],
+      r.vulnerabilities.length > 0 && [h("h2", null, "Vulnerabilities"), table([["", (v) => badge(v.change)], ["Vulnerability", (v) => v.id], ["Severity", (v) => badge(v.severity)], ["Component", (v) => v.component + " " + v.version]], r.vulnerabilities, { filter: (v) => v.id + " " + v.component })],
+      r.pqc.length > 0 && [h("h2", null, "Post-quantum plan"), table([["State", (x) => badge(x.state)], ["Kind", (x) => x.kind], ["Uses", (x) => x.assets.join(", ")], ["Used by", (x) => (x.component ?? "the target") + (x.module ? ", in " + x.module : "")], ["With", (x) => x.with?.join(", ") || "–"]], r.pqc)],
+      r.notes?.map((n) => h("p", { class: "lead" }, n)));
+  };
+  await run({ suggest: ["vulnerabilities", "pqc"] });
+  return [h("p", { class: "lead" }, "What would change with other versions. These are the lowest ones known to solve the vulnerabilities, or to have the post-quantum algorithms that the plan needs. Nothing is saved."),
+    form([["Try another component", input("component", { required: true })], ["Version", input("version", { required: true })]], "Simulate", (v) => run({ upgrades: [{ component: v.component.trim(), version: v.version.trim() }] })), box];
 }
 
 async function policy(o, s) {

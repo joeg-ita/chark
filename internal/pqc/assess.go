@@ -501,10 +501,12 @@ func (as *assessor) enablers(st *model.PQCStep, languages []string) []string {
 		lib := as.scan.Component(l.Component)
 		if names := useful(l.Offers); names != "" {
 			out = append(out, title(lib)+" has "+names)
+			st.Ready = append(st.Ready, l.Component)
 		}
 		for _, u := range l.Upgrades {
 			if names := useful(u.Algorithms); names != "" {
 				out = append(out, title(lib)+": upgrade to "+u.Version+" for "+names)
+				st.Upgrades = append(st.Upgrades, model.PQCStepUpgrade{Component: l.Component, Version: u.Version})
 			}
 		}
 		return out

@@ -697,6 +697,81 @@ type ComponentChange struct {
 	To          []string `json:"to"`
 }
 
+// SimulationRequest asks what would change in a scan with other versions of its components.
+type SimulationRequest struct {
+	Upgrades []Upgrade `json:"upgrades,omitempty"`
+	// Suggest completes the upgrades: for each component the lowest version known to solve its
+	// vulnerabilities, or to offer the post-quantum algorithms that a step of the plan needs.
+	Suggest []string `json:"suggest,omitempty" enum:"vulnerabilities,pqc"`
+	// Severity is the lowest of the vulnerabilities to solve, all of them if empty.
+	Severity string `json:"severity,omitempty" enum:"critical,high,medium,low,unknown"`
+}
+
+// Upgrade is another version of a component.
+type Upgrade struct {
+	Ecosystem string `json:"ecosystem,omitempty"` // needed if more than one has the name
+	Component string `json:"component"`           // with or without its group: org.example:lib
+	From      string `json:"from,omitempty"`      // the version to replace, every earlier one if empty
+	Version   string `json:"version"`
+}
+
+// Simulation is what would change with other versions. Nothing is saved.
+type Simulation struct {
+	Scan     string             `json:"scan"`
+	Upgrades []SimulatedUpgrade `json:"upgrades"`
+	// Left are the components whose vulnerabilities no suggestion solves.
+	Left []SimulationLeft `json:"left"`
+	// Before and After count the vulnerabilities, both with the data of today. They are missing
+	// if the server has no data.
+	Before *VulnSummary `json:"before,omitempty"`
+	After  *VulnSummary `json:"after,omitempty"`
+	// Vulnerabilities are those resolved, and those that a new version brings.
+	Vulnerabilities []VulnerabilityChange `json:"vulnerabilities"`
+	// PQC are the steps of the migration plan that depend on a library.
+	PQC       []SimulatedStep `json:"pqc"`
+	Unchecked []string        `json:"unchecked,omitempty"` // as in ScanDiff
+	Notes     []string        `json:"notes,omitempty"`
+}
+
+// SimulatedUpgrade is an upgrade with its effect.
+type SimulatedUpgrade struct {
+	Ecosystem string `json:"ecosystem"`
+	Component string `json:"component"`
+	From      string `json:"from"`
+	To        string `json:"to"`
+	Suggested bool   `json:"suggested,omitempty"`
+	// Major is set if the first number of the version changes, or the second after a 0: the
+	// code may have to change.
+	Major      bool `json:"major,omitempty"`
+	Places     int  `json:"places"` // where the component is
+	Resolves   int  `json:"resolves"`
+	Introduces int  `json:"introduces"`
+	Enables    int  `json:"enables"` // steps of the plan
+}
+
+// SimulationLeft is a component that keeps its vulnerabilities, and why.
+type SimulationLeft struct {
+	Ecosystem       string   `json:"ecosystem"`
+	Component       string   `json:"component"`
+	Version         string   `json:"version"`
+	Vulnerabilities []string `json:"vulnerabilities"` // IDs
+	Reason          string   `json:"reason"`
+}
+
+// SimulatedStep is a step of the migration plan.
+type SimulatedStep struct {
+	Component string   `json:"component,omitempty"` // missing if it is the target itself
+	Module    string   `json:"module,omitempty"`
+	Kind      string   `json:"kind"`
+	Assets    []string `json:"assets"` // names
+	// State is ready if a library has already what is needed, enabled if it has with the
+	// upgrades, upgradable if another upgrade exists, blocked if none is known. In every case
+	// the code is still to change.
+	State string `json:"state" enum:"ready,enabled,upgradable,blocked"`
+	// With are the libraries that have it, or the versions that would.
+	With []string `json:"with,omitempty"`
+}
+
 // SearchPlace is where a search found something: a target, by the last result it has.
 type SearchPlace struct {
 	Project     string `json:"project"` // slug

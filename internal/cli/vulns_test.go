@@ -99,6 +99,25 @@ func TestFailOnEndToEnd(t *testing.T) {
 			t.Fatal(show)
 		}
 	}
+	out = ok(t, "", "simulate", id)
+	for _, want := range []string{"django", "3.2.5", "resolved", "CVE-2021-35042", "vulnerabilities before: 1 critical", "vulnerabilities after:  0 critical", "note: what the new versions depend on"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("simulate: no %q in:\n%s", want, out)
+		}
+	}
+	if out := ok(t, "", "simulate", id, "django@3.2.4"); !strings.Contains(out, "vulnerabilities: no changes") || !strings.Contains(out, "after:  1 critical") {
+		t.Errorf("simulate: %s", out)
+	}
+	if out := ok(t, "", "simulate", id, "--suggest", "pqc"); !strings.Contains(out, "none to suggest") {
+		t.Errorf("simulate: %s", out)
+	}
+	if out := ok(t, "", "--json", "simulate", id, "Django@3.2.0=4.2.7"); !strings.Contains(out, `"major": true`) {
+		t.Errorf("simulate: %s", out)
+	}
+	for _, bad := range []string{"django", "@4", "django@", "django@=1"} {
+		refused(t, "must be component@", "simulate", id, bad)
+	}
+	refused(t, "already at 3.2.0", "simulate", id, "django@3.1")
 	if code, _, errs := run(t, "report", id, "--fail-on", "low"); code != ExitPolicy {
 		t.Errorf("report: %d %q", code, errs)
 	}

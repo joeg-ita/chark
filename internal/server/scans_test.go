@@ -154,6 +154,17 @@ func TestGitScan(t *testing.T) {
 	f.refused(ada, "GET", scans+"/"+third.ID+"/diff/"+sc.ID, "", 409, "no_result")
 	f.refused(ada, "GET", scans+"/"+second.ID+"/diff/"+third.ID, "", 409, "no_result")
 
+	simulate := scans + "/" + third.ID + "/simulate"
+	if r := call[api.Simulation](f, bob, "POST", simulate, `{"upgrades":[{"component":"com.example:web","version":"99.0"}],"suggest":["pqc"],"severity":"high"}`, 200); r.Scan != third.ID || len(r.Upgrades) != 1 || r.Upgrades[0].To != "99.0" || !r.Upgrades[0].Major {
+		t.Errorf("simulation = %+v", r)
+	}
+	many := `{"upgrades":[` + strings.TrimSuffix(strings.Repeat(`{"component":"a","version":"1"},`, 501), ",") + `]}`
+	for _, bad := range []string{`{}`, `{"suggest":["all"]}`, `{"suggest":["pqc"],"severity":"urgent"}`, `{"upgrades":[{"component":"none","version":"1"}]}`, `{"upgrades":[{"component":"web","version":"0.9"}]}`,
+		`{"upgrades":[{"component":"log4j-core","version":"99.0"}]}`, many} { // log4j is a copy inside web
+		f.refused(ada, "POST", simulate, bad, 400, "invalid_request")
+	}
+	f.refused(ada, "POST", scans+"/"+sc.ID+"/simulate", `{"suggest":["pqc"]}`, 409, "no_result")
+
 	page := call[api.ScanList](f, ada, "GET", scans+"?limit=2", "", 200)
 	if len(page.Items) != 2 || page.Items[0].ID != third.ID || page.NextCursor == "" {
 		t.Errorf("page = %+v", page)

@@ -587,18 +587,26 @@ func (s *Service) Evaluate(ctx context.Context, result []byte, disabled []string
 	if err != nil {
 		return nil, err
 	}
-	// Only this plugin is needed: the external ones are not started.
-	reg := app.NewPlugins()
-	defer reg.Close()
-	if s.Engine.PluginEnabled(pqc.Name, true) && !slices.Contains(disabled, pqc.Name) {
-		if err := reg.Activate(pqc.Name, s.Engine.PluginConfig(pqc.Name), s.logger); err != nil {
-			return nil, err
-		}
+	reg, err := s.readiness(disabled)
+	if err != nil {
+		return nil, err
 	}
+	defer reg.Close()
 	if err := s.assess(reg, scan, nil); err != nil {
 		return nil, err
 	}
 	return policy.Evaluate(ctx, scan, policies, s.now())
+}
+
+// readiness activates only the plugin that assess needs: the external ones are not started.
+func (s *Service) readiness(disabled []string) (*plugin.Registry, error) {
+	reg := app.NewPlugins()
+	if s.Engine.PluginEnabled(pqc.Name, true) && !slices.Contains(disabled, pqc.Name) {
+		if err := reg.Activate(pqc.Name, s.Engine.PluginConfig(pqc.Name), s.logger); err != nil {
+			return nil, errors.Join(err, reg.Close())
+		}
+	}
+	return reg, nil
 }
 
 // assess applies the profiles for post-quantum cryptography that were asked for, or those of the

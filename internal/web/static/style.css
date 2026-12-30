@@ -36,10 +36,10 @@ table { width: 100%; border-collapse: collapse; background: var(--panel); border
 th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; min-width: 80px; }
 th { color: var(--soft); font-size: 13px; font-weight: 600; }
 .badge { display: inline-block; padding: 0 8px; border: 1px solid currentColor; border-radius: 10px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--soft); }
-.critical, .deny, .denied, .failed, .failure, .disallowed, .vulnerable, .weak, .affected { color: var(--red); }
+.critical, .deny, .denied, .new, .blocked, .failed, .failure, .disallowed, .vulnerable, .weak, .affected { color: var(--red); }
 .high, .deprecated, .expired, .disabled { color: var(--orange); }
-.medium, .warn, .transition, .running, .under_investigation { color: var(--yellow); }
-.succeeded, .success, .accepted, .acceptable, .resistant, .not_affected, .fixed { color: var(--green); }
+.medium, .warn, .upgradable, .transition, .running, .under_investigation { color: var(--yellow); }
+.succeeded, .success, .ready, .enabled, .resolved, .accepted, .acceptable, .resistant, .not_affected, .fixed { color: var(--green); }
 .tiles { list-style: none; display: flex; flex-wrap: wrap; gap: 12px; padding: 0; }
 .tiles li { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 16px; min-width: 96px; font-size: 13px; }
 .tiles strong { display: block; font-size: 24px; }

@@ -56,6 +56,7 @@ The paths come after `/api/v1`. The role is the lowest that can use the route: `
 | `DELETE` | `…/scans/{scan}` | Deletes it. | `project-admin` |
 | `GET` | `…/scans/{scan}/reports/{format}` | A report; `?profile=` for the post-quantum profiles. | `viewer` |
 | `GET` | `…/scans/{scan}/diff/{base}` | What changed since the scan `base`. | `viewer` |
+| `POST` | `…/scans/{scan}/simulate` | What [would change](simulazione.md) with other versions, `upgrades`, or with those to `suggest`. Nothing is saved. | `viewer` |
 | `GET` | `…/scans/{scan}/policy` | Applies the policies of the server and of the project. | `viewer` |
 | `POST` | `…/scans/{scan}/policy` | Tries a policy without saving it. | `project-admin`, `security-admin` |
 

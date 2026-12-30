@@ -103,6 +103,16 @@ type PQCStep struct {
 	Linked    bool     `json:"linked,omitempty"`
 	Action    string   `json:"action"`
 	How       []string `json:"how,omitempty"`
+	// Ready are the IDs of the libraries that have what the step asks for: only the code is to
+	// change. Upgrades are the versions of the others that would.
+	Ready    []string         `json:"ready,omitempty"`
+	Upgrades []PQCStepUpgrade `json:"upgrades,omitempty"`
+}
+
+// PQCStepUpgrade is a version of a library that has what a step asks for.
+type PQCStepUpgrade struct {
+	Component string `json:"component"` // ID
+	Version   string `json:"version"`
 }
 
 // Asset returns the assessment of an asset, or nil.

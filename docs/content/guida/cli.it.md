@@ -35,6 +35,7 @@ chark [OPZIONI] COMANDO
 | `chark pqc [PATH\|URL]` | Lo stesso, di default `pqc`. |
 | `chark report SCAN_ID` | Scrive i report di una scansione passata. |
 | `chark diff OLD NEW` | Cosa è cambiato tra due scansioni. [`--fail-on`](confronto.md) guarda solo le novità, e accetta anche `crypto`. |
+| `chark simulate SCAN_ID [COMPONENT@VERSION…]` | Che cosa [cambierebbe](simulazione.md) con altre versioni; senza, gli aggiornamenti da fare. `--suggest`, `--severity`, `--ecosystem`. |
 | `chark scans list` | Le scansioni, dalla più recente. `-t` solo quelle di un target, `-n` quante (50). |
 | `chark scans show ID` | Stato e dati di una scansione. |
 | `chark scans cancel ID` | La annulla. |

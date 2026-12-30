@@ -35,6 +35,7 @@ chark [OPTIONS] COMMAND
 | `chark pqc [PATH\|URL]` | The same, `pqc` by default. |
 | `chark report SCAN_ID` | Writes the reports of a past scan. |
 | `chark diff OLD NEW` | What changed between two scans. [`--fail-on`](confronto.md) looks only at what is new, and accepts `crypto` too. |
+| `chark simulate SCAN_ID [COMPONENT@VERSION…]` | What [would change](simulazione.md) with other versions; without them, the upgrades to do. `--suggest`, `--severity`, `--ecosystem`. |
 | `chark scans list` | The scans, the newest first. `-t` only those of a target, `-n` how many (50). |
 | `chark scans show ID` | State and data of a scan. |
 | `chark scans cancel ID` | Cancels it. |

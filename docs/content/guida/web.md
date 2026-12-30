@@ -22,6 +22,8 @@ With a git repository or a container image a scan can start from here. Files and
 
 In a scan, **Post-quantum** says what to migrate, until when and to what. The dates come from the [profiles](post-quantum.md).
 
+**Upgrades** shows what would change with [other versions](simulazione.md) of the components, and suggests which.
+
 ![The post-quantum plan of a scan](../assets/ui/quantum.png)
 
 ## Accept a violation

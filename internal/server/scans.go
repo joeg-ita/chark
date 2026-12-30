@@ -8,6 +8,7 @@ import (
 	"mime"
 	"net/http"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -17,8 +18,10 @@ import (
 	"github.com/joeg-ita/chark/internal/gitfetch"
 	"github.com/joeg-ita/chark/internal/image"
 	"github.com/joeg-ita/chark/internal/jobs"
+	"github.com/joeg-ita/chark/internal/simulate"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/pkg/api"
+	"github.com/joeg-ita/chark/pkg/model"
 	"github.com/joeg-ita/chark/pkg/plugin"
 )
 
@@ -362,6 +365,47 @@ func (s *Server) diffScans(q *request) (any, error) {
 	}
 	d.From, d.To = from, to
 	return *d, nil
+}
+
+// maxUpgrades of a simulation.
+const maxUpgrades = 500
+
+func (s *Server) simulateScan(q *request) (any, error) {
+	var in api.SimulationRequest
+	if err := q.decode(&in); err != nil {
+		return nil, err
+	}
+	switch {
+	case len(in.Upgrades) == 0 && len(in.Suggest) == 0:
+		return nil, invalid("upgrades or suggest is required")
+	case len(in.Upgrades) > maxUpgrades:
+		return nil, invalid("at most %d upgrades", maxUpgrades)
+	case in.Severity != "" && !slices.Contains(model.Severities, in.Severity):
+		return nil, invalid("severity must be one of: %s", strings.Join(model.Severities, ", "))
+	}
+	for _, x := range in.Suggest {
+		if x != simulate.ForVulnerabilities && x != simulate.ForPQC {
+			return nil, invalid("suggest must be vulnerabilities, pqc or both")
+		}
+	}
+	id := q.PathValue("scan")
+	result, err := s.result(q, id)
+	if err != nil {
+		return nil, err
+	}
+	pr, err := toProject(q.project)
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.Jobs.Simulate(q.Context(), q.project.ID, result, pr.Settings.DisabledPlugins, in)
+	if errors.Is(err, simulate.ErrRequest) {
+		return nil, invalid("%v", err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	out.Scan = id
+	return *out, nil
 }
 
 func (s *Server) getReport(q *request) (any, error) {

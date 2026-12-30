@@ -145,6 +145,7 @@ var matrix = map[string]struct {
 	"GET /api/v1/projects/{project}/scans/{scan}/reports/{format}": {"/api/v1/projects/web/scans/DONE/reports/spdx-json", "", insiders},
 	"GET /api/v1/projects/{project}/scans/{scan}/policy":           {"/api/v1/projects/web/scans/DONE/policy", "", insiders},
 	"POST /api/v1/projects/{project}/scans/{scan}/policy":          {"/api/v1/projects/web/scans/DONE/policy", regoPolicy, []string{systemAdmin, secAdmin, admin}},
+	"POST /api/v1/projects/{project}/scans/{scan}/simulate":        {"/api/v1/projects/web/scans/DONE/simulate", `{"suggest":["pqc"]}`, insiders},
 	"GET /api/v1/projects/{project}/scans/{scan}/diff/{base}":      {"/api/v1/projects/web/scans/DONE/diff/DONE", "", insiders},
 }
 

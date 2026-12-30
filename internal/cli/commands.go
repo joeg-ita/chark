@@ -55,6 +55,10 @@ func (c *CLI) addCommands(p *flags.Parser) {
 		"Compares the components, their vulnerabilities and the cryptography they use.\n"+
 			"A vulnerability can be new because a component changed, or because it was not known before: the cause says which.", &diffCmd{cli: c})
 
+	add(p.Command, "simulate", "Show what would change with other versions of the components",
+		"Which vulnerabilities would go away or come, and which steps of the post-quantum plan would become possible.\n"+
+			"Without components it suggests the upgrades: for each, the lowest version known to solve it. Nothing is saved.", &simulateCmd{cli: c})
+
 	g := group("search", "Look for something in the last result of every target that you can see, in any project")
 	add(g, "component", "Where a component is used", "The option --project does not count. Quote * and < for the shell.", &searchComponentCmd{cli: c})
 	add(g, "vulnerability", "Which targets have a vulnerability", "By name, or all those of a --severity or --exploited. The option --project does not count.", &searchVulnerabilityCmd{cli: c})

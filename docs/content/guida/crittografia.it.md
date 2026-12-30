@@ -36,7 +36,7 @@ chark legge gli import di ogni file e riconosce le chiamate alle librerie che co
 | Java, Kotlin, Scala, Go | Le principali librerie, [elencate sotto](#libraries-java-go) |
 | PHP | OpenSSL, `hash`, sodium, `password_hash`, phpseclib, Firebase JWT, lcobucci/jwt, web-token, Defuse, Halite, PASETO, Laravel, Symfony, Laminas, CodeIgniter, CakePHP, Yii, OTPHP, Google2FA |
 | Ruby | OpenSSL, `Digest`, RbNaCl, bcrypt, Argon2, scrypt, JWT, json-jwt, JWE, PASETO, Rails e Active Record Encryption, Lockbox, Blind Index, attr_encrypted, symmetric-encryption, Fernet, Devise, Authlogic, ROTP, WebAuthn, net-ssh, SSHKey, ssh_data, GPGME, ruby-saml, Xmlenc, Web Push |
-| Rust | RustCrypto, dalek, ring, aws-lc-rs, openssl, boring, rustls, native-tls, rcgen, libcrux, orion, sodiumoxide, dryoc, cryptoxide, `crypto_box`, secp256k1, blst, snow, russh, ssh-key, sequoia-openpgp, rPGP, age, jsonwebtoken, jwt-simple, josekit, biscuit, openidconnect, pasetors, totp-rs, hpke, cryptoki, FIPS 203–205, pqcrypto, oqs |
+| Rust | RustCrypto, dalek, coset, webauthn-rs, aws-sdk-kms, ring, aws-lc-rs, openssl, boring, rustls, native-tls, rcgen, libcrux, orion, sodiumoxide, dryoc, cryptoxide, `crypto_box`, secp256k1, blst, snow, russh, ssh-key, sequoia-openpgp, rPGP, age, jsonwebtoken, jwt-simple, josekit, biscuit, openidconnect, pasetors, totp-rs, hpke, cryptoki, FIPS 203–205, pqcrypto, oqs |
 | C, C++ | OpenSSL, BoringSSL, AWS-LC, wolfSSL e wolfCrypt, Mbed TLS e PSA, GnuTLS, Nettle, Libgcrypt, libsodium, NSS, PKCS #11, Botan, Crypto++, liboqs, s2n-tls, Qt, GLib, CNG e CryptoAPI, CommonCrypto, libsecp256k1, libargon2, libssh, libssh2 |
 
 - **Un nome scelto a runtime** è segnalato come `Cipher chosen at run time`. Se lo stesso file contiene nomi adatti, come in una tabella di algoritmi, vengono segnalati anche quelli: il contesto dell'evidenza dice `near … that takes the name at run time`. Sono ciò che il codice può usare, non ciò che usa di certo.
@@ -57,16 +57,18 @@ plugins:
 | Generali | pyca/cryptography, PyCryptodome (`Crypto`, `Cryptodome`), M2Crypto, pyOpenSSL, oscrypto, Tink | crypto-js, crypto-es, node-forge, sjcl, asmcrypto.js, jsrsasign, noble, `@stablelib`, `@oslojs/crypto`, tink-crypto, expo-crypto |
 | Della piattaforma | `hashlib`, `hmac`, `ssl`, `crypt` | `crypto`, `tls` e `https` di Node.js, react-native-quick-crypto, crypto-browserify e le sue parti, Web Cryptography, Bun |
 | libsodium | PyNaCl, pysodium, libnacl | libsodium-wrappers, sodium-native, sodium-universal, sodium-plus, TweetNaCl |
-| Password e derivazione | bcrypt, argon2-cffi, scrypt, passlib, pwdlib, Flask-Bcrypt, Werkzeug, Django, hkdf, pyotp | bcrypt, bcryptjs, argon2, hash-wasm, scrypt-js, secure-password, futoin-hkdf, `@panva/hkdf`, bip39, speakeasy, otpauth |
+| Password e derivazione | bcrypt, argon2-cffi, scrypt, passlib, pwdlib, Flask-Bcrypt, Werkzeug, Django, hkdf, pyotp | bcrypt, bcryptjs, argon2, hash-wasm, scrypt-js, secure-password, futoin-hkdf, `@panva/hkdf`, bip39, speakeasy, otpauth, otplib |
 | Token e sessioni | PyJWT, python-jose, joserfc, Authlib, jwcrypto, pyjwkest, itsdangerous | jsonwebtoken, jose, node-jose, jws, fast-jwt, jwt-simple, njwt, express-jwt, koa-jwt, passport-jwt, `@nestjs/jwt`, `@fastify/jwt`, paseto, `@hapi/iron`, iron-session, cookie-signature, keygrip |
 | Hash | pysha3, blake3, siphash24, gmssl | hash.js, sha.js, jsSHA, js-sha3, js-sha256, js-sha512, keccak, blakejs, blake2, blake3, spark-md5, ts-md5, object-hash, hasha |
 | Cifrari e RSA | pyaes, pyDes, tgcrypto, rsa | aes-js, des.js, cryptr, simple-crypto-js, node-rsa, jsencrypt, sm-crypto, gm-crypto |
 | Curve ellittiche | ecdsa, fastecdsa, starkbank-ecdsa, coincurve, eth-keys, eth-account, web3, py_ecc | elliptic, secp256k1, eccrypto, eciesjs, ed2curve, curve25519-js, ethers, viem, web3-utils, ethereum-cryptography |
-| Messaggi, chiavi e dispositivi | PGPy, paramiko, asyncssh, signxml, xmlsec, python-pkcs11, PyKCS11, AWS Encryption SDK | OpenPGP.js, xml-crypto, pkcs11js |
+| Messaggi, chiavi e dispositivi | PGPy, paramiko, asyncssh, signxml, xmlsec, pysaml2, python3-saml, pyHanko, endesive, josepy, aioquic, python-pkcs11, PyKCS11, AWS Encryption SDK | OpenPGP.js, xml-crypto, xmldsigjs, node-saml, passport-saml, PKI.js, acme-client, pkcs11js |
+| WebAuthn, COSE e cloud | webauthn, fido2, cwt, pycose, Azure Key Vault, Google Cloud KMS, hvac | `@simplewebauthn/server`, AWS KMS, Azure Key Vault |
 | Post-quantum e HPKE | liboqs-python, kyber-py, dilithium-py, pqcrypto, PySPX, pyhpke | `@noble/post-quantum`, mlkem, crystals-kyber, `@oqs/liboqs-js`, liboqs-node, sphincs, `@hpke` |
 
 - **Le librerie che una pagina carica** senza import sono riconosciute dal nome globale, come `CryptoJS`, `forge` o `sjcl`.
-- **Gli identificatori delle firme XML**, come `http://www.w3.org/2000/09/xmldsig#rsa-sha1`, sono riconosciuti in qualsiasi testo.
+- **Gli identificatori delle firme XML**, come `http://www.w3.org/2000/09/xmldsig#rsa-sha1`, sono riconosciuti in qualsiasi testo e in ogni linguaggio. Lo sono anche i nomi dei protocolli Noise e gli algoritmi di AWS KMS, Google Cloud KMS e del motore transit di Vault: `RSASSA_PSS_SHA_256`, `EC_SIGN_P256_SHA256`, `aes256-gcm96`.
+- **I numeri di WebAuthn**, come `alg: -7`, sono riconosciuti nei file che ne parlano.
 - **Ciò che una libreria usa quando il codice non lo dice** è segnalato se è uguale in tutte le versioni comuni: `jwt.encode(claims, key)` è `HMAC-SHA-256`.
 - Una libreria che usa la crittografia al suo interno, come requests o axios, non aggiunge nulla: la chiamata non dice con che cosa.
 
@@ -78,17 +80,18 @@ Per Java la tabella vale anche per le classi compilate, e per Go anche per i pro
 |---|---|---|
 | Generali | API Java, Bouncy Castle, Tink, Commons Codec, Commons Crypto, Guava, Okio, Hutool, Cryptacular, cryptography-kotlin, web3j | Standard library, `golang.org/x/crypto`, Tink, CIRCL, `filippo.io`, cryptopasta, openssl |
 | libsodium | lazysodium, Kalium, xsalsa20poly1305 | libsodium-go, sodium, `kevinburke/nacl` |
-| Password e derivazione | jBCrypt, bcrypt e HKDF di `at.favre.lib`, argon2-jvm, Password4j, scrypt, Jasypt, Spring Security, Shiro, java-otp, totp | argon2id, `matthewhartstonge/argon2`, simple-scrypt, `GehirnInc/crypt`, `pquerna/otp`, scram |
+| Password e derivazione | jBCrypt, bcrypt e HKDF di `at.favre.lib`, argon2-jvm, Password4j, scrypt, Jasypt, Spring Security, Shiro, java-otp, totp, GoogleAuth, kotlin-onetimepassword | argon2id, `matthewhartstonge/argon2`, simple-scrypt, `GehirnInc/crypt`, `pquerna/otp`, scram |
 | Token e sessioni | java-jwt, Nimbus JOSE+JWT, jjwt, jose4j, FusionAuth, SmallRye, Vert.x, Keycloak, jwt-scala, jpaseto, Fernet | golang-jwt, go-jose, jwx, `cristalhq/jwt`, `gbrlsnchs/jwt`, `kataras/jwt`, `pascaldekloe/jwt`, paseto, securecookie, fernet-go |
 | Hash e cifrari | BLAKE3, siv-mode | sha256-simd, md5-simd, blake3, blake2b, SipHash, ChaCha20, CMAC, AES-SIV, Miscreant, sio |
 | Curve ellittiche | eddsa, curve25519-java, bitcoinj | edwards25519, ed25519consensus, curve25519-voi, btcec, `decred/dcrd`, go-ethereum, gnark-crypto, blst |
-| Messaggi e certificati | PGPainless, Santuario, OpenSAML, WSS4J, libsignal | go-crypto e gopenpgp di ProtonMail, age, minisign, goxmldsig, saml |
-| Reti | JSch, sshj, Apache MINA SSHD, OkHttp, Netty, Vert.x | `crypto/tls`, `x/crypto/ssh`, go-libp2p |
-| Dispositivi e cloud | AWS KMS ed Encryption SDK, Azure Key Vault, Google Cloud KMS | pkcs11, crypto11, go-tpm, AWS KMS, Azure Key Vault, Google Cloud KMS |
+| Messaggi e certificati | PGPainless, Santuario, OpenSAML, WSS4J, DSS, iText, OpenPDF, acme4j, Zip4j, libsignal | go-crypto e gopenpgp di ProtonMail, age, minisign, goxmldsig, saml, go-cose, pkcs7, go-pkcs12, lego, CertMagic |
+| Reti | JSch, sshj, Apache MINA SSHD, OkHttp, Netty, Vert.x | `crypto/tls`, `x/crypto/ssh`, go-libp2p, quic-go, `flynn/noise` |
+| Dispositivi e cloud | Android Keystore e Jetpack Security, SQLCipher, WebAuthn di Yubico, webauthn4j, AWS KMS ed Encryption SDK, Azure Key Vault, Google Cloud KMS | pkcs11, crypto11, go-tpm, go-webauthn, AWS KMS, Azure Key Vault, Google Cloud KMS |
 | Post-quantum e algoritmi nazionali | liboqs-java, Bouncy Castle | CIRCL, `filippo.io/mldsa`, `filippo.io/hpke`, liboqs-go, gmsm |
 
 - **I moduli che hanno cambiato nome**, come `dgrijalva/jwt-go` o `square/go-jose`, sono riconosciuti come quello attuale, e in Java lo sono anche le copie sotto un altro package.
 - **I metodi di una variabile** sono riconosciuti se il file ne dice il tipo.
+- **I nomi dell'API Java**, come `"AES/GCM/NoPadding"` o `"HmacSHA256"`, sono riconosciuti anche dove nessuna chiamata è vicina: passano a un'altra classe del progetto. Quelli che sono solo confrontati non lo sono.
 
 ## Leggere la tabella
 
@@ -126,6 +129,6 @@ plugins:
 ## Limiti
 
 - Un programma Go con `crypto/tls` contiene quasi tutti gli algoritmi della standard library, anche quelli vecchi: collegato non significa eseguito.
-- Per Java e Go l'artefatto compilato dice più del sorgente: contiene anche le dipendenze. Nel codice sorgente i nomi sono seguiti solo dentro un file, una libreria fuori dalla tabella non è vista, e nemmeno un algoritmo che il progetto implementa da sé, come Diffie-Hellman con `pow()`. In C, C++ e C# lo è se la funzione o la classe ne ha il nome: `blowfish_encrypt`, `class RC4`, `CSHA1::Write`. Swift, Objective-C, Dart ed Elixir non vengono letti: un avviso ne conta i file. Come chark si [confronta con altri strumenti](../concetti/accuratezza.md#cryptography).
+- Per Java e Go l'artefatto compilato dice più del sorgente: contiene anche le dipendenze. Nel codice sorgente i nomi sono seguiti solo dentro un file, una libreria fuori dalla tabella non è vista, e nemmeno un algoritmo che il progetto implementa da sé, come Diffie-Hellman con `pow()`. In C, C++, C#, Java e Kotlin lo è se la funzione o la classe ne ha il nome: `blowfish_encrypt`, `class RC4`, `CSHA1::Write`. Swift, Objective-C, Dart ed Elixir non vengono letti: un avviso ne conta i file. Come chark si [confronta con altri strumenti](../concetti/accuratezza.md#cryptography).
 - Un nome passato tra classi, o letto da un file, è segnalato come scelto a runtime. Le cipher string come `HIGH` non vengono espanse.
 - I file `.p7b` e BKS non vengono letti.

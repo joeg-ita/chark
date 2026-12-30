@@ -479,6 +479,51 @@ libraries:
     provides:
       - algorithms: [AES, 3DES, SHA-1, SHA-2, SHA-3, HMAC, PBKDF2, bcrypt, DSA, ECDSA, RSASSA-PKCS1]
   - ecosystem: maven
+    packages: [androidx.security/security-crypto, androidx.security/security-crypto-ktx]
+    imports: [androidx/security/crypto]
+    provides:
+      - algorithms: [AES-256-GCM, AES-256-SIV, HKDF]
+  - ecosystem: maven
+    packages: [net.zetetic/android-database-sqlcipher]
+    imports: [sqlcipher/database]
+    provides:
+      - algorithms: [AES-256-CBC, HMAC, PBKDF2, SHA-1, SHA-2]
+  - ecosystem: maven
+    packages: [net.zetetic/sqlcipher-android]
+    imports: [zetetic/database/sqlcipher]
+    provides:
+      - algorithms: [AES-256-CBC, HMAC, PBKDF2, SHA-1, SHA-2]
+  - ecosystem: maven
+    packages: [com.warrenstrange/googleauth]
+    imports: [warrenstrange/googleauth]
+    provides:
+      - algorithms: [HMAC, SHA-1, SHA-2]
+  - ecosystem: maven
+    packages: [dev.turingcomplete/kotlin-onetimepassword]
+    imports: [turingcomplete/kotlinonetimepassword]
+    provides:
+      - algorithms: [HMAC, SHA-1, SHA-2]
+  - ecosystem: maven
+    packages: [org.shredzone.acme4j/acme4j-client]
+    imports: [shredzone/acme4j]
+    provides:
+      - algorithms: [SHA-256, HMAC, RSASSA-PKCS1, ECDSA]
+  - ecosystem: maven
+    packages: [com.itextpdf/kernel, com.itextpdf/sign, com.itextpdf/itextpdf]
+    imports: [itextpdf]
+    provides:
+      - algorithms: [RC4, AES-CBC, MD5, SHA-1, SHA-2]
+  - ecosystem: maven
+    packages: [com.github.librepdf/openpdf]
+    imports: [openpdf, lowagie]
+    provides:
+      - algorithms: [RC4, AES-CBC, MD5, SHA-1, SHA-2]
+  - ecosystem: maven
+    packages: [eu.europa.ec.joinup.sd-dss/dss-enumerations]
+    imports: [europa/esig/dss/enumerations]
+    provides:
+      - algorithms: [SHA-1, SHA-2, SHA-3, RSASSA-PKCS1, RSASSA-PSS, ECDSA, DSA, Ed25519]
+  - ecosystem: maven
     packages: [com.eatthepath/java-otp, dev.samstevens.totp/totp]
     imports: [eatthepath/otp, samstevens/totp]
     provides:
@@ -560,11 +605,13 @@ libraries:
       - algorithms: [AES-GCM, HKDF, ECDSA, RSAES-OAEP]
   - ecosystem: maven
     packages: [com.webauthn4j/webauthn4j-core]
+    imports: [webauthn4j]
     provides:
       - algorithms: [HMAC, SHA-2, RSASSA-PKCS1, RSASSA-PSS, ECDSA, Ed25519]
       - {since: "0.32.0.RELEASE", algorithms: [ML-DSA-44, ML-DSA-65, ML-DSA-87]}
   - ecosystem: maven
     packages: [com.yubico/webauthn-server-core]
+    imports: [yubico/webauthn]
     provides:
       - algorithms: [SHA-2, RSASSA-PKCS1, ECDSA, Ed25519]
   - ecosystem: maven
@@ -573,6 +620,7 @@ libraries:
       - algorithms: [AES]
   - ecosystem: maven
     packages: [net.lingala.zip4j/zip4j]
+    imports: [lingala/zip4j]
     provides:
       - algorithms: [AES, HMAC, PBKDF2]
   - ecosystem: pypi
@@ -792,16 +840,19 @@ libraries:
       - algorithms: [ML-DSA-44, ML-DSA-65, ML-DSA-87]
   - ecosystem: pypi
     packages: [fido2]
+    imports: [fido2]
     provides:
       - algorithms: [SHA-2, HMAC, HKDF, ECDSA, ECDH, AES-CBC, RSASSA-PKCS1, Ed25519]
       - {since: "2.2.1", algorithms: [ML-DSA-44, ML-DSA-65, ML-DSA-87]}
   - ecosystem: pypi
     packages: [webauthn]
+    imports: [webauthn]
     provides:
       - algorithms: [SHA-2, RSASSA-PKCS1, RSASSA-PSS, ECDSA, Ed25519]
       - {since: "3.0.0", algorithms: [ML-DSA-44, ML-DSA-65, ML-DSA-87]}
   - ecosystem: pypi
     packages: [cwt, pycose]
+    imports: [cwt, pycose]
     provides:
       - algorithms: [HMAC, AES-GCM, AES-KW, HKDF, RSASSA-PKCS1, RSASSA-PSS, ECDSA, ECDH, Ed25519, X25519]
   - ecosystem: pypi
@@ -1143,7 +1194,7 @@ libraries:
           X25519, AES-GCM]
   - ecosystem: npm
     packages: [otpauth, speakeasy, otplib, "@otplib/hotp", "@otplib/totp", "@otplib/plugin-crypto", "@otplib/plugin-crypto-noble"]
-    imports: [otpauth, speakeasy]
+    imports: [otpauth, speakeasy, otplib]
     provides:
       - algorithms: [HMAC, SHA-1, SHA-2]
   - ecosystem: npm
@@ -1303,6 +1354,7 @@ libraries:
       - algorithms: [AES, 3DES, SHA-1, SHA-2, SHA-3, HMAC, HKDF, PBKDF2, RSASSA-PKCS1, RSASSA-PSS, RSAES-OAEP, ECDSA, ECDH, Ed25519, X25519]
   - ecosystem: npm
     packages: ["@simplewebauthn/server"]
+    imports: ["@simplewebauthn/server"]
     provides:
       - algorithms: [SHA-2, RSASSA-PKCS1, RSASSA-PSS, ECDSA, Ed25519]
       - {since: "14.0.0", algorithms: [ML-DSA-44, ML-DSA-65, ML-DSA-87]}
@@ -2755,8 +2807,8 @@ others:
     packages: [org.apache.directory.server/apacheds-interceptor-kerberos]
   - ecosystem: pypi
     why: "uses cryptography"
-    packages: [pyopenssl, acme, msoffcrypto-tool, endesive, pyhanko, noiseprotocol]
-    imports: [OpenSSL]
+    packages: [pyopenssl, acme, josepy, aioquic, msoffcrypto-tool, endesive, pyhanko, pyhanko-certvalidator, noiseprotocol]
+    imports: [OpenSSL, josepy, aioquic, endesive, pyhanko]
   - ecosystem: pypi
     why: "uses bcrypt"
     packages: [flask-bcrypt]
@@ -2804,6 +2856,7 @@ others:
   - ecosystem: pypi
     why: "uses cryptography and the xmlsec1 of the system"
     packages: [pysaml2, python3-saml]
+    imports: [saml2]
   - ecosystem: pypi
     why: "uses the GnuPG of the system"
     packages: [python-gnupg]
@@ -2874,7 +2927,8 @@ others:
     packages: [pkcs11js]
   - ecosystem: npm
     why: "uses xml-crypto and xml-encryption"
-    packages: [samlify, "@node-saml/node-saml", passport-saml]
+    packages: [samlify, "@node-saml/node-saml", "@node-saml/passport-saml", passport-saml]
+    imports: ["@node-saml/node-saml", "@node-saml/passport-saml", passport-saml]
   - ecosystem: npm
     why: "encodes and decodes, without cryptography"
     packages: [asn1, asn1.js, asn1js, asn1-ber, asn1.js-*, "@peculiar/asn1-*", parse-asn1, ecdsa-sig-formatter, "@scure/base", "@stablelib/base64",
@@ -2882,7 +2936,8 @@ others:
           "@otplib/plugin-base32-scure", uncrypto]
   - ecosystem: npm
     why: "uses the Web Cryptography of the platform"
-    packages: ["@peculiar/x509", pkijs, webcrypto-core, "@altcha/crypto", "@simplewebauthn/browser"]
+    packages: ["@peculiar/x509", pkijs, webcrypto-core, "@altcha/crypto", "@simplewebauthn/browser", xmldsigjs, xadesjs]
+    imports: [xmldsigjs]
   - ecosystem: npm
     why: "uses ssh2"
     packages: [node-ssh, ssh2-sftp-client, ssh-remote-port-forward]
@@ -2978,6 +3033,26 @@ others:
   - ecosystem: gem
     why: "uses ruby-saml"
     packages: [omniauth-saml]
+  - ecosystem: pypi
+    why: "the algorithms are those of the keys in the service"
+    packages: [azure-keyvault-keys, google-cloud-kms, hvac]
+    imports: [azure.keyvault.keys, google.cloud.kms]
+  - ecosystem: npm
+    why: "the algorithms are those of the keys in the service"
+    packages: ["@aws-sdk/client-kms", "@azure/keyvault-keys", "@google-cloud/kms", node-vault]
+    imports: ["@aws-sdk/client-kms", "@azure/keyvault-keys"]
+  - ecosystem: npm
+    why: "uses the crypto module of Node.js"
+    packages: [acme-client]
+    imports: [acme-client]
+  - ecosystem: cargo
+    why: "the algorithms are those of the keys in the service"
+    packages: [aws-sdk-kms]
+    imports: [aws_sdk_kms]
+  - ecosystem: golang
+    why: "the algorithms are those of the keys in the service"
+    packages: [github.com/aws/aws-sdk-go-v2/service/kms, github.com/Azure/azure-sdk-for-go/sdk/security/keyvault/azkeys, cloud.google.com/go/kms,
+          github.com/hashicorp/vault/api]
   - ecosystem: gem
     why: "the algorithms are those of the keys in the cloud service"
     packages: [aws-sdk-kms]
@@ -3047,7 +3122,9 @@ others:
   - ecosystem: golang
     why: "uses the standard library of Go and golang.org/x/crypto"
     packages: [github.com/containers/ocicrypt, github.com/go-webauthn/webauthn, github.com/letsencrypt/challtestsrv, github.com/letsencrypt/pebble/*,
-          github.com/smallstep/pkcs7, github.com/xanzy/ssh-agent, github.com/youmark/pkcs8, go.step.sm/crypto, software.sslmate.com/src/go-pkcs12]
+          github.com/smallstep/pkcs7, github.com/xanzy/ssh-agent, github.com/youmark/pkcs8, go.step.sm/crypto, software.sslmate.com/src/go-pkcs12,
+          go.mozilla.org/pkcs7, github.com/digitorus/pkcs7, github.com/digitorus/pdfsign, github.com/caddyserver/certmagic, github.com/quic-go/quic-go,
+          github.com/veraison/go-cose, github.com/flynn/noise]
   - ecosystem: golang
     why: "uses github.com/nats-io/nkeys"
     packages: [github.com/nats-io/jwt/*]

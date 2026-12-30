@@ -151,6 +151,9 @@ type rules struct {
 	Patterns []*pattern
 	// Strings are the forms of the texts that name an algorithm wherever they are.
 	Strings []*pattern
+	// Texts are the values of the constants of the libraries, by class and name: they can be
+	// parts of a name.
+	Texts map[string]string
 	// Modules are other names of a module, or of a part of it.
 	Modules map[string]string
 	// Globals are the names that the libraries give to the pages that load them.
@@ -174,7 +177,10 @@ var catalog = func() map[string]*rules {
 	if err := dec.Decode(&out); err != nil {
 		panic(fmt.Errorf("rules.yaml: %w", err)) // embedded: the tests load it too
 	}
+	all := out["*"]
+	delete(out, "*")
 	for _, r := range out {
+		r.Strings = append(r.Strings, all.Strings...)
 		for _, p := range slices.Concat(r.Patterns, r.Strings) {
 			p.re = regexp.MustCompile(p.Match)
 		}
@@ -313,6 +319,8 @@ type matcher struct {
 	location string
 	// variable has the class of the variables, for Java.
 	variable map[string]string
+	// given are the places where a name is given a value, for Java; nil until they are needed.
+	given    map[string][]int
 	lower    string // the code in lower case
 	bouncy   bool
 	typed    bool
@@ -376,8 +384,45 @@ func (m *matcher) run() {
 	}
 	m.implemented()
 	m.foreign()
+	m.webAuthn()
 	m.candidates(open)
+	m.javaNames()
 }
+
+// webAuthn reads the algorithms of WebAuthn, which are numbers: {type: "public-key", alg: -7}.
+func (m *matcher) webAuthn() {
+	if !m.has([]string{"public-key", "webauthn", "fido2"}) {
+		return
+	}
+	add := func(i int) {
+		if n := m.at(i + 1); m.is(i, "-") && n.kind == number {
+			if a, ok := kb.COSE(n.text); ok {
+				m.add(a.Asset(), n.line, "-"+n.text+", an algorithm of COSE")
+			}
+		}
+	}
+	for i, t := range m.tokens {
+		if m.skip[i] || !slices.Contains(coseKeys, t.text) {
+			continue
+		}
+		k := i + 1
+		if !m.is(k, ":") && !m.is(k, "=>") && !m.is(k, "=") {
+			continue
+		}
+		if k++; !m.is(k, "[") {
+			add(k)
+			continue
+		}
+		for end := m.closing(k); k < end; k++ {
+			if m.is(k, "[") || m.is(k, ",") {
+				add(k + 1)
+			}
+		}
+	}
+}
+
+// coseKeys are the names before the numbers of COSE.
+var coseKeys = []string{"alg", "supportedAlgorithmIDs", "cryptoParams"}
 
 // webCrypto is the full name of a variable with the Web Cryptography API.
 const webCrypto = "webcrypto.subtle"
@@ -615,7 +660,7 @@ func (m *matcher) named(i int, api string, r rule) (bool, []pending) {
 		// What is said already where it is written, a key that is only bytes, and the choice of
 		// no key management.
 		quiet = quiet || v.known && len(kb.Names(r.As, v.text)) == 0 || slices.Contains([]string{"oct", "OKP", "dir", "none"}, v.text)
-		for _, a := range algorithms(r.As, v, len(vals) > 1) {
+		for _, a := range algorithms(r.As, v, len(vals) > 1 || r.Quiet) {
 			found = true
 			m.used[token{text: v.text, line: v.line}] = true
 			if a.Algorithm == nil { // a version of TLS
@@ -643,8 +688,8 @@ func (m *matcher) named(i int, api string, r rule) (bool, []pending) {
 // placeholder is what the functions that format strings replace.
 var placeholder = regexp.MustCompile(`\{\w*\}|%[sdv]`)
 
-// algorithms are those of a name. If it is one of many, those that do not fit the service are
-// of another variable with the same name.
+// algorithms are those of a name. If it is one of many, or can be something else, those that do
+// not fit the service are of another variable with the same name.
 func algorithms(as string, v token, many bool) []*model.CryptoAsset {
 	var out []*model.CryptoAsset
 	if s, ok := strings.CutPrefix(as, kb.APIJava); ok {
@@ -694,12 +739,13 @@ var webNames = regexp.MustCompile(`^(?:RSASSA-PKCS1-v1_5|RSA-PSS|RSA-OAEP|ECDSA|
 // file: a table of the algorithms is often there.
 func (m *matcher) candidates(open []pending) {
 	done := map[string]bool{}
+	var near []token // the same name can be for more calls: it is used after all of them
 	for _, p := range open {
 		java := strings.HasPrefix(p.as, kb.APIJava)
 		if !p.known {
 			m.add(kb.Unresolved(kb.Service(p.as), model.Evidence{}), p.line, p.api)
 		}
-		if java || done[p.as] {
+		if done[p.as] {
 			continue
 		}
 		done[p.as] = true
@@ -710,10 +756,18 @@ func (m *matcher) candidates(open []pending) {
 			if p.as == kb.APIWeb && !webNames.MatchString(t.text) {
 				continue
 			}
-			for _, a := range kb.Names(p.as, t.text) {
+			names := kb.Names
+			if java {
+				names = func(_, name string) []kb.Algorithm { return m.javaCandidate(p.as, name) }
+			}
+			for _, a := range names(p.as, t.text) {
+				near = append(near, token{text: t.text, line: t.line})
 				m.add(a.Asset(), t.line, fmt.Sprintf("%q, near %s that takes the name at run time", t.text, p.api))
 			}
 		}
+	}
+	for _, t := range near {
+		m.used[t] = true
 	}
 }
 
@@ -860,10 +914,10 @@ func (m *matcher) argument(i int, pos *int, keys []string) ([]token, bool) {
 			}
 		}
 	}
-	if pos == nil || *pos >= len(args) {
+	if pos == nil || *pos >= len(args) || *pos < -len(args) {
 		return nil, false
 	}
-	a := args[*pos]
+	a := args[(*pos+len(args))%len(args)] // -1 is the last
 	if m.tokens[a.from].kind == ident && assigns(a.from+1) && len(keys) > 0 {
 		return nil, false // another one, by name
 	}
@@ -888,6 +942,16 @@ func (m *matcher) until(k, end int) int {
 func (m *matcher) value(s span) []token {
 	if s.from >= s.to {
 		return nil
+	}
+	if t := m.tokens[s.from]; t.path != "" && t.end == s.to {
+		if c := m.lookup(t.path, s.from); c != nil && !slices.ContainsFunc(c, func(t token) bool { return t.dynamic }) {
+			return c
+		}
+	}
+	if text, ok := m.text(s, 0); ok {
+		return []token{{kind: str, text: text, line: m.tokens[s.from].line}}
+	} else if text != "" {
+		return []token{{kind: str, text: text, line: m.tokens[s.from].line, dynamic: true}}
 	}
 	if t := m.tokens[s.from]; t.path != "" && t.end == s.to {
 		if c := m.lookup(t.path, s.from); c != nil {

@@ -2,6 +2,7 @@ package kb
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/joeg-ita/chark/pkg/model"
@@ -74,6 +75,58 @@ func Java(service, name string) []Algorithm {
 		out = []Algorithm{{Name: name, Algorithm: model.Algorithm{Primitive: javaPrimitive[service]}}}
 	}
 	return out
+}
+
+// javaNames are the names of the Java API that cannot be anything else, by service.
+var javaNames = []struct {
+	service string
+	re      *regexp.Regexp
+}{
+	{"Cipher", regexp.MustCompile(`(?i)^(?:AES(?:_\d+)?|DES|DESede|TripleDES|Blowfish|Twofish|RC2|ARIA|Camellia|SM4|SEED|RSA)/\w+/\w[\w-]*Padding$`)},
+	{"Mac", regexp.MustCompile(`^(?:Hmac|HMAC|hmac)(?:MD5|SHA)(?:-?\d+)?(?:[-/]\d+)?$`)},
+	{"Signature", regexp.MustCompile(`(?i)^(?:MD5|SHA-?\d+(?:[-/]\d+)?)with(?:RSA|DSA|ECDSA|PLAIN-ECDSA)(?:andMGF1|/PSS|inP1363Format)?$`)},
+	{"SecretKeyFactory", regexp.MustCompile(`^(?:PBKDF2WithHmac\w[\w-]*|PBEWith\w[\w-]*And\w[\w-]*)$`)},
+}
+
+// JavaName returns the algorithms of a text that is a name of the Java API by itself, also
+// where no call to the API is near: "AES/GCM/NoPadding", "SHA256withRSA".
+func JavaName(name string) []Algorithm {
+	if as := SASL(name); as != nil {
+		return as
+	}
+	for _, n := range javaNames {
+		if n.re.MatchString(name) {
+			return JavaKnown(n.service, name)
+		}
+	}
+	return nil
+}
+
+// saslRE are the mechanisms of SASL that are made of one hash.
+var saslRE = regexp.MustCompile(`^(?:(DIGEST|CRAM)-MD5|SCRAM-(SHA-(?:1|224|256|384|512))(?:-PLUS)?)$`)
+
+// SASL returns the algorithms of a mechanism of SASL: RFC 2831, RFC 2195 and RFC 5802, where the
+// key is made with PBKDF2.
+func SASL(name string) []Algorithm {
+	switch m := saslRE.FindStringSubmatch(name); {
+	case m == nil:
+		return nil
+	case m[1] == "DIGEST":
+		return findAll([]string{"MD5"})
+	case m[1] == "CRAM":
+		return findAll([]string{"HMAC-MD5"})
+	default:
+		return findAll([]string{"HMAC-" + m[2], "PBKDF2-HMAC-" + m[2]})
+	}
+}
+
+// JavaKnown is Java without the names that are not in the catalog.
+func JavaKnown(service, name string) []Algorithm {
+	as := Java(service, name)
+	if slices.ContainsFunc(as, func(a Algorithm) bool { return a.Family == "" }) {
+		return nil
+	}
+	return as
 }
 
 func javaCipher(name string) []Algorithm {

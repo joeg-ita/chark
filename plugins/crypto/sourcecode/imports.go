@@ -411,9 +411,15 @@ func (f *file) list(i int) []token {
 	return out
 }
 
-// elements returns the bracket of the elements of a slice of Go, []string{"a"}, that begins at
-// i; 0 if it is something else.
+// elements returns the bracket of the elements of a list that begins at i: []string{"a"} of Go,
+// new String[]{"a"}, List.of("a"), arrayOf("a"); 0 if it is something else.
 func (f *file) elements(i int) int {
+	if f.is(i, "new") && f.is(i+2, "[") && f.is(i+3, "]") && f.is(i+4, "{") {
+		return i + 4
+	}
+	if t := f.at(i); f.is(t.end, "(") && slices.Contains([]string{"List.of", "Set.of", "Arrays.asList", "arrayOf", "listOf", "setOf"}, t.path) {
+		return t.end
+	}
 	if f.is(i, "[") && f.is(i+1, "]") && f.at(i+2).path != "" && f.is(f.at(i+2).end, "{") {
 		return f.at(i + 2).end
 	}

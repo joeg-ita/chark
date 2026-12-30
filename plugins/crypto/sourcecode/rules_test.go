@@ -1,6 +1,7 @@
 package sourcecode
 
 import (
+	resyntax "regexp/syntax"
 	"slices"
 	"strings"
 	"testing"
@@ -86,3 +87,56 @@ func TestRules(t *testing.T) {
 }
 
 var javaServices = []string{"Cipher", "Signature", "Mac", "MessageDigest", "KeyAgreement", "KeyFactory", "KeyGenerator", "KeyPairGenerator", "KEM", "KDF", "SecretKeyFactory", "SSLContext", "SecureRandom", "KeyTemplates"}
+
+// Every name of owned has one of the hints, also without the "_" that can be left out or that
+// own adds between small and capital letters.
+func TestHints(t *testing.T) {
+	var names func(r *resyntax.Regexp) []string
+	names = func(r *resyntax.Regexp) []string {
+		switch r.Op {
+		case resyntax.OpLiteral:
+			return []string{string(r.Rune)}
+		case resyntax.OpEmptyMatch:
+			return []string{""}
+		case resyntax.OpCharClass:
+			return []string{string(r.Rune[0])}
+		case resyntax.OpCapture, resyntax.OpPlus:
+			return names(r.Sub[0])
+		case resyntax.OpQuest:
+			return append(names(r.Sub[0]), "")
+		case resyntax.OpAlternate:
+			var out []string
+			for _, s := range r.Sub {
+				out = append(out, names(s)...)
+			}
+			return out
+		case resyntax.OpConcat:
+			out := []string{""}
+			for _, s := range r.Sub {
+				var next []string
+				for _, a := range out {
+					for _, b := range names(s) {
+						next = append(next, a+b)
+					}
+				}
+				out = next
+			}
+			return out
+		}
+		t.Fatalf("not expected in owned: %s", r)
+		return nil
+	}
+	for _, o := range owned {
+		r, err := resyntax.Parse(o.match, resyntax.Perl)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range names(r) {
+			for _, n := range []string{n, strings.ReplaceAll(n, "_", "")} {
+				if !slices.ContainsFunc(hints, func(h string) bool { return strings.Contains(n, h) }) {
+					t.Errorf("%s: no hint for %s", o.match, n)
+				}
+			}
+		}
+	}
+}

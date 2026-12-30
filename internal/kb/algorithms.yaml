@@ -643,6 +643,34 @@ java_classes:
   bouncycastle/pqc/crypto/xmss/XMSSMTSigner: XMSS
   bouncycastle/pqc/legacy/crypto/ntru/NTRUEngine: NTRU
   bouncycastle/pqc/legacy/crypto/ntru/NTRUEncryptionKeyPairGenerator: NTRU
+  bouncycastle/crypto/digests/CSHAKEDigest: SHA-3
+  bouncycastle/crypto/digests/SHAKEDigest: SHA-3
+  bouncycastle/crypto/digests/TupleHash: SHA-3
+  bouncycastle/crypto/digests/ParallelHash: SHA-3
+  bouncycastle/crypto/digests/SkeinEngine: Skein
+  bouncycastle/crypto/digests/GOST3411_2012Digest: Streebog
+  bouncycastle/crypto/digests/SHA1InterleaveDigest: SHA-1
+  bouncycastle/crypto/macs/KGMac: AES-GMAC
+  bouncycastle/crypto/signers/DSADigestSigner: DSA
+  bouncycastle/crypto/engines/RSABlindingEngine: RSA
+  bouncycastle/crypto/kems/RSAKeyEncapsulation: RSA
+  bouncycastle/crypto/generators/GOST3410ParametersGenerator: GOST3410
+  bouncycastle/crypto/generators/Poly1305KeyGenerator: Poly1305
+  bouncycastle/crypto/generators/SM9Sm3: SM3
+  bouncycastle/crypto/agreement/kdf/DHKEKGenerator: X9.63-KDF
+  bouncycastle/crypto/agreement/kdf/ECDHKEKGenerator: X9.63-KDF
+  bouncycastle/crypto/agreement/ecjpake/ECJPAKEParticipant: J-PAKE
+  bouncycastle/crypto/agreement/jpake/JPAKEParticipant: J-PAKE
+  bouncycastle/crypto/agreement/srp/SRP6Client: SRP
+  bouncycastle/crypto/agreement/srp/SRP6Server: SRP
+  bouncycastle/crypto/agreement/srp/SRP6VerifierGenerator: SRP
+  bouncycastle/crypto/ec/ECElGamalDecryptor: ElGamal
+  bouncycastle/crypto/ec/ECElGamalEncryptor: ElGamal
+  bouncycastle/pqc/crypto/ntruplus/NTRUPlusKEMExtractor: NTRU
+  bouncycastle/pqc/crypto/ntruplus/NTRUPlusKEMGenerator: NTRU
+  bouncycastle/pqc/crypto/ntruplus/NTRUPlusKeyPairGenerator: NTRU
+  bouncycastle/pqc/crypto/sphincs/SPHINCS256Signer: SPHINCS+
+  bouncycastle/pqc/crypto/sphincs/SPHINCS256KeyPairGenerator: SPHINCS+
   google/crypto/tink/aead/AesCtrHmacAeadKey: AES-CTR
   google/crypto/tink/aead/AesCtrHmacAeadKeyManager: AES-CTR
   google/crypto/tink/aead/AesCtrHmacAeadParameters: AES-CTR

@@ -1,6 +1,7 @@
 package sourcecode
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -144,7 +145,8 @@ func (m *matcher) javaUse(i int) (string, rule, bool) {
 			}
 			class, rest = class+"/"+rest[0], rest[1:]
 		}
-		if call { // new C(), or C() of Kotlin and Scala
+		// new C(), or C() of Kotlin and Scala. A class that extends C is used as C.
+		if call || m.is(i-1, "extends") && m.is(i-3, "class") {
 			if r, ok := javaRule(class, "new"); ok {
 				return full, r, true
 			}
@@ -178,4 +180,134 @@ func javaRule(class, member string) (rule, bool) {
 		return rule{TLS: u.Name}, true
 	}
 	return rule{found: kb.Names(u.As, u.Name)}, true
+}
+
+// javaCandidate returns the algorithms of a text that a service of the Java API can take, in a
+// file where the name comes at run time.
+func (m *matcher) javaCandidate(as, name string) []kb.Algorithm {
+	service := strings.TrimPrefix(as, kb.APIJava)
+	switch service {
+	case "SSLContext", "SecureRandom", "KeyTemplates":
+		return nil
+	}
+	if !javaPlain.MatchString(name) {
+		return nil
+	}
+	if service == "Cipher" && !strings.Contains(name, "Wrap") && !strings.HasPrefix(name, "ChaCha20") {
+		service = "KeyGenerator" // the mode can be added later: it is not the default one
+	}
+	return kb.JavaKnown(service, name)
+}
+
+// javaPlain are the names of the Java API that are not also words.
+var javaPlain = regexp.MustCompile(`^(?:MD[245]|SHA-?\d+(?:[-/]\d+)?|(?:HMAC|Hmac|hmac)\w[\w/-]*|AES(?:Wrap)?|DES|DESede|Blowfish|RC[24]|ARCFOUR|ChaCha20(?:-Poly1305)?|RSA|DSA|EC|ECDSA|ECDH|XDH|X25519|X448|Ed25519|Ed448|EdDSA|DH|DiffieHellman|RSASSA-PSS|ML-(?:KEM|DSA)(?:-\d+)?)$`)
+
+// javaNames adds the names of the Java API whose use is not known: they are given to the code
+// of the project, and from there to the API. A name that is only compared is not used.
+func (m *matcher) javaNames() {
+	if m.language != srclang.Java {
+		return
+	}
+	for i, t := range m.tokens {
+		if t.kind != str || t.dynamic || m.skip[i] || m.used[token{text: t.text, line: t.line}] {
+			continue
+		}
+		if m.is(i-1, "case") || m.is(i-1, "==") || m.is(i+1, "==") || m.is(i+1, "=>") || m.is(i+1, "->") {
+			continue
+		}
+		if prev := m.at(i - 2).text; m.is(i-1, "(") && strings.HasPrefix(prev, "equals") || strings.HasPrefix(m.at(i+2).text, "equals") && m.is(i+1, ".") {
+			continue
+		}
+		for _, a := range kb.JavaName(t.text) {
+			m.add(a.Asset(), t.line, fmt.Sprintf("%q, a name of the Java API", t.text))
+		}
+	}
+}
+
+// text returns the value of an expression of Java and Kotlin that is made only of strings,
+// constants of the file and of the libraries, and sums of them. If only the beginning is known it
+// returns that, and false.
+func (m *matcher) text(s span, depth int) (string, bool) {
+	if m.language != srclang.Java || s.from >= s.to || depth > 5 {
+		return "", false
+	}
+	var out strings.Builder
+	for k := s.from; k < s.to; k++ {
+		t := m.tokens[k]
+		switch {
+		case (k-s.from)%2 == 1 && t.path == "":
+			if !m.is(k, "+") {
+				return "", false
+			}
+			continue
+		case t.kind == str && t.raw != "":
+			last := 0
+			for _, at := range inserts.FindAllStringIndex(t.raw, -1) {
+				v, ok := m.constantText(strings.Trim(t.raw[at[0]:at[1]], "${}"), k, depth)
+				out.WriteString(t.raw[last:at[0]] + v)
+				if last = at[1]; !ok {
+					return out.String(), false
+				}
+			}
+			out.WriteString(t.raw[last:])
+		case t.kind == str && !t.dynamic:
+			out.WriteString(t.text)
+		case t.path != "":
+			v, ok := m.constantText(t.path, k, depth)
+			out.WriteString(v)
+			if !ok {
+				return out.String(), false
+			}
+			s.from += t.end - k - 1 // the name counts as one
+			k = t.end - 1
+		default:
+			return "", false
+		}
+	}
+	return out.String(), true
+}
+
+// inserts are the names in a string of Kotlin.
+var inserts = regexp.MustCompile(`\$\{[^}]*\}|\$\w+`)
+
+// constantText returns the value of a constant used at i.
+func (m *matcher) constantText(name string, i, depth int) (string, bool) {
+	for _, full := range m.resolve(name) {
+		p := strings.Split(full, ".")
+		if v, ok := m.rules.Texts[strings.Join(p[max(0, len(p)-2):], ".")]; ok {
+			return v, true
+		}
+	}
+	short := name[strings.LastIndexByte(name, '.')+1:]
+	if m.given == nil {
+		m.given = map[string][]int{}
+		for k := range m.tokens {
+			if n := k - 1; m.is(k, "=") && m.at(n).kind == ident {
+				if m.is(n-1, ":") && m.at(n-2).kind == ident { // the type, in Kotlin
+					n -= 2
+				}
+				m.given[m.tokens[n].text] = append(m.given[m.tokens[n].text], k)
+			}
+		}
+	}
+	at := m.given[short]
+	if len(at) != 1 || at[0] < i && i < at[0]+3 {
+		return "", false
+	}
+	if in := m.around(at[0]); in >= 0 && in != m.around(i) {
+		return "", false // of another function
+	}
+	if in := m.around(i); in >= 0 && short == name && m.parameter(m.regions[in].params, name) {
+		return "", false
+	}
+	end := at[0] + 1
+	for ; end < len(m.tokens); end++ {
+		if m.is(end, ";") || m.is(end, ",") || m.is(end, ")") || m.is(end, "}") {
+			break
+		}
+		if end > at[0]+1 && m.at(end).line > m.at(end-1).line && !m.is(end, "+") && !m.is(end-1, "+") && !m.is(end, ".") {
+			break
+		}
+	}
+	return m.text(span{at[0] + 1, end}, depth+1)
 }

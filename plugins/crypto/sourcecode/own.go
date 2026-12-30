@@ -52,6 +52,9 @@ var owned = []ownedName{
 	{`ecdh`, "ECDH"},
 	{`dh_?key_?exchange|diffie_?hellman|dh`, "DH"},
 	{`scrypt`, "scrypt"},
+	{`bcrypt`, "bcrypt"},
+	{`serpent`, "Serpent"},
+	{`whirlpool`, "Whirlpool"},
 	{`argon2(?:id|i|d)?`, "Argon2"},
 	{`ml_?kem_?(?P<n>512|768|1024)`, "ML-KEM-$1"},
 	{`ml_?kem`, "ML-KEM"},
@@ -85,6 +88,11 @@ var ownedForms = func() []ownedForm {
 	return out
 }()
 
+// hints are parts of the names of owned, one at least in each: almost no function has one, and
+// looking for them takes much less time than the expressions.
+var hints = []string{"cha", "poly1305", "salsa", "rc4", "arcfour", "fish", "camellia", "aes", "rijndael", "des", "sm3", "sm4", "md", "hkdf", "pbkdf",
+	"sha", "keccak", "blake", "sip", "25519", "448", "dh", "hellman", "crypt", "argon", "serpent", "whirlpool", "kem", "dsa"}
+
 // other are the first words of the functions that use an algorithm, or ask something about it.
 var other = []string{"test", "bench", "check", "print", "get", "is", "has", "can", "use", "no", "enable", "disable", "parse", "show", "dump", "run"}
 
@@ -92,6 +100,9 @@ var camel = regexp.MustCompile(`([a-z0-9])([A-Z][a-z])|([a-z])([A-Z])`)
 
 // own returns the algorithm that a function or a class with this name implements.
 func own(name string, class bool) (kb.Algorithm, bool) {
+	if lower := strings.ToLower(name); !slices.ContainsFunc(hints, func(h string) bool { return strings.Contains(lower, h) }) {
+		return kb.Algorithm{}, false
+	}
 	name = strings.ToLower(camel.ReplaceAllString(name, "${1}${3}_${2}${4}"))
 	for _, f := range ownedForms {
 		re := f.function
@@ -132,25 +143,58 @@ func (m *matcher) keyType(i int) bool {
 	return m.is(i-1, "case") && (strings.HasPrefix(m.at(i).text, "SSH_KEYTYPE_") || strings.HasPrefix(m.at(i).text, "LIBSSH2_HOSTKEY_TYPE_"))
 }
 
-// implemented reports what the file defines, in C, C++ and C#: once for each algorithm, whatever
-// the number of its functions.
+// implemented reports what the file defines, in C, C++, C#, Java and Kotlin: once for each
+// algorithm, whatever the number of its functions. In Java the function that has the name of an
+// algorithm often only calls the library: it is not said twice.
 func (m *matcher) implemented() {
-	if m.language != srclang.C && m.language != srclang.CSharp {
+	java := m.language == srclang.Java
+	if m.language != srclang.C && m.language != srclang.CSharp && !java {
 		return
 	}
-	seen := map[string]bool{}
+	seen, families := map[string]bool{}, map[string]bool{}
+	if java {
+		for _, a := range m.out.CryptoAssets {
+			if a.Algorithm != nil {
+				families[a.Algorithm.Family] = true
+			}
+		}
+	}
 	add := func(i int, class bool) {
 		t := m.at(i)
 		if t.kind != ident || m.skip[i] {
 			return
 		}
-		if a, ok := own(t.text, class); ok && !seen[a.Name] {
+		if a, ok := own(t.text, class); ok && !seen[a.Name] && !families[a.Family] {
 			seen[a.Name] = true
 			m.add(a.Asset(), t.line, t.text+", defined here")
 		}
 	}
-	if m.language == srclang.C {
+	classes := func() {
+		for i := range m.tokens {
+			if !m.is(i, "class") || m.at(i+1).kind != ident {
+				continue
+			}
+			for k := i + 2; k < i+40; k++ {
+				if m.is(k, "{") {
+					if m.closing(k) > k+2 { // an empty class implements nothing
+						add(i+1, true)
+					}
+					break
+				}
+				if m.at(k).kind != ident && !m.is(k, ":") && !m.is(k, ",") && !m.is(k, "<") && !m.is(k, ">") && !m.is(k, ".") && !m.is(k, "::") {
+					break
+				}
+			}
+		}
+	}
+	if java {
+		classes() // its line says more than the one of a constructor
+	}
+	if m.language == srclang.C || java {
 		for _, r := range m.regions {
+			if java && m.is(r.params.from+1, ")") {
+				continue // String md5() only returns a value
+			}
 			if !m.benchmark(r.params) {
 				add(r.params.from-1, false)
 				if k := r.params.from - 3; m.is(k+1, "::") && !m.is(k-1, "::") { // void CSHA1::Write(...) { }
@@ -159,20 +203,7 @@ func (m *matcher) implemented() {
 			}
 		}
 	}
-	for i := range m.tokens {
-		if !m.is(i, "class") || m.at(i+1).kind != ident {
-			continue
-		}
-		for k := i + 2; k < i+40; k++ {
-			if m.is(k, "{") {
-				if m.closing(k) > k+2 { // an empty class implements nothing
-					add(i+1, true)
-				}
-				break
-			}
-			if m.at(k).kind != ident && !m.is(k, ":") && !m.is(k, ",") && !m.is(k, "<") && !m.is(k, ">") && !m.is(k, ".") && !m.is(k, "::") {
-				break
-			}
-		}
+	if !java {
+		classes()
 	}
 }

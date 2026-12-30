@@ -179,3 +179,159 @@ func main() {
 	check(t, "std.go", "package p\nimport \"crypto\"\nvar m = map[string]crypto.Hash{\"SHA1\": crypto.SHA1} // want: SHA-1\nvar h = crypto.SHA512_256 // want: SHA-512/256\nfunc blake3() { blake3.New() }\n")
 	check(t, "token.go", "package p\nimport \"github.com/o1egl/paseto\"\nfunc f() {\n\tpaseto.NewV2().Encrypt(k, t, nil) // want: XChaCha20-Poly1305\n}\n")
 }
+
+// The names of the Java API that go through the code of the project.
+func TestJavaNames(t *testing.T) {
+	check(t, "src/CipherSupplier.java", `package com.acme;
+import javax.crypto.Cipher;
+class CipherSupplier {
+    static final CipherSupplier CTR = new CipherSupplier("AES/CTR/NoPadding"); // want: AES-CTR
+    static final CipherSupplier WRAP = new CipherSupplier("AESWrap"); // want: AES-KW
+    static final String TEXT = "AES is used", PATH = "AES/files/here";
+    Cipher get() { return Cipher.getInstance(name); } // want: Cipher chosen at run time
+}
+`)
+	check(t, "src/Digests.kt", `package com.acme
+class Digests(private val name: String) {
+    val weak = Digests("MD5") // want: MD5
+    val strong = Digests("SHA-256") // want: SHA-256
+    val label = Digests("SHA of the file")
+    fun get() = MessageDigest.getInstance(name) // want: MessageDigest chosen at run time
+}
+`)
+	check(t, "src/Constants.java", `package com.acme;
+class Constants {
+    static final String MAC = "HmacSHA256"; // want: HMAC-SHA-256
+    static final String SIGN = "SHA384withECDSA"; // want: ECDSA-SHA-384
+    static final String PSS = "SHA256withRSA/PSS"; // want: RSA-PSS-SHA-256
+    static final String KDF = "PBKDF2WithHmacSHA512"; // want: PBKDF2-HMAC-SHA-512
+    static final String HASH = "SHA-256", KEY = "AES", DIGEST = "HmacSomething", TITLE = "PBKDF2WithoutSalt";
+    boolean is(String x) {
+        switch (x) { case "HmacSHA1": return false; }
+        return "SHA1withRSA".equals(x) || x.equalsIgnoreCase("MD5withRSA");
+    }
+}
+`)
+	check(t, "src/Keys.java", `package com.acme;
+class Keys {
+    Object a = new SecretKeySpec(bytes, "AES"); // want: AES
+    Object b = new SecretKeySpec(bytes, 0, 16, "HmacSHA512"); // want: HMAC-SHA-512
+    Object c = new SecretKeySpec(bytes, "RAW"), d = new SecretKeySpec(bytes, name);
+    Object e = AlgorithmParameters.getInstance("EC"); // want: EC
+    Object f = new RSAKeyGenParameterSpec(3072, F4); // want: RSA-3072
+    Object g = new PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, 32, 1); // want: RSA-PSS
+    Object h = ECNamedCurveTable.getParameterSpec("secp256k1"); // want: EC-secp256k1
+}
+`)
+}
+
+// The name of a cipher is often made of constants, in the code for Android.
+func TestAndroid(t *testing.T) {
+	check(t, "src/Vault.kt", `package com.acme
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+class Vault {
+    fun key() = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore") // want: AES
+    fun cipher() = Cipher.getInstance(TRANSFORMATION) // want: AES-CBC-PKCS7
+    fun other() = Cipher.getInstance("$ALGORITHM/${KeyProperties.BLOCK_MODE_GCM}/NoPadding") // want: AES-GCM
+    fun unknown(mode: String) = Cipher.getInstance("$ALGORITHM/$mode/NoPadding") // want: AES
+    fun given(ALGORITHM: String) { Cipher.getInstance("$ALGORITHM/GCM/NoPadding") } // want: Cipher chosen at run time
+    fun spec() = KeyGenParameterSpec.Builder(ALIAS, PURPOSE)
+        .setDigests(KeyProperties.DIGEST_SHA256) // want: SHA-256
+        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+        .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PSS) // want: RSA-PSS
+    fun prefs() = EncryptedSharedPreferences.create(context, NAME, master,
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV, // want: AES-256-SIV
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM) // want: AES-256-GCM
+    val master = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build() // want: AES-256-GCM
+    val factory = SupportOpenHelperFactory(password) // want: AES-256-CBC, PBKDF2
+    companion object {
+        private const val ALGORITHM = KeyProperties.KEY_ALGORITHM_AES // want: AES
+        private const val BLOCK_MODE: String = KeyProperties.BLOCK_MODE_CBC
+        private const val PADDING = KeyProperties.ENCRYPTION_PADDING_PKCS7
+        private const val TRANSFORMATION = "$ALGORITHM/$BLOCK_MODE/$PADDING"
+    }
+}
+`)
+	check(t, "src/Vault.java", `package com.acme;
+class Vault {
+    private static final String ALG = "AES";
+    private static final String FULL = ALG + "/" + "CTR" + "/NoPadding";
+    Object a() { return Cipher.getInstance(FULL); } // want: AES-CTR
+    Object b(String mode) { return Cipher.getInstance(ALG + mode); } // want: AES
+    Object c() { return Cipher.getInstance(ALG + "/GCM/NoPadding"); } // want: AES-GCM
+}
+`)
+}
+
+func TestJavaMoreLibraries(t *testing.T) {
+	check(t, "src/More.java", `package com.acme;
+import com.yubico.webauthn.data.COSEAlgorithmIdentifier;
+import com.warrenstrange.googleauth.*;
+import com.itextpdf.kernel.pdf.EncryptionConstants;
+import com.itextpdf.signatures.PrivateKeySignature;
+import net.lingala.zip4j.model.enums.AesKeyStrength;
+import net.lingala.zip4j.model.enums.EncryptionMethod;
+import org.shredzone.acme4j.util.KeyPairUtils;
+import org.bouncycastle.crypto.fips.FipsSHS;
+import org.bouncycastle.crypto.fips.FipsRSA;
+import org.bouncycastle.tls.ProtocolVersion;
+import com.southernstorm.noise.protocol.HandshakeState;
+class More {
+    Object a = COSEAlgorithmIdentifier.ES256; // want: ECDSA-P-256-SHA-256
+    Object b = COSEAlgorithmIdentifier.ML_DSA_65; // want: ML-DSA-65
+    Object c = new GoogleAuthenticator(); // want: HMAC
+    Object d = HmacHashFunction.HmacSHA512; // want: HMAC-SHA-512
+    Object e = EncryptionConstants.ENCRYPTION_AES_256 | EncryptionConstants.ALLOW_PRINTING; // want: AES-256-CBC
+    Object f = new PrivateKeySignature(key, "SHA-384", provider); // want: SHA-384
+    Object g = AesKeyStrength.KEY_STRENGTH_256; // want: AES-256
+    Object h = EncryptionMethod.ZIP_STANDARD;
+    Object i = KeyPairUtils.createECKeyPair("secp384r1"); // want: EC-P-384
+    Object j = FipsSHS.SHA3_256; // want: SHA3-256
+    Object k = FipsRSA.WRAP_OAEP; // want: RSA-OAEP
+    Object l = ProtocolVersion.TLSv13; // want: TLS 1.3
+    Object m = new HandshakeState("Noise_XX_25519_AESGCM_SHA256", 1); // want: AES-256-GCM, SHA-256, X25519
+    Object n = "Noise_in_the_room", o = "TLS_IS_ON";
+    String[] p = {"TLS_RSA_WITH_AES_128_CBC_SHA"}; // want: AES-128-CBC, HMAC-SHA-1, RSA-PKCS1-1.5
+    void q(SSLSocket s) { s.setEnabledProtocols(new String[]{"TLSv1.2"}); } // want: TLS 1.2
+    String r = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256", t = "http://www.w3.org/2001/XMLSchema#string"; // want: RSA-PKCS1-1.5-SHA-256
+}
+`)
+}
+
+// The copies of an algorithm in the project itself.
+func TestJavaOwn(t *testing.T) {
+	check(t, "src/Scrypt.java", `package com.acme;
+public final class Scrypt { // want: scrypt
+    public static byte[] scrypt(byte[] p, byte[] s, int n) { return pbkdf2(p, s, n); }
+    private static byte[] pbkdf2(byte[] p, byte[] s, int n) { return p; } // want: PBKDF2
+    public static byte[] getMd5(byte[] p) { return p; }
+    public String md5() { return this.sum; }
+    void design(int a) { a++; }
+}
+`)
+	check(t, "src/Hashes.kt", `package com.acme
+class ShaView(val a: Int) { val b = 1 }
+fun sha256(x: ByteArray): ByteArray { return MessageDigest.getInstance("SHA-256").digest(x) } // want: SHA-256
+class Blake2b { fun update(x: Int) { count += x } } // want: BLAKE2b
+interface Md5 { fun a(): Int }
+`)
+}
+
+// A class that extends one of a library, and the names of the mechanisms of SASL.
+func TestJavaExtends(t *testing.T) {
+	check(t, "src/A.java", `package com.acme;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+class A<T extends BCryptPasswordEncoder> { }
+class B extends BCryptPasswordEncoder implements X { } // want: bcrypt
+class C {
+    String[] mechs = {"DIGEST-MD5"}; // want: MD5
+    String scram = "SCRAM-SHA-256"; // want: HMAC-SHA-256, PBKDF2-HMAC-SHA-256
+    String cram = "CRAM-MD5"; // want: HMAC-MD5
+    boolean a(String m) { return m.equals("DIGEST-MD5") || "GSSAPI".equals(m); }
+}
+`)
+}

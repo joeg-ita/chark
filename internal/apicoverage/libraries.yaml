@@ -16,7 +16,7 @@
     - {match: ' (?:EllipticCurve|EllipticCurve(?:OID|SignatureAlgorithm)|get_curve_for_oid|rsa_\w+)$', why: helper}
     - {match: '(?:Parameters|Numbers|Context|Error)(?:WithSerialization)?$', why: data of a key}
     - {match: ' [a-z_]*(?:check|verify_|validate|convert|to_|from_)\w*$', why: helper}
-  min: 88.2
+  min: 95.0
 
 - id: pycryptodome
   language: Python
@@ -34,7 +34,7 @@
   skip:
     - {match: ' digest$', why: helper}
     - {match: ' (?:import_key|construct|oid|adjust_key_parity)$', why: data of a key}
-  min: 72.4
+  min: 98.2
 
 - id: pynacl
   language: Python
@@ -173,7 +173,7 @@
     - {match: '(?:Helper|Encoding|Address|Node|Oid|[SM]Signature|SSSignature|ReducedSignature|MTSignature|KCalculator|Context\w*|Sampling|OWCPA|IndCpa|WitnessExtension|Config|EngineBase|MatrixGenerator|BlindingFactorGenerator|CoreEngine|RandomGenerator|SignedPubKey|Curve)$| (?:Faest\w+|Falcon(?:Codec|Common|FFT|KeyGen|NIST|RNG|Sign|SmallPrime\w*|Vrfy)|SIG_\w+)$', why: internal}
     - {match: '(?:Parameters|Params|KeySize|Utils?|Packer|Properties|Spec|Table|Tables|Native\w*|Field|Constants|Exception)$', why: data of a key}
     - {match: ' (?:Abstract|Base)\w+', why: cannot be created}
-  min: 82.3
+  min: 91.6
 
 - id: jca
   language: Java
@@ -230,7 +230,7 @@
     - {match: ' (?:Parameters|ParameterSizes|Data|CRTValue|PrecomputedValues|Equal|KeyExchanger|Curve)$', why: data of a key}
     - {match: ' (?:\w*(?:Error|Size|Config|Options|Opts|ClientHello\w*|State|Callback))$', why: not an algorithm}
     - {match: '(?:Marshal|Unmarshal|Parse|Append)\w*$', why: data of a key}
-  min: 82.4
+  min: 98.0
 
 - id: x-crypto
   language: Go
@@ -251,7 +251,7 @@
     - {match: ' Cost$', why: not an algorithm}
     - {match: ' (?:\w*(?:Error|Size|Config|Options|Opts|ClientHello\w*|State|Callback))$', why: not an algorithm}
     - {match: '(?:Marshal|Unmarshal|Parse|Append)\w*$', why: data of a key}
-  min: 74.3
+  min: 100
 
 - id: ring
   language: Rust

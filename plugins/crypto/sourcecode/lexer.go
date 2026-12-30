@@ -27,6 +27,8 @@ type token struct {
 	// dynamic is set for a string made at run time, such as `aes-${bits}-gcm`: the text is
 	// only its fixed part.
 	dynamic bool
+	// raw is the whole text of a dynamic string, with the names inside.
+	raw string
 	// known is set for an algorithm that the code names in another way, read as a string.
 	known bool
 	// path is the dotted name that begins here, and end the index after it. Only for the first
@@ -287,7 +289,7 @@ func (l *lexer) quoted(q byte) {
 		l.format = false
 		if t := &l.tokens[len(l.tokens)-1]; re != nil && q == '"' || re == format {
 			if s := re.ReplaceAllString(t.text, ""); s != t.text {
-				t.text, t.dynamic = s, true
+				t.text, t.dynamic, t.raw = s, true, t.text
 			}
 		}
 	}()

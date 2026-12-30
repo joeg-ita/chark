@@ -250,7 +250,7 @@ class A {
         new Ed25519Sign(key).sign(data); // want: Ed25519
         KeyTemplates.get("AES256_GCM"); // want: AES-256-GCM
         Object p = PredefinedSignatureParameters.ECDSA_P256; // want: ECDSA-P-256
-        String n = x == null ? "HmacSHA256" : "SHA256withRSA";
+        String n = x == null ? "HmacSHA256" : "SHA256withRSA"; // want: RSA-PKCS1-1.5-SHA-256
         Mac.getInstance(n); // want: HMAC-SHA-256
         new ECGenParameterSpec("secp256r1"); // want: EC-P-256
         algorithm = SignatureAlgorithm.HS256; // want: HMAC-SHA-256
@@ -659,7 +659,7 @@ $b = new JWEBuilder(new AlgorithmManager([new RSAOAEP256(), new A256CBCHS512()])
 $j = JWKFactory::createRSAKey(4096); // want: RSA-4096
 $j = JWKFactory::createECKey('P-384'); // want: EC-P-384
 $j = $factory->okp('X25519'); // want: X25519
-$a = [Algorithms::COSE_ALGORITHM_ES384, Algorithms::COSE_ALGORITHM_RS1]; // want: ECDSA-P-384-SHA-384
+$a = [Algorithms::COSE_ALGORITHM_ES384, Algorithms::COSE_ALGORITHM_RS1]; // want: ECDSA-P-384-SHA-384, RSA-PKCS1-1.5-SHA-1
 $a = new RS1(); // want: RSA-PKCS1-1.5-SHA-1
 $t = JWT::encode($payload, $key, 'ES256K'); // want: ECDSA-secp256k1-SHA-256
 $t = JWT::decode($jwt, new Key($pem, 'PS256')); // want: RSA-PSS-SHA-256
@@ -1263,5 +1263,14 @@ void f() {
   argon2_error_message(1);
   QSslDiffieHellmanParameters::fromEncoded(d); // want: FFDH
 }
+`)
+}
+
+// A name near two calls that take it at run time counts for both.
+func TestCandidatesOfTwoCalls(t *testing.T) {
+	check(t, "a.js", `const crypto = require('crypto');
+const names = ['MD5']; // want: HMAC-MD5, MD5
+function a(type) { return crypto.createHmac(type, key); } // want: Mac chosen at run time
+function b(type) { return crypto.createHash(type); } // want: MessageDigest chosen at run time
 `)
 }

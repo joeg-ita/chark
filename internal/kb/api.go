@@ -81,12 +81,31 @@ func Names(as, name string) []Algorithm {
 	return nil
 }
 
+// cose are the numbers of the algorithms of COSE that the browsers and the servers of WebAuthn
+// exchange, without the sign, as names of jwa.
+var cose = map[string]string{
+	"7": "ES256", "8": "EdDSA", "9": "ESP256", "19": "Ed25519", "35": "ES384", "36": "ES512", "37": "PS256", "38": "PS384", "39": "PS512",
+	"47": "ES256K", "48": "ML-DSA-44", "49": "ML-DSA-65", "50": "ML-DSA-87", "51": "ESP384", "52": "ESP512", "53": "Ed448",
+	"257": "RS256", "258": "RS384", "259": "RS512", "65535": "RS1",
+}
+
+// COSE returns the algorithm of a negative number of COSE, given without the sign: 7 is ES256.
+func COSE(number string) (Algorithm, bool) {
+	name, ok := cose[number]
+	if !ok {
+		return Algorithm{}, false
+	}
+	return API(APIJWA, name)
+}
+
 var jwa = map[string]string{
 	"HS256": "HMAC-SHA-256", "HS384": "HMAC-SHA-384", "HS512": "HMAC-SHA-512",
 	"RS256": "RSASSA-PKCS1-SHA-256", "RS384": "RSASSA-PKCS1-SHA-384", "RS512": "RSASSA-PKCS1-SHA-512",
 	"PS256": "RSASSA-PSS-SHA-256", "PS384": "RSASSA-PSS-SHA-384", "PS512": "RSASSA-PSS-SHA-512",
 	"ES256": "ECDSA-P-256-SHA-256", "ES384": "ECDSA-P-384-SHA-384", "ES512": "ECDSA-P-521-SHA-512", "ES256K": "ECDSA-secp256k1-SHA-256",
 	"EdDSA": "Ed25519", "Ed25519": "Ed25519", "ML-DSA-44": "ML-DSA-44", "ML-DSA-65": "ML-DSA-65", "ML-DSA-87": "ML-DSA-87",
+	"ESP256": "ECDSA-P-256-SHA-256", "ESP384": "ECDSA-P-384-SHA-384", "ESP512": "ECDSA-P-521-SHA-512", "RS1": "RSASSA-PKCS1-SHA-1",
+	"ECDH-SS": "ECDH", "ECDH-SS+A128KW": "ECDH", "ECDH-SS+A192KW": "ECDH", "ECDH-SS+A256KW": "ECDH", "ECDH-ES-HKDF-256": "ECDH", "ECDH-ES-HKDF-512": "ECDH", "ECDH-SS-HKDF-256": "ECDH", "ECDH-SS-HKDF-512": "ECDH",
 	"RSA1_5": "RSAES-PKCS1", "RSA-OAEP": "RSAES-OAEP-SHA-1", "RSA-OAEP-256": "RSAES-OAEP-SHA-256", "RSA-OAEP-384": "RSAES-OAEP-SHA-384", "RSA-OAEP-512": "RSAES-OAEP-SHA-512",
 	"A128KW": "AES-128-KW", "A192KW": "AES-192-KW", "A256KW": "AES-256-KW", "A128GCMKW": "AES-128-GCM", "A192GCMKW": "AES-192-GCM", "A256GCMKW": "AES-256-GCM",
 	"A128GCM": "AES-128-GCM", "A192GCM": "AES-192-GCM", "A256GCM": "AES-256-GCM",

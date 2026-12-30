@@ -3,11 +3,33 @@
 # read it (see kb.API). "names" are full names after the imports, and cover what is inside
 # them: the rule of a class is also that of its methods. "suffixes" are looked for anywhere.
 # "modules" are other names of a library, "patterns" the forms of many names, "strings" those
-# of the texts that name an algorithm by themselves, "methods" what is called on a value.
+# of the texts that name an algorithm by themselves, "methods" what is called on a value,
+# "texts" the values of the constants of a library.
 
+
+"*": # every language
+  strings:
+    # AWS KMS, Google Cloud KMS and the transit engine of Vault: the values are the same in every client
+    - {match: '^(SYMMETRIC_DEFAULT|RSASSA_(?:PKCS1_V1_5|PSS)_SHA_\d+|RSAES_OAEP_SHA_\d+|RSAES_PKCS1_V1_5|ECDSA_SHA_\d+|SM2DSA|HMAC_SHA_\d+|ECC_(?:NIST|SECG)_\w+|ML_DSA_SHAKE_256)$', as: const}
+    - {match: '^(GOOGLE_SYMMETRIC_ENCRYPTION|(?:RSA_(?:SIGN|DECRYPT)|EC_SIGN|PQ_SIGN)_\w+)$', as: const}
+    - {match: '^aes(128|256)-gcm96$', alg: 'AES-$1-GCM'}
+    - {match: '^ecdsa-p(256|384|521)$', alg: 'ECDSA-P-$1', of: [vault, transit]}
+    - {match: '^(http://www\.w3\.org/\S+#\S+)$', as: xml}
+    - {match: '^Noise(?:PSK)?_[A-Z0-9a-z+]+_25519(?:\+\w+)?_ChaChaPoly_(SHA256|SHA512)$', alg: 'X25519 ChaCha20-Poly1305 $1'}
+    - {match: '^Noise(?:PSK)?_[A-Z0-9a-z+]+_25519(?:\+\w+)?_AESGCM_(SHA256|SHA512)$', alg: 'X25519 AES-256-GCM $1'}
+    - {match: '^Noise(?:PSK)?_[A-Z0-9a-z+]+_25519(?:\+\w+)?_ChaChaPoly_(BLAKE2[bs])$', alg: 'X25519 ChaCha20-Poly1305 $1'}
+    - {match: '^Noise(?:PSK)?_[A-Z0-9a-z+]+_25519(?:\+\w+)?_AESGCM_(BLAKE2[bs])$', alg: 'X25519 AES-256-GCM $1'}
 
 Python:
   names:
+    # messages, tokens and services that take the algorithm by name
+    pyhanko.sign.signers.PdfSignatureMetadata: {as: hash, key: [md_algorithm], quiet: true}
+    pyhanko.sign.PdfSignatureMetadata: {as: hash, key: [md_algorithm], quiet: true}
+    endesive.pdf.cms.sign: {as: hash, arg: 5, key: [algomd], quiet: true}
+    endesive.pdf.cms.timestamp: {as: hash, key: [algomd], quiet: true}
+    endesive.signer.sign: {as: hash, arg: 4, key: [hashalgo], quiet: true}
+    cwt.COSEKey.generate_symmetric_key: {as: jwa, arg: 0, key: [alg], quiet: true}
+    aioquic.quic.configuration.QuicConfiguration: {tls: TLSv1.3}
     hmac.compare_digest: {none: true}
     hashlib.md5: MD5
     hashlib.sha1: SHA-1
@@ -305,6 +327,13 @@ Python:
     cryptography.hazmat.primitives.hpke.KEM.MLKEM1024: ML-KEM-1024
     cryptography.hazmat.primitives.hpke.KEM.MLKEM768_X25519: ML-KEM-768 X25519
     cryptography.hazmat.primitives.hpke.KEM.MLKEM1024_P384: ML-KEM-1024 ECDH-P-384
+    cryptography.hazmat.primitives.hpke.MLKEM768X25519PrivateKey: ML-KEM-768 X25519
+    cryptography.hazmat.primitives.hpke.MLKEM768X25519PublicKey: ML-KEM-768 X25519
+    cryptography.hazmat.primitives.hpke.MLKEM1024P384PrivateKey: ML-KEM-1024 ECDH-P-384
+    cryptography.hazmat.primitives.hpke.MLKEM1024P384PublicKey: ML-KEM-1024 ECDH-P-384
+    cryptography.hazmat.primitives.serialization.ssh.MLDSA44Ed25519PrivateKey: ML-DSA-44 Ed25519
+    cryptography.hazmat.primitives.serialization.ssh.MLDSA44Ed25519PublicKey: ML-DSA-44 Ed25519
+    cryptography.hazmat.primitives.asymmetric.dsa.generate_parameters: {alg: DSA, size: 0, size_key: [key_size]}
     # PyCryptodome
     Crypto.Cipher.AEGIS: AEGIS-256
     Crypto.Cipher.Ascon: Ascon
@@ -314,8 +343,23 @@ Python:
     Crypto.Hash.SHA3_224: SHA3-224
     Crypto.Hash.SHAKE128: SHAKE128
     Crypto.Hash.SHAKE256: SHAKE256
-    Crypto.Hash.cSHAKE128: SHAKE128
-    Crypto.Hash.cSHAKE256: SHAKE256
+    Crypto.Hash.cSHAKE128: cSHAKE128
+    Crypto.Hash.cSHAKE256: cSHAKE256
+    Crypto.Hash.KangarooTwelve: KT128
+    Crypto.Hash.TurboSHAKE128: TurboSHAKE128
+    Crypto.Hash.TurboSHAKE256: TurboSHAKE256
+    Crypto.Hash.TupleHash128: TupleHash128
+    Crypto.Hash.TupleHash256: TupleHash256
+    Crypto.Protocol.DH.import_x25519_private_key: X25519
+    Crypto.Protocol.DH.import_x25519_public_key: X25519
+    Crypto.Protocol.DH.import_x448_private_key: X448
+    Crypto.Protocol.DH.import_x448_public_key: X448
+    Crypto.Protocol.KDF.bcrypt_check: bcrypt
+    Crypto.PublicKey.MLDSA.generate: {alg: ML-DSA, as: any, key: [param_set]}
+    Crypto.PublicKey.MLKEM.generate: {alg: ML-KEM, as: any, key: [param_set]}
+    Crypto.PublicKey.SLHDSA.generate: {alg: SLH-DSA, as: any, key: [param_set]}
+    Crypto.Signature.mldsa.new: ML-DSA
+    Crypto.Signature.slhdsa.new: SLH-DSA
     Crypto.Hash.AsconHash256: Ascon
     Crypto.Protocol.KDF.SP800_108_Counter: SP800-108
     Crypto.Protocol.HPKE: HPKE
@@ -521,6 +565,29 @@ Python:
     siphash24.siphash24: siphash24
     werkzeug.generate_password_hash: werkzeug.security.generate_password_hash
   patterns:
+    - {match: '^webauthn\.(?:helpers\.)?(?:cose\.|structs\.)?COSEAlgorithmIdentifier\.(\w+)$', full: true, as: const}
+    - {match: '^fido2\.cose\.(\w+)$', full: true, as: jwa}
+    - {match: '^cwt\.(?:enums\.)?COSEAlgs\.(\w+)$', full: true, as: jwa}
+    - {match: '^pycose\.algorithms\.(E[sd]\w+|Ps\d+|A\d+(?:GCM|KW))$', full: true, as: jwa}
+    - {match: '^pycose\.algorithms\.(Sha\d+|Shake\d+)$', full: true, as: any}
+    - {match: '^pycose\.algorithms\.HMAC(256|384|512)(?:64)?$', full: true, alg: 'HMAC-SHA-$1'}
+    - {match: '^pycose\.algorithms\.RsaesOaepSha(\d+)$', full: true, alg: 'RSAES-OAEP-SHA-$1'}
+    - {match: '^pycose\.algorithms\.RsaPkcs1Sha(\d+)$', full: true, alg: 'RSASSA-PKCS1-SHA-$1'}
+    - {match: '^pycose\.algorithms\.Ecdh\w+HKDF(256|512)$', full: true, alg: 'ECDH HKDF-SHA-$1'}
+    - {match: '^pycose\.algorithms\.Ecdh\w+A(\d+)KW$', full: true, alg: 'ECDH AES-$1-KW'}
+    - {match: '^pycose\.algorithms\.AESCCM\d+(128|256)$', full: true, alg: 'AES-$1-CCM'}
+    - {match: '^pycose\.keys\.curves\.(\w+)$', full: true, as: curve}
+    - {match: '^saml2\.xmldsig\.(?:SIG|DIGEST)_([A-Z]+(?:_?[A-Z]*\d+))$', full: true, as: xml}
+    - {match: '^(?:onelogin\.saml2\.\w+\.)?OneLogin_Saml2_Constants\.((?:DSA_|RSA_)?SHA\d+|TRIPLEDES_CBC|AES\d+_CBC|RSA_\w+)$', full: true, as: xml}
+    - {match: '^josepy\.(?:jwa\.)?((?:HS|RS|PS|ES)\d+)$', full: true, as: jwa}
+    - {match: '^aioquic\.tls\.CipherSuite\.(TLS_\w+)$', full: true, as: suite}
+    - {match: '^azure\.keyvault\.keys\.crypto\.SignatureAlgorithm\.(\w+)$', full: true, as: jwa}
+    - {match: '^azure\.keyvault\.keys\.crypto\.EncryptionAlgorithm\.(rsa\w+|a\d+_gcm)$', full: true, as: jwa}
+    - {match: '^azure\.keyvault\.keys\.crypto\.EncryptionAlgorithm\.a(\d+)_cbc(?:pad)?$', full: true, alg: 'AES-$1-CBC'}
+    - {match: '^azure\.keyvault\.keys\.crypto\.KeyWrapAlgorithm\.aes_(\d+)$', full: true, alg: 'AES-$1-KW'}
+    - {match: '^azure\.keyvault\.keys\.crypto\.KeyWrapAlgorithm\.(rsa\w+)$', full: true, as: jwa}
+    - {match: '^azure\.keyvault\.keys\.KeyCurveName\.(\w+)$', full: true, as: curve}
+    - {match: '^google\.cloud\.kms\w*\.(?:\w+\.)*CryptoKeyVersionAlgorithm\.(\w+)$', full: true, as: const}
     - {match: '^(crypto_[a-z0-9_]+)$', as: sodium, of: [sodium, nacl]}
     - {match: '^(CKM_\w+)$', as: pkcs11}
     - {match: '^pkcs11\.(?:\w+\.)?(?:Mechanism|KeyType)\.(\w+)$', full: true, as: pkcs11}
@@ -559,16 +626,43 @@ Python:
     - {match: '^(http://www\.w3\.org/\S+#\S+)$', as: xml}
     - {match: '^django\.contrib\.auth\.hashers\.(\w+)PasswordHasher$', as: password}
   methods:
+    create_key: {as: any, arg: 1, key: [key_type], quiet: true}
+    sign_data: {as: any, key: [hash_algorithm], quiet: true}
+    generate_hmac: {as: mac, key: [algorithm], quiet: true}
+    create_rsa_key: RSA
+    create_ec_key: {as: curve, key: [curve], default: P-256}
     add_signature: {as: jwa, arg: 1, key: [alg], quiet: true}
     generate_key: {as: key, arg: 0, size: 1, quiet: true}
     sign: {as: hash, arg: 1, key: [digest], quiet: true}
   methods_of:
+    create_key: [hvac]
+    sign_data: [hvac]
+    generate_hmac: [hvac]
+    create_rsa_key: [azure.keyvault]
+    create_ec_key: [azure.keyvault]
     add_signature: [jwcrypto]
     generate_key: [openssl]
     sign: [openssl]
 
 JavaScript:
   names:
+    # one-time passwords, certificates and signed documents
+    otplib.authenticator: HMAC-SHA-1
+    otplib.totp: HMAC-SHA-1
+    otplib.hotp: HMAC-SHA-1
+    otplib.generate: {as: mac, key: [algorithm], default: sha1}
+    otplib.generateSync: {as: mac, key: [algorithm], default: sha1}
+    otplib.verify: {as: mac, key: [algorithm], default: sha1}
+    otplib.verifySync: {as: mac, key: [algorithm], default: sha1}
+    otplib.TOTP: {as: mac, key: [algorithm], default: sha1}
+    otplib.HOTP: {as: mac, key: [algorithm], default: sha1}
+    acme-client.crypto.createPrivateKey: RSA
+    acme-client.crypto.createPrivateRsaKey: RSA
+    acme-client.crypto.createPrivateEcdsaKey: {as: curve, arg: 0, default: P-256}
+    acme-client.forge.createPrivateKey: RSA
+    "@node-saml/node-saml.SAML": {as: hash, key: [signatureAlgorithm], also: [digestAlgorithm], quiet: true}
+    "@node-saml/passport-saml.Strategy": {as: hash, key: [signatureAlgorithm], also: [digestAlgorithm], quiet: true}
+    passport-saml.Strategy: {as: hash, key: [signatureAlgorithm], also: [digestAlgorithm], quiet: true}
     crypto.constants.RSA_PKCS1_PSS_PADDING: RSASSA-PSS
     crypto.constants.RSA_PKCS1_OAEP_PADDING: RSAES-OAEP
     crypto.constants.RSA_PKCS1_PADDING: RSAES-PKCS1
@@ -1116,6 +1210,13 @@ JavaScript:
     openpgp: openpgp
     sjcl: sjcl
   patterns:
+    - {match: '^@simplewebauthn/server/helpers\.(?:cose\.)?COSEALG\.(\w+)$', full: true, as: jwa}
+    - {match: '^@aws-sdk/client-kms\.\w+Spec\.(\w+)$', full: true, as: const}
+    - {match: '^@azure/keyvault-keys\.KnownSignatureAlgorithms\.(\w+)$', full: true, as: jwa}
+    - {match: '^@azure/keyvault-keys\.KnownEncryptionAlgorithms\.(\w+)$', full: true, as: const}
+    - {match: '^xmldsigjs\.(EcdsaSha\d+|HmacSha\d+|Sha\d+)$', full: true, as: any}
+    - {match: '^xmldsigjs\.RsaPkcs1Sha(\d+)$', full: true, alg: 'RSASSA-PKCS1-SHA-$1'}
+    - {match: '^xmldsigjs\.RsaPssWithoutParamsSha(\d+)$', full: true, alg: 'RSASSA-PSS-SHA-$1'}
     - {match: '^_?(crypto_[a-z0-9_]+)$', as: sodium, of: [sodium, nacl]}
     - {match: '^(CKM_\w+)$', as: pkcs11}
     - {match: '^@noble/hashes/[\w-]+\.([a-z0-9_]+)(?:Async)?$', full: true, as: any}
@@ -1175,12 +1276,18 @@ JavaScript:
     - {match: '^(?:@hpke/[\w-]+|hpke-js)\.Hkdf(Sha\d+)$', full: true, as: hkdf}
   strings: *texts
   methods:
+    sign: {as: hash, arg: -1, quiet: true}
+    createRsaKey: RSA
+    createEcKey: {as: curve, key: [curve], default: P-256}
     setProtectedHeader: {as: jwa, key: [alg], also: [enc]}
     setOptions: {as: rsa-scheme, key: [signingScheme], quiet: true}
     setSigningAlgorithm: {as: jwa, arg: 0, quiet: true}
     generate: {as: key, arg: 0, size: 1, curve: 1, quiet: true}
     register: {as: jwa, key: [algorithm], also: [algorithms], quiet: true}
   methods_of:
+    sign: [pkijs]
+    createRsaKey: ["@azure/keyvault-keys"]
+    createEcKey: ["@azure/keyvault-keys"]
     setProtectedHeader: [jose]
     setOptions: [node-rsa]
     setSigningAlgorithm: [njwt]
@@ -1283,7 +1390,48 @@ Java: # the rest is in java.yaml of internal/kb, for the names that an import ex
     AesSiv: AES-SIV
     AesEaxJce: AES-EAX
     ECGenParameterSpec: {as: curve, arg: 0}
+    ECNamedCurveGenParameterSpec: {as: curve, arg: 0}
+    ECNamedCurveTable.getParameterSpec: {as: curve, arg: 0}
+    ECNamedCurveTable.getByName: {as: curve, arg: 0}
+    CustomNamedCurves.getByName: {as: curve, arg: 0}
+    SECNamedCurves.getByName: {as: curve, arg: 0}
+    NISTNamedCurves.getByName: {as: curve, arg: 0}
+    SecretKeySpec: {as: "java:KeyGenerator", arg: -1, quiet: true}
+    AlgorithmParameters.getInstance: {as: "java:KeyGenerator", arg: 0, quiet: true}
+    AlgorithmParameterGenerator.getInstance: {as: "java:KeyPairGenerator", arg: 0, quiet: true}
+    PSSParameterSpec: RSASSA-PSS
+    OAEPParameterSpec: RSAES-OAEP
+    RSAKeyGenParameterSpec: {alg: RSA, size: 0}
     KeyTemplates.get: {as: "java:KeyTemplates", arg: 0}
+    setEnabledProtocols: {as: tls, arg: 0, quiet: true}
+    setEnabledCipherSuites: {as: suite, arg: 0, quiet: true}
+  strings:
+    - {match: '^((?:TLS|SSL)_[A-Za-z0-9]+_WITH_[A-Z0-9_]+|TLS_(?:AES|CHACHA20)_[A-Z0-9_]+_SHA\d+)$', as: suite}
+  texts:
+    KeyProperties.KEY_ALGORITHM_RSA: RSA
+    KeyProperties.KEY_ALGORITHM_EC: EC
+    KeyProperties.KEY_ALGORITHM_XDH: XDH
+    KeyProperties.KEY_ALGORITHM_AES: AES
+    KeyProperties.KEY_ALGORITHM_3DES: DESede
+    KeyProperties.KEY_ALGORITHM_HMAC_SHA1: HmacSHA1
+    KeyProperties.KEY_ALGORITHM_HMAC_SHA224: HmacSHA224
+    KeyProperties.KEY_ALGORITHM_HMAC_SHA256: HmacSHA256
+    KeyProperties.KEY_ALGORITHM_HMAC_SHA384: HmacSHA384
+    KeyProperties.KEY_ALGORITHM_HMAC_SHA512: HmacSHA512
+    KeyProperties.BLOCK_MODE_ECB: ECB
+    KeyProperties.BLOCK_MODE_CBC: CBC
+    KeyProperties.BLOCK_MODE_CTR: CTR
+    KeyProperties.BLOCK_MODE_GCM: GCM
+    KeyProperties.ENCRYPTION_PADDING_NONE: NoPadding
+    KeyProperties.ENCRYPTION_PADDING_PKCS7: PKCS7Padding
+    KeyProperties.ENCRYPTION_PADDING_RSA_PKCS1: PKCS1Padding
+    KeyProperties.ENCRYPTION_PADDING_RSA_OAEP: OAEPPadding
+    KeyProperties.DIGEST_MD5: MD5
+    KeyProperties.DIGEST_SHA1: SHA-1
+    KeyProperties.DIGEST_SHA224: SHA-224
+    KeyProperties.DIGEST_SHA256: SHA-256
+    KeyProperties.DIGEST_SHA384: SHA-384
+    KeyProperties.DIGEST_SHA512: SHA-512
 
 C#:
   bouncy_castle: true
@@ -1537,6 +1685,7 @@ C#:
     - {match: '^((?:[A-Z0-9_+!@=-]+[: ])*(?:(?:ECDHE|DHE|EDH|ECDH)-(?:RSA|ECDSA|DSS)-[A-Z0-9-]+|TLS_[A-Z0-9_]+_SHA(?:256|384))[: ][A-Z0-9_+!@=: -]*)$', as: suites}
     - {match: '^(http://www\.w3\.org/\S+#\S+)$', as: xml}
   patterns:
+    - {match: '^(?:.+\.)?COSE\.Algorithm\.(\w+)$', full: true, as: jwa, of: [fido2netlib]}
     - {match: '^(?:.+\.)?ECCurve\.NamedCurves\.(\w+)$', full: true, as: curve}
     - {match: '^(?:.+\.)?CngAlgorithm\.ECDsa(P\d+)$', full: true, alg: 'ECDSA-$1'}
     - {match: '^(?:.+\.)?CngAlgorithm\.ECDiffieHellman(P\d+)$', full: true, alg: 'ECDH-$1'}
@@ -1669,6 +1818,15 @@ C#:
 
 Go: # what needs an argument, or is only in the source: the rest is in go.yaml of internal/kb
   names:
+    github.com/quic-go/quic-go.Dial: {tls: TLSv1.3}
+    github.com/quic-go/quic-go.DialAddr: {tls: TLSv1.3}
+    github.com/quic-go/quic-go.DialEarly: {tls: TLSv1.3}
+    github.com/quic-go/quic-go.DialAddrEarly: {tls: TLSv1.3}
+    github.com/quic-go/quic-go.Listen: {tls: TLSv1.3}
+    github.com/quic-go/quic-go.ListenAddr: {tls: TLSv1.3}
+    github.com/quic-go/quic-go.ListenEarly: {tls: TLSv1.3}
+    github.com/quic-go/quic-go.ListenAddrEarly: {tls: TLSv1.3}
+    github.com/quic-go/quic-go.Transport: {tls: TLSv1.3}
     crypto/ed25519.PublicKey: Ed25519
     crypto/ed25519.PrivateKey: Ed25519
     crypto/ed25519.NewKeyFromSeed: Ed25519
@@ -2107,6 +2265,9 @@ Rust:
     crypto.blowfish: blowfish
     crypto.rc4: rc4
   patterns:
+    - {match: '^coset\.iana\.Algorithm\.(\w+)$', full: true, as: jwa}
+    - {match: '^webauthn_rs(?:_proto|_core)?\.(?:\w+\.)*COSEAlgorithm\.(?:INSECURE_)?(\w+)$', full: true, as: jwa}
+    - {match: '^aws_sdk_kms\.types\.\w+Spec\.(\w+)$', full: true, as: const}
     - {match: '^(?:.+\.)?Cipher\.((?:aes|camellia_?|cast5|chacha20|des|idea|sm4|rc2|rc4|bf|seed)_?\w*)$', full: true, as: cipher}
     - {match: '^(?:.+\.)?MessageDigest\.(md5|sha\w+|ripemd160|sm3)$', full: true, as: any}
     - {match: '^(?:.+\.)?Md\.(md5|sha\w+|ripemd160|sm3)$', full: true, as: any, of: [openssl]}
@@ -2256,10 +2417,6 @@ Rust:
     - {match: '^sodiumoxide\.crypto\.secretstream$', full: true, alg: XChaCha20-Poly1305}
     - {match: '^sodiumoxide\.crypto\.aead$', full: true, alg: XChaCha20-Poly1305}
   strings:
-    - {match: '^Noise(?:PSK)?_[A-Z0-9a-z+]+_25519(?:\+\w+)?_ChaChaPoly_(SHA256|SHA512)$', alg: 'X25519 ChaCha20-Poly1305 $1'}
-    - {match: '^Noise(?:PSK)?_[A-Z0-9a-z+]+_25519(?:\+\w+)?_AESGCM_(SHA256|SHA512)$', alg: 'X25519 AES-256-GCM $1'}
-    - {match: '^Noise(?:PSK)?_[A-Z0-9a-z+]+_25519(?:\+\w+)?_ChaChaPoly_(BLAKE2[bs])$', alg: 'X25519 ChaCha20-Poly1305 $1'}
-    - {match: '^Noise(?:PSK)?_[A-Z0-9a-z+]+_25519(?:\+\w+)?_AESGCM_(BLAKE2[bs])$', alg: 'X25519 AES-256-GCM $1'}
   suffixes:
     MessageDigest.md5: MD5
     MessageDigest.sha1: SHA-1

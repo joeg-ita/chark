@@ -94,6 +94,7 @@ keycloak:
   crypto/Algorithm: {"*": {as: jwa}}
   jose/jws/Algorithm: {"*": {as: jwa}}
   jose/jwe/JWEConstants: {"*": {as: jwa}}
+  saml/SignatureAlgorithm: {"*": {as: const}}
 paseto/jpaseto:
   Pasetos/V1: {LOCAL: &v1local AES-256-CTR HMAC-SHA-384 HKDF-SHA-384, PUBLIC: &v1public RSASSA-PSS-SHA-384}
   Pasetos/V2: {LOCAL: &v2local XChaCha20-Poly1305 BLAKE2b, PUBLIC: &v2public Ed25519}
@@ -532,6 +533,23 @@ bouncycastle:
   pqc/jcajce/spec/LMSParameterSpec: LMS
   pqc/jcajce/spec/LMSKeyGenParameterSpec: LMS
   operator/jcajce/JcaContentSignerBuilder: {new: {as: "java:Signature", arg: 0}}
+  operator/DefaultSignatureAlgorithmIdentifierFinder: {find: {as: "java:Signature", arg: 0, quiet: true}}
+  openssl/PKCS8Generator: *bc
+  openssl/jcajce/JceOpenSSLPKCS8EncryptorBuilder: *bc
+  tls/CipherSuite: {"*": {as: suite}}
+  tls/ProtocolVersion: {"*": {as: tls}}
+  tls/NamedGroup: {"*": {as: group}}
+  crypto/fips/FipsSHS: *bc
+  crypto/fips/FipsAES: AES
+  crypto/fips/FipsTripleDES: 3DES
+  crypto/fips/FipsRSA: {PKCS1v1_5: RSASSA-PKCS1, PSS: RSASSA-PSS, WRAP_PKCS1v1_5: RSAES-PKCS1, WRAP_OAEP: RSAES-OAEP, KTS_OAEP: RSAES-OAEP, "*": RSA}
+  crypto/fips/FipsDSA: DSA
+  crypto/fips/FipsDH: DH
+  crypto/fips/FipsEC: {DSA: ECDSA, DDSA: ECDSA, DH: ECDH, CDH: ECDH, MQV: MQV, CDHU: ECDH, "*": EC}
+  crypto/fips/FipsEdEC: {Ed448: Ed448, Ed448ph: Ed448, Ed25519: Ed25519, Ed25519ph: Ed25519}
+  crypto/fips/FipsKDF: {CONCATENATION: ConcatKDF, X963: X9.63-KDF, HKDF: HKDF, HKDF_KEY_BUILDER: HKDF, COUNTER_MODE: SP800-108, FEEDBACK_MODE: SP800-108, DOUBLE_PIPELINE_ITERATION_MODE: SP800-108, TLS1_0: TLS-PRF, TLS1_1: TLS-PRF, TLS1_2: TLS-PRF}
+  crypto/fips/FipsPBKD: PBKDF2
+  crypto/fips/FipsLMS: LMS
   cms/jcajce/JcaSimpleSignerInfoGeneratorBuilder: {build: {as: "java:Signature", arg: 0}}
   openssl/jcajce/JcePEMEncryptorBuilder: {new: {as: cipher, arg: 0}}
 
@@ -559,3 +577,76 @@ azure/security/keyvault/keys:
   models/CreateRsaKeyOptions: RSA
 google/cloud/kms/v1:
   CryptoKeyVersion/CryptoKeyVersionAlgorithm: {"*": {as: const}}
+
+# Android.
+android/security/keystore:
+  KeyProperties:
+    "*": {as: const}
+    KEY_ALGORITHM_RSA: RSA
+    KEY_ALGORITHM_EC: EC
+    KEY_ALGORITHM_XDH: X25519
+    KEY_ALGORITHM_AES: AES
+    KEY_ALGORITHM_3DES: 3DES
+    KEY_ALGORITHM_HMAC_SHA1: HMAC-SHA-1
+    KEY_ALGORITHM_HMAC_SHA224: HMAC-SHA-224
+    KEY_ALGORITHM_HMAC_SHA256: HMAC-SHA-256
+    KEY_ALGORITHM_HMAC_SHA384: HMAC-SHA-384
+    KEY_ALGORITHM_HMAC_SHA512: HMAC-SHA-512
+    ENCRYPTION_PADDING_RSA_OAEP: RSAES-OAEP
+    ENCRYPTION_PADDING_RSA_PKCS1: RSAES-PKCS1
+    SIGNATURE_PADDING_RSA_PSS: RSASSA-PSS
+    SIGNATURE_PADDING_RSA_PKCS1: RSASSA-PKCS1
+    DIGEST_MD5: MD5
+    DIGEST_SHA1: SHA-1
+    DIGEST_SHA224: SHA-224
+    DIGEST_SHA256: SHA-256
+    DIGEST_SHA384: SHA-384
+    DIGEST_SHA512: SHA-512
+androidx/security/crypto:
+  EncryptedSharedPreferences/PrefKeyEncryptionScheme: {AES256_SIV: AES-256-SIV}
+  EncryptedSharedPreferences/PrefValueEncryptionScheme: {AES256_GCM: AES-256-GCM}
+  EncryptedFile/FileEncryptionScheme: {AES256_GCM_HKDF_4KB: AES-256-GCM HKDF-SHA-256}
+  MasterKey/KeyScheme: {AES256_GCM: AES-256-GCM}
+  MasterKeys: {AES256_GCM_SPEC: AES-256-GCM}
+sqlcipher/database:
+  SQLiteDatabase: {openOrCreateDatabase: AES-256-CBC PBKDF2, openDatabase: AES-256-CBC PBKDF2, loadLibs: AES-256-CBC PBKDF2}
+  SQLiteOpenHelper: AES-256-CBC PBKDF2
+zetetic/database/sqlcipher:
+  SQLiteDatabase: {openOrCreateDatabase: AES-256-CBC PBKDF2, openDatabase: AES-256-CBC PBKDF2}
+  SQLiteOpenHelper: AES-256-CBC PBKDF2
+  SupportOpenHelperFactory: AES-256-CBC PBKDF2
+
+# WebAuthn, one-time passwords and certificates.
+yubico/webauthn:
+  data/COSEAlgorithmIdentifier: {"*": {as: jwa}}
+webauthn4j:
+  data/SignatureAlgorithm: {"*": {as: jwa}}
+  data/attestation/statement/COSEAlgorithmIdentifier: {"*": {as: jwa}}
+  data/attestation/authenticator/Curve: {"*": {as: const}}
+warrenstrange/googleauth:
+  HmacHashFunction: {"*": {as: const}}
+  GoogleAuthenticator: HMAC
+turingcomplete/kotlinonetimepassword:
+  HmacAlgorithm: {"*": {as: mac}}
+  GoogleAuthenticator: HMAC-SHA-1
+shredzone/acme4j:
+  util/KeyPairUtils: {createECKeyPair: {as: curve, arg: 0}}
+
+# PDF and ZIP.
+itextpdf:
+  signatures/PrivateKeySignature: {new: {as: hash, arg: 1}}
+  kernel/pdf/EncryptionConstants: {STANDARD_ENCRYPTION_40: RC4, STANDARD_ENCRYPTION_128: RC4, ENCRYPTION_AES_128: AES-128-CBC, ENCRYPTION_AES_256: AES-256-CBC, ENCRYPTION_AES_GCM: AES-256-GCM}
+  text/pdf/PdfWriter: &pdfwriter {STANDARD_ENCRYPTION_40: RC4, STANDARD_ENCRYPTION_128: RC4, ENCRYPTION_AES_128: AES-128-CBC, ENCRYPTION_AES_256: AES-256-CBC, ENCRYPTION_AES_256_V3: AES-256-CBC}
+  text/pdf/security/DigestAlgorithms: {"*": {as: const}}
+  text/pdf/security/PrivateKeySignature: {new: {as: hash, arg: 1}}
+openpdf:
+  text/pdf/PdfWriter: *pdfwriter
+lowagie: # OpenPDF before 3
+  text/pdf/PdfWriter: *pdfwriter
+europa/esig/dss/enumerations:
+  DigestAlgorithm: {"*": {as: const}}
+  SignatureAlgorithm: {"*": {as: const}}
+  EncryptionAlgorithm: {"*": {as: const}}
+lingala/zip4j:
+  model/enums/EncryptionMethod: {AES: AES}
+  model/enums/AesKeyStrength: {KEY_STRENGTH_128: AES-128, KEY_STRENGTH_192: AES-192, KEY_STRENGTH_256: AES-256}

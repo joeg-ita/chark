@@ -377,7 +377,7 @@ func TestLibrariesOnce(t *testing.T) {
 
 // Every library that JavaAPI knows has its packages.
 func TestJavaPackages(t *testing.T) {
-	platform := []string{"xml/crypto/dsig", "openquantumsafe"} // of the JDK, and liboqs-java, which is in no registry
+	platform := []string{"xml/crypto/dsig", "android/security/keystore", "openquantumsafe"} // of the JDK and of Android, and liboqs-java, which is in no registry
 	known := Imports("maven")
 	for _, l := range javaLibs {
 		for _, j := range l {

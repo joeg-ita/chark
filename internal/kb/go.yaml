@@ -19,6 +19,11 @@ modules:
   github.com/xdg/pbkdf2: github.com/xdg-go/pbkdf2
   golang.org/x/crypto/openpgp: github.com/ProtonMail/go-crypto/openpgp
   github.com/go-crypt/x: golang.org/x/crypto
+  github.com/lucas-clemente/quic-go: github.com/quic-go/quic-go
+  github.com/smallstep/pkcs7: go.mozilla.org/pkcs7
+  github.com/digitorus/pkcs7: go.mozilla.org/pkcs7
+  github.com/mozilla-services/pkcs7: go.mozilla.org/pkcs7
+  github.com/fullsailor/pkcs7: go.mozilla.org/pkcs7
   github.com/go-webauthn/x/crypto/secp256k1: github.com/decred/dcrd/dcrec/secp256k1
 
 # Packages whose name is not the last part of the path, without "go-" and "-go".
@@ -299,7 +304,40 @@ members:
   filippo.io/hpke:
     - {match: '^((?:HKDF|AES|ChaCha|MLKEM)\w+)$', as: const}
   crypto/hpke:
-    - {match: '^((?:HKDF|AES|ChaCha|MLKEM)\w+)$', as: const}
+    - {match: '^((?:HKDF|AES|ChaCha|MLKEM|SHAKE)\w+)$', as: const}
+    - {match: '^NewMLKEM(?:Private|Public)Key$', alg: ML-KEM}
+    - {match: '^DHKEM$', alg: ECDH}
+  crypto/mldsa:
+    - {match: '^(MLDSA\d+)$', as: const}
+  crypto/mlkem: &mlkem
+    - {match: '^(?:Encapsulate|(?:New)?(?:De|En)capsulationKey)(\d+)$', name: MLKEM$1, as: const}
+  crypto/mlkem/mlkemtest: *mlkem
+  crypto/ecdh:
+    - {match: '^(?:Private|Public)Key$', alg: ECDH}
+  github.com/go-webauthn/webauthn/protocol/webauthncose:
+    - {match: '^Alg(\w+)$', as: jwa}
+  github.com/veraison/go-cose:
+    - {match: '^Algorithm(\w+)$', as: jwa}
+    - {match: '^Curve(P\d+)$', as: curve}
+    - {match: '^Curve(X25519|X448|Ed25519|Ed448)$', as: const}
+  github.com/flynn/noise:
+    - {match: '^DH25519$', alg: X25519}
+    - {match: '^CipherAESGCM$', alg: AES-256-GCM}
+    - {match: '^CipherChaChaPoly$', alg: ChaCha20-Poly1305}
+    - {match: '^Hash(\w+)$', as: const}
+  github.com/go-acme/lego/certcrypto:
+    - {match: '^EC(256|384)$', name: P-$1, as: curve}
+    - {match: '^RSA\d+$', alg: RSA}
+  github.com/caddyserver/certmagic:
+    - {match: '^(P256|P384)$', as: curve}
+    - {match: '^ED25519$', alg: Ed25519}
+    - {match: '^RSA\d+$', alg: RSA}
+  go.mozilla.org/pkcs7:
+    - {match: '^(?:OID)?(?:Encryption|Digest)Algorithm(\w+)$', as: const}
+  software.sslmate.com/src/go-pkcs12:
+    - {match: '^Modern(?:2023|2026)?$', alg: AES-256-CBC PBKDF2-HMAC-SHA-256 HMAC-SHA-256}
+    - {match: '^Legacy(?:DES)?$', alg: 3DES-CBC HMAC-SHA-1}
+    - {match: '^LegacyRC2$', alg: RC2-CBC 3DES-CBC HMAC-SHA-1}
   github.com/pquerna/otp:
     - {match: '^Algorithm(\w+)$', as: mac}
   github.com/libp2p/go-libp2p/core/crypto:
@@ -340,10 +378,16 @@ members:
     - {match: '^NewGCM', alg: AES-GCM}
   golang.org/x/crypto/sha3:
     - {match: '^(?:New|Sum)(\d+)$', name: SHA3-$1, as: const}
-    - {match: '^(?:NewC?Shake|ShakeSum)(\d+)$', name: SHAKE$1, as: const}
+    - {match: '^(?:NewShake|ShakeSum)(\d+)$', name: SHAKE$1, as: const}
+    - {match: '^NewCShake(128)$', alg: cSHAKE128}
+    - {match: '^NewCShake(256)$', alg: cSHAKE256}
+    - {match: '^ShakeHash$', alg: SHA-3}
   crypto/sha3:
     - {match: '^(?:New|Sum)(\d+)$', name: SHA3-$1, as: const}
-    - {match: '^(?:New|Sum)C?SHAKE(\d+)$', name: SHAKE$1, as: const}
+    - {match: '^(?:New|Sum)SHAKE(\d+)$', name: SHAKE$1, as: const}
+    - {match: '^NewCSHAKE128$', alg: cSHAKE128}
+    - {match: '^NewCSHAKE256$', alg: cSHAKE256}
+    - {match: '^SHA(?:3|KE)$', alg: SHA-3}
 
 functions:
   crypto/aes.NewCipher: AES
@@ -355,6 +399,7 @@ functions:
   crypto/des.NewCipher: DES
   crypto/des.NewTripleDESCipher: 3DES
   crypto/rc4.NewCipher: RC4
+  crypto/rc4.Cipher: RC4
   crypto/md5.New: MD5
   crypto/md5.Sum: MD5
   crypto/sha1.New: SHA-1
@@ -368,6 +413,9 @@ functions:
   crypto/sha512.New384: SHA-384
   crypto/sha512.Sum384: SHA-384
   crypto/sha512.New512_256: SHA-512/256
+  crypto/sha512.Sum512_256: SHA-512/256
+  crypto/sha512.New512_224: SHA-512/224
+  crypto/sha512.Sum512_224: SHA-512/224
   crypto/sha3.New256: SHA3-256
   crypto/sha3.New384: SHA3-384
   crypto/sha3.New512: SHA3-512
@@ -395,10 +443,13 @@ functions:
   crypto/internal/fips140/rsa.VerifyPSS: RSASSA-PSS
   crypto/rsa.EncryptPKCS1v15: RSAES-PKCS1
   crypto/rsa.DecryptPKCS1v15: RSAES-PKCS1
+  crypto/rsa.DecryptPKCS1v15SessionKey: RSAES-PKCS1
   crypto/rsa.EncryptOAEP: RSAES-OAEP
   crypto/rsa.DecryptOAEP: RSAES-OAEP
   crypto/internal/fips140/rsa.DecryptOAEP: RSAES-OAEP
   crypto/internal/fips140/rsa.EncryptOAEP: RSAES-OAEP
+  crypto/dsa.GenerateKey: DSA
+  crypto/dsa.GenerateParameters: DSA
   crypto/dsa.Sign: DSA
   crypto/dsa.Verify: DSA
   crypto/ecdsa.GenerateKey: ECDSA
@@ -498,6 +549,24 @@ functions:
   golang.org/x/crypto/ed25519.NewKeyFromSeed: Ed25519
   golang.org/x/crypto/ed25519.Sign: Ed25519
   golang.org/x/crypto/ed25519.Verify: Ed25519
+  golang.org/x/crypto/blake2b.XOF: BLAKE2b
+  golang.org/x/crypto/blake2s.XOF: BLAKE2s
+  golang.org/x/crypto/blowfish.Cipher: Blowfish
+  golang.org/x/crypto/blowfish.ExpandKey: Blowfish
+  golang.org/x/crypto/cast5.Cipher: CAST5
+  golang.org/x/crypto/chacha20.Cipher: ChaCha20
+  golang.org/x/crypto/chacha20.HChaCha20: XChaCha20
+  golang.org/x/crypto/ed25519.PrivateKey: Ed25519
+  golang.org/x/crypto/ed25519.PublicKey: Ed25519
+  golang.org/x/crypto/hkdf.Expand: HKDF
+  golang.org/x/crypto/poly1305.MAC: Poly1305
+  golang.org/x/crypto/salsa20/salsa.Core208: Salsa20
+  golang.org/x/crypto/salsa20/salsa.HSalsa20: XSalsa20
+  golang.org/x/crypto/salsa20/salsa.XORKeyStream: Salsa20
+  golang.org/x/crypto/sha3.NewLegacyKeccak512: Keccak-512
+  golang.org/x/crypto/ssh.FingerprintLegacyMD5: MD5
+  golang.org/x/crypto/ssh.FingerprintSHA256: SHA-256
+  golang.org/x/crypto/twofish.Cipher: Twofish
   filippo.io/age.Encrypt: ChaCha20-Poly1305
   filippo.io/age.Decrypt: ChaCha20-Poly1305
   filippo.io/age.GenerateX25519Identity: X25519

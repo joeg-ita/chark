@@ -26,10 +26,10 @@ func TestAnalyze(t *testing.T) {
 	if err := a.Analyze(context.Background(), s); err != nil || len(s.PQC.Profiles) != 2 || s.PQC.Asset("k-cert").Deadline != "2035-12-31" {
 		t.Errorf("%v, %+v", err, s.PQC)
 	}
-	if err := a.Assess(s, []string{"acme", "cnsa2", "acme"}); err != nil || len(s.PQC.Profiles) != 2 || s.PQC.Asset("k-cert").Deadline != "2028-06-30" {
+	if err := a.Assess(s, []string{"acme", "cnsa2", "acme"}, s.Metadata.StartedAt); err != nil || len(s.PQC.Profiles) != 2 || s.PQC.Asset("k-cert").Deadline != "2028-06-30" {
 		t.Errorf("%v, %+v", err, s.PQC)
 	}
-	if err := a.Assess(s, []string{"x"}); err == nil || !strings.Contains(err.Error(), "acme, bsi-tr-02102, cnsa2") {
+	if err := a.Assess(s, []string{"x"}, s.Metadata.StartedAt); err == nil || !strings.Contains(err.Error(), "acme, bsi-tr-02102, cnsa2") {
 		t.Errorf("unknown profile: %v", err)
 	}
 	if len(a.Requires()) == 0 || len(a.Provides()) == 0 {
@@ -60,7 +60,7 @@ func TestWrite(t *testing.T) {
 	s.Components = append(s.Components, &model.Component{ID: "bc", Ecosystem: "maven", Group: "org.bouncycastle", Name: "bcprov-jdk18on", Version: "1.70"},
 		&model.Component{ID: "bc2", Ecosystem: "maven", Group: "org.bouncycastle", Name: "bcprov-jdk18on", Version: "1.70"})
 	s.Asset("k-cert").Name = "evil\x1b[31m\nname"
-	if err := a.Assess(s, []string{"nist-ir8547", "cnsa2"}); err != nil {
+	if err := a.Assess(s, []string{"nist-ir8547", "cnsa2"}, s.Metadata.StartedAt); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.Write(context.Background(), s, a.Formats()[0], &b); err != nil {

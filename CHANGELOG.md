@@ -7,6 +7,7 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 - Cryptography: the evidence of a use says which library the code calls. In `chark-json` it has `api` and `library`, the ID of the component. Scan again to have them.
 - `chark pqc`: the plan of a repository says how to do each step, which was missing: the version of the libraries to upgrade to, first of those that the code calls, or that no known version is enough. In `chark-json` a step has `libraries`.
 - `chark pqc` and the `html` format: the plan of a repository with more modules has a step for each of them, with the libraries that it can use. A module is a directory with a manifest, such as `package.json` or `pom.xml`. In `chark-json` a step has `module`, and `metadata.modules` is the list. Scan again to have them.
+- The reports, the comparisons and the policies say what is allowed today for post-quantum cryptography, no longer on the day of the scan: a deadline that has passed counts also without a new scan, so a policy can begin to fail. The profiles are those of the scan, as this version of the server has them. The results that are stored do not change.
 
 ## 0.3.0 (2026-12-30)
 

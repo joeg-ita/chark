@@ -24,6 +24,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/joeg-ita/chark/internal/app"
 	"github.com/joeg-ita/chark/internal/config"
 	"github.com/joeg-ita/chark/internal/diff"
 	"github.com/joeg-ita/chark/internal/gitfetch"
@@ -38,6 +39,7 @@ import (
 	"github.com/joeg-ita/chark/pkg/api"
 	"github.com/joeg-ita/chark/pkg/model"
 	"github.com/joeg-ita/chark/pkg/plugin"
+	"github.com/joeg-ita/chark/plugins/analyze/pqc"
 	"github.com/joeg-ita/chark/plugins/report/native"
 )
 
@@ -572,7 +574,7 @@ func (s *Service) Diff(from, to []byte, disabled []string) (*api.ScanDiff, error
 		if scans[i], err = decode(b); err != nil {
 			return nil, err
 		}
-		if err := assess(reg, scans[i], nil); err != nil {
+		if err := s.assess(reg, scans[i], nil); err != nil {
 			return nil, err
 		}
 	}
@@ -580,31 +582,54 @@ func (s *Service) Diff(from, to []byte, disabled []string) (*api.ScanDiff, error
 }
 
 // Evaluate applies some policies to the result of a scan.
-func (s *Service) Evaluate(ctx context.Context, result []byte, policies []policy.Policy) ([]policy.Violation, error) {
+func (s *Service) Evaluate(ctx context.Context, result []byte, disabled []string, policies []policy.Policy) ([]policy.Violation, error) {
 	scan, err := decode(result)
 	if err != nil {
+		return nil, err
+	}
+	// Only this plugin is needed: the external ones are not started.
+	reg := app.NewPlugins()
+	defer reg.Close()
+	if s.Engine.PluginEnabled(pqc.Name, true) && !slices.Contains(disabled, pqc.Name) {
+		if err := reg.Activate(pqc.Name, s.Engine.PluginConfig(pqc.Name), s.logger); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.assess(reg, scan, nil); err != nil {
 		return nil, err
 	}
 	return policy.Evaluate(ctx, scan, policies, s.now())
 }
 
-// assess applies the profiles for post-quantum cryptography that were asked for. A scan made
-// before there were any gets the default ones.
-func assess(reg *plugin.Registry, scan *model.Scan, profiles []string) error {
-	if scan.PQC != nil && len(profiles) == 0 {
-		return nil
+// assess applies the profiles for post-quantum cryptography that were asked for, or those of the
+// scan. What was allowed on the day of the scan may not be today: the statuses are those of
+// today, unless the scan was asked for a day of the past. The result that is stored does not
+// change. A scan made before there were any profiles gets the default ones.
+func (s *Service) assess(reg *plugin.Registry, scan *model.Scan, profiles []string) error {
+	day, asked := s.now(), len(profiles) > 0
+	if v := scan.Metadata.VulnDB; v != nil && v.AsOf != nil {
+		day = scan.Metadata.StartedAt
+	}
+	if scan.PQC != nil && !asked {
+		for _, p := range scan.PQC.Profiles {
+			profiles = append(profiles, p.ID)
+		}
 	}
 	for _, a := range plugin.Of[plugin.Analyzer](reg) {
 		if p, ok := a.(interface {
-			Assess(s *model.Scan, profiles []string) error
+			Assess(s *model.Scan, profiles []string, day time.Time) error
 		}); ok {
-			if err := p.Assess(scan, profiles); err != nil {
+			err := p.Assess(scan, profiles, day)
+			if err != nil && !asked && scan.PQC != nil {
+				return nil // the server has no longer a profile: the assessment of the scan has its own date
+			}
+			if err != nil {
 				return fmt.Errorf("%w: %w", ErrProfile, err)
 			}
 			return nil
 		}
 	}
-	if len(profiles) > 0 {
+	if asked {
 		return fmt.Errorf("%w: the plugin that applies them is disabled", ErrProfile)
 	}
 	return nil
@@ -626,7 +651,7 @@ func (s *Service) Report(ctx context.Context, result []byte, disabled []string, 
 		if err != nil {
 			return nil, err
 		}
-		if err := assess(reg, scan, profiles); err != nil {
+		if err := s.assess(reg, scan, profiles); err != nil {
 			return nil, err
 		}
 		var buf bytes.Buffer

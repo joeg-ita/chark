@@ -259,6 +259,62 @@ func TestDirectoryLikeTheEngine(t *testing.T) {
 	f.empty()
 }
 
+// A deadline that passes counts without a new scan, and the result does not change.
+func TestReadinessToday(t *testing.T) {
+	f, ctx := setup(t, nil), context.Background()
+	sc := f.upload(store.KindFile, "sshd_config", []byte("HostKey /etc/ssh/ssh_host_rsa_key\nKexAlgorithms ecdh-sha2-nistp256\n"), "{}")
+	f.start(f.svc)
+	f.finished(sc.ID, store.Succeeded)
+	raw, err := f.st.ScanResult(ctx, sc.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := []policy.Policy{{Name: "p", Rego: "package chark\ndeny contains a.asset if { some a in input.pqc.assets; a.status == \"disallowed\" }"}}
+	count := func(svc *Service, raw []byte, disabled ...string) int {
+		t.Helper()
+		vs, err := svc.Evaluate(ctx, raw, disabled, rules)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(vs)
+	}
+	later := *f.svc
+	later.now = func() time.Time { return time.Date(2036, 1, 1, 0, 0, 0, 0, time.UTC) }
+	if now, then := count(f.svc, raw), count(&later, raw); now != 0 || then == 0 {
+		t.Errorf("disallowed: %d now, %d in 2036", now, then)
+	}
+	if n := count(&later, raw, "pqc"); n != 0 {
+		t.Errorf("without the plugin the assessment is that of the scan: %d", n)
+	}
+	if b, err := later.Report(ctx, raw, nil, "pqc"); err != nil || !bytes.Contains(b, []byte("on 2036-01-01")) || !bytes.Contains(b, []byte("eu-pqc-roadmap")) {
+		t.Errorf("report: %s, %v", b, err)
+	}
+
+	edit := func(change func(*model.Scan)) []byte {
+		scan, err := decode(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		change(scan)
+		b, err := encode(scan)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	past := edit(func(s *model.Scan) { s.Metadata.VulnDB = &model.VulnDB{AsOf: &s.Metadata.StartedAt} })
+	if n := count(&later, past); n != 0 {
+		t.Errorf("a scan of a day of the past: %d", n)
+	}
+	gone := edit(func(s *model.Scan) { s.PQC.Profiles[0].ID = "gone" })
+	if n := count(&later, gone); n != 0 {
+		t.Errorf("a profile that is no longer there: %d", n)
+	}
+	if n := count(&later, edit(func(s *model.Scan) { s.PQC = nil })); n == 0 {
+		t.Error("a scan without an assessment gets the default one")
+	}
+}
+
 func TestFileAndReports(t *testing.T) {
 	f := setup(t, nil)
 	sc := f.upload(store.KindFile, "go.mod", []byte(goMod), "{}")
@@ -300,10 +356,10 @@ func TestFileAndReports(t *testing.T) {
 	if d, err := f.svc.Diff(raw, raw, nil); err != nil || len(d.Components) != 0 || len(d.Unchecked) == 0 {
 		t.Errorf("diff: %+v, %v", d, err)
 	}
-	if vs, err := f.svc.Evaluate(ctx, raw, []policy.Policy{{Name: "p", Rego: "package chark\ndeny contains input.metadata.target.name if true"}}); err != nil || len(vs) != 1 {
+	if vs, err := f.svc.Evaluate(ctx, raw, nil, []policy.Policy{{Name: "p", Rego: "package chark\ndeny contains input.metadata.target.name if true"}}); err != nil || len(vs) != 1 {
 		t.Errorf("policy: %+v, %v", vs, err)
 	}
-	if _, err := f.svc.Evaluate(ctx, []byte("x"), nil); err == nil {
+	if _, err := f.svc.Evaluate(ctx, []byte("x"), nil, nil); err == nil {
 		t.Error("policy on something that is not a result")
 	}
 	if _, err := f.svc.Diff(raw, []byte("x"), nil); err == nil {

@@ -137,7 +137,11 @@ func (s *Server) evaluate(q *request, ps []policy.Policy, exceptions []store.Exc
 	if err != nil {
 		return nil, err
 	}
-	vs, err := s.Jobs.Evaluate(q.Context(), result, ps)
+	pr, err := toProject(q.project)
+	if err != nil {
+		return nil, err
+	}
+	vs, err := s.Jobs.Evaluate(q.Context(), result, pr.Settings.DisabledPlugins, ps)
 	if errors.Is(err, policy.ErrInvalid) {
 		return nil, invalid("%v", err)
 	}

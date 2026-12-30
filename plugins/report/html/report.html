@@ -46,6 +46,7 @@ code { font-size: .85em; overflow-wrap: anywhere; }
 {{end}}{{end}}
 {{with .PQC}}<h2 id="pqc">Post-quantum migration plan</h2>
 <p>{{$.Summary}}.</p>
+<p class="muted">What is allowed on {{.AsOf}}, for:</p>
 <ul>{{range .Profiles}}<li>{{if .Source}}<a href="{{.Source}}" rel="noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}}{{if .Edition}} ({{.Edition}}){{end}}</li>{{end}}</ul>
 {{if $.Used}}{{template "steps" $.Used}}{{else}}<p>Nothing that is surely used has to change for these profiles.</p>{{end}}
 {{if $.Weak}}<details><summary>To replace regardless of quantum computers: {{len $.Weak}} kinds of work</summary>

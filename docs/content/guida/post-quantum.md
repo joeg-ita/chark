@@ -63,6 +63,7 @@ The [built-in profiles](https://github.com/joeg-ita/chark/tree/master/internal/p
 
 - Under each step there is how to do it: first the libraries that [your code calls](crittografia.md#called), then the others of the target in the same languages, and the platform. `no version known to chark has a post-quantum replacement` means that upgrading that library is not enough: the code has to use another one, or wait.
 - In a repository with more modules the steps are of each module: `shop, in services/web` is the code under the nearest directory with a manifest, such as `package.json`, `pom.xml` or `go.mod`. Only the libraries that the module can use are named.
+- The statuses are those of the day of the report, not of the scan: a scan of December says in January what is allowed in January. So a [policy](policy.md) can stop a release whose code did not change. The report names the day. A scan made with `--as-of` keeps its own.
 - An RSA or EC key can sign or establish keys: if the code does not say which, the nearest date counts.
 - What is only linked in a Go binary is apart, because nothing shows that it runs.
 - With TLS 1.3 and SSH the key exchange is negotiated: without a configuration that names the groups, the plan says that it is not known.

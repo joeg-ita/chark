@@ -74,7 +74,13 @@ func (a *algorithm) public() bool {
 // Assess returns the readiness of a scan, at the day of the scan: the same scan and profiles
 // always give the same result.
 func Assess(s *model.Scan, profiles []*Profile) *model.PQC {
-	as := &assessor{scan: s, profiles: profiles, out: &model.PQC{AsOf: s.Metadata.StartedAt.UTC().Format(time.DateOnly)}, hybrid: map[model.Evidence]bool{}}
+	return AssessAt(s, profiles, s.Metadata.StartedAt)
+}
+
+// AssessAt returns the readiness of a scan at another day: the statuses change with time, also
+// if nothing else does.
+func AssessAt(s *model.Scan, profiles []*Profile, day time.Time) *model.PQC {
+	as := &assessor{scan: s, profiles: profiles, out: &model.PQC{AsOf: day.UTC().Format(time.DateOnly)}, hybrid: map[model.Evidence]bool{}}
 	for _, p := range profiles {
 		as.out.Profiles = append(as.out.Profiles, model.PQCProfile{ID: p.ID, Title: p.Title, Source: p.Source, Edition: p.Edition})
 	}

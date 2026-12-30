@@ -57,7 +57,8 @@ Flusso: `cli` → API → `jobs` → `app.Activate` (plugin da default, `chark-s
   - `cyclonedx-go` 0.12 nella conversione di versione (`EncodeVersion`) trasforma gli asset in `application` e perde gli zeri: per 1.6 e 1.7 si usa `Encode`, con `downgrade` per la 1.6. Lo schema accetta anche il risultato sbagliato, quindi i test controllano pure i valori.
 - **PQC** (M4): `internal/pqc` valuta gli asset con i profili (`profiles/*.yaml`, prima regola che corrisponde), `plugins/analyze/pqc` è analyzer e formato `pqc`, `plugins/report/html` riusa `Groups` e `Summary`.
   - Le date dei profili vengono solo dai documenti originali: a ogni modifica aggiornare `edition` e `checked` e la tabella scritta a mano in `TestBuiltinProfiles`. Se il documento non è leggibile va detto nel file. Le date CNSA 2.0 per categoria (fino al 2033) sono superate.
-  - La valutazione è relativa al giorno della scansione, quindi è deterministica. `jobs.Report` la rifà con `?profile=` e per le scansioni precedenti a M4.
+  - Il risultato salvato ha la valutazione del giorno della scansione, quindi è deterministico. Report, confronti e policy la rifanno alla data corrente (`jobs.assess`) con i profili della scansione o quelli di `?profile=`; una scansione con `AsOf` conserva la sua data, e così quella di cui il server non ha più un profilo.
+  - Nel piano un passo del target è di un modulo (`PQCStep.Module`): la directory con un manifest più vicina (`srclang.Manifest`, `Metadata.Modules`). `srclang.Scope` dice quali file vedono una libreria.
   - Un profilo che non tratta un algoritmo non dà alcun verdetto; "sconosciuto" non va mai presentato come sicuro. Ciò che è solo collegato in un binario (`EvidenceLinked`) resta separato.
 - I report su file sono scritti dal client su un nome temporaneo e poi rinominati (`writeFile`); al massimo un formato va su stdout.
 

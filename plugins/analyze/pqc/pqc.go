@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/joeg-ita/chark/internal/pqc"
 	"github.com/joeg-ita/chark/pkg/model"
@@ -69,11 +70,11 @@ func (*Analyzer) Requires() []string { return []string{"components", "crypto-pro
 func (*Analyzer) Provides() []string { return []string{"pqc"} }
 
 // Analyze implements plugin.Analyzer.
-func (a *Analyzer) Analyze(_ context.Context, s *model.Scan) error { return a.Assess(s, nil) }
+func (a *Analyzer) Analyze(_ context.Context, s *model.Scan) error { return a.Assess(s, nil, s.Metadata.StartedAt) }
 
 // Assess replaces the assessment of a scan, also of an old one, with that of the profiles
-// given, or of the default ones.
-func (a *Analyzer) Assess(s *model.Scan, profiles []string) error {
+// given, or of the default ones, at a day.
+func (a *Analyzer) Assess(s *model.Scan, profiles []string, day time.Time) error {
 	list := a.defaults
 	if len(profiles) > 0 {
 		var err error
@@ -81,7 +82,7 @@ func (a *Analyzer) Assess(s *model.Scan, profiles []string) error {
 			return err
 		}
 	}
-	s.PQC = pqc.Assess(s, list)
+	s.PQC = pqc.AssessAt(s, list, day)
 	return nil
 }
 

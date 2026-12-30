@@ -1,7 +1,9 @@
 package server
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -18,7 +20,7 @@ import (
 // maxVersions is how many versions are compared for a search.
 const maxVersions = 5000
 
-// search is what the two searches have in common.
+// search is what the searches have in common.
 type search struct {
 	scope store.Scope
 	after []string
@@ -60,7 +62,7 @@ func (q *request) param(name string) (string, error) {
 
 func (s *Server) coverage(q *request, in store.Scope) (api.SearchCoverage, error) {
 	c, err := s.Store.SearchCoverage(q.Context(), in, jobs.IndexFormat)
-	return api.SearchCoverage{Targets: c.Targets, NotIndexed: c.NotIndexed, Unchecked: c.Unchecked}, err
+	return api.SearchCoverage{Targets: c.Targets, NotIndexed: c.NotIndexed, Unchecked: c.Unchecked, NoCryptography: c.NoCryptography}, err
 }
 
 func place(m store.Match) api.SearchPlace {
@@ -151,6 +153,50 @@ func (s *Server) searchVulnerabilities(q *request) (any, error) {
 	for _, m := range ms {
 		out.Items = append(out.Items, api.VulnerabilityMatch{SearchPlace: place(m.Match), ID: m.ID, Severity: m.Severity, Exploited: m.Exploited, Ecosystem: m.Ecosystem,
 			Component: m.Component, Version: m.Version, Fixed: m.Fixed, Development: m.Development, Assessment: m.Status})
+	}
+	out.Coverage, err = s.coverage(q, in.scope)
+	return out, err
+}
+
+var (
+	assetTypes     = []string{model.AssetAlgorithm, model.AssetCertificate, model.AssetProtocol, model.AssetMaterial}
+	quantumClasses = []string{model.QuantumVulnerable, model.QuantumHybrid, model.QuantumResistant, model.QuantumWeak, model.QuantumUnknown}
+)
+
+func (s *Server) searchCrypto(q *request) (any, error) {
+	in, err := s.search(q, 11)
+	if err != nil {
+		return nil, err
+	}
+	var c store.CryptoQuery
+	for name, to := range map[string]*string{"name": &c.Name, "type": &c.Type, "quantum": &c.Quantum, "fingerprint": &c.Fingerprint, "library": &c.Library} {
+		if *to, err = q.param(name); err != nil {
+			return nil, err
+		}
+	}
+	if c.Type != "" && !slices.Contains(assetTypes, c.Type) {
+		return nil, invalid("type must be one of: %s", strings.Join(assetTypes, ", "))
+	}
+	if c.Quantum != "" && !slices.Contains(quantumClasses, c.Quantum) {
+		return nil, invalid("quantum must be one of: %s", strings.Join(quantumClasses, ", "))
+	}
+	if c.Fingerprint != "" { // openssl writes 0A:1B:...
+		c.Fingerprint = strings.ToLower(strings.ReplaceAll(c.Fingerprint, ":", ""))
+		if b, err := hex.DecodeString(c.Fingerprint); err != nil || len(b) != sha256.Size {
+			return nil, invalid("fingerprint must be a SHA-256, 64 hexadecimal digits")
+		}
+	}
+	if strings.Trim(c.Name, "*") == "" && c.Type == "" && c.Quantum == "" && c.Fingerprint == "" && strings.Trim(c.Library, "*") == "" {
+		return nil, invalid("name, type, quantum, fingerprint or library is required")
+	}
+	ms, err := s.Store.SearchCrypto(q.Context(), in.scope, c, in.after, in.limit)
+	if err != nil {
+		return nil, err
+	}
+	out := api.CryptoMatchList{Items: []api.CryptoMatch{}, NextCursor: in.next(len(ms), func() []string { return ms[len(ms)-1].Key() })}
+	for _, m := range ms {
+		out.Items = append(out.Items, api.CryptoMatch{SearchPlace: place(m.Match), Type: m.Type, Name: m.Name, Algorithm: m.Algorithm, Quantum: m.Quantum, Fingerprint: m.Fingerprint,
+			Component: m.Component, Version: m.Version, Library: m.Library, LibraryVersion: m.LibraryVersion, Places: m.Places, Linked: m.Linked, Development: m.Development})
 	}
 	out.Coverage, err = s.coverage(q, in.scope)
 	return out, err

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -171,5 +172,61 @@ func TestSearch(t *testing.T) {
 	coverage(all, store.Coverage{Targets: 1})
 	if got := components(mine, store.ComponentQuery{Name: "log4j-core"}, nil, 10); got != nil {
 		t.Errorf("archived: %q", got)
+	}
+}
+
+func TestSearchCrypto(t *testing.T) {
+	f, ctx := scans(t), context.Background()
+	sum := strings.Repeat("ab", 32)
+	x := store.ScanIndex{Format: 1, Readable: true, NoCryptography: true, Crypto: []store.IndexedCrypto{
+		{Type: "algorithm", Name: "RSA-2048", Names: []string{"rsa-2048", "rsa"}, Quantum: "vulnerable", Component: "g:web", Version: "1", Library: "org.bouncycastle:bcprov-jdk18on", LibraryVersion: "1.70", Places: 3},
+		{Type: "algorithm", Name: "RSA-2048", Names: []string{"rsa-2048", "rsa"}, Quantum: "vulnerable", Places: 1, Linked: true, Development: true},
+		{Type: "algorithm", Name: "MD5", Names: []string{"md5"}, Quantum: "weak", Places: 1},
+		{Type: "certificate", Name: "example.org", Algorithm: "RSA-2048", Names: []string{"example.org", "rsa-2048", "rsa"}, Quantum: "vulnerable", Fingerprint: sum, Places: 1}}}
+	sc := f.add("x")
+	f.claim("l")
+	if err := f.FinishScan(ctx, "l", store.ScanOutcome{Status: store.Succeeded, Result: []byte("r")}, f.now); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SetIndex(ctx, sc, x); err != nil {
+		t.Fatal(err)
+	}
+	all := store.Scope{All: true}
+	for name, c := range map[string]struct {
+		in   store.Scope
+		q    store.CryptoQuery
+		want int
+	}{
+		"family":           {all, store.CryptoQuery{Name: "RSA"}, 3},
+		"wildcard":         {all, store.CryptoQuery{Name: "rsa-*"}, 3},
+		"part of the name": {all, store.CryptoQuery{Name: "RS"}, 0},
+		"type":             {all, store.CryptoQuery{Name: "RSA", Type: "certificate"}, 1},
+		"quantum":          {all, store.CryptoQuery{Quantum: "weak"}, 1},
+		"fingerprint":      {all, store.CryptoQuery{Fingerprint: strings.ToUpper(sum)}, 1},
+		"library":          {all, store.CryptoQuery{Library: "BCPROV-*"}, 1},
+		"library, whole":   {all, store.CryptoQuery{Library: "org.bouncycastle:*"}, 1},
+		"another library":  {all, store.CryptoQuery{Library: "cprov*"}, 0},
+		"not visible":      {store.Scope{}, store.CryptoQuery{Name: "RSA"}, 0},
+	} {
+		if ms, err := f.SearchCrypto(ctx, c.in, c.q, nil, 10); err != nil || len(ms) != c.want {
+			t.Errorf("%s: %+v, %v", name, ms, err)
+		}
+	}
+	page, err := f.SearchCrypto(ctx, all, store.CryptoQuery{Name: "RSA"}, nil, 2)
+	if err != nil || len(page) != 2 || !page[0].Linked || !page[0].Development || page[1].Component != "g:web" || page[1].LibraryVersion != "1.70" || page[1].Places != 3 || page[1].ScanID != sc.ID {
+		t.Fatalf("%+v, %v", page, err)
+	}
+	if rest, err := f.SearchCrypto(ctx, all, store.CryptoQuery{Name: "RSA"}, page[1].Key(), 10); err != nil || len(rest) != 1 || rest[0].Fingerprint != sum || rest[0].Algorithm != "RSA-2048" {
+		t.Errorf("second page: %+v, %v", rest, err)
+	}
+	if c, err := f.SearchCoverage(ctx, all, 1); err != nil || c.NoCryptography != 1 {
+		t.Errorf("%+v, %v", c, err)
+	}
+	// What is no longer there is not found any more.
+	if err := f.SetIndex(ctx, sc, store.ScanIndex{Format: 1, Readable: true}); err != nil {
+		t.Fatal(err)
+	}
+	if ms, err := f.SearchCrypto(ctx, all, store.CryptoQuery{Name: "RSA"}, nil, 10); err != nil || len(ms) != 0 {
+		t.Errorf("%+v, %v", ms, err)
 	}
 }

@@ -8,7 +8,7 @@ The server has pages for the browser at `/ui/`: `https://chark.example.com/ui/`.
 |---|---|
 | Projects | Targets, scans, policies, exceptions and members of the projects that you can see. |
 | A scan | Vulnerabilities, components, cryptography, post-quantum plan, outcome of the [policies](policy.md), download of the reports. |
-| Search | [Components and vulnerabilities](ricerca.md) in every project. |
+| Search | [Components, vulnerabilities and cryptography](ricerca.md) in every project. |
 | Policies | Those of the server. |
 | Users, Groups, Audit | For the administrators. |
 

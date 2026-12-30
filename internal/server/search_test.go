@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -39,7 +40,9 @@ func TestSearch(t *testing.T) {
 		if err := f.store.SetIndex(ctx, sc, store.ScanIndex{Format: jobs.IndexFormat, Readable: true, Unchecked: slug == "a",
 			Components: []store.IndexedComponent{{Ecosystem: "maven", Name: name, Short: "log4j-core", Version: "2.14.1"}, {Ecosystem: "maven", Name: name, Short: "log4j-core", Version: "2.17.0"},
 				{Ecosystem: "npm", Name: "log4j-core", Short: "log4j-core", Version: "latest"}},
-			Vulnerabilities: []store.IndexedVulnerability{{ID: "CVE-2021-44228", Names: []string{"cve-2021-44228"}, Ecosystem: "maven", Component: name, Version: "2.14.1", Severity: "critical", Exploited: true, Fixed: []string{"2.15.0"}}}}); err != nil {
+			Vulnerabilities: []store.IndexedVulnerability{{ID: "CVE-2021-44228", Names: []string{"cve-2021-44228"}, Ecosystem: "maven", Component: name, Version: "2.14.1", Severity: "critical", Exploited: true, Fixed: []string{"2.15.0"}}},
+			Crypto: []store.IndexedCrypto{{Type: "related-crypto-material", Name: "RSA-2048 private key", Algorithm: "RSA-2048", Names: []string{"rsa"}, Quantum: "vulnerable", Fingerprint: strings.Repeat("0a", 32), Places: 1}},
+			NoCryptography: slug == "a"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -49,7 +52,7 @@ func TestSearch(t *testing.T) {
 		t.Helper()
 		return call[api.ComponentMatchList](f, token, "GET", at+"components?"+query, "", 200)
 	}
-	if l := components(root, "name=log4j-core"); len(l.Items) != 6 || l.Coverage != (api.SearchCoverage{Targets: 2, Unchecked: 1}) || l.NextCursor != "" {
+	if l := components(root, "name=log4j-core"); len(l.Items) != 6 || l.Coverage != (api.SearchCoverage{Targets: 2, Unchecked: 1, NoCryptography: 1}) || l.NextCursor != "" {
 		t.Errorf("%+v", l)
 	}
 	l := components(root, "name=log4j*&version="+url.QueryEscape("<2.15"))
@@ -84,7 +87,22 @@ func TestSearch(t *testing.T) {
 			t.Errorf("%s, second page: %+v", query, l)
 		}
 	}
-	for _, bad := range []string{"components", "components?name=**", "components?name=a%00", "components?name=a&version=%3C", "components?name=a&cursor=W10",
+	// Which applications share this key?
+	colons := strings.TrimSuffix(strings.Repeat("0A:", 32), ":")
+	for _, query := range []string{"fingerprint=" + colons, "name=rsa", "type=related-crypto-material", "quantum=vulnerable"} {
+		l := call[api.CryptoMatchList](f, root, "GET", at+"crypto?limit=1&"+query, "", 200)
+		if len(l.Items) != 1 || l.Items[0].Project != "a" || l.Items[0].Algorithm != "RSA-2048" || l.NextCursor == "" || l.Coverage.NoCryptography != 1 {
+			t.Fatalf("%s: %+v", query, l)
+		}
+		l = call[api.CryptoMatchList](f, root, "GET", at+"crypto?"+query+"&cursor="+l.NextCursor, "", 200)
+		if len(l.Items) != 1 || l.Items[0].Project != "b" || l.NextCursor != "" {
+			t.Errorf("%s, second page: %+v", query, l)
+		}
+	}
+	if l := call[api.CryptoMatchList](f, f.login("ada"), "GET", at+"crypto?name=rsa", "", 200); len(l.Items) != 1 || l.Items[0].Project != "b" || l.Coverage.NoCryptography != 0 {
+		t.Errorf("%+v", l)
+	}
+	for _, bad := range []string{"crypto", "crypto?name=*", "crypto?type=key", "crypto?quantum=safe", "crypto?fingerprint=0a", "crypto?fingerprint=" + strings.Repeat("zz", 32), "crypto?library=*", "crypto?name=a&cursor=W10", "components", "components?name=**", "components?name=a%00", "components?name=a&version=%3C", "components?name=a&cursor=W10",
 		"components?name=a&cursor=!", "components?name=a&limit=0", "vulnerabilities", "vulnerabilities?exploited=false", "vulnerabilities?exploited=1", "vulnerabilities?severity=urgent", "vulnerabilities?id=%FF", "vulnerabilities?id=a&cursor=W10"} {
 		f.refused(root, "GET", at+bad, "", 400, "invalid_request")
 	}

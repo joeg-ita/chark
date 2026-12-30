@@ -711,6 +711,35 @@ type SearchCoverage struct {
 	Targets    int `json:"targets"`    // those with a result
 	NotIndexed int `json:"notIndexed"` // the last result is not searchable yet, or cannot be read
 	Unchecked  int `json:"unchecked"`  // there was no vulnerability data for some components
+	// NoCryptography counts the targets whose cryptography was not looked for.
+	NoCryptography int `json:"noCryptography"`
+}
+
+// CryptoMatch is something cryptographic that a target uses.
+type CryptoMatch struct {
+	SearchPlace
+	Type      string `json:"type" enum:"algorithm,certificate,protocol,related-crypto-material"`
+	Name      string `json:"name"`
+	Algorithm string `json:"algorithm,omitempty"` // of a certificate or a key
+	Quantum   string `json:"quantum" enum:"vulnerable,hybrid,resistant,weak,unknown"`
+	// Fingerprint is the SHA-256 of a certificate, or of the public key of a key.
+	Fingerprint string `json:"fingerprint,omitempty"`
+	// Component is who uses it. It is missing if it is the target itself.
+	Component string `json:"component,omitempty"`
+	Version   string `json:"version,omitempty"`
+	// Library is what the code calls, if it is known.
+	Library        string `json:"library,omitempty"`
+	LibraryVersion string `json:"libraryVersion,omitempty"`
+	Places         int    `json:"places"`           // how many
+	Linked         bool   `json:"linked,omitempty"` // only linked in a binary
+	Development    bool   `json:"development,omitempty"`
+}
+
+// CryptoMatchList is a page of matches, by project and target.
+type CryptoMatchList struct {
+	Items      []CryptoMatch  `json:"items"`
+	NextCursor string         `json:"nextCursor,omitempty"`
+	Coverage   SearchCoverage `json:"coverage"`
 }
 
 // ComponentMatch is a component of a target.

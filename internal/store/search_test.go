@@ -14,4 +14,7 @@ func TestKeys(t *testing.T) {
 	if k := (VulnerabilityMatch{Match: m, ID: "id"}).Key(); !slices.Equal(k, []string{"p", "t", "id", "e", "c", "v"}) {
 		t.Errorf("%q", k)
 	}
+	if k := (CryptoMatch{Match: m, Type: "a", Name: "n", Algorithm: "x", Quantum: "q", Fingerprint: "f", Library: "l", LibraryVersion: "1"}).Key(); !slices.Equal(k, []string{"p", "t", "a", "n", "x", "q", "f", "c", "v", "l", "1"}) {
+		t.Errorf("%q", k)
+	}
 }

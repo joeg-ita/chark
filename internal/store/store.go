@@ -576,10 +576,11 @@ type Store interface {
 	SearchCoverage(ctx context.Context, in Scope, format int) (Coverage, error)
 	// ComponentVersions returns the versions of the components selected; q.Versions is ignored.
 	ComponentVersions(ctx context.Context, in Scope, q ComponentQuery, limit int) ([]PackageVersion, error)
-	// SearchComponents and SearchVulnerabilities sort by the Key of the matches; after is that
+	// The searches sort by the Key of the matches; after is that
 	// of the last one of the previous page.
 	SearchComponents(ctx context.Context, in Scope, q ComponentQuery, after []string, limit int) ([]ComponentMatch, error)
 	SearchVulnerabilities(ctx context.Context, in Scope, q VulnerabilityQuery, after []string, limit int) ([]VulnerabilityMatch, error)
+	SearchCrypto(ctx context.Context, in Scope, q CryptoQuery, after []string, limit int) ([]CryptoMatch, error)
 
 	AppendAudit(ctx context.Context, e AuditEvent) error
 	// ListAudit returns the newest events first, optionally of one project; with before > 0

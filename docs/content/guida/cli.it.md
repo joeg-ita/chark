@@ -76,6 +76,7 @@ Ctrl-C annulla la scansione, anche sul server.
 |---|---|
 | `chark search component NAME` | Quali target usano un componente, in [qualsiasi progetto](ricerca.md). `--version`, `--ecosystem`, `-n`. |
 | `chark search vulnerability ID` | Quali target hanno una vulnerabilità. `--severity`, `--exploited`, `-n`. |
+| `chark search crypto NAME` | Quali target usano un algoritmo, un certificato o una chiave. `--type`, `--quantum`, `--fingerprint`, `--library`, `-n`. |
 
 ## Progetti { #projects }
 

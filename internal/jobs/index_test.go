@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/joeg-ita/chark/internal/store"
+	"github.com/joeg-ita/chark/internal/testutil"
 	"github.com/joeg-ita/chark/pkg/model"
 )
 
@@ -41,6 +42,44 @@ func TestIndexOf(t *testing.T) {
 	s.Metadata.VulnDB.Unchecked = []string{"npm"}
 	if !indexOf(s).Unchecked || !indexOf(model.New()).Unchecked {
 		t.Error("what was not checked")
+	}
+}
+
+func TestIndexOfCryptography(t *testing.T) {
+	s := testutil.AddCrypto(testutil.SampleScan())
+	war := "app.ear!/web.war!/WEB-INF/classes/B.class"
+	s.CryptoAssets[0].Evidence = append(s.CryptoAssets[0].Evidence, model.Evidence{Location: war, Library: "c-lib"}, model.Evidence{Location: war, Line: 2, Library: "c-lib"},
+		model.Evidence{Location: "main.go", Context: model.EvidenceLinked, Library: "gone"})
+	got := map[string]store.IndexedCrypto{}
+	x := indexOf(s)
+	for _, c := range x.Crypto {
+		got[c.Name+"|"+c.Component+"|"+c.Library] = c
+	}
+	if !x.NoCryptography {
+		t.Error("no detector was used")
+	}
+	const web, log4j, sum = "com.example:web", "org.apache.logging.log4j:log4j-core", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+	for key, want := range map[string]store.IndexedCrypto{
+		"AES-256-GCM|" + web + "|":         {Type: "algorithm", Names: []string{"aes-256-gcm", "aes"}, Quantum: "resistant", Version: "1.0", Places: 1},
+		"AES-256-GCM|" + web + "|" + log4j: {Type: "algorithm", Names: []string{"aes-256-gcm", "aes"}, Quantum: "resistant", Version: "1.0", LibraryVersion: "2.14.1", Places: 2},
+		"AES-256-GCM||":                    {Type: "algorithm", Names: []string{"aes-256-gcm", "aes"}, Quantum: "resistant", Places: 1, Linked: true},
+		"example.org|" + web + "|":         {Type: "certificate", Algorithm: "EC-P-256", Names: []string{"example.org", "ec-p-256", "ec"}, Quantum: "vulnerable", Fingerprint: sum, Version: "1.0", Places: 1},
+		"EC-P-256 private key|" + web + "|": {Type: "related-crypto-material", Algorithm: "EC-P-256", Names: []string{"ec-p-256 private key", "ec-p-256", "ec"}, Quantum: "vulnerable", Fingerprint: sum, Version: "1.0", Places: 1},
+	} {
+		c := got[key]
+		want.Name, want.Component, want.Library = c.Name, c.Component, c.Library
+		if !reflect.DeepEqual(c, want) || c.Name == "" {
+			t.Errorf("%s: %+v", key, c)
+		}
+	}
+	// MD5 is only offered by a library, and what a certificate is made of is not a use.
+	if len(x.Crypto) != 8 {
+		t.Errorf("%d rows: %+v", len(x.Crypto), x.Crypto)
+	}
+	s.CryptoAssets[0].Properties = map[string]string{model.PropTest: "true"}
+	s.Metadata.Plugins = []model.PluginInfo{{Name: "x", Kinds: []string{"crypto-detector"}}}
+	if x := indexOf(s); x.NoCryptography || !x.Crypto[0].Development {
+		t.Errorf("%+v", x.Crypto[0])
 	}
 }
 

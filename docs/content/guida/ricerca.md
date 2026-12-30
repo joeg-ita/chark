@@ -1,6 +1,6 @@
 # Searching across projects
 
-Where is log4j used? Who has this CVE? The server answers at once, without scanning: it looks in the last result of every target of the projects that you can see.
+Where is log4j used? Who has this CVE? Who still uses MD5, or this private key? The server answers at once, without scanning: it looks in the last result of every target of the projects that you can see.
 
 ## A component { #component }
 
@@ -34,6 +34,27 @@ The column `ASSESSMENT` has the status of an [assessment](vex.md): with `not_aff
 
 A vulnerability published today is found as soon as the server has the new data and has [checked the targets again](vulnerabilita.md#recheck). If you cannot wait, look for the component with its versions.
 
+## An algorithm, a certificate, a key { #crypto }
+
+```sh
+chark search crypto MD5
+chark search crypto "RSA*" --library "bcprov-*"     # where the code calls Bouncy Castle
+chark search crypto --quantum vulnerable --type certificate
+chark search crypto --fingerprint 3f1a…             # every target with this certificate or key
+```
+
+```text
+PROJECT  TARGET    NAME      QUANTUM     USED BY  LIBRARY              PLACES  SCAN
+billing  invoices  RSA-2048  vulnerable           cryptography 41.0.0  3       6f1c…
+```
+
+- The **name** is that of an algorithm (`AES-128-ECB`), of a family (`RSA`), of a protocol (`TLS 1.0`) or of a certificate. Certificates and keys are found by their algorithm too.
+- `--quantum` is what a [quantum computer means](post-quantum.md#verdicts) for it: `vulnerable`, `weak`, `hybrid`, `resistant`, `unknown`.
+- `--fingerprint` is the SHA-256 of a certificate or, for a key, of its public key (`openssl pkey -in key.pem -pubout -outform DER | openssl dgst -sha256`). A private key that is in more targets is one secret to replace everywhere.
+- `USED BY` is empty if it is the target itself, `LIBRARY` if it is [not known](crittografia.md#called) which library the code calls.
+
+Only what is used is searched, not what a library offers: for that, look for the [library](#component).
+
 ## When the list is empty { #empty }
 
 An empty list means "not in the last results", not "nowhere". What the search could not see is said on stderr, and in `coverage` in the API:
@@ -41,6 +62,7 @@ An empty list means "not in the last results", not "nowhere". What the search co
 | Note | Meaning |
 |---|---|
 | `components without vulnerability data` | For those components nobody knows: they may be affected. |
+| `the cryptography of … targets was not looked for` | The plugins that find it are disabled there. |
 | `not searchable, or not yet` | The server is still reading those results, or one cannot be read. After an upgrade of chark it reads them all: some minutes. |
 | `a version that cannot be compared` | With `--version`, components without a valid version are not listed. Search without it to see them. |
 
@@ -50,4 +72,4 @@ These are never searched: targets without a successful scan, scans `--as-of` a d
 
 Only the projects of which you are a member; `system-admin` and `auditor` see all of them. An API key sees only its own project. The option `--project` does not count.
 
-The routes are `GET /search/components` and `GET /search/vulnerabilities`: see [HTTP API](api.md#routes).
+The routes are `GET /search/components`, `GET /search/vulnerabilities` and `GET /search/crypto`: see [HTTP API](api.md#routes).

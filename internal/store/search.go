@@ -5,8 +5,10 @@ type ScanIndex struct {
 	Format          int
 	Readable        bool // false if the result could not be read
 	Unchecked       bool // for something there was no vulnerability data
+	NoCryptography  bool // nothing looked for it
 	Components      []IndexedComponent
 	Vulnerabilities []IndexedVulnerability
+	Crypto          []IndexedCrypto
 }
 
 // IndexedComponent is a component of the last result of a target.
@@ -27,6 +29,19 @@ type IndexedVulnerability struct {
 	Status                            string // of the assessment, "" if there is none
 }
 
+// IndexedCrypto is a crypto asset that a component uses, by calling a library.
+type IndexedCrypto struct {
+	Type, Name              string
+	Algorithm               string   // of a certificate or a key
+	Names                   []string // what it is found by, lower case
+	Quantum                 string
+	Fingerprint             string // SHA-256 of a certificate, or of the public key of a key
+	Component, Version      string // who uses it, "" for the target itself
+	Library, LibraryVersion string // "" if it is not known
+	Places                  int
+	Linked, Development     bool
+}
+
 // Scope is where to search: every project, or some. The archived ones are always left out.
 type Scope struct {
 	All      bool
@@ -35,9 +50,10 @@ type Scope struct {
 
 // Coverage says what a search could not see.
 type Coverage struct {
-	Targets    int `db:"targets"`     // with a result
-	NotIndexed int `db:"not_indexed"` // whose last result is not searchable yet, or not readable
-	Unchecked  int `db:"unchecked"`   // without vulnerability data for something
+	Targets        int `db:"targets"`         // with a result
+	NotIndexed     int `db:"not_indexed"`     // whose last result is not searchable yet, or not readable
+	Unchecked      int `db:"unchecked"`       // without vulnerability data for something
+	NoCryptography int `db:"no_cryptography"` // whose cryptography was not looked for
 }
 
 // PackageVersion is a version of a component, with how many targets have it.
@@ -58,6 +74,16 @@ type VulnerabilityQuery struct {
 	ID         string // or an alias
 	Severities []string
 	Exploited  bool
+}
+
+// CryptoQuery selects crypto assets; what is empty does not matter. Name and Library can have * as
+// a wildcard; case does not matter.
+type CryptoQuery struct {
+	Name        string // of the asset, of its algorithm, or of the family of the algorithm
+	Type        string
+	Quantum     string
+	Fingerprint string
+	Library     string
 }
 
 // Match is where something was found.
@@ -97,4 +123,23 @@ type VulnerabilityMatch struct {
 // Key sorts the matches, and tells one from another.
 func (m VulnerabilityMatch) Key() []string {
 	return []string{m.Project, m.Target, m.ID, m.Ecosystem, m.Component, m.Version}
+}
+
+// CryptoMatch is a crypto asset found. Component and Version are those of who uses it.
+type CryptoMatch struct {
+	Match
+	Type           string `db:"type"`
+	Name           string `db:"name"`
+	Algorithm      string `db:"algorithm"`
+	Quantum        string `db:"quantum"`
+	Fingerprint    string `db:"fingerprint"`
+	Library        string `db:"library"`
+	LibraryVersion string `db:"library_version"`
+	Places         int    `db:"places"`
+	Linked         bool   `db:"linked"`
+}
+
+// Key sorts the matches, and tells one from another.
+func (m CryptoMatch) Key() []string {
+	return []string{m.Project, m.Target, m.Type, m.Name, m.Algorithm, m.Quantum, m.Fingerprint, m.Component, m.Version, m.Library, m.LibraryVersion}
 }

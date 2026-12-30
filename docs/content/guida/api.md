@@ -67,6 +67,7 @@ They look in every project that the caller can see. See [Searching across projec
 |---|---|---|---|
 | `GET` | `/search/components` | Who uses a component: `?name=`, `version`, `ecosystem`. | anyone, for their projects |
 | `GET` | `/search/vulnerabilities` | Who has a vulnerability: `?id=`, `severity`, `exploited=true`. | anyone, for their projects |
+| `GET` | `/search/crypto` | Who uses an algorithm, a certificate or a key: `?name=`, `type`, `quantum`, `fingerprint`, `library`. | anyone, for their projects |
 
 ### Projects
 

@@ -389,17 +389,22 @@ func (as *assessor) sees(st *model.PQCStep, lib *model.Component) bool {
 		slices.ContainsFunc(lib.Locations, func(at string) bool { return srclang.Visible(as.scan.Metadata.Modules, st.Module, at) })
 }
 
-// user returns the one, of the components that use an asset, whose file has the evidence: the
-// nearest archive, or the target.
+// user returns the one, of the components that use an asset, whose file has the evidence.
 func (as *assessor) user(e model.Evidence, users []string) string {
+	return User(as.scan, e, users)
+}
+
+// User returns the one, of the components that use an asset, whose file has the evidence: the
+// nearest archive, or the target.
+func User(s *model.Scan, e model.Evidence, users []string) string {
 	for loc := e.Location; loc != ""; loc = model.ParentLocation(loc) {
 		for _, u := range users {
-			if c := as.scan.Component(u); c != nil && slices.Contains(c.Locations, loc) {
+			if c := s.Component(u); c != nil && slices.Contains(c.Locations, loc) {
 				return u
 			}
 		}
 	}
-	return as.scan.Metadata.Target.Root
+	return s.Metadata.Target.Root
 }
 
 // replacement is the strongest among those that the profiles ask for.

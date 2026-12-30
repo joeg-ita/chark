@@ -7,12 +7,14 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/joeg-ita/chark/internal/pqc"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/pkg/model"
+	"github.com/joeg-ita/chark/pkg/plugin"
 )
 
 // IndexFormat changes when what is taken from the results does: they are all read again.
-const IndexFormat = 1
+const IndexFormat = 2
 
 // index makes the last result of each target searchable. It covers also the results made before
 // there was an index, and those that become the last one because a scan was deleted.
@@ -57,12 +59,11 @@ func indexOf(scan *model.Scan) store.ScanIndex {
 	out := store.ScanIndex{Format: IndexFormat, Readable: true, Unchecked: db == nil || len(db.Unchecked) > 0}
 	// Several copies of a component, or places of a vulnerability, are one row.
 	type key [4]string
+	out.Crypto = cryptoOf(scan)
+	out.NoCryptography = !slices.ContainsFunc(scan.Metadata.Plugins, func(p model.PluginInfo) bool { return slices.Contains(p.Kinds, plugin.KindCryptoDetector) })
 	components := map[key]int{}
 	entry := func(c *model.Component) store.IndexedComponent {
-		name := c.Name
-		if c.Group != "" {
-			name = c.Group + ":" + name
-		}
+		name := fullName(c)
 		return store.IndexedComponent{Ecosystem: clean(c.Ecosystem, 100), Name: clean(name, 500), Version: clean(c.Version, 200), Short: clean(c.Name, 500),
 			PURL: clean(c.PURL, 2000), Development: c.Scope == model.ScopeExcluded}
 	}
@@ -120,4 +121,81 @@ func indexOf(scan *model.Scan) store.ScanIndex {
 
 func dismissed(status string) bool {
 	return status == model.StatusNotAffected || status == model.StatusFixed
+}
+
+func fullName(c *model.Component) string {
+	if c.Group != "" {
+		return c.Group + ":" + c.Name
+	}
+	return c.Name
+}
+
+// cryptoOf returns the cryptography that is used: what a library only offers is not there.
+func cryptoOf(scan *model.Scan) (out []store.IndexedCrypto) {
+	users := map[string][]string{}
+	for _, r := range scan.Relationships {
+		if r.Type == model.RelUses && scan.Component(r.From) != nil {
+			users[r.To] = append(users[r.To], r.From)
+		}
+	}
+	quantum := map[string]string{}
+	for _, a := range pqc.Assess(scan, nil).Assets { // what a quantum computer breaks does not depend on the profiles
+		quantum[a.Asset] = a.Quantum
+	}
+	type key [9]string
+	rows := map[key]int{}
+	for _, a := range scan.CryptoAssets {
+		if len(a.Evidence) == 0 || len(users[a.ID]) == 0 {
+			continue
+		}
+		e := store.IndexedCrypto{Type: a.AssetType, Name: clean(a.Name, 300), Quantum: quantum[a.ID], Development: a.Properties[model.PropTest] != ""}
+		algorithm := a.Algorithm
+		of := func(id string) {
+			if k := scan.Asset(id); k != nil {
+				e.Algorithm, algorithm = clean(k.Name, 100), k.Algorithm
+			}
+		}
+		switch {
+		case a.Certificate != nil:
+			e.Fingerprint = strings.ToLower(clean(a.Certificate.SHA256, 100))
+			of(a.Certificate.PublicKey)
+		case a.Material != nil:
+			e.Fingerprint = strings.ToLower(clean(a.Material.Fingerprint, 100))
+			of(a.Material.Algorithm)
+		}
+		for _, n := range []string{e.Name, e.Algorithm, family(algorithm)} {
+			if n = strings.ToLower(n); n != "" && !slices.Contains(e.Names, n) {
+				e.Names = append(e.Names, n)
+			}
+		}
+		for _, ev := range a.Evidence {
+			row := e
+			row.Places, row.Linked = 1, ev.Context == model.EvidenceLinked
+			if c := scan.Component(pqc.User(scan, ev, users[a.ID])); c != nil && c.ID != scan.Metadata.Target.Root {
+				row.Component, row.Version = clean(fullName(c), 300), clean(c.Version, 100)
+				row.Development = row.Development || c.Scope == model.ScopeExcluded
+			}
+			if c := scan.Component(ev.Library); c != nil {
+				row.Library, row.LibraryVersion = clean(fullName(c), 300), clean(c.Version, 100)
+			}
+			k := key{row.Type, row.Name, row.Algorithm, row.Quantum, row.Fingerprint, row.Component, row.Version, row.Library, row.LibraryVersion}
+			i, ok := rows[k]
+			if !ok {
+				rows[k] = len(out)
+				out = append(out, row)
+				continue
+			}
+			old := &out[i]
+			old.Places++
+			old.Linked, old.Development = old.Linked && row.Linked, old.Development && row.Development
+		}
+	}
+	return out
+}
+
+func family(a *model.Algorithm) string {
+	if a == nil {
+		return ""
+	}
+	return clean(a.Family, 100)
 }

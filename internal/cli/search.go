@@ -3,10 +3,12 @@ package cli
 import (
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/joeg-ita/chark/internal/client"
 	"github.com/joeg-ita/chark/pkg/api"
+	"github.com/joeg-ita/chark/pkg/model"
 )
 
 type searchComponentCmd struct {
@@ -90,6 +92,53 @@ func (s *searchVulnerabilityCmd) Execute([]string) error {
 			exploited = "yes"
 		}
 		return []string{m.Project, m.Target, m.ID, m.Severity, exploited, development(m.Component, m.Development), m.Version, strings.Join(m.Fixed, ", "), m.Assessment}
+	}))
+}
+
+type searchCryptoCmd struct {
+	cli         *CLI
+	Type        string `long:"type" choice:"algorithm" choice:"protocol" choice:"certificate" choice:"key" description:"only of this type"`
+	Quantum     string `long:"quantum" choice:"vulnerable" choice:"hybrid" choice:"resistant" choice:"weak" choice:"unknown" description:"only what a quantum computer breaks (vulnerable), what is weak already, ..."`
+	Fingerprint string `long:"fingerprint" value-name:"SHA-256" description:"a certificate, or a key by its public key"`
+	Library     string `long:"library" value-name:"NAME" description:"only where the code calls this library; * is a wildcard"`
+	Limit       int    `short:"n" long:"limit" default:"50" description:"how many to show, 0 for all"`
+	Args        struct {
+		Name string `positional-arg-name:"name" description:"e.g. RSA, MD5, AES-*-ECB, 'TLS 1.0' or the name of a certificate; * is a wildcard; it can be left out with an option"`
+	} `positional-args:"yes"`
+}
+
+// Execute implements flags.Commander.
+func (s *searchCryptoCmd) Execute([]string) error {
+	c := s.cli
+	cl, _, err := c.connect()
+	if err != nil {
+		return err
+	}
+	if s.Type == "key" {
+		s.Type = model.AssetMaterial
+	}
+	query := url.Values{"name": {s.Args.Name}, "type": {s.Type}, "quantum": {s.Quantum}, "fingerprint": {s.Fingerprint}, "library": {s.Library}}
+	var out api.CryptoMatchList
+	out.Items, err = pages(c, cl, client.Path("search", "crypto"), query, s.Limit, func(l api.CryptoMatchList) ([]api.CryptoMatch, string) {
+		out.Coverage, out.NextCursor = l.Coverage, l.NextCursor
+		return l.Items, l.NextCursor
+	})
+	if err != nil {
+		return err
+	}
+	if n := out.Coverage.NoCryptography; n > 0 {
+		fmt.Fprintf(c.Stderr, "note: the cryptography of %d targets was not looked for\n", n)
+	}
+	c.searchNotes(out.Coverage, out.NextCursor != "" && len(out.Items) == s.Limit, len(out.Items))
+	return c.show(out, []string{"PROJECT", "TARGET", "NAME", "QUANTUM", "USED BY", "LIBRARY", "PLACES", "SCAN"}, rows(out.Items, func(m api.CryptoMatch) []string {
+		name := m.Name
+		if m.Algorithm != "" && !strings.Contains(name, m.Algorithm) {
+			name += " (" + m.Algorithm + ")"
+		}
+		if m.Linked {
+			name += " (linked)"
+		}
+		return []string{m.Project, m.Target, development(name, m.Development), m.Quantum, strings.TrimSpace(m.Component + " " + m.Version), strings.TrimSpace(m.Library + " " + m.LibraryVersion), strconv.Itoa(m.Places), m.Scan}
 	}))
 }
 

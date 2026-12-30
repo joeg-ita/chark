@@ -116,6 +116,8 @@ func TestWeb(t *testing.T) {
 	b.See("Looked in the last result of 1 targets.", "django 3.2.0")
 	b.Eval("location.hash = '#/search/vulnerabilities/CVE-2021-35042'")
 	b.See("django 3.2.0", "critical")
+	b.Eval("location.hash = '#/search/crypto/RSA*'")
+	b.See("RSA-2048", "vulnerable", "Looked in the last result of 1 targets.")
 	b.Press("Users")
 	b.Press("New user")
 	b.Fill("username", "ada")

@@ -58,6 +58,8 @@ func (c *CLI) addCommands(p *flags.Parser) {
 	g := group("search", "Look for something in the last result of every target that you can see, in any project")
 	add(g, "component", "Where a component is used", "The option --project does not count. Quote * and < for the shell.", &searchComponentCmd{cli: c})
 	add(g, "vulnerability", "Which targets have a vulnerability", "By name, or all those of a --severity or --exploited. The option --project does not count.", &searchVulnerabilityCmd{cli: c})
+	add(g, "crypto", "Which targets use an algorithm, a certificate or a key",
+		"By name, or by one of the options. The option --project does not count. Quote * for the shell.", &searchCryptoCmd{cli: c})
 
 	g = group("scans", "Scans of the project")
 	add(g, "list", "List the scans, the newest first", "", &scansListCmd{cli: c})

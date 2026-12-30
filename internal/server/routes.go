@@ -121,6 +121,7 @@ func (s *Server) table() []route {
 		{method: "GET", path: scan + "/diff/{base}", access: accessProject, perm: authz.ScansRead, summary: "What changed since another scan of the project, the base", out: api.ScanDiff{}, handle: s.diffScans},
 
 		{method: "GET", path: v1 + "/search/components", access: accessAny, summary: "Look for a component in the last result of every target that the caller can see. * is a wildcard in name; version is like 2.14.1, 2.14.* or >=2.0,<2.15", query: append(page, "name", "version", "ecosystem"), out: api.ComponentMatchList{}, handle: s.searchComponents},
+		{method: "GET", path: v1 + "/search/crypto", access: accessAny, summary: "Look for the cryptography in use: by name (of an algorithm, a family, a certificate; * is a wildcard), type, what a quantum computer means for it, SHA-256 fingerprint of a certificate or a public key, or library that the code calls", query: append(page, "name", "type", "quantum", "fingerprint", "library"), out: api.CryptoMatchList{}, handle: s.searchCrypto},
 		{method: "GET", path: v1 + "/search/vulnerabilities", access: accessAny, summary: "Look for a vulnerability, by one of its names, or for those at least of a severity or exploited", query: append(page, "id", "severity", "exploited"), out: api.VulnerabilityMatchList{}, handle: s.searchVulnerabilities},
 
 		{method: "GET", path: v1 + "/audit", access: accessServer, perm: authz.AuditRead, summary: "Audit events, the newest first", query: append(page, "project"), out: api.AuditList{}, handle: s.listAudit},

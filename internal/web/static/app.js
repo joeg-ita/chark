@@ -160,18 +160,23 @@ async function searchPage(kind = "components", ...terms) {
   const [name = "", version = ""] = terms;
   const go = (v) => { location.hash = "#/" + ["search", kind, v.name.trim(), (v.version ?? "").trim()].map(encodeURIComponent).join("/"); };
   if (name) {
-    const q = new URLSearchParams(kind === "components" ? { name, ...(version && { version }) } : { id: name });
+    const q = new URLSearchParams(kind === "components" ? { name, ...(version && { version }) } : kind === "vulnerabilities" ? { id: name }
+      : /^([0-9a-f]{2}:?){32}$/i.test(name) ? { fingerprint: name } : { name });
     let found;
     const place = [["Project", (m) => link(m.projectName, "projects", m.project)], ["Target", (m) => link(m.targetName, "projects", m.project, "scans", m.scan)],
       ["Component", (m) => m.component + " " + (m.version ?? "")]];
-    const columns = kind === "components" ? [...place, ["Ecosystem", (m) => m.ecosystem ?? "–"]]
+    const columns = kind === "crypto" ? [...place.slice(0, 2), ["Name", (m) => m.name + (m.linked ? " (linked)" : "")], ["Algorithm", (m) => m.algorithm ?? "–"], ["Quantum computers", (m) => badge(m.quantum)],
+      ["Used by", (m) => (m.component ? m.component + " " + (m.version ?? "") : "the target")], ["Library", (m) => (m.library ? m.library + " " + (m.libraryVersion ?? "") : "–")]]
+      : kind === "components" ? [...place, ["Ecosystem", (m) => m.ecosystem ?? "–"]]
       : [...place, ["Vulnerability", (m) => m.id], ["Severity", (m) => badge(m.severity)], ["Fixed in", (m) => m.fixed?.join(", ") || "–"], ["", (m) => m.assessment && badge(m.assessment)]];
     found = await call("GET", path("search", kind) + "?limit=200&" + q);
     show(box, table(columns, found.items, { empty: "Nothing found." }), found.nextCursor && h("p", null, "Only the first 200 are shown: search for something narrower."),
-      h("p", { class: "lead" }, `Looked in the last result of ${found.coverage.targets} targets.`, found.coverage.notIndexed > 0 && ` ${found.coverage.notIndexed} could not be read.`));
+      h("p", { class: "lead" }, `Looked in the last result of ${found.coverage.targets} targets.`, found.coverage.notIndexed > 0 && ` ${found.coverage.notIndexed} could not be read.`,
+        kind === "crypto" && found.coverage.noCryptography > 0 && ` In ${found.coverage.noCryptography} the cryptography was not looked for.`));
   }
-  return [heading("Search"), tabs([["components", "Components"], ["vulnerabilities", "Vulnerabilities"]], kind, "search"),
+  return [heading("Search"), tabs([["components", "Components"], ["vulnerabilities", "Vulnerabilities"], ["crypto", "Cryptography"]], kind, "search"),
     form(kind === "components" ? [["Name, * is a wildcard", input("name", { required: true, value: name })], ["Version (optional), like >=2.0,<2.15", input("version", { value: version })]]
+      : kind === "crypto" ? [["Name, like RSA, MD5 or AES-*, or the SHA-256 of a certificate or a public key", input("name", { required: true, value: name })]]
       : [["Name, like CVE-2021-44228", input("name", { required: true, value: name })]], "Search", async (v) => go(v)), box];
 }
 

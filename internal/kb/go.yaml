@@ -18,6 +18,8 @@ modules:
   github.com/xdg/scram: github.com/xdg-go/scram
   github.com/xdg/pbkdf2: github.com/xdg-go/pbkdf2
   golang.org/x/crypto/openpgp: github.com/ProtonMail/go-crypto/openpgp
+  github.com/go-crypt/x: golang.org/x/crypto
+  github.com/go-webauthn/x/crypto/secp256k1: github.com/decred/dcrd/dcrec/secp256k1
 
 # Packages whose name is not the last part of the path, without "go-" and "-go".
 names:
@@ -39,6 +41,8 @@ packages:
   github.com/aead/cmac: AES-CMAC
   github.com/aead/cmac/aes: AES-CMAC
   github.com/aead/siphash: SipHash
+  github.com/ProtonMail/bcrypt: bcrypt
+  github.com/pjbgf/sha1cd: SHA-1
   github.com/alexedwards/argon2id: Argon2
   github.com/matthewhartstonge/argon2: Argon2
   github.com/btcsuite/btcd/btcec: EC-secp256k1

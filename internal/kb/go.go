@@ -52,6 +52,29 @@ var goVersion = regexp.MustCompile(`/v\d+(/|\.|$)`)
 // goInVersion is that of gopkg.in.
 var goInVersion = regexp.MustCompile(`^(gopkg\.in/(?:[^/.]+/)?[^/.]+)\.v\d+`)
 
+// knownModule reports whether the API of a package of a Go module is known.
+func knownModule(name string) bool {
+	path := GoPath(name)
+	if under(golang.Modules, name) || under(golang.Packages, path) || under(golang.Members, path) {
+		return true
+	}
+	for f := range golang.Functions {
+		if strings.HasPrefix(f, path+".") || strings.HasPrefix(f, path+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+func under[T any](packages map[string]T, path string) bool {
+	for p := range packages {
+		if p == path || strings.HasPrefix(p, path+"/") {
+			return true
+		}
+	}
+	return false
+}
+
 // GoPath returns the name of a package, or of what is in it, without the major version of the
 // module and with the main name of the module: the same API is known once.
 func GoPath(name string) string {

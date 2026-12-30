@@ -241,12 +241,7 @@ func (as *assessor) libraries() {
 			if names == nil {
 				continue
 			}
-			has := o.Since == ""
-			if !has && c.Version != "" {
-				n, err := versions.Compare(c.Ecosystem, c.Version, o.Since)
-				has = err == nil && n >= 0
-			}
-			if has {
+			if o.In(c.Ecosystem, c.Version, versions.Compare) {
 				lib.Offers = append(lib.Offers, names...)
 			} else {
 				lib.Upgrades = append(lib.Upgrades, model.PQCUpgrade{Version: o.Since, Algorithms: names})

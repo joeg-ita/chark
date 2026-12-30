@@ -2,6 +2,8 @@ package knownlibs
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/joeg-ita/chark/pkg/model"
@@ -40,7 +42,40 @@ func TestAnalyze(t *testing.T) {
 			t.Errorf("%s: evidence without a use", a.Name)
 		}
 	}
+	if len(s.Metadata.Warnings) > 0 {
+		t.Errorf("warnings: %+v", s.Metadata.Warnings)
+	}
 	if _, err := Factory(map[string]any{"x": 1}, nil); err == nil {
 		t.Error("unknown option accepted")
+	}
+}
+
+// What suggests cryptography and is not known is said, once for each package.
+func TestUnknown(t *testing.T) {
+	s := model.New()
+	for i, c := range []model.Component{
+		{Ecosystem: "npm", Name: "my-crypto", Version: "1"}, {Ecosystem: "npm", Name: "my-crypto", Version: "2"},
+		{Ecosystem: "maven", Group: "org.example", Name: "jwt-tools"}, {Ecosystem: "golang", Name: "github.com/example/chacha"},
+		// Known, with and without algorithms of their own.
+		{Ecosystem: "npm", Name: "jsonwebtoken"}, {Ecosystem: "npm", Name: "express-jwt"}, {Ecosystem: "golang", Name: "github.com/golang-jwt/jwt/v5"},
+		// Not about cryptography.
+		{Ecosystem: "npm", Name: "description"}, {Ecosystem: "npm", Name: "shallow-equal"}, {Ecosystem: "npm", Name: "desktop"}, {Ecosystem: "npm", Name: "md5000"},
+		{Ecosystem: "github", Name: "example/setup-openssl"}, {Name: "crypto.jar"},
+	} {
+		c.ID = fmt.Sprint(i)
+		s.Components = append(s.Components, &c)
+	}
+	if err := (analyzer{}).Analyze(context.Background(), s); err != nil {
+		t.Fatal(err)
+	}
+	if w := s.Metadata.Warnings; len(w) != 1 || w[0].Plugin != Name || !strings.HasSuffix(w[0].Message, ": golang github.com/example/chacha, maven org.example/jwt-tools, npm my-crypto") {
+		t.Errorf("warnings: %+v", w)
+	}
+	var many []string
+	for i := range maxNames + 3 {
+		many = append(many, fmt.Sprintf("n%d", i))
+	}
+	if msg := unknownMessage(many); !strings.HasSuffix(msg, ", n19 and 3 more") {
+		t.Error(msg)
 	}
 }

@@ -171,7 +171,7 @@ func TestDirectoryExcludeAndManifests(t *testing.T) {
 // An empty inventory of the cryptography must not look like a program without it.
 func TestSourcesNotAnalyzed(t *testing.T) {
 	dir := t.TempDir()
-	writeFile(t, dir, "requirements.txt", []byte("django==4.2.7\n"))
+	writeFile(t, dir, "requirements.txt", []byte("six==1.16.0\n"))
 	if s := run(t, dir, nil); len(s.Metadata.Warnings) != 0 {
 		t.Errorf("no source code, but %+v", s.Metadata.Warnings)
 	}

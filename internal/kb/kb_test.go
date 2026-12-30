@@ -56,6 +56,11 @@ func TestData(t *testing.T) {
 			}
 		}
 	}
+	for _, o := range libs.Others {
+		if o.Why == "" || len(o.Packages) == 0 {
+			t.Errorf("others: %v: no reason, or no name", o.Packages)
+		}
+	}
 	// A canonical name leads back to the same algorithm.
 	for _, a := range named {
 		if b, ok := Find(a.Name); !ok || b.ID() != a.ID() {
@@ -334,5 +339,97 @@ func TestLibraryNames(t *testing.T) {
 	}
 	if a := Unresolved("Cipher", model.Evidence{Location: "x"}); a.Name != "Cipher chosen at run time" || a.Properties["chark:crypto:unresolved"] != "true" || a.Evidence[0].Location != "x" {
 		t.Errorf("%+v", a)
+	}
+}
+
+// A package cannot be both a library and one that has no algorithms, nor be there twice with the
+// same algorithms.
+func TestLibrariesOnce(t *testing.T) {
+	seen := map[string]bool{}
+	for _, l := range libs.Libraries {
+		for _, name := range l.Packages {
+			for _, o := range libs.Others {
+				if o.has(l.Ecosystem, strings.TrimSuffix(name, "*")) || !strings.HasSuffix(name, "*") && o.has(l.Ecosystem, name) {
+					t.Errorf("%s %s is also among the others", l.Ecosystem, name)
+				}
+			}
+		}
+	}
+	for _, o := range libs.Others {
+		for _, name := range o.Packages {
+			if k := o.Ecosystem + " " + name; seen[k] {
+				t.Errorf("others: %s is there twice", k)
+			} else {
+				seen[k] = true
+			}
+			if !strings.HasSuffix(name, "*") && Offers(o.Ecosystem, "", name) != nil {
+				t.Errorf("others: %s %s is a library", o.Ecosystem, name)
+			}
+		}
+	}
+}
+
+// Every library that JavaAPI knows has its packages.
+func TestJavaPackages(t *testing.T) {
+	platform := []string{"xml/crypto/dsig", "openquantumsafe"} // of the JDK, and liboqs-java, which is in no registry
+	known := Imports("maven")
+	for _, l := range javaLibs {
+		for _, j := range l {
+			if !slices.Contains(known, j.root) && !slices.Contains(platform, j.root) {
+				t.Errorf("libraries.yaml: no maven package with imports: [%s]", j.root)
+			}
+		}
+	}
+	for _, name := range known {
+		if first, _, _ := strings.Cut(name, "/"); !slices.ContainsFunc(javaLibs[first], func(j javaLib) bool { return j.root == name }) {
+			t.Errorf("libraries.yaml: java.yaml does not have %s", name)
+		}
+	}
+}
+
+func TestOfferIn(t *testing.T) {
+	offers := func(ecosystem, name, version, alg string) bool {
+		return slices.ContainsFunc(Library(ecosystem, "", name, version, versions.Compare), func(a Algorithm) bool { return a.Name == alg })
+	}
+	for _, c := range []struct {
+		ecosystem, name, version, alg string
+		want                          bool
+	}{
+		{"rpm", "openssl-libs", "1:3.2.2-6.el9", "ML-KEM-768", false}, // the epoch is not the version
+		{"rpm", "openssl-libs", "1:3.5.9-1.el9_9", "ML-KEM-768", true},
+		{"rpm", "openssl-libs", "1:3.2.2-6.el9", "SHA-3", true},
+		{"deb", "libnss3", "2:3.87.1-1+deb12u2", "ML-KEM-768", false},
+		{"deb", "libnss3", "2:3.110-1+deb13u5", "ML-KEM-768", true},
+		{"deb", "libssl3t64", "3.5.4-1~deb13u1", "ML-DSA-65", true},
+		{"deb", "libssl3", "3.0.17-1~deb12u2", "ML-DSA-65", false},
+		{"deb", "libssl3", "", "ML-DSA-65", false},
+		{"deb", "libssl3", "", "AES", true},
+		{"apk", "libcrypto3", "3.5.10-r0", "SLH-DSA", true},
+		{"apk", "libcrypto3", "3.3.2-r0", "SLH-DSA", false},
+		{"rpm", "libgcrypt", "1.10.0-13.el9_8", "Argon2", true},
+		{"npm", "jose", "5.9.6", "ML-DSA-65", false},
+		{"npm", "jose", "6.1.0", "ML-DSA-65", true},
+	} {
+		if got := offers(c.ecosystem, c.name, c.version, c.alg); got != c.want {
+			t.Errorf("%s %s %s: %s %v", c.ecosystem, c.name, c.version, c.alg, got)
+		}
+	}
+}
+
+func TestKnownPackage(t *testing.T) {
+	for name, want := range map[string]bool{
+		"maven org.bouncycastle/bcprov-jdk18on": true, "maven org.bouncycastle/bcpkix-jdk18on": true, "maven org.example/jwt": false,
+		"npm express-jwt": true, "npm @types/jsonwebtoken": true, "npm my-crypto": false,
+		"golang github.com/golang-jwt/jwt/v5": true, "golang github.com/cloudflare/circl": true, "golang golang.org/x/crypto": true, "golang github.com/dgrijalva/jwt-go": true, "golang github.com/go-webauthn/x": true,
+		"golang github.com/example/jwt": false, "golang github.com/golang": false,
+	} {
+		ecosystem, name, _ := strings.Cut(name, " ")
+		group, last, ok := strings.Cut(name, "/")
+		if !ok || ecosystem != "maven" {
+			group, last = "", name
+		}
+		if got := KnownPackage(ecosystem, group, last); got != want {
+			t.Errorf("%s %s: %v", ecosystem, name, got)
+		}
 	}
 }

@@ -475,14 +475,33 @@ func Group(name string) ([]Algorithm, bool) {
 
 type libraries struct {
 	Libraries []struct {
-		Ecosystem string
-		Packages  []string
-		Provides  []struct {
+		packages `yaml:",inline"`
+		Provides []struct {
 			Since      string
 			Algorithms []string
 		}
 	}
+	// Others are packages without algorithms of their own.
+	Others []struct {
+		packages `yaml:",inline"`
+		Why      string
+	}
 	JavaPackages []string `yaml:"java_packages"`
+}
+
+// packages are the names of a library in an ecosystem.
+type packages struct {
+	Ecosystem string
+	Packages  []string
+	// Imports are the names that the source code uses for them.
+	Imports []string
+}
+
+func (p packages) has(ecosystem, name string) bool {
+	return p.Ecosystem == ecosystem && slices.ContainsFunc(p.Packages, func(p string) bool {
+		prefix, any := strings.CutSuffix(p, "*")
+		return p == name || any && strings.HasPrefix(name, prefix)
+	})
 }
 
 // Offer is what a library implements since a version; "" is always.
@@ -491,17 +510,31 @@ type Offer struct {
 	Algorithms []Algorithm
 }
 
+// In reports whether a version of the library has the offer. It does not if the version is not
+// known. The epoch that a distribution puts before a version ("1:3.2.2-6.el9") is not part of
+// that of the library, and would make it later than any other.
+func (o Offer) In(ecosystem, version string, compare func(ecosystem, a, b string) (int, error)) bool {
+	if o.Since == "" {
+		return true
+	}
+	if ecosystem == "deb" || ecosystem == "rpm" {
+		if _, v, ok := strings.Cut(version, ":"); ok {
+			version = v
+		}
+	}
+	if version == "" {
+		return false
+	}
+	c, err := compare(ecosystem, version, o.Since)
+	return err == nil && c >= 0
+}
+
 // Offers returns what a library implements in all its versions, nothing if it is not known.
 func Offers(ecosystem, group, name string) []Offer {
-	if group != "" {
-		name = group + "/" + name
-	}
+	name = fullName(group, name)
 	var out []Offer
 	for _, l := range libs.Libraries {
-		if l.Ecosystem != ecosystem || !slices.ContainsFunc(l.Packages, func(p string) bool {
-			prefix, any := strings.CutSuffix(p, "*")
-			return p == name || any && strings.HasPrefix(name, prefix)
-		}) {
+		if !l.has(ecosystem, name) {
 			continue
 		}
 		for _, p := range l.Provides {
@@ -511,21 +544,56 @@ func Offers(ecosystem, group, name string) []Offer {
 	return out
 }
 
+func fullName(group, name string) string {
+	if group != "" {
+		return group + "/" + name
+	}
+	return name
+}
+
+// KnownPackage reports whether a package is one of the libraries, or one that is known to have
+// no algorithms of its own, or a Go module whose API is known.
+func KnownPackage(ecosystem, group, name string) bool {
+	name = fullName(group, name)
+	if ecosystem == "golang" && knownModule(name) {
+		return true
+	}
+	for _, l := range libs.Libraries {
+		if l.has(ecosystem, name) {
+			return true
+		}
+	}
+	for _, o := range libs.Others {
+		if o.has(ecosystem, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// Imports returns the names that the source code uses for the packages of an ecosystem.
+func Imports(ecosystem string) []string {
+	var out []string
+	for _, l := range libs.Libraries {
+		if l.Ecosystem == ecosystem {
+			out = append(out, l.Imports...)
+		}
+	}
+	for _, o := range libs.Others {
+		if o.Ecosystem == ecosystem {
+			out = append(out, o.Imports...)
+		}
+	}
+	return out
+}
+
 // Library returns the algorithms that a version of a library implements. Those that came with a
 // later version, or that depend on a version that is not known, are left out.
 func Library(ecosystem, group, name, version string, compare func(ecosystem, a, b string) (int, error)) []Algorithm {
-	if group != "" {
-		name = group + "/" + name
-	}
 	found := map[string]Algorithm{}
-	for _, o := range Offers(ecosystem, "", name) {
-		if o.Since != "" {
-			if version == "" {
-				continue
-			}
-			if c, err := compare(ecosystem, version, o.Since); err != nil || c < 0 {
-				continue
-			}
+	for _, o := range Offers(ecosystem, group, name) {
+		if !o.In(ecosystem, version, compare) {
+			continue
 		}
 		for _, a := range o.Algorithms {
 			found[a.ID()] = a

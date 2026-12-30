@@ -4,6 +4,9 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 
 ## Unreleased
 
+- Cryptography: `crypto-libraries` knows the algorithms of almost 600 packages, up from the most common ones: every library recognized in the source code, and OpenSSL, GnuTLS, NSS, Libgcrypt, Nettle, libsodium, Mbed TLS and wolfSSL as packages of Debian, Ubuntu, Fedora, Red Hat, SUSE and Alpine. A warning names the packages that seem cryptographic and are not known.
+- Go: `github.com/go-crypt/x`, `github.com/ProtonMail/bcrypt`, `github.com/pjbgf/sha1cd` and the curve of `github.com/go-webauthn/x` are recognized.
+
 ## 0.2.0 (2026-12-29)
 
 Mostly corrections found by comparing chark with four other scanners on 100 open source projects. The database is not migrated. Upgrade the server and the clients together: `--fail-on` needs both to know what was not checked.

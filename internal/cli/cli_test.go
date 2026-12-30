@@ -171,7 +171,7 @@ func TestEndToEnd(t *testing.T) {
 		t.Errorf("sbom: %+v, %v", bom, err)
 	}
 	write(t, "sshd_config", "Ciphers aes256-ctr\n")
-	if out := ok(t, "", "cbom", "."); !strings.Contains(out, `"cryptographic-asset"`) || strings.Contains(out, "django") {
+	if out := ok(t, "", "cbom", "."); !strings.Contains(out, `"cryptographic-asset"`) || !strings.Contains(out, "django") || strings.Contains(out, "requests") {
 		t.Errorf("cbom: %s", out)
 	}
 	if out := ok(t, "", "pqc", ".", "--profile", "cnsa2,bsi-tr-02102"); !strings.Contains(out, "bsi-tr-02102: BSI") || strings.Contains(out, "nist-ir8547") {

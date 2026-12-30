@@ -1129,8 +1129,8 @@ JavaScript:
     - {match: '^@noble/post-quantum/slh-dsa\.(slh_dsa_\w+)$', full: true, as: any}
     - {match: '^@noble/post-quantum/(falcon)', full: true, as: any}
     - {match: '^hash-wasm\.(?:create)?([A-Za-z]+\d*[bs]?|argon2\w*?)(?:Verify)?$', full: true, as: any}
-    - {match: '^@stablelib/(aes|sha1|sha224|sha256|sha384|sha512|hmac|chacha|chacha20poly1305|xchacha20poly1305|xchacha20|ed25519|x25519|blake2b|blake2s|hkdf|pbkdf2|scrypt|poly1305|siphash)(?:\.|$)', full: true, as: any}
-    - {match: '^@stablelib/(gcm|cbc|ctr|siv|ccm)(?:\.|$)', full: true, as: any, name: 'AES-$1'}
+    - {match: '^@stablelib/(aes|sha224|sha256|sha384|sha512|hmac|chacha|chacha20poly1305|xchacha20poly1305|xchacha20|ed25519|x25519|blake2b|blake2s|hkdf|pbkdf2|scrypt|poly1305)(?:\.|$)', full: true, as: any}
+    - {match: '^@stablelib/(gcm|ctr|siv)(?:\.|$)', full: true, as: any, name: 'AES-$1'}
     - {match: '^asmcrypto\.(AES_[A-Z]+|Sha\d+|SHA\d+)$', full: true, as: any}
     - {match: '^asmcrypto\.(?i:hmac_?)(\w+)$', full: true, as: mac}
     - {match: '^asmcrypto\.(?i:pbkdf2_?hmac_?)(\w+)$', full: true, as: pbkdf2}

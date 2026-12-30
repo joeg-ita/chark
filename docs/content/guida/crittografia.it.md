@@ -15,7 +15,15 @@ chark cbom shop.war > cbom.json
 | `source-crypto` | Ciò che il [codice sorgente](#source) chiede alle librerie crittografiche: Python, JavaScript, TypeScript, C#, Java, Kotlin, Scala, Go, PHP, Ruby, Rust, C e C++. |
 | `key-material` | Certificati, chiavi pubbliche e private e keystore: PEM, DER, OpenSSH, PKCS #12, JKS, JCEKS. |
 | `crypto-config` | Le impostazioni TLS e SSH di OpenSSH, OpenSSL, nginx, Apache, HAProxy, Tomcat, e di file properties e YAML. |
-| `crypto-libraries` | Gli algoritmi che offre la versione di una libreria nota: Bouncy Castle, Conscrypt, Tink, pyca/cryptography… |
+| `crypto-libraries` | Gli algoritmi che offre la versione di una [libreria nota](#packages). |
+
+## Librerie note { #packages }
+
+chark sa quali algoritmi offrono quasi 600 pacchetti, e da quale versione: le librerie che riconosce nel codice sorgente, e OpenSSL, GnuTLS, NSS, Libgcrypt, Nettle, libsodium, Mbed TLS e wolfSSL nei pacchetti di Debian, Ubuntu, Fedora, Red Hat, SUSE e Alpine. La relazione è `provides`: l'algoritmo è disponibile, il che non significa che sia usato.
+
+- **Un pacchetto non noto**, ma il cui nome fa pensare alla crittografia, è nominato in un avviso di `crypto-libraries`. chark non sa che cosa offre.
+- **Ciò che dipende da come una distribuzione compila una libreria** è escluso, come gli algoritmi post-quantistici di GnuTLS e wolfSSL.
+- **I moduli di Go** non hanno `provides`: ciò che un programma usa si legge nel binario o nel sorgente.
 
 ## Codice sorgente { #source }
 

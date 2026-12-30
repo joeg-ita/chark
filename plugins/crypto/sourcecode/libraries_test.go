@@ -19,8 +19,11 @@ var platform = map[string][]string{
 	srclang.CSharp: {"Aes*", "ChaCha20Poly1305", "CryptoConfig", "DES*", "DSA*", "ECCurve", "ECD*", "HashAlgorithm*", "HKDF*", "HMAC*", "MD5*",
 		"MLDsa*", "MLKem*", "RC2*", "Rfc2898DeriveBytes", "Rijndael*", "RSA*", "SecurityProtocolType", "SHA*", "Shake*", "SlhDsa*", "SslProtocols", "TripleDES*",
 		"CompositeMLDsa*", "Kmac*", "Oid", "SP800108HmacCounterKdf", "Crypto"},
-	srclang.Ruby: {"GPGME", "has_secure_password"}, // of the system, and of Rails with bcrypt
-	srclang.PHP:  {"hash*", "md5*", "sha1*", "openssl_*", "OPENSSL_*", "password_*", "PASSWORD_*", "mcrypt_*", "MCRYPT_*", "sodium_*", "SODIUM_*", "crypt", "CRYPT_*", "STREAM_*", "CURL_SSLVERSION_*"},
+	srclang.Ruby:   {"GPGME", "has_secure_password"},                                                                                     // of the system, and of Rails with bcrypt
+	srclang.Swift:  {"CryptoKit", "md5", "sha*", "tls*", "ssl*", "DTLS*", "TLS*", "rsa*", "insecurePKCS1*", "ecdsa*", "ecies*", "ecdh*"}, // and Security and Network
+	srclang.Dart:   {"dart:io*"},
+	srclang.Elixir: {":crypto", ":erlang", ":public_key", "tls*", "ssl*", "TLS*"},
+	srclang.PHP:    {"hash*", "md5*", "sha1*", "openssl_*", "OPENSSL_*", "password_*", "PASSWORD_*", "mcrypt_*", "MCRYPT_*", "sodium_*", "SODIUM_*", "crypt", "CRYPT_*", "STREAM_*", "CURL_SSLVERSION_*"},
 }
 
 // classes are the names of a library that the rules know without its package.
@@ -46,6 +49,11 @@ var classes = map[string]map[string]string{
 		"has_encrypted": "Lockbox", "lockbox_encrypts": "Lockbox", "blind_index": "BlindIndex", "encrypt_with_public_key": "Strongbox",
 		"attr_encrypted": "Encryptor", "WebAuthn": "COSE", "encrypts": "ActiveRecord", "has_secure_password": "BCrypt", "cookies": "ActiveSupport", "Rails": "ActiveSupport",
 	},
+	srclang.Swift: {
+		"secretBox": "Sodium", "box": "Sodium", "sign": "Sodium", "genericHash": "Sodium", "pwHash": "Sodium", "keyExchange": "Sodium", "keyDerivation": "Sodium",
+		"shortHash": "Sodium", "secretStream": "Sodium", "aead": "Sodium", "import jwt": "JWTKit",
+		"_rsa": "_CryptoExtras", "import swiftkyber": "SwiftKyber", "import swiftdilithium": "SwiftDilithium",
+	},
 	srclang.Rust: {
 		"MessageDigest": "openssl", "Cipher": "openssl", "Nid": "openssl", "Md": "openssl", "SslVersion": "openssl", "PKey": "openssl", "Id": "openssl",
 		"cipher_suite": "rustls", "CipherSuite": "rustls", "kx_group": "rustls", "NamedGroup": "rustls", "ProtocolVersion": "rustls", "SignatureScheme": "rustls",
@@ -58,7 +66,7 @@ var classes = map[string]map[string]string{
 // has them says so also where no source is read.
 func TestLibraries(t *testing.T) {
 	// Go is not here: its libraries are the paths of go.yaml, and Java is in kb.
-	ecosystems := map[string]string{srclang.Python: "pypi", srclang.JavaScript: "npm", srclang.CSharp: "nuget", srclang.Rust: "cargo", srclang.Ruby: "gem", srclang.PHP: "composer"}
+	ecosystems := map[string]string{srclang.Python: "pypi", srclang.JavaScript: "npm", srclang.CSharp: "nuget", srclang.Rust: "cargo", srclang.Ruby: "gem", srclang.PHP: "composer", srclang.Swift: "swift", srclang.Dart: "pub", srclang.Elixir: "hex"}
 	for lang, ecosystem := range ecosystems {
 		rs := catalog[lang]
 		known := kb.Imports(ecosystem)
@@ -124,7 +132,7 @@ func TestLibraries(t *testing.T) {
 	}
 }
 
-var lead = regexp.MustCompile(`^\^((?:/\([\w|-]+\)|[\w@/-]|\\\.\w|\(\?:(?:[\w@/|-]|\[\\w-\]\+)+\))+)`)
+var lead = regexp.MustCompile(`^\^((?:/\([\w|-]+\)|[\w@:/-]|\\\.\w|\(\?:(?:[\w@/|-]|\[\\w-\]\+)+\))+)`)
 
 // leads returns the libraries that a pattern begins with, none if it is not about one library.
 func leads(pattern string) []string {

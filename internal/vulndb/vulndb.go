@@ -24,7 +24,7 @@ var Ecosystems = map[string]string{
 	"maven": "Maven", "golang": "Go", "pypi": "PyPI", "npm": "npm",
 	"nuget": "NuGet", "composer": "Packagist", "cargo": "crates.io", "gem": "RubyGems",
 	"debian": "Debian", "ubuntu": "Ubuntu", "alpine": "Alpine", "wolfi": "Wolfi",
-	"pub": "Pub", "github": "GitHub Actions",
+	"pub": "Pub", "hex": "Hex", "swift": "SwiftURL", "github": "GitHub Actions",
 	"redhat": "Red Hat", "rocky": "Rocky Linux", "almalinux": "AlmaLinux",
 }
 

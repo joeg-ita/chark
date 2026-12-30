@@ -1,0 +1,54 @@
+{
+ "schema_version": "1.9.2",
+ "id": "GHSA-gxx9-vxm7-hgrq",
+ "published": "2026-12-02T21:55:43Z",
+ "modified": "2026-12-02T22:00:04.059416426Z",
+ "aliases": [
+  "CVE-2026-142551"
+ ],
+ "summary": "JWTKit: Missing aud validation in Apple/Google/Microsoft identity tokens can enable cross-client authentication bypass",
+ "details": "### Summary\n\n`AppleIdentityToken`, `GoogleIdentityToken`, and `MicrosoftIdentityToken` validate a signed ID token's issuer and expiry, but do not validate that the `aud` claim is intended for the curr",
+ "affected": [
+  {
+   "package": {
+    "name": "github.com/vapor/jwt-kit",
+    "ecosystem": "SwiftURL",
+    "purl": "pkg:swift/github.com/vapor/jwt-kit"
+   },
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "4.0.0"
+      },
+      {
+       "fixed": "5.8.0"
+      }
+     ]
+    }
+   ],
+   "database_specific": {
+    "last_known_affected_version_range": "<= 5.7.1",
+    "source": "https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-gxx9-vxm7-hgrq/GHSA-gxx9-vxm7-hgrq.json"
+   },
+   "versions": []
+  }
+ ],
+ "database_specific": {
+  "cwe_ids": [
+   "CWE-287",
+   "CWE-345"
+  ],
+  "github_reviewed": true,
+  "github_reviewed_at": "2026-12-02T21:55:43Z",
+  "nvd_published_at": "2026-12-02T21:18:16Z",
+  "severity": "HIGH"
+ },
+ "severity": [
+  {
+   "type": "CVSS_V3",
+   "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:N"
+  }
+ ]
+}

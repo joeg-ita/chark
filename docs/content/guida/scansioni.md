@@ -24,7 +24,8 @@ An argument with `docker://` is an [image](#images), another with `://` is a git
 | **Rust** | `Cargo.lock`; binaries (ELF, PE, Mach-O), see below; `Cargo.toml`. |
 | **Ruby** | `Gemfile.lock`, `gems.locked`, installed gems, `.gem` files; `Gemfile`, `*.gemspec`. |
 | **Dart, Flutter** | `pubspec.lock`. |
-| **Swift, Objective-C** | `Podfile.lock` of CocoaPods. |
+| **Swift, Objective-C** | `Package.resolved` of the Swift Package Manager and of Xcode, `Podfile.lock` of CocoaPods. |
+| **Elixir, Erlang** | `mix.lock`, `rebar.lock`. |
 | **GitHub Actions** | The actions that the workflows use, as development dependencies. |
 
 Zip and tar archives are opened wherever they are. Another ecosystem is a [plugin](../plugins/scrivere.md) away.

@@ -54,6 +54,12 @@ type syntax struct {
 	verbatim   bool // @"" of C#
 	separators []string
 	inserts    *regexp.Regexp // code in the strings with "
+	// code begins a part of a string that is code: \( of Swift, ${ of Dart, #{ of Elixir.
+	code  string
+	atoms bool // :a, :"a", ~w(a b) and ?a of Elixir
+	lines bool // a string can be on more than one line
+	// choices is set if a . can begin a name: return .sha256.
+	choices bool
 }
 
 // format is what is replaced in the strings with a prefix: f"{x}" of Python, $"{x}" of C#.
@@ -70,6 +76,9 @@ var syntaxes = map[string]syntax{
 	srclang.C:          {slashes: true, apostrophe: 'c', separators: []string{"::", ".", "->"}},
 	srclang.PHP:        {slashes: true, hash: true, apostrophe: 's', separators: []string{"::", "->", "\\"}, inserts: regexp.MustCompile(`\{\$[^}]*\}|\$\{[^}]*\}|\$\w+`)},
 	srclang.Ruby:       {hash: true, symbols: true, apostrophe: 's', separators: []string{"::", "&.", "."}, inserts: regexp.MustCompile(`#\{[^}]*\}`)},
+	srclang.Swift:      {slashes: true, triple: true, separators: []string{"?.", "."}, code: `\(`, choices: true},
+	srclang.Dart:       {slashes: true, triple: true, apostrophe: 's', separators: []string{"?.", "."}, inserts: regexp.MustCompile(`\$\w+`), code: "${"},
+	srclang.Elixir:     {hash: true, triple: true, apostrophe: 's', separators: []string{"."}, code: "#{", atoms: true, lines: true},
 }
 
 type lexer struct {
@@ -82,6 +91,7 @@ type lexer struct {
 	tokens []token
 	// braces has the depth of the templates that are open.
 	braces []int
+	depth  int // of the strings with code inside, that contain each other
 	// format is set after the prefix of a string with code inside.
 	format bool
 }
@@ -129,7 +139,7 @@ func (l *lexer) next() {
 		l.pos++
 	case c == ' ' || c == '\t' || c == '\r':
 		l.pos++
-	case l.hash && c == '#' && !l.has("#["): // an attribute of PHP
+	case l.hash && c == '#' && (l.atoms || !l.has("#[")): // an attribute of PHP
 		l.comment()
 	case l.hash && !l.triple && l.has("=begin") && (l.pos == 0 || l.src[l.pos-1] == '\n'):
 		l.skip(0, "\n=end")
@@ -137,6 +147,13 @@ func (l *lexer) next() {
 		l.comment()
 	case l.slashes && l.has("/*"):
 		l.skip(2, "*/")
+	case l.atoms && (c == ':' || c == '~' || c == '?') && l.atom():
+	case l.code != "" && l.has(`#"`) && !l.hash: // Swift: what is inside is as it is
+		l.add(str, l.skip(2, `"#`), line)
+	case l.code != "" && l.triple && (l.has(`"""`) || l.has("'''") && l.apostrophe == 's'):
+		l.inserted(l.src[l.pos : l.pos+3])
+	case l.code != "" && (c == '"' || c == '\'' && l.apostrophe == 's'):
+		l.inserted(l.src[l.pos : l.pos+1])
 	case l.triple && l.has(`"""`):
 		l.add(str, l.skip(3, `"""`), line)
 	case l.triple && l.hash && l.has("'''"):
@@ -174,6 +191,10 @@ func (l *lexer) next() {
 		l.add(number, strings.ReplaceAll(l.src[start:l.pos], "_", ""), line)
 	default:
 		r, n := utf8.DecodeRuneInString(l.src[l.pos:])
+		if r == '@' && l.pos+1 < len(l.src) && l.src[l.pos+1] >= '0' && l.src[l.pos+1] <= '9' { // @2048 of Objective-C
+			l.pos++
+			return
+		}
 		if isWord(r) || r == '$' || r == '@' {
 			start := l.pos
 			for l.pos += n; l.pos < len(l.src); l.pos += n {
@@ -181,7 +202,11 @@ func (l *lexer) next() {
 					break
 				}
 			}
-			l.word(l.src[start:l.pos], line)
+			word := l.src[start:l.pos]
+			if l.atoms && l.pos < len(l.src) && (l.src[l.pos] == '!' || l.src[l.pos] == '?') && !l.has("!=") {
+				l.pos++ // a part of the name of a function: sign!
+			}
+			l.word(word, line)
 			return
 		}
 		if len(l.braces) > 0 && (c == '{' || c == '}') {
@@ -205,6 +230,137 @@ func (l *lexer) next() {
 		l.pos += n
 		l.add(punct, string(r), line)
 	}
+}
+
+// inserted reads a string that can have code inside. The code becomes tokens too, after those
+// of the string.
+func (l *lexer) inserted(quote string) {
+	line, start := l.line, l.pos+len(quote)
+	var b strings.Builder
+	var code []token
+	dynamic := false
+	l.format = false
+	for l.pos = start; l.pos < len(l.src) && !l.has(quote); {
+		switch c := l.src[l.pos]; {
+		case l.has(l.code) && l.depth < 20:
+			dynamic = true
+			from := l.pos + len(l.code)
+			// The strings and the brackets inside are those of the code.
+			in := &lexer{syntax: l.syntax, src: l.src, line: l.line, pos: from, begin: l.begin, depth: l.depth + 1}
+			for depth := 1; in.pos < len(in.src); {
+				if n := in.src[in.pos]; n == '(' || n == '{' {
+					depth++
+				} else if n == ')' || n == '}' {
+					if depth--; depth == 0 {
+						in.pos++
+						break
+					}
+				}
+				if in.next(); len(quote) == 1 && !l.lines && in.line > l.line {
+					break // a mistake
+				}
+			}
+			code = append(code, in.tokens...)
+			l.pos, l.line, l.begin = in.pos, in.line, in.begin
+		case c == '\n':
+			if len(quote) == 1 && !l.lines {
+				l.add(str, b.String(), line)
+				l.tokens = append(l.tokens, code...)
+				return
+			}
+			l.line++
+			l.pos++
+			b.WriteByte(c)
+		case c == '\\' && l.pos+1 < len(l.src) && l.src[l.pos+1] != '\n':
+			b.WriteByte(l.src[l.pos+1])
+			l.pos += 2
+		default:
+			b.WriteByte(c)
+			l.pos++
+		}
+	}
+	l.pos = min(l.pos+len(quote), len(l.src))
+	text := b.String()
+	if l.inserts != nil {
+		if s := l.inserts.ReplaceAllString(text, ""); s != text {
+			text, dynamic = s, true
+		}
+	}
+	l.add(str, text, line)
+	l.tokens[len(l.tokens)-1].dynamic = dynamic
+	l.tokens = append(l.tokens, code...)
+}
+
+// atom reads what only Elixir has: :sha256 and :"tlsv1.2", which are texts for those that take
+// them, unless it is the module of a function, as in :crypto.hash; ~w(a b) and the other
+// sigils; ?a, a character.
+func (l *lexer) atom() bool {
+	before, _ := utf8.DecodeLastRuneInString(l.src[:l.pos])
+	rest := l.src[l.pos+1:]
+	if rest == "" || l.pos > 0 && isWord(before) {
+		return false
+	}
+	end := strings.IndexFunc(rest, func(r rune) bool { return !isWord(r) })
+	if end < 0 {
+		end = len(rest)
+	}
+	switch l.src[l.pos] {
+	case '?':
+		if rest[0] == ' ' || rest[0] == '\n' {
+			return false
+		}
+		_, n := utf8.DecodeRuneInString(rest)
+		if rest[0] == '\\' {
+			n = min(2, len(rest))
+		}
+		l.pos += 1 + n
+	case ':':
+		switch {
+		case rest[0] == '"':
+			l.pos++
+			l.inserted(`"`)
+		case end == 0 || rest[0] >= '0' && rest[0] <= '9':
+			return false
+		case end+1 < len(rest) && rest[end] == '.' && isWord(rune(rest[end+1])):
+			l.add(ident, ":"+rest[:end], l.line)
+			l.pos += 1 + end
+		default:
+			l.add(str, rest[:end], l.line)
+			l.pos += 1 + end
+		}
+	case '~':
+		if end == 0 || end == len(rest) {
+			return false
+		}
+		quote := rest[end : end+1]
+		if q := rest[end:]; strings.HasPrefix(q, `"""`) || strings.HasPrefix(q, "'''") {
+			quote = q[:3]
+		}
+		if i := strings.IndexByte("([{<", quote[0]); i >= 0 {
+			quote = string(")]}>"[i])
+		} else if !strings.Contains(`/|"'`, quote[:1]) {
+			return false
+		}
+		line := l.line
+		text := l.skip(1+end+len(quote), quote)
+		if !strings.EqualFold(rest[:end], "w") {
+			if strings.EqualFold(rest[:end], "s") {
+				l.add(str, text, line)
+				l.tokens[len(l.tokens)-1].dynamic = strings.Contains(text, l.code)
+			}
+			return true
+		}
+		l.add(punct, "[", line)
+		for _, w := range strings.Fields(text) {
+			l.add(str, w, line)
+			l.add(punct, ",", line)
+		}
+		l.add(punct, "]", line)
+		for l.pos < len(l.src) && isWord(rune(l.src[l.pos])) { // ~w(a b)a
+			l.pos++
+		}
+	}
+	return true
 }
 
 // symbol reads a symbol of Ruby, :RS256, which is a text for those that take it.
@@ -385,6 +541,9 @@ func (l *lexer) regexp() {
 	l.pos = min(l.pos, len(l.src))
 }
 
+// beforeChoice are the words of Swift that can be before a name that begins with a dot.
+var beforeChoice = []string{"case", "return", "in", "where", "else", "try", "await", "is", "as"}
+
 // names finds the dotted names. The separators become dots.
 func (l *lexer) names() {
 	sep := func(i int) bool {
@@ -406,7 +565,7 @@ func (l *lexer) names() {
 		j := i
 		for {
 			parts = append(parts, l.tokens[j].text)
-			if !sep(j+1) || j+2 >= len(l.tokens) || l.tokens[j+2].kind != ident {
+			if l.choices && j == i && slices.Contains(beforeChoice, l.tokens[i].text) || !sep(j+1) || j+2 >= len(l.tokens) || l.tokens[j+2].kind != ident {
 				break
 			}
 			j += 2

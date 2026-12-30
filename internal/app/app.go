@@ -20,6 +20,7 @@ import (
 	"github.com/joeg-ita/chark/plugins/catalog/dotnet"
 	"github.com/joeg-ita/chark/plugins/catalog/ghactions"
 	"github.com/joeg-ita/chark/plugins/catalog/golang"
+	"github.com/joeg-ita/chark/plugins/catalog/hex"
 	"github.com/joeg-ita/chark/plugins/catalog/java"
 	"github.com/joeg-ita/chark/plugins/catalog/npm"
 	"github.com/joeg-ita/chark/plugins/catalog/ospkg"
@@ -27,6 +28,7 @@ import (
 	"github.com/joeg-ita/chark/plugins/catalog/python"
 	"github.com/joeg-ita/chark/plugins/catalog/ruby"
 	"github.com/joeg-ita/chark/plugins/catalog/rust"
+	"github.com/joeg-ita/chark/plugins/catalog/swiftpm"
 	"github.com/joeg-ita/chark/plugins/crypto/cryptoconfig"
 	"github.com/joeg-ita/chark/plugins/crypto/gosymbols"
 	"github.com/joeg-ita/chark/plugins/crypto/javabytecode"
@@ -62,6 +64,8 @@ var builtin = []struct {
 	{ruby.Name, ruby.Factory, plugin.Info{Description: "Gemfile.lock, Gemfile, gemspec, installed gems and .gem files", DefaultEnabled: true}},
 	{dart.Name, dart.Factory, plugin.Info{Description: "Dart and Flutter: pubspec.lock", DefaultEnabled: true}},
 	{cocoapods.Name, cocoapods.Factory, plugin.Info{Description: "libraries for Apple systems: Podfile.lock", DefaultEnabled: true}},
+	{swiftpm.Name, swiftpm.Factory, plugin.Info{Description: "Swift Package Manager and Xcode: Package.resolved", DefaultEnabled: true}},
+	{hex.Name, hex.Factory, plugin.Info{Description: "Elixir and Erlang: mix.lock, rebar.lock", DefaultEnabled: true}},
 	{ghactions.Name, ghactions.Factory, plugin.Info{Description: "actions used by the workflows of GitHub", DefaultEnabled: true}},
 	{ospkg.Name, ospkg.Factory, plugin.Info{Description: "packages of Linux distributions: dpkg, apk, RPM", DefaultEnabled: true}},
 	{cpp.Name, cpp.Factory, plugin.Info{Description: "C and C++: Conan and vcpkg", DefaultEnabled: true}},

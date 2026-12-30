@@ -1,0 +1,10 @@
+# The public names of crypto 3.0.8. Written by make crypto-apis.
+crypto Hmac
+crypto md5
+crypto sha1
+crypto sha224
+crypto sha256
+crypto sha384
+crypto sha512
+crypto sha512224
+crypto sha512256

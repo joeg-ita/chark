@@ -24,7 +24,8 @@ Un argomento con `docker://` è un'[immagine](#images), un altro con `://` è un
 | **Rust** | `Cargo.lock`; binari (ELF, PE, Mach-O), vedi sotto; `Cargo.toml`. |
 | **Ruby** | `Gemfile.lock`, `gems.locked`, gem installate, file `.gem`; `Gemfile`, `*.gemspec`. |
 | **Dart, Flutter** | `pubspec.lock`. |
-| **Swift, Objective-C** | `Podfile.lock` di CocoaPods. |
+| **Swift, Objective-C** | `Package.resolved` dello Swift Package Manager e di Xcode, `Podfile.lock` di CocoaPods. |
+| **Elixir, Erlang** | `mix.lock`, `rebar.lock`. |
 | **GitHub Actions** | Le action usate dai workflow, come dipendenze di sviluppo. |
 
 Gli archivi zip e tar vengono aperti ovunque si trovino. Per un altro ecosistema basta un [plugin](../plugins/scrivere.md).

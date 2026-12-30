@@ -182,10 +182,10 @@ func TestSourcesNotAnalyzed(t *testing.T) {
 	}
 	writeFile(t, dir, "app/tests/b.py", []byte("import hashlib\nhashlib.sha1()\n"))
 	writeFile(t, dir, "vendor/c.PY", []byte("import hashlib\nhashlib.sha1()\n"))
-	writeFile(t, dir, "skipped/d.dart", []byte("1"))
-	writeFile(t, dir, "ios.zip", plugintest.Zip(map[string][]byte{"a.swift": []byte("1"), "b.swift": []byte("1")}))
+	writeFile(t, dir, "skipped/d.lua", []byte("1"))
+	writeFile(t, dir, "ios.zip", plugintest.Zip(map[string][]byte{"a.erl": []byte("1"), "b.erl": []byte("1")}))
 	s := run(t, dir, func(c *config.Scan) { c.Exclude = append(c.Exclude, "skipped/**") })
-	if w := s.Metadata.Warnings; len(w) != 1 || !strings.HasSuffix(w[0].Message, "without rules: Python (1), Swift (2)") || len(s.CryptoAssets) != 1 {
+	if w := s.Metadata.Warnings; len(w) != 1 || !strings.HasSuffix(w[0].Message, "without rules: Erlang (2), Python (1)") || len(s.CryptoAssets) != 1 {
 		t.Errorf("warnings: %+v, assets %+v", w, s.CryptoAssets)
 	}
 }

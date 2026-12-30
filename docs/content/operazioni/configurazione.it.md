@@ -101,7 +101,7 @@ web:
 vulndb:
   update_every: 0s          # e.g. 24h; 0s = only with chark-server vulndb update
   recheck: true             # after an update, compares again the last scan of each target
-  ecosystems: [maven, golang, pypi, npm, nuget, composer, cargo, gem, pub, github, debian, alpine, redhat, rocky, almalinux]
+  ecosystems: [maven, golang, pypi, npm, nuget, composer, cargo, gem, pub, hex, swift, github, debian, alpine, redhat, rocky, almalinux]
                             # also ubuntu (1 GB to download) and wolfi (350 MB)
   # The addresses can be those of a mirror; "" turns a source off.
   osv_url: https://osv-vulnerabilities.storage.googleapis.com

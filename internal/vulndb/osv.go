@@ -295,7 +295,7 @@ func repair(ecosystem, v string) string {
 	switch ecosystem {
 	case "pypi":
 		return strings.TrimSuffix(v, "-NA") // the NVD writes so that there is no update
-	case "golang", "npm", "cargo", "pub", "github":
+	case "golang", "npm", "cargo", "pub", "hex", "swift", "github":
 		m := looseRe.FindStringSubmatch(v)
 		if m == nil {
 			return v

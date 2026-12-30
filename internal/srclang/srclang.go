@@ -26,6 +26,13 @@ const (
 	ObjectiveC = "Objective-C"
 	Dart       = "Dart"
 	Elixir     = "Elixir"
+	Erlang     = "Erlang"
+	Perl       = "Perl"
+	Lua        = "Lua"
+	Groovy     = "Groovy"
+	Clojure    = "Clojure"
+	Haskell    = "Haskell"
+	VB         = "Visual Basic"
 )
 
 var extensions = map[string]string{
@@ -33,7 +40,8 @@ var extensions = map[string]string{
 	".js": JavaScript, ".mjs": JavaScript, ".cjs": JavaScript, ".jsx": JavaScript, ".vue": JavaScript,
 	".ts": TypeScript, ".mts": TypeScript, ".cts": TypeScript, ".tsx": TypeScript,
 	".cs": CSharp, ".c": C, ".h": C, ".cc": C, ".cpp": C, ".cxx": C, ".hpp": C, ".hh": C, ".hxx": C,
-	".php": PHP, ".rs": Rust, ".rb": Ruby, ".swift": Swift, ".m": ObjectiveC, ".mm": ObjectiveC, ".dart": Dart, ".ex": Elixir,
+	".php": PHP, ".rs": Rust, ".rb": Ruby, ".swift": Swift, ".m": ObjectiveC, ".mm": ObjectiveC, ".dart": Dart, ".ex": Elixir, ".exs": Elixir,
+	".erl": Erlang, ".hrl": Erlang, ".pl": Perl, ".pm": Perl, ".lua": Lua, ".groovy": Groovy, ".clj": Clojure, ".hs": Haskell, ".vb": VB,
 }
 
 // Of returns the language of a file, or "".
@@ -45,8 +53,8 @@ func Of(name string) string {
 }
 
 var (
-	testDirs = []string{"test", "tests", "testing", "__tests__", "__mocks__", "testdata", "spec", "specs", "e2e", "androidtest", "fixtures", "__fixtures__", "test-fixtures", "testfixtures"}
-	depDirs  = []string{"node_modules", "bower_components", "site-packages", "dist-packages", "vendor", "third_party", "third-party", ".venv", "venv", "gems"}
+	testDirs = []string{"test", "tests", "testing", "__tests__", "__mocks__", "testdata", "spec", "specs", "e2e", "androidtest", "fixtures", "__fixtures__", "test-fixtures", "testfixtures", "integration_test"}
+	depDirs  = []string{"node_modules", "bower_components", "site-packages", "dist-packages", "vendor", "third_party", "third-party", ".venv", "venv", "gems", "pods", "carthage", ".build", ".pub-cache", ".dart_tool"}
 )
 
 func inside(file string, dirs []string) bool {
@@ -63,6 +71,14 @@ func Test(file string) bool {
 	stem := strings.TrimSuffix(base, path.Ext(base))
 	lower := strings.ToLower(stem)
 	switch Of(base) {
+	case Swift, ObjectiveC:
+		// AppTests is what Xcode names the directory of the tests of App.
+		for _, dir := range strings.Split(path.Dir(file), "/") {
+			if strings.HasSuffix(dir, "Tests") || strings.HasSuffix(dir, "TestHelpers") {
+				return true
+			}
+		}
+		return strings.HasSuffix(stem, "Test") || strings.HasSuffix(stem, "Tests")
 	case Java, Kotlin, Scala, CSharp, PHP:
 		return strings.HasSuffix(stem, "Test") || strings.HasSuffix(stem, "Tests") || strings.HasSuffix(stem, "IT")
 	case JavaScript, TypeScript:
@@ -76,5 +92,8 @@ func Test(file string) bool {
 // Dependency tells whether a file is a copy of the code of someone else: a package installed
 // by a package manager, or the standard library of an interpreter.
 func Dependency(file string) bool {
+	if l := Of(file); (l == Elixir || l == Erlang) && inside(file, []string{"deps"}) {
+		return true
+	}
 	return inside(file, depDirs) || strings.Contains(file, "lib/python") || strings.Contains(file, "lib/ruby/") || strings.Contains(file, "usr/include/") || strings.Contains(file, "usr/share/")
 }

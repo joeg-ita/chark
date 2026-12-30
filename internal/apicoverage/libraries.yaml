@@ -657,3 +657,130 @@
   skip:
     - {match: 'Error$', why: an error}
   min: 100
+
+- id: swift-crypto
+  language: Swift
+  package: swift-crypto 5.0.0, the names of CryptoKit
+  sources:
+    - {url: "https://github.com/apple/swift-crypto/archive/refs/tags/5.0.0.tar.gz", sha256: 7ed3aa458a065a7cb31a7d81e8f3daa1ed889c6f325b129e5ed341e4f0e24a62}
+  names:
+    - {files: '/Sources/(Crypto)/(?:AEADs|Digests|HPKE|KEM|Key [A-Z]\w+|Keys|Message[^/]*|PRF|Signatures)/.*\.swift$', module: Crypto, match: '^public (?:enum|struct) (\w+)'}
+    - {files: '/Sources/(Crypto)/Insecure/.*\.swift$', module: Crypto, match: '^    public struct (\w+)', name: 'Insecure.$1'}
+    - {files: '/Sources/(CryptoExtras)/AES/.*\.swift$', module: CryptoExtras, match: '^    public (?:enum|struct) (\w+)', name: 'AES.$1'}
+    - {files: '/Sources/(CryptoExtras)/.*\.swift$', module: CryptoExtras, match: '^public enum (\w+)'}
+    - {files: '/Sources/(Crypto)/HPKE/Ciphersuite/HPKE-Ciphersuite\.swift$', module: Crypto, match: '^\s+public static let (\w+)', name: 'HPKE.Ciphersuite.$1'}
+  file: x.swift
+  use: |
+    import {module}
+    let x = {name}(a)
+    let y = {name}.Signing.PrivateKey()
+  also:
+    - Crypto AES.GCM
+    - Crypto P256
+    - Crypto P384
+    - Crypto P521
+    - Crypto HPKE
+  skip:
+    - {match: '(?:Digest|Error|\.IV|\.MAC|\.Nonce|\.SealedBox)$', why: data of an algorithm}
+    - {match: '^Crypto AES$', why: only contains the modes}
+  min: 100
+
+- id: cryptoswift
+  language: Swift
+  package: CryptoSwift 1.10.0
+  sources:
+    - {url: "https://github.com/krzyzanowskim/CryptoSwift/archive/refs/tags/1.10.0.tar.gz", sha256: 91527ec54e877481231654b888df536effba663d8f61c61703cd048638e79d40}
+  names:
+    - {files: '/Sources/(CryptoSwift)/.*\.swift$', match: '^public (?:final |struct |class |enum )+(\w+)'}
+    - {files: '/Sources/(CryptoSwift)/(?:PKCS/PBKDF\d)\.swift$', match: '^  struct (\w+)', name: 'PKCS5.$1'}
+    - {files: '/Sources/(CryptoSwift)/Digest\.swift$', match: 'public static func (\w+)\(', name: 'Digest.$1'}
+    - {files: '/Sources/(CryptoSwift)/(?:Array|Foundation/Data)\+Extension\.swift$|/Sources/(CryptoSwift)/Collection\+Extension\.swift$', module: CryptoSwift, match: '^\s+(?:public )?func (\w+)\(', name: 'data.$1'}
+  file: x.swift
+  use: |
+    import {module}
+    let x = try {name}(a)
+  also:
+    - CryptoSwift Rabbit
+  min: 100
+
+- id: dart-crypto
+  language: Dart
+  package: crypto 3.0.8
+  sources:
+    - {url: "https://pub.dev/api/archives/crypto-3.0.8.tar.gz", sha256: e3626ae6270383c9e3a549f34c9e4cd26c09ae6a9adaab2bf4737a00340efdc4}
+  names:
+    - {files: '^lib/src/\w+\.dart$', module: crypto, match: '^const Hash (\w+)'}
+    - {files: '^lib/src/hmac\.dart$', module: crypto, match: '^class ([A-Z]\w+)'}
+  file: x.dart
+  use: |
+    import 'package:{module}/{module}.dart';
+    final x = {name}.convert(a);
+    final y = {name}(a, b);
+  min: 100
+
+- id: dart-cryptography
+  language: Dart
+  package: cryptography 2.9.0
+  sources:
+    - {url: "https://pub.dev/api/archives/cryptography-2.9.0.tar.gz", sha256: 3eda3029d34ec9095a27a198ac9785630fe525c0eb6a49f3d575272f8e792ef0}
+  names:
+    - {files: '^lib/src/cryptography/algorithms\.dart$', module: cryptography, match: '^abstract class (\w+)'}
+    - {files: '^lib/src/cryptography/algorithms\.dart$', module: cryptography, match: '^  factory (\w+\.[a-z]\w*)\('}
+    - {files: '^lib/src/dart/\w+\.dart$', module: cryptography, match: '^class (\w+)'}
+  file: x.dart
+  use: |
+    import 'package:{module}/{module}.dart';
+    final x = {name}(a, b);
+  skip:
+    - {match: '(?:Mixin|State\w*|Sink|MacAlgorithm|Impl\w*|KeyData|Point|Register25519)$', why: internal}
+  min: 100
+
+- id: pointycastle
+  language: Dart
+  package: pointycastle 4.0.0
+  sources:
+    - {url: "https://pub.dev/api/archives/pointycastle-4.0.0.tar.gz", sha256: 92aa3841d083cc4b0f4709b5c74fd6409a3e6ba833ffc7dc6a8fee096366acf5}
+  names:
+    - {files: '^lib/(?:asymmetric|block|digests|ecc|key_derivators|key_generators|macs|signers|stream|srp)/.*\.dart$', module: pointycastle, match: '^class ([A-Z]\w*)'}
+  file: x.dart
+  use: |
+    import 'package:{module}/export.dart';
+    final x = {name}(a, b);
+  skip:
+    - {match: '(?:Parameters|Params|Utils?|Exception|Signature|Point|FieldElement)$', why: data of a key}
+    - {match: ' ECCurve$', why: the interface of the curves}
+  min: 100
+
+- id: dart-hashlib
+  language: Dart
+  package: hashlib 4.2.6
+  sources:
+    - {url: "https://pub.dev/api/archives/hashlib-4.2.6.tar.gz", sha256: e994998fcd22683958cdfb84b62e289e7de288a39bb7bb39611df89eb96b500b}
+  names:
+    - {files: '^lib/src/\w+\.dart$', module: hashlib, match: '^const (?:\w+ )?(\w+) = '}
+    - {files: '^lib/src/\w+\.dart$', module: hashlib, match: '^[A-Z][\w<>]* (\w+)\('}
+  file: x.dart
+  use: |
+    import 'package:{module}/{module}.dart';
+    final x = {name}.convert(a);
+    final y = {name}(a, b);
+  min: 100
+
+- id: erlang-crypto
+  language: Elixir
+  package: crypto of Erlang/OTP 28.5
+  sources:
+    - {url: "https://raw.githubusercontent.com/erlang/otp/OTP-28.5.0.11/lib/crypto/src/crypto.erl", sha256: 3836d3c8fedee426a188956771090a8f13ce94d03d585f78a1191f98f5701433}
+  names:
+    - {files: '\.erl$', module: 'crypto_one_time', match: '(?:::|\|) *((?:aes|blowfish|des|rc[24]|chacha20|sm4)(?:_\w+)?)\b'}
+    - {files: '\.erl$', module: 'hash', match: '(?:::|\|) *((?:sha\d*|sha\d_\d+|sha512_\d+|shake\d+|blake2[bs]|md[45]|ripemd160|sm3))\b'}
+    - {files: '\.erl$', module: 'mac', match: '(?:::|\|) *(hmac|cmac|poly1305)\b'}
+    - {files: '\.erl$', module: 'generate_key', match: '(?:::|\|) *(mlkem\d+|mldsa\d+|slh_dsa_\w+|rsa|dss|eddsa)\b'}
+    - {files: '\.erl$', module: 'curve', match: '(?:::|\|) *((?:brainpool|sec[pt]|prime|x25519|x448|ed25519|ed448)\w*)\b'}
+  file: x.ex
+  use: |
+    x = :crypto.{module}(:{name}, k, i, d, true)
+    y = :crypto.generate_key(:ecdh, :{name})
+  skip:
+    - {match: '_(?:public|private)$', why: data of a key}
+  min: 96.7

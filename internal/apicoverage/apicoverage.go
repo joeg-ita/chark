@@ -344,7 +344,7 @@ var tokens = []struct {
 	{"ECDH", regexp.MustCompile(`(?i)ecdh|mqv|eccdh|ecdiffie`)},
 	{"DH", regexp.MustCompile(`(?:^|[^A-Za-z])(?:DH|dh)(?:[^a-z]|$)|(?i:(?:^|[^c])diffie|x942|ffdh)`)},
 	{"ElGamal", regexp.MustCompile(`(?i)el_?gamal`)},
-	{"EC", regexp.MustCompile(`(?i)schnorr|secp|sect\d|prime\d+v|brainpool|nistp|(?:^|[^a-z])p_?-?(?:192|224|256|384|521)(?:[^\d]|$)|(?:^|[^A-Za-z])EC(?:[^A-Za-z]|$)|EC(?:P(?:rivate|ublic)|Key|Curve)|EllipticCurve`)},
+	{"EC", regexp.MustCompile(`(?i)schnorr|(?:EC|ECDH|ECDSA)-[BK]-\d{3}|secp|sect\d|prime\d+v|brainpool|nistp|(?:^|[^a-z])p_?-?(?:192|224|256|384|521)(?:[^\d]|$)|(?:^|[^A-Za-z])EC(?:[^A-Za-z]|$)|EC(?:P(?:rivate|ublic)|Key|Curve)|EllipticCurve`)},
 	{"25519", regexp.MustCompile(`(?i)25519|eddsa|ristretto`)},
 	{"448", regexp.MustCompile(`(?i)(?:ed|x|curve|decaf)448`)},
 	{"ML-KEM", regexp.MustCompile(`(?i)ml_?-?kem|kyber|xwing`)},

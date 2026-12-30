@@ -58,7 +58,8 @@ func TestMatch(t *testing.T) {
 		"pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1?type=jar",
 		"pkg:golang/golang.org/x/net@v0.10.0", "pkg:golang/stdlib@1.20.0", "pkg:golang/github.com/Masterminds/goutils@v1.1.0",
 		"pkg:pypi/django@3.2.0", "pkg:npm/lodash@4.17.15", "pkg:maven/log4j-core@2.14.1", "pkg:pypi/django", "pkg:deb/devuan/openssl@1", "pkg:golang/golang.org/x/net@devel",
-		"pkg:nuget/Newtonsoft.Json@12.0.3", "pkg:nuget/Newtonsoft.Json@13.0.1", "pkg:composer/phpseclib/phpseclib@v3.0.18", "pkg:cargo/rustls@0.22.3", "pkg:cargo/rustls@0.22.4", "pkg:gem/rexml@3.2.6?platform=java")
+		"pkg:nuget/Newtonsoft.Json@12.0.3", "pkg:nuget/Newtonsoft.Json@13.0.1", "pkg:composer/phpseclib/phpseclib@v3.0.18", "pkg:cargo/rustls@0.22.3", "pkg:cargo/rustls@0.22.4", "pkg:gem/rexml@3.2.6?platform=java",
+		"pkg:hex/plug@1.3.1", "pkg:hex/plug@1.3.2", "pkg:swift/github.com/Vapor/jwt-kit@5.7.0", "pkg:swift/github.com/vapor/jwt-kit@5.8.0", "pkg:swift/github.com/vapor/jwt-kit@3.0.0")
 	got := match(t, st, time.Now(), s)
 
 	log4j := got["CVE-2021-44228"]
@@ -89,7 +90,8 @@ func TestMatch(t *testing.T) {
 		}
 	}
 	for id, want := range map[string]model.Affected{"CVE-2024-21907": {Component: "c13", Fixed: []string{"13.0.1"}}, "CVE-2023-27560": {Component: "c15", Fixed: []string{"3.0.19"}},
-		"CVE-2024-32650": {Component: "c16", Fixed: []string{"0.22.4"}}, "CVE-2024-35176": {Component: "c18", Fixed: []string{"3.2.7"}}} {
+		"CVE-2024-32650": {Component: "c16", Fixed: []string{"0.22.4"}}, "CVE-2024-35176": {Component: "c18", Fixed: []string{"3.2.7"}},
+		"CVE-2017-1000052": {Component: "c19", Fixed: []string{"1.3.2"}}, "CVE-2026-142551": {Component: "c21", Fixed: []string{"5.8.0"}}} {
 		if v := got[id]; v == nil || len(v.Affects) != 1 || v.Affects[0].Component != want.Component || !slices.Equal(v.Affects[0].Fixed, want.Fixed) {
 			t.Errorf("%s: %+v", id, v)
 		}
@@ -103,7 +105,7 @@ func TestMatch(t *testing.T) {
 		!strings.Contains(text, "no source of vulnerabilities covers the ecosystem devuan") {
 		t.Errorf("warnings: %s", text)
 	}
-	if db := s.Metadata.VulnDB; len(db.Feeds) != 23 || !slices.Equal(db.Unchecked, []string{"devuan"}) {
+	if db := s.Metadata.VulnDB; len(db.Feeds) != 25 || !slices.Equal(db.Unchecked, []string{"devuan"}) {
 		t.Errorf("metadata: %+v", db)
 	}
 

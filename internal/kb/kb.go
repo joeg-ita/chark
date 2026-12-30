@@ -500,6 +500,9 @@ type packages struct {
 func (p packages) has(ecosystem, name string) bool {
 	return p.Ecosystem == ecosystem && slices.ContainsFunc(p.Packages, func(p string) bool {
 		prefix, any := strings.CutSuffix(p, "*")
+		if ecosystem == "swift" { // the address of a repository, whose case does not matter
+			return strings.EqualFold(p, name)
+		}
 		return p == name || any && strings.HasPrefix(name, prefix)
 	})
 }

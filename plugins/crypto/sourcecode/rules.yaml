@@ -3479,6 +3479,35 @@ C/C++:
     - {match: '^kCCMode(CBC|CFB|OFB|CTR)8?$', mode: $1}
     - {match: '^kCCHmacAlg(\w+)$', as: mac}
     - {match: '^kCCPRFHmacAlg(\w+)$', as: pbkdf2}
+    # Security and Network of Apple
+    - {match: '^kSecAttrKeyTypeRSA$', alg: RSA}
+    - {match: '^kSecAttrKeyType(?:EC|ECDSA|ECSECPrimeRandom|ECSecPrimeRandom)$', alg: EC}
+    - {match: '^kSecAttrKeyType(DSA|AES|3DES|DES|RC4|RC2)$', alg: $1}
+    - {match: '^kSecAttrTokenIDSecureEnclave$', alg: EC-P-256}
+    - {match: '^kSecKeyAlgorithmRSASignature(?:Message|Digest)PKCS1v15(SHA\d+)$', alg: 'RSASSA-PKCS1-$1'}
+    - {match: '^kSecKeyAlgorithmRSASignature(?:Message|Digest)PSS(SHA\d+)$', alg: 'RSASSA-PSS-$1'}
+    - {match: '^kSecKeyAlgorithmRSASignature(?:Raw|DigestPKCS1v15Raw)$', alg: RSASSA-PKCS1}
+    - {match: '^kSecKeyAlgorithmRSAEncryptionPKCS1$', alg: RSAES-PKCS1}
+    - {match: '^kSecKeyAlgorithmRSAEncryptionRaw$', alg: RSA}
+    - {match: '^kSecKeyAlgorithmRSAEncryptionOAEP(SHA\d+)$', alg: 'RSAES-OAEP-$1'}
+    - {match: '^kSecKeyAlgorithmRSAEncryptionOAEP(SHA\d+)AESGCM$', alg: 'RSAES-OAEP-$1 AES-GCM'}
+    - {match: '^kSecKeyAlgorithmECDSASignature(?:Message|Digest)(?:X962|RFC4754)(SHA\d+)$', alg: 'ECDSA $1'}
+    - {match: '^kSecKeyAlgorithmECDSASignature(?:Digest)?(?:X962|RFC4754)$', alg: ECDSA}
+    - {match: '^kSecKeyAlgorithmECIESEncryption(?:Standard|Cofactor)(?:VariableIV)?X963(SHA\d+)AESGCM$', alg: 'ECIES $1 AES-GCM'}
+    - {match: '^kSecKeyAlgorithmECDHKeyExchange(?:Standard|Cofactor)(?:X963SHA\d+)?$', alg: ECDH}
+    - {match: '^kSecPaddingPKCS1(SHA\d+)$', alg: 'RSASSA-PKCS1-$1'}
+    - {match: '^kTLSProtocol1(?:Only)?$|^tls_protocol_version_TLSv10$', tls: TLSv1.0}
+    - {match: '^(?:kTLSProtocol|tls_protocol_version_TLSv)1([123])$', tls: 'TLSv1.$1'}
+    - {match: '^kSSLProtocol3(?:Only)?$', tls: SSLv3}
+    - {match: '^kSSLProtocol2$', tls: SSLv2}
+    - {match: '^tls_protocol_version_DTLSv1([02])$', tls: 'DTLSv1.$1'}
+    - {match: '^tls_ciphersuite_(\w+_SHA\d*)$', as: suite}
+    # the libraries of Objective-C: RNCryptor, JWT, ObjectivePGP
+    - {match: '^kRNCryptorAES256Settings$', alg: AES-256-CBC HMAC-SHA-256 PBKDF2-HMAC-SHA-1}
+    - {match: '^JWTAlgorithmName([HRE]S\d+)$', as: jwa}
+    - {match: '^PGPHash(MD5|SHA\d+|SHA3_\d+|RIPEMD160)$', as: hash}
+    - {match: '^PGPSymmetric(AES\d+|IDEA|TripleDES|CAST5|Blowfish|Twofish256)$', as: cipher}
+    - {match: '^PGPPublicKeyAlgorithm(RSA|DSA|ECDSA|ECDH|Elgamal|Ed25519|X25519|Ed448|X448)$', alg: $1}
     # GLib and Qt
     - {match: '^G_CHECKSUM_(\w+)$', as: hash}
     - {match: '^QCryptographicHash\.(?:Algorithm\.)?(?:Real)?(\w+)$', full: true, as: hash}
@@ -3531,3 +3560,857 @@ C/C++:
     - {match: '^((?:[A-Z0-9_+!@=-]+[: ])*(?:(?:ECDHE|DHE|EDH|ECDH)-(?:RSA|ECDSA|DSS)-[A-Z0-9-]+|TLS_[A-Z0-9_]+_SHA(?:256|384))[: ][A-Z0-9_+!@=: -]*)$', as: suites}
     # The S-expressions of Libgcrypt
     - {match: '\(genkey\s*\((rsa|dsa|ecc|ecdsa|dh)\b', as: key, of: [gcry_]}
+
+Swift:
+  names:
+    # CryptoKit of Apple, and swift-crypto with the same names
+    CryptoKit.SHA256: SHA-256
+    CryptoKit.SHA384: SHA-384
+    CryptoKit.SHA512: SHA-512
+    CryptoKit.SHA3_256: SHA3-256
+    CryptoKit.SHA3_384: SHA3-384
+    CryptoKit.SHA3_512: SHA3-512
+    CryptoKit.Insecure.MD5: MD5
+    CryptoKit.Insecure.SHA1: SHA-1
+    CryptoKit.Insecure.ChaCha20CTR: ChaCha20
+    CryptoKit.HMAC: HMAC
+    CryptoKit.HKDF: HKDF
+    CryptoKit.AES.GCM: AES-GCM
+    CryptoKit.AES.KeyWrap: AES-KW
+    CryptoKit.AES._CBC: AES-CBC
+    CryptoKit.AES._CTR: AES-CTR
+    CryptoKit.AES._CFB: AES-CFB
+    CryptoKit.AES._SIV: AES-SIV
+    CryptoKit.AES.CMAC: AES-CMAC
+    CryptoKit.ChaChaPoly: ChaCha20-Poly1305
+    CryptoKit.P256.Signing: ECDSA-P-256
+    CryptoKit.P384.Signing: ECDSA-P-384
+    CryptoKit.P521.Signing: ECDSA-P-521
+    CryptoKit.P256.KeyAgreement: ECDH-P-256
+    CryptoKit.P384.KeyAgreement: ECDH-P-384
+    CryptoKit.P521.KeyAgreement: ECDH-P-521
+    CryptoKit.Curve25519.Signing: Ed25519
+    CryptoKit.Curve25519.KeyAgreement: X25519
+    CryptoKit.SecureEnclave.P256.Signing: ECDSA-P-256
+    CryptoKit.SecureEnclave.P256.KeyAgreement: ECDH-P-256
+    CryptoKit.SecureEnclave.MLKEM768: ML-KEM-768
+    CryptoKit.SecureEnclave.MLKEM1024: ML-KEM-1024
+    CryptoKit.SecureEnclave.MLDSA65: ML-DSA-65
+    CryptoKit.SecureEnclave.MLDSA87: ML-DSA-87
+    CryptoKit.MLKEM768: ML-KEM-768
+    CryptoKit.MLKEM1024: ML-KEM-1024
+    CryptoKit.MLDSA65: ML-DSA-65
+    CryptoKit.MLDSA87: ML-DSA-87
+    CryptoKit.XWingMLKEM768X25519: ML-KEM-768 X25519
+    CryptoKit.HPKE: HPKE
+    CryptoKit._RSA: RSA
+    CryptoKit._RSA.Signing.PrivateKey: {alg: RSA, size_key: [keySize]}
+    CryptoKit._RSA.Encryption.PrivateKey: {alg: RSA, size_key: [keySize]}
+    CryptoKit._RSA.BlindSigning: RSASSA-PSS
+    CryptoKit.KDF.Scrypt: scrypt
+    CryptoKit.KDF.Insecure.PBKDF2: {as: pbkdf2, key: [using]}
+    # CryptoSwift
+    CryptoSwift.AES: AES
+    CryptoSwift.Blowfish: Blowfish
+    CryptoSwift.ChaCha20: ChaCha20
+    CryptoSwift.XChaCha20: XChaCha20
+    CryptoSwift.Rabbit: Rabbit
+    CryptoSwift.AEADChaCha20Poly1305: ChaCha20-Poly1305
+    CryptoSwift.AEADXChaCha20Poly1305: XChaCha20-Poly1305
+    CryptoSwift.Poly1305: Poly1305
+    CryptoSwift.CMAC: AES-CMAC
+    CryptoSwift.HMAC: {as: mac, key: [variant], default: md5}
+    CryptoSwift.HMAC.Variant: {none: true}
+    CryptoSwift.PKCS5.PBKDF1: PBKDF1
+    CryptoSwift.PKCS5.PBKDF2: {as: pbkdf2, key: [variant], default: sha256}
+    CryptoSwift.HKDF: {as: hkdf, key: [variant], default: sha256}
+    CryptoSwift.Scrypt: scrypt
+    CryptoSwift.RSA: {alg: RSA, size_key: [keySize]}
+    CryptoSwift.MD5: MD5
+    CryptoSwift.SHA1: SHA-1
+    CryptoSwift.SHA2: {alg: SHA-2, as: hash, key: [variant]}
+    CryptoSwift.SHA3: &swiftsha3 {alg: SHA-3, arg: 0, constants: {sha224: SHA3-224, sha256: SHA3-256, sha384: SHA3-384, sha512: SHA3-512, keccak224: Keccak-224, keccak256: Keccak-256, keccak384: Keccak-384, keccak512: Keccak-512, "?": SHA-3}}
+    CryptoSwift.Digest.md5: MD5
+    CryptoSwift.Digest.sha1: SHA-1
+    CryptoSwift.Digest.sha224: SHA-224
+    CryptoSwift.Digest.sha256: SHA-256
+    CryptoSwift.Digest.sha384: SHA-384
+    CryptoSwift.Digest.sha512: SHA-512
+    CryptoSwift.Digest.sha2: {alg: SHA-2, as: hash, key: [variant]}
+    CryptoSwift.Digest.sha3: {alg: SHA-3, arg: 1, constants: {sha224: SHA3-224, sha256: SHA3-256, sha384: SHA3-384, sha512: SHA3-512, keccak224: Keccak-224, keccak256: Keccak-256, keccak384: Keccak-384, keccak512: Keccak-512, "?": SHA-3}}
+    CryptoSwift.CBC: {mode: CBC}
+    CryptoSwift.PCBC: {mode: PCBC}
+    CryptoSwift.CTR: {mode: CTR}
+    CryptoSwift.CFB: {mode: CFB}
+    CryptoSwift.OFB: {mode: OFB}
+    CryptoSwift.ECB: {mode: ECB}
+    CryptoSwift.GCM: {mode: GCM}
+    CryptoSwift.CCM: {mode: CCM}
+    CryptoSwift.OCB: {mode: OCB}
+    # tokens
+    JWTKit.HMACKey: HMAC
+    JWTKit.Insecure.RSA: RSA
+    JWTKit.RSAKey: RSA
+    JWTKit.ECDSAKey: ECDSA
+    JWTKit.EdDSAKey: Ed25519
+    JWTKit.EdDSA: Ed25519
+    JWTKit.ES256PrivateKey: ECDSA-P-256
+    JWTKit.ES384PrivateKey: ECDSA-P-384
+    JWTKit.ES512PrivateKey: ECDSA-P-521
+    JWTKit.ES256PublicKey: ECDSA-P-256
+    JWTKit.ES384PublicKey: ECDSA-P-384
+    JWTKit.ES512PublicKey: ECDSA-P-521
+    JWTKit.MLDSA65PrivateKey: ML-DSA-65
+    JWTKit.MLDSA87PrivateKey: ML-DSA-87
+    JWTKit.MLDSA65PublicKey: ML-DSA-65
+    JWTKit.MLDSA87PublicKey: ML-DSA-87
+    JOSESwift.JWSHeader: {as: jwa, key: [algorithm], quiet: true}
+    JOSESwift.JWEHeader: {as: jwa, key: [keyManagementAlgorithm], also: [contentEncryptionAlgorithm, algorithm, encryptionAlgorithm], quiet: true}
+    JOSESwift.Signer: {as: jwa, key: [signatureAlgorithm, signingAlgorithm], quiet: true}
+    JOSESwift.Verifier: {as: jwa, key: [signatureAlgorithm, verifyingAlgorithm], quiet: true}
+    JOSESwift.Encrypter: {as: jwa, key: [keyManagementAlgorithm], also: [contentEncryptionAlgorithm, keyEncryptionAlgorithm], quiet: true}
+    JOSESwift.Decrypter: {as: jwa, key: [keyManagementAlgorithm], also: [contentEncryptionAlgorithm, keyDecryptionAlgorithm], quiet: true}
+    JOSESwift.ECPublicKey: EC
+    JOSESwift.ECPrivateKey: EC
+    JOSESwift.ECKeyPair: EC
+    JOSESwift.RSAPublicKey: RSA
+    JOSESwift.RSAPrivateKey: RSA
+    # the others
+    RNCryptor.RNCryptor: AES-256-CBC HMAC-SHA-256 PBKDF2-HMAC-SHA-1
+    SwiftyRSA.ClearMessage: RSA
+    SwiftyRSA.EncryptedMessage: RSA
+    SwiftyRSA.PublicKey: RSA
+    SwiftyRSA.PrivateKey: RSA
+    SwiftyRSA.SwiftyRSA: {alg: RSA, size_key: [sizeInBits]}
+    P256K.P256K.Signing: ECDSA-secp256k1
+    P256K.P256K.Recovery: ECDSA-secp256k1
+    P256K.P256K.Schnorr: Schnorr
+    P256K.P256K.MuSig: Schnorr
+    P256K.P256K.KeyAgreement: ECDH-secp256k1
+    P256K.SHA256: SHA-256
+    Cryptor.Digest: {as: hash, key: [using]}
+    Cryptor.HMAC: {as: mac, key: [using]}
+    Cryptor.PBKDF.deriveKey: {as: pbkdf2, key: [prf]}
+    Cryptor.Cryptor: {as: cipher, key: [algorithm]}
+    Cryptor.StreamCryptor: {as: cipher, key: [algorithm]}
+    CryptorRSA: RSA
+    CryptorECC.ECPrivateKey: {alg: ECDSA, curve_key: [for]}
+    CryptorECC.ECPublicKey: ECDSA
+    IDZSwiftCommonCrypto.Digest: {as: hash, key: [algorithm]}
+    IDZSwiftCommonCrypto.HMAC: {as: mac, key: [algorithm]}
+    IDZSwiftCommonCrypto.Cryptor: {as: cipher, key: [algorithm]}
+    IDZSwiftCommonCrypto.StreamCryptor: {as: cipher, key: [algorithm]}
+    IDZSwiftCommonCrypto.PBKDF.deriveKey: {as: pbkdf2, key: [prf]}
+    SwCrypt.CC.digest: {as: hash, key: [alg]}
+    SwCrypt.CC.HMAC: {as: mac, key: [alg]}
+    SwCrypt.CC.crypt: {as: cipher, key: [algorithm]}
+    SwCrypt.CC.cryptAuth: {as: cipher, key: [algorithm]}
+    SwCrypt.CC.KeyDerivation.PBKDF2: {as: pbkdf2, key: [prf]}
+    SwCrypt.CC.CMAC: AES-CMAC
+    SwCrypt.CC.RSA: {alg: RSA, arg: 0, as: key, default: rsa, size: 0}
+    SwCrypt.CC.EC: EC
+    SwCrypt.CC.DH: DH
+    Argon2Swift.Argon2Swift: Argon2
+    SwiftOTP.TOTP: {as: mac, key: [algorithm], default: sha1}
+    SwiftOTP.HOTP: {as: mac, key: [algorithm], default: sha1}
+    OneTimePassword.Generator: {as: mac, key: [algorithm], quiet: true}
+    Vapor.Bcrypt: bcrypt
+    Vapor.TOTP: {as: mac, key: [digest]}
+    Vapor.HOTP: {as: mac, key: [digest]}
+    HummingbirdBcrypt.Bcrypt: bcrypt
+    HummingbirdOTP.TOTP: HMAC-SHA-1
+    HummingbirdOTP.HOTP: HMAC-SHA-1
+    NIOSSH.NIOSSHPrivateKey: {none: true}
+    Citadel.Insecure.RSA: RSA
+    Citadel.SSHAuthenticationMethod.rsa: RSA
+    Citadel.SSHAuthenticationMethod.ed25519: Ed25519
+    Citadel.SSHAuthenticationMethod.p256: ECDSA-P-256
+    Citadel.SSHAuthenticationMethod.p384: ECDSA-P-384
+    Citadel.SSHAuthenticationMethod.p521: ECDSA-P-521
+    web3swift.KeystoreManager: ECDSA-secp256k1
+    Web3Core.KeystoreManager: ECDSA-secp256k1
+    Web3Core.EthereumKeystoreV3: ECDSA-secp256k1
+    Web3Core.SECP256K1: ECDSA-secp256k1
+  modules:
+    Crypto: CryptoKit
+    JWT: JWTKit
+    _CryptoExtras: CryptoKit
+    CryptoExtras: CryptoKit
+    P256K.secp256k1: P256K.P256K
+    secp256k1.secp256k1: P256K.P256K
+    secp256k1.P256K: P256K.P256K
+  suffixes:
+    # swift-sodium: what is called on an instance of Sodium
+    secretBox.seal: &swiftbox {alg: XSalsa20-Poly1305, of: [import sodium]}
+    secretBox.open: *swiftbox
+    secretBox.key: *swiftbox
+    box.seal: &swiftpkbox {alg: X25519 XSalsa20-Poly1305, of: [import sodium]}
+    box.open: *swiftpkbox
+    box.keyPair: *swiftpkbox
+    sign.signature: &swiftsign {alg: Ed25519, of: [import sodium]}
+    sign.sign: *swiftsign
+    sign.verify: *swiftsign
+    sign.keyPair: *swiftsign
+    genericHash.hash: &swifthash {alg: BLAKE2b, of: [import sodium]}
+    genericHash.initStream: *swifthash
+    pwHash.str: &swiftpw {alg: Argon2, of: [import sodium]}
+    pwHash.hash: *swiftpw
+    pwHash.strVerify: *swiftpw
+    keyExchange.keyPair: &swiftkx {alg: X25519 BLAKE2b, of: [import sodium]}
+    keyExchange.sessionKeyPair: *swiftkx
+    keyDerivation.derive: *swifthash
+    shortHash.hash: {alg: SipHash, of: [import sodium]}
+    secretStream.xchacha20poly1305: &swiftstream {alg: XChaCha20-Poly1305, of: [import sodium]}
+    aead.xchacha20poly1305ietf: *swiftstream
+  patterns:
+    # HPKE: the parts of a suite
+    - {match: '^CryptoKit\.HPKE\.Ciphersuite\.(P\d+)_SHA(\d+)_AES_GCM_256$', full: true, alg: 'HPKE ECDH-$1 HKDF-SHA-$2 AES-256-GCM'}
+    - {match: '^CryptoKit\.HPKE\.Ciphersuite\.Curve25519_SHA256_ChachaPoly$', full: true, alg: 'HPKE X25519 HKDF-SHA-256 ChaCha20-Poly1305'}
+    - {match: '^CryptoKit\.HPKE\.Ciphersuite\.XWingMLKEM768X25519_SHA256_AES_GCM_256$', full: true, alg: 'HPKE ML-KEM-768 X25519 HKDF-SHA-256 AES-256-GCM'}
+    - {match: '^insecurePKCS1v1_5$', alg: RSASSA-PKCS1}
+    - {match: '^PSS$', alg: RSASSA-PSS, of: [_rsa]}
+    - {match: '^PKCS1_OAEP(?:_(SHA256))?$', alg: 'RSAES-OAEP-$1', of: [_rsa]}
+    # tokens: .hs256(key: k), .rs512
+    - {match: '^((?:[hrp]s|es)(?:256|384|512))$', as: jwa, of: [import jwt, import swiftjwt, import jwtkit]}
+    - {match: '^(ES256K|HS(?:256|384|512)|RS(?:256|384|512)|PS(?:256|384|512)|ES(?:256|384|512))$', as: jwa, of: [import jwt, import swiftjwt, import jwtkit, import joseswift]}
+    # Security and Network of Apple, NIOSSL
+    - {match: '^rsaSignature(?:Message|Digest)PKCS1v15(SHA\d+)$', alg: 'RSASSA-PKCS1-$1'}
+    - {match: '^rsaSignature(?:Message|Digest)PSS(SHA\d+)$', alg: 'RSASSA-PSS-$1'}
+    - {match: '^rsaSignature(?:Raw|DigestPKCS1v15Raw)$', alg: RSASSA-PKCS1}
+    - {match: '^rsaEncryptionPKCS1$', alg: RSAES-PKCS1}
+    - {match: '^rsaEncryptionRaw$', alg: RSA}
+    - {match: '^rsaEncryptionOAEP(SHA\d+)$', alg: 'RSAES-OAEP-$1'}
+    - {match: '^rsaEncryptionOAEP(SHA\d+)AESGCM$', alg: 'RSAES-OAEP-$1 AES-GCM'}
+    - {match: '^ecdsaSignature(?:Message|Digest)(?:X962|RFC4754)(SHA\d+)$', alg: 'ECDSA $1'}
+    - {match: '^ecdsaSignature(?:Digest)?(?:X962|RFC4754)$', alg: ECDSA}
+    - {match: '^eciesEncryption(?:Standard|Cofactor)(?:VariableIV)?X963(SHA\d+)AESGCM$', alg: 'ECIES $1 AES-GCM'}
+    - {match: '^ecdhKeyExchange(?:Standard|Cofactor)(?:X963SHA\d+)?$', alg: ECDH}
+    - {match: '^(?:tlsv|TLSv)1$|^(?:tlsv|TLSv)10$|^tlsProtocol1$', tls: TLSv1.0}
+    - {match: '^(?:tlsv|TLSv|tlsProtocol)1([123])$', tls: 'TLSv1.$1'}
+    - {match: '^sslProtocol3$', tls: SSLv3}
+    - {match: '^DTLSv1([02])$', tls: 'DTLSv1.$1'}
+    - {match: '^((?:TLS_|ECDHE_|RSA_WITH_|AES_|CHACHA20_)\w+_SHA\d*)$', as: suite, of: [import niossl, import network, import security, import nio]}
+    - {match: '^ecdsaWithSHA(256|384|512)$', alg: 'ECDSA SHA-$1', of: [import x509]}
+    - {match: '^sha(1|256|384|512)WithRSAEncryption$', alg: 'RSASSA-PKCS1-SHA-$1', of: [import x509]}
+    - {match: '^K(512|768|1024)$', alg: 'ML-KEM-$1', of: [import swiftkyber]}
+    - {match: '^ML_DSA_(44|65|87)$', alg: 'ML-DSA-$1', of: [import swiftdilithium]}
+  methods:
+    # CryptoSwift adds them to the texts and to the bytes
+    md5: MD5
+    sha1: SHA-1
+    sha224: SHA-224
+    sha256: SHA-256
+    sha384: SHA-384
+    sha512: SHA-512
+    sha2: {as: hash, arg: 0}
+    sha3: *swiftsha3
+    keccak256: Keccak-256
+    # vapor and jwt-kit: keys.add(hmac: k, digestAlgorithm: .sha256)
+    add: {as: hash, key: [digestAlgorithm], quiet: true}
+  methods_of:
+    md5: [import cryptoswift]
+    sha1: [import cryptoswift]
+    sha224: [import cryptoswift]
+    sha256: [import cryptoswift]
+    sha384: [import cryptoswift]
+    sha512: [import cryptoswift]
+    sha2: [import cryptoswift]
+    sha3: [import cryptoswift]
+    keccak256: [import web3core, import web3swift]
+    add: [import jwt]
+
+Dart:
+  names:
+    crypto.md5: MD5
+    crypto.sha1: SHA-1
+    crypto.sha224: SHA-224
+    crypto.sha256: SHA-256
+    crypto.sha384: SHA-384
+    crypto.sha512: SHA-512
+    crypto.sha512224: SHA-512/224
+    crypto.sha512256: SHA-512/256
+    crypto.Hmac: {as: mac, arg: 0}
+    # cryptography
+    cryptography.AesCbc: AES-CBC
+    cryptography.AesCtr: AES-CTR
+    cryptography.AesGcm: AES-GCM
+    cryptography.Ecdh: ECDH
+    cryptography.Ecdsa: ECDSA
+    cryptography.Hchacha20: ChaCha20
+    cryptography.Argon2id: Argon2
+    cryptography.Blake2b: BLAKE2b
+    cryptography.Blake2s: BLAKE2s
+    cryptography.Chacha20: ChaCha20
+    cryptography.Chacha20.poly1305Aead: ChaCha20-Poly1305
+    cryptography.Xchacha20: XChaCha20
+    cryptography.Xchacha20.poly1305Aead: XChaCha20-Poly1305
+    cryptography.Ecdh.p256: ECDH-P-256
+    cryptography.Ecdh.p384: ECDH-P-384
+    cryptography.Ecdh.p521: ECDH-P-521
+    cryptography.Ecdsa.p256: ECDSA-P-256
+    cryptography.Ecdsa.p384: ECDSA-P-384
+    cryptography.Ecdsa.p521: ECDSA-P-521
+    cryptography.Ed25519: Ed25519
+    cryptography.X25519: X25519
+    cryptography.Hkdf: {alg: HKDF, as: hkdf, key: [hmac], quiet: true}
+    cryptography.Hmac: HMAC
+    cryptography.Hmac.blake2b: HMAC
+    cryptography.Hmac.blake2s: HMAC
+    cryptography.Pbkdf2: {alg: PBKDF2, as: pbkdf2, key: [macAlgorithm], quiet: true}
+    cryptography.Pbkdf2.hmacSha256: PBKDF2-HMAC-SHA-256
+    cryptography.Poly1305: Poly1305
+    cryptography.RsaPss: RSASSA-PSS
+    cryptography.RsaSsaPkcs1v15: RSASSA-PKCS1
+    # pointycastle: the classes, and the names of its registry
+    pointycastle.AESFastEngine: AES
+    pointycastle.DESedeEngine: 3DES
+    pointycastle.DESEngine: DES
+    pointycastle.BlowfishEngine: Blowfish
+    pointycastle.TwofishEngine: Twofish
+    pointycastle.CamelliaEngine: CAMELLIA
+    pointycastle.KeccakDigest: SHA-3
+    pointycastle.SHA512tDigest: SHA-512
+    pointycastle.RSAPrivateKey: RSA
+    pointycastle.RSAPublicKey: RSA
+    pointycastle.ECPrivateKey: EC
+    pointycastle.ECPublicKey: EC
+    pointycastle.ECDHKeyDerivator: ECDH
+    pointycastle.ECElGamalEncryptor: ElGamal
+    pointycastle.ECElGamalDecryptor: ElGamal
+    pointycastle.NormalizedECDSASigner: ECDSA
+    pointycastle.ChaCha7539Engine: ChaCha20
+    pointycastle.ChaCha20Poly1305: ChaCha20-Poly1305
+    pointycastle.CMac: AES-CMAC
+    pointycastle.Poly1305: Poly1305
+    pointycastle.HMac: {as: mac, arg: 0}
+    pointycastle.PBKDF2KeyDerivator: {as: pbkdf2, arg: 0}
+    pointycastle.HKDFKeyDerivator: {as: hkdf, arg: 0}
+    pointycastle.ConcatKDFDerivator: ConcatKDF
+    pointycastle.Scrypt: scrypt
+    pointycastle.Argon2BytesGenerator: Argon2
+    pointycastle.ECDSASigner: ECDSA
+    pointycastle.RSASigner: RSASSA-PKCS1
+    pointycastle.PSSSigner: RSASSA-PSS
+    pointycastle.OAEPEncoding: RSAES-OAEP
+    pointycastle.OAEPEncoding.withSHA1: RSAES-OAEP-SHA-1
+    pointycastle.OAEPEncoding.withSHA256: RSAES-OAEP-SHA-256
+    pointycastle.PKCS1Encoding: RSAES-PKCS1
+    pointycastle.RSAKeyGenerator: RSA
+    pointycastle.RSAKeyGeneratorParameters: {alg: RSA, size: 1}
+    pointycastle.ECKeyGenerator: EC
+    pointycastle.ECDHBasicAgreement: ECDH
+    pointycastle.ECDomainParameters: {as: curve, arg: 0}
+    pointycastle.Digest: {as: hash, arg: 0}
+    pointycastle.Mac: {as: pointy, arg: 0}
+    pointycastle.BlockCipher: {as: pointy, arg: 0}
+    pointycastle.PaddedBlockCipher: {as: pointy, arg: 0}
+    pointycastle.StreamCipher: {as: pointy, arg: 0}
+    pointycastle.AEADCipher: {as: pointy, arg: 0}
+    pointycastle.KeyDerivator: {as: pointy, arg: 0}
+    pointycastle.Signer: {as: pointy, arg: 0}
+    pointycastle.AsymmetricBlockCipher: {as: pointy, arg: 0}
+    pointycastle.KeyGenerator: {as: pointy, arg: 0}
+    pointycastle.CBCBlockCipher: {mode: CBC}
+    pointycastle.GCMBlockCipher: {mode: GCM}
+    pointycastle.CCMBlockCipher: {mode: CCM}
+    pointycastle.ECBBlockCipher: {mode: ECB}
+    pointycastle.CFBBlockCipher: {mode: CFB}
+    pointycastle.OFBBlockCipher: {mode: OFB}
+    pointycastle.SICBlockCipher: {mode: CTR}
+    pointycastle.CTRBlockCipher: {mode: CTR}
+    pointycastle.CTRStreamCipher: {mode: CTR}
+    pointycastle.SICStreamCipher: {mode: CTR}
+    pointycastle.EAX: {mode: EAX}
+    # encrypt
+    encrypt.AES: AES
+    encrypt.Salsa20: Salsa20
+    encrypt.Fernet: AES-128-CBC HMAC-SHA-256
+    encrypt.RSA: RSA
+    encrypt.RSASigner: RSASSA-PKCS1
+    encrypt.RSASignDigest.SHA256: SHA-256
+    encrypt.AESMode.sic: {mode: CTR}
+    encrypt.AESMode.ctr: {mode: CTR}
+    encrypt.AESMode.cbc: {mode: CBC}
+    encrypt.AESMode.ecb: {mode: ECB}
+    encrypt.AESMode.gcm: {mode: GCM}
+    encrypt.AESMode.cfb64: {mode: CFB}
+    encrypt.AESMode.ofb64: {mode: OFB}
+    # tokens
+    dart_jsonwebtoken.RSAPrivateKey: RSA
+    dart_jsonwebtoken.RSAPublicKey: RSA
+    dart_jsonwebtoken.ECPrivateKey: ECDSA
+    dart_jsonwebtoken.ECPublicKey: ECDSA
+    dart_jsonwebtoken.EdDSAPrivateKey: Ed25519
+    dart_jsonwebtoken.EdDSAPublicKey: Ed25519
+    jaguar_jwt.issueJwtHS256: HMAC-SHA-256
+    jaguar_jwt.verifyJwtHS256Signature: HMAC-SHA-256
+    jaguar_jwt.issueJwtRsaSha256: RSASSA-PKCS1-SHA-256
+    jaguar_jwt.RsaSha256Signer: RSASSA-PKCS1-SHA-256
+    corsac_jwt.JWTHmacSha256Signer: HMAC-SHA-256
+    corsac_jwt.JWTRsaSha256Signer: RSASSA-PKCS1-SHA-256
+    corsac_jwt.JWTEcdsaSha256Signer: ECDSA-P-256-SHA-256
+    jose.JsonWebKey.generate: {as: jwa, arg: 0}
+    jose.JsonWebAlgorithm.getByName: {as: jwa, arg: 0}
+    # Web Cryptography
+    webcrypto.Hash.sha1: SHA-1
+    webcrypto.Hash.sha256: SHA-256
+    webcrypto.Hash.sha384: SHA-384
+    webcrypto.Hash.sha512: SHA-512
+    webcrypto.AesCbcSecretKey: {alg: AES-CBC, size: 0}
+    webcrypto.AesCtrSecretKey: {alg: AES-CTR, size: 0}
+    webcrypto.AesGcmSecretKey: {alg: AES-GCM, size: 0}
+    webcrypto.HmacSecretKey: HMAC
+    webcrypto.HkdfSecretKey: HKDF
+    webcrypto.Pbkdf2SecretKey: PBKDF2
+    webcrypto.EcdhPrivateKey: ECDH
+    webcrypto.EcdhPublicKey: ECDH
+    webcrypto.EcdsaPrivateKey: ECDSA
+    webcrypto.EcdsaPublicKey: ECDSA
+    webcrypto.RsaOaepPrivateKey: {alg: RSAES-OAEP, size: 0}
+    webcrypto.RsaOaepPublicKey: RSAES-OAEP
+    webcrypto.RsaPssPrivateKey: {alg: RSASSA-PSS, size: 0}
+    webcrypto.RsaPssPublicKey: RSASSA-PSS
+    webcrypto.RsassaPkcs1V15PrivateKey: {alg: RSASSA-PKCS1, size: 0}
+    webcrypto.RsassaPkcs1V15PublicKey: RSASSA-PKCS1
+    # hashlib
+    hashlib.argon2d: Argon2
+    hashlib.argon2i: Argon2
+    hashlib.argon2id: Argon2
+    hashlib.argon2Verify: Argon2
+    hashlib.bcrypt: bcrypt
+    hashlib.bcryptDigest: bcrypt
+    hashlib.bcryptSalt: bcrypt
+    hashlib.bcryptVerify: bcrypt
+    hashlib.scrypt: scrypt
+    hashlib.pbkdf2: PBKDF2
+    hashlib.hkdf: HKDF
+    hashlib.poly1305: Poly1305
+    hashlib.poly1305auth: Poly1305
+    hashlib.HMAC: {as: mac, arg: 0}
+    hashlib.hmac_sha256: HMAC-SHA-256
+    argon2_ffi.Argon2FfiFlutter: Argon2
+    argon2_ffi.Argon2Arguments: Argon2
+    # flutter_sodium
+    flutter_sodium.SecretBox: XSalsa20-Poly1305
+    flutter_sodium.CryptoBox: X25519 XSalsa20-Poly1305
+    flutter_sodium.CryptoSign: Ed25519
+    flutter_sodium.CryptoAuth: HMAC-SHA-512/256
+    flutter_sodium.CryptoStream: XSalsa20
+    flutter_sodium.GenericHash: BLAKE2b
+    flutter_sodium.PasswordHash: Argon2
+    flutter_sodium.KeyExchange: X25519 BLAKE2b
+    flutter_sodium.KeyDerivation: BLAKE2b
+    flutter_sodium.ScalarMult: X25519
+    flutter_sodium.ShortHash: SipHash
+    # the others
+    bcrypt.BCrypt: bcrypt
+    dbcrypt.DBCrypt: bcrypt
+    flutter_bcrypt.FlutterBcrypt: bcrypt
+    argon2.Argon2BytesGenerator: Argon2
+    argon2.Argon2Parameters: Argon2
+    dargon2.argon2: Argon2
+    dargon2.DArgon2: Argon2
+    dargon2_flutter.argon2: Argon2
+    dargon2_flutter.DArgon2Flutter: Argon2
+    password_hash.PBKDF2: PBKDF2
+    crypt.Crypt.sha256: SHA-256
+    crypt.Crypt.sha512: SHA-512
+    aes_crypt.AesCrypt: AES-256-CBC HMAC-SHA-256
+    aes_crypt_null_safe.AesCrypt: AES-256-CBC HMAC-SHA-256
+    cryptor.Cryptor: AES-GCM
+    flutter_aes_ecb_pkcs5.FlutterAesEcbPkcs5: AES-ECB
+    steel_crypt.AesCrypt: AES
+    steel_crypt.AesCryptRaw: AES
+    steel_crypt.ChaChaPolyCrypt: ChaCha20-Poly1305
+    steel_crypt.ChaChaPolyCryptRaw: ChaCha20-Poly1305
+    fast_rsa.RSA: RSA
+    fast_rsa.RSA.generate: {alg: RSA, size: 0}
+    fast_rsa.RSA.encryptOAEP: RSAES-OAEP
+    fast_rsa.RSA.decryptOAEP: RSAES-OAEP
+    fast_rsa.RSA.encryptPKCS1v15: RSAES-PKCS1
+    fast_rsa.RSA.decryptPKCS1v15: RSAES-PKCS1
+    fast_rsa.RSA.signPSS: RSASSA-PSS
+    fast_rsa.RSA.verifyPSS: RSASSA-PSS
+    fast_rsa.RSA.signPKCS1v15: RSASSA-PKCS1
+    fast_rsa.RSA.verifyPKCS1v15: RSASSA-PKCS1
+    rsa_encrypt.RsaKeyHelper: RSA
+    simple_rsa.encryptString: RSA
+    simple_rsa.decryptString: RSA
+    simple_rsa.signString: RSA
+    simple_rsa.verifyString: RSA
+    crypton.RSAKeypair: RSA
+    crypton.RSAPublicKey: RSA
+    crypton.RSAPrivateKey: RSA
+    crypton.ECKeypair: ECDSA-secp256k1
+    crypton.ECPublicKey: ECDSA-secp256k1
+    crypton.ECPrivateKey: ECDSA-secp256k1
+    fernet.Fernet: AES-128-CBC HMAC-SHA-256
+    fernet.MultiFernet: AES-128-CBC HMAC-SHA-256
+    ed25519_edwards.generateKey: Ed25519
+    ed25519_edwards.sign: Ed25519
+    ed25519_edwards.verify: Ed25519
+    x25519.X25519: X25519
+    x25519.generateKeyPair: X25519
+    elliptic.getP224: EC-P-224
+    elliptic.getP256: EC-P-256
+    elliptic.getP384: EC-P-384
+    elliptic.getP521: EC-P-521
+    elliptic.getS256: EC-secp256k1
+    elliptic.getSecp256r1: EC-P-256
+    elliptic.getSecp384r1: EC-P-384
+    elliptic.getSecp521r1: EC-P-521
+    elliptic.getSecp256k1: EC-secp256k1
+    elliptic.computeSecret: ECDH
+    elliptic.computeSecretHex: ECDH
+    ecdsa.signature: ECDSA
+    ecdsa.deterministicSign: ECDSA
+    ecdsa.ethereumSign: ECDSA-secp256k1
+    ecdsa.verify: ECDSA
+    secp256k1.PrivateKey: ECDSA-secp256k1
+    secp256k1.PublicKey: ECDSA-secp256k1
+    pinenacl.SecretBox: XSalsa20-Poly1305
+    pinenacl.Box: X25519 XSalsa20-Poly1305
+    pinenacl.SealedBox: X25519 XSalsa20-Poly1305
+    pinenacl.SigningKey: Ed25519
+    pinenacl.VerifyKey: Ed25519
+    pinenacl.Hash.blake2b: BLAKE2b
+    pinenacl.Hash.sha256: SHA-256
+    pinenacl.Hash.sha512: SHA-512
+    pinenacl.PBKDF2: PBKDF2
+    tweetnacl.Box: X25519 XSalsa20-Poly1305
+    tweetnacl.SecretBox: XSalsa20-Poly1305
+    tweetnacl.Signature: Ed25519
+    tweetnacl.Hash: SHA-512
+    dart_des.DES: DES
+    dart_des.DES3: 3DES
+    sm_crypto.SM2: SM2
+    sm_crypto.SM3: SM3
+    sm_crypto.SM4: SM4
+    dart_sm.SM2: SM2
+    dart_sm.SM3: SM3
+    dart_sm.SM4: SM4
+    xxtea.XXTEA: TEA
+    xxtea.xxtea: TEA
+    sha3.SHA3: SHA-3
+    blake3_dart.blake3: BLAKE3
+    blake3_dart.blake3Hex: BLAKE3
+    blake3_dart.blake3Keyed: BLAKE3
+    blake3_dart.blake3KeyedHex: BLAKE3
+    blake3_dart.blake3DeriveKey: BLAKE3
+    blake3_dart.blake3DeriveKeyHex: BLAKE3
+    oqs.KEM.create: {as: any, arg: 0}
+    oqs.Signature.create: {as: any, arg: 0}
+    otp.OTP.generateTOTPCode: &dartotp {as: mac, key: [algorithm], default: sha256}
+    otp.OTP.generateTOTPCodeString: *dartotp
+    otp.OTP.generateHOTPCode: HMAC-SHA-1
+    otp.OTP.generateHOTPCodeString: HMAC-SHA-1
+    web3dart.EthPrivateKey: ECDSA-secp256k1
+    web3dart.keccak256: Keccak-256
+    web3dart.keccakAscii: Keccak-256
+    web3dart.keccakUtf8: Keccak-256
+    basic_utils.CryptoUtils.getHash: {as: hash, key: [algorithmName], default: sha256}
+    basic_utils.CryptoUtils.getHashPlain: {as: hash, key: [algorithmName], default: sha256}
+    basic_utils.CryptoUtils.generateRSAKeyPair: {alg: RSA, size_key: [keySize]}
+    basic_utils.CryptoUtils.generateEcKeyPair: {alg: EC, curve_key: [curve]}
+    basic_utils.CryptoUtils.rsaEncrypt: RSA
+    basic_utils.CryptoUtils.rsaDecrypt: RSA
+    basic_utils.CryptoUtils.rsaSign: {as: pointy, key: [algorithmName], default: SHA-256/RSA}
+    basic_utils.CryptoUtils.rsaVerify: {as: pointy, key: [algorithm], default: SHA-256/RSA}
+    basic_utils.CryptoUtils.rsaPssSign: RSASSA-PSS
+    basic_utils.CryptoUtils.rsaPssVerify: RSASSA-PSS
+    basic_utils.CryptoUtils.ecSign: {as: pointy, key: [algorithmName], default: SHA-1/ECDSA}
+    basic_utils.CryptoUtils.ecVerify: {as: pointy, key: [algorithm], default: SHA-1/ECDSA}
+    libsignal_protocol_dart.Curve: X25519
+    libsignal_protocol_dart.SessionCipher: X25519 AES-256-CBC HMAC-SHA-256
+    libsignal_protocol_dart.GroupCipher: X25519 AES-256-CBC HMAC-SHA-256
+  modules:
+    cryptography_plus: cryptography
+    # the implementations in Dart of cryptography
+    cryptography.DartAesCbc: cryptography.AesCbc
+    cryptography.DartAesCtr: cryptography.AesCtr
+    cryptography.DartAesGcm: cryptography.AesGcm
+    cryptography.DartArgon2id: cryptography.Argon2id
+    cryptography.DartBlake2b: cryptography.Blake2b
+    cryptography.DartBlake2s: cryptography.Blake2s
+    cryptography.DartChacha20: cryptography.Chacha20
+    cryptography.DartHChacha20: cryptography.Hchacha20
+    cryptography.DartEcdh: cryptography.Ecdh
+    cryptography.DartEcdsa: cryptography.Ecdsa
+    cryptography.DartEd25519: cryptography.Ed25519
+    cryptography.DartHkdf: cryptography.Hkdf
+    cryptography.DartHmac: cryptography.Hmac
+    cryptography.DartPbkdf2: cryptography.Pbkdf2
+    cryptography.DartPoly1305: cryptography.Poly1305
+    cryptography.DartRsaPss: cryptography.RsaPss
+    cryptography.DartRsaSsaPkcs1v15: cryptography.RsaSsaPkcs1v15
+    cryptography.DartSha1: cryptography.Sha1
+    cryptography.DartSha224: cryptography.Sha224
+    cryptography.DartSha256: cryptography.Sha256
+    cryptography.DartSha384: cryptography.Sha384
+    cryptography.DartSha512: cryptography.Sha512
+    cryptography.DartX25519: cryptography.X25519
+    cryptography.DartXchacha20: cryptography.Xchacha20
+    argon2_ffi_base: argon2_ffi
+    jose_plus: jose
+  suffixes:
+    # sodium and sodium_libs: sodium.crypto.secretBox.easy(...)
+    crypto.secretBox: XSalsa20-Poly1305
+    crypto.box: X25519 XSalsa20-Poly1305
+    crypto.sign: Ed25519
+    crypto.genericHash: BLAKE2b
+    crypto.pwhash: Argon2
+    crypto.kx: X25519 BLAKE2b
+    crypto.kdf: BLAKE2b
+    crypto.auth: HMAC-SHA-512/256
+    crypto.shortHash: SipHash
+    crypto.secretStream: XChaCha20-Poly1305
+    crypto.aeadChaCha20Poly1305: ChaCha20-Poly1305
+    crypto.aeadXChaCha20Poly1305IETF: XChaCha20-Poly1305
+    crypto.kdfHkdfSha256: HKDF-SHA-256
+    crypto.kdfHkdfSha512: HKDF-SHA-512
+  patterns:
+    - {match: '^cryptography\.Aes(Cbc|Ctr|Gcm)\.with(128|192|256)bits$', full: true, alg: 'AES-$2-$1'}
+    - {match: '^cryptography\.Hmac\.(sha\d+)$', full: true, as: mac}
+    - {match: '^cryptography\.Sha(1|224|256|384|512)$', full: true, alg: 'SHA-$1'}
+    - {match: '^cryptography\.RsaPss\.sha(256|512)$', full: true, alg: 'RSASSA-PSS-SHA-$1'}
+    - {match: '^cryptography\.RsaSsaPkcs1v15\.sha(256|512)$', full: true, alg: 'RSASSA-PKCS1-SHA-$1'}
+    - {match: '^pointycastle\.(AES|RC2|RC4|RSA|Salsa20|ChaCha20)Engine$', full: true, alg: $1}
+    - {match: '^pointycastle\.(MD[245]|SHA\d+|RIPEMD\d+|Blake2b|Tiger|Whirlpool|SM3|Keccak)Digest$', full: true, as: hash}
+    - {match: '^pointycastle\.(?:C?SHAKE)Digest$', full: true, alg: SHAKE256}
+    - {match: '^pointycastle\.ECCurve_gost\w+$', full: true, alg: GOST3410}
+    - {match: '^pointycastle\.ECCurve_prime(?:192v[23]|239v\d)$', full: true, alg: EC}
+    - {match: '^pointycastle\.ECCurve_(\w+)$', full: true, as: curve}
+    - {match: '^dart_jsonwebtoken\.JWTAlgorithm\.(\w+)$', full: true, as: jwa}
+    - {match: '^hashlib\.(sha1|sha224|sha256|sha384|sha512|md[245]|sm3|whirlpool|ripemd\d+|blake2[bs]|blake3|keccak\d+)(?:_?\d+)?(?:sum)?$', full: true, as: hash}
+    - {match: '^hashlib\.sha3_(\d+)(?:sum)?$', full: true, alg: 'SHA3-$1'}
+    - {match: '^hashlib\.sha512t(\d+)(?:sum)?$', full: true, alg: 'SHA-512/$1'}
+    - {match: '^hashlib\.streebog(?:256|512)(?:sum)?$', full: true, alg: Streebog}
+    - {match: '^hashlib\.shake(128|256)(?:_\d+|sum|generator)?$', full: true, alg: 'SHAKE$1'}
+    - {match: '^flutter_sodium\.Sodium\.crypto(Secretbox|Box|Sign|Auth|Stream|Generichash|Pwhash|Kx|Kdf|Scalarmult|Shorthash|Hash|Onetimeauth)[A-Z]?\w*$', full: true, as: sodium, name: crypto_$1}
+    - {match: '^flutter_sodium\.Sodium\.cryptoSecretstream\w+$', full: true, alg: XChaCha20-Poly1305}
+    - {match: '^dartssh2\.SSHCipherType\.aes(128|192|256)(cbc|ctr|gcm)$', full: true, alg: 'AES-$1-$2'}
+    - {match: '^dartssh2\.SSHCipherType\.chacha20poly1305$', full: true, alg: ChaCha20-Poly1305}
+    - {match: '^dartssh2\.SSHMacType\.hmac(Md5|Sha1|Sha256|Sha512)(?:_96|Etm)?$', full: true, as: mac}
+    - {match: '^dartssh2\.SSHKexType\.dhG?(?:ex|\d+)Sha(1|256)$', full: true, alg: 'DH SHA-$1'}
+    - {match: '^dartssh2\.SSHKexType\.x25519(?:Rfc)?$', full: true, alg: X25519}
+    - {match: '^dartssh2\.SSHKexType\.mlkem768x25519$', full: true, alg: ML-KEM-768 X25519}
+    - {match: '^dartssh2\.SSHKexType\.nistp(256|384|521)$', full: true, alg: 'ECDH-P-$1'}
+    - {match: '^dartssh2\.SSHHostkeyType\.rsaSha(1|256|512)(?:Cert)?$', full: true, alg: 'RSASSA-PKCS1-SHA-$1'}
+    - {match: '^dartssh2\.SSHHostkeyType\.ecdsa(256|384|521)(?:Cert)?$', full: true, alg: 'ECDSA-P-$1'}
+    - {match: '^dartssh2\.SSHHostkeyType\.ed25519(?:Cert)?$', full: true, alg: Ed25519}
+    - {match: '^native_crypto\.NCDigest\.(md5|sha1|sha224|sha256|sha384|sha512)$', full: true, as: hash}
+    - {match: '^native_crypto\.NCDigest\.hmac(\w+)$', full: true, as: mac}
+    - {match: '^steel_crypt\.HashAlgo\.(\w+)$', full: true, as: hash}
+    - {match: '^steel_crypt\.HmacHash\.(\w+)$', full: true, as: mac}
+    - {match: '^blockchain_utils\.QuickCrypto\.(md5|sha1|sha224|sha256|sha384|sha512|ripemd160|keccak256|sha3256)Hash$', full: true, as: hash}
+    - {match: '^blockchain_utils\.QuickCrypto\.pbkdf2(\w+)DeriveKey$', full: true, as: pbkdf2}
+    - {match: '^blockchain_utils\.QuickCrypto\.hmac(sha256|Sha384|Sha512)Hash$', full: true, as: mac}
+    - {match: '^blockchain_utils\.QuickCrypto\.chaCha20Poly1305(?:Encrypt|Decrypt)$', full: true, alg: ChaCha20-Poly1305}
+    - {match: '^xxtea\.xxtea(?:Encrypt|Decrypt)\w*$', full: true, alg: TEA}
+    - {match: '^dart:io\.TlsProtocolVersion\.tls1_([23])$', full: true, tls: 'TLSv1.$1'}
+
+Elixir:
+  names:
+    # crypto, public_key and ssl of Erlang
+    :crypto.hash: {as: hash, arg: 0}
+    :crypto.hash_init: {as: hash, arg: 0}
+    :crypto.hash_xof: {as: hash, arg: 0}
+    :crypto.mac: {as: mac, arg: 1}
+    :crypto.macN: {as: mac, arg: 1}
+    :crypto.mac_init: {as: mac, arg: 1}
+    :crypto.hmac: {as: mac, arg: 0}
+    :crypto.hmac_init: {as: mac, arg: 0}
+    :crypto.cmac: AES-CMAC
+    :crypto.poly1305: Poly1305
+    :crypto.crypto_one_time: {as: cipher, arg: 0}
+    :crypto.crypto_one_time_aead: {as: cipher, arg: 0}
+    :crypto.crypto_one_time_aead_init: {as: cipher, arg: 0}
+    :crypto.crypto_init: {as: cipher, arg: 0}
+    :crypto.crypto_dyn_iv_init: {as: cipher, arg: 0}
+    :crypto.block_encrypt: {as: cipher, arg: 0}
+    :crypto.block_decrypt: {as: cipher, arg: 0}
+    :crypto.stream_init: {as: cipher, arg: 0}
+    :crypto.pbkdf2_hmac: {as: pbkdf2, arg: 0}
+    :crypto.hkdf: {as: hkdf, arg: 0}
+    :crypto.generate_key: {as: key, arg: 0, curve: 1, size: 1}
+    :crypto.compute_key: {as: key, arg: 0, curve: 3}
+    :crypto.sign: {as: key, arg: 0, curve: 3, hash: 1}
+    :crypto.verify: {as: key, arg: 0, curve: 4, hash: 1}
+    :crypto.encapsulate_key: {as: key, arg: 0}
+    :crypto.decapsulate_key: {as: key, arg: 0}
+    :crypto.public_encrypt: {as: key, arg: 0}
+    :crypto.private_decrypt: {as: key, arg: 0}
+    :crypto.private_encrypt: {as: key, arg: 0}
+    :crypto.public_decrypt: {as: key, arg: 0}
+    :public_key.generate_key: {as: key, arg: 0, curve: 0, size: 0}
+    :public_key.sign: {as: hash, arg: 1}
+    :public_key.verify: {as: hash, arg: 1}
+    :public_key.encrypt_public: RSA
+    :public_key.decrypt_public: RSA
+    :public_key.encrypt_private: RSA
+    :public_key.decrypt_private: RSA
+    :public_key.compute_key: ECDH
+    :erlang.md5: MD5
+    :erlang.md5_init: MD5
+    # plug, phoenix
+    Plug.Crypto.KeyGenerator.generate: {as: pbkdf2, key: [digest], default: sha256}
+    Plug.Crypto.MessageVerifier.sign: {as: mac, arg: 2, default: sha256}
+    Plug.Crypto.MessageVerifier.verify: HMAC
+    Plug.Crypto.MessageEncryptor: XChaCha20-Poly1305
+    Plug.Crypto.sign: &plugsign {alg: HMAC-SHA-256, as: pbkdf2, key: [key_digest], default: sha256}
+    Plug.Crypto.verify: *plugsign
+    Plug.Crypto.encrypt: &plugencrypt {alg: XChaCha20-Poly1305, as: pbkdf2, key: [key_digest], default: sha256}
+    Plug.Crypto.decrypt: *plugencrypt
+    Phoenix.Token.sign: *plugsign
+    Phoenix.Token.verify: *plugsign
+    Phoenix.Token.encrypt: *plugencrypt
+    Phoenix.Token.decrypt: *plugencrypt
+    # passwords
+    Bcrypt: bcrypt
+    Argon2: Argon2
+    Pbkdf2: PBKDF2
+    Pbkdf2.hash_pwd_salt: &pbkdf2ex {as: pbkdf2, key: [digest], default: sha512}
+    Pbkdf2.add_hash: *pbkdf2ex
+    Comeonin.Bcrypt: bcrypt
+    Comeonin.Argon2: Argon2
+    Comeonin.Pbkdf2: PBKDF2-HMAC-SHA-512
+    :bcrypt: bcrypt
+    :erlpass: bcrypt
+    :argon2: Argon2
+    :scrypt: scrypt
+    # tokens
+    Joken.Signer.create: {as: jwa, arg: 0}
+    JOSE.JWK.generate_key: {as: key, arg: 0, curve: 0, size: 0, quiet: true}
+    JOSE.JWS.generate_key: &josealg {as: jwa, key: [alg], quiet: true}
+    JOSE.JWS.sign: *josealg
+    JOSE.JWT.sign: *josealg
+    JOSE.JWT.encrypt: &joseenc {as: jwa, key: [alg], also: [enc], quiet: true}
+    JOSE.JWE.block_encrypt: *joseenc
+    JOSE.JWE.generate_key: *joseenc
+    JOSE.JWK.block_encrypt: *joseenc
+    JOSE.JWK.sign: *josealg
+    JOSE.JWS.from: *josealg
+    JOSE.JWS.from_map: *josealg
+    JOSE.JWE.from_map: *joseenc
+    :jose_jwk.generate_key: {as: key, arg: 0, curve: 0, size: 0, quiet: true}
+    :jose_jws.sign: *josealg
+    :jose_jwt.sign: *josealg
+    :jose_jwt.encrypt: *joseenc
+    JsonWebToken.sign: {as: jwa, key: [alg], default: HS256}
+    JsonWebToken.verify: {as: jwa, key: [alg], default: HS256}
+    :jwt.encode: {as: jwa, arg: 0}
+    Paseto.V1: AES-256-CTR HMAC-SHA-384 RSASSA-PSS-SHA-384
+    Paseto.V2: XChaCha20-Poly1305 Ed25519
+    # Cloak
+    Cloak.Ciphers.AES.GCM: AES-256-GCM
+    Cloak.Ciphers.AES.CTR: AES-256-CTR
+    Cloak.Ciphers.Deprecated.AES.GCM: AES-256-GCM
+    Cloak.Ciphers.Deprecated.AES.CTR: AES-256-CTR
+    Cloak.Ecto.HMAC: HMAC
+    Cloak.Ecto.PBKDF2: PBKDF2
+    Cloak.Ecto.SHA256: SHA-256
+    # the others
+    ExCrypto.encrypt: AES
+    ExCrypto.decrypt: AES
+    ExCrypto.generate_aes_key: AES
+    ExCrypto.Hash.sha256: SHA-256
+    ExCrypto.Hash.sha512: SHA-512
+    ExCrypto.HMAC: HMAC-SHA-256
+    ExCrypto.Token: AES-256-GCM
+    ExPublicKey.generate_key: {alg: RSA, size: 0}
+    ExPublicKey.sign: {alg: RSASSA-PKCS1, hash: 1}
+    ExPublicKey.verify: {alg: RSASSA-PKCS1, hash: 1}
+    ExPublicKey.encrypt_public: RSA
+    ExPublicKey.decrypt_private: RSA
+    ExPublicKey.encrypt_private: RSA
+    ExPublicKey.decrypt_public: RSA
+    RsaEx: RSA
+    RsaEx.sign: {alg: RSASSA-PKCS1, hash: 2}
+    AES256: AES-256-CBC
+    Cipher.encrypt: AES-128-CBC
+    Cipher.decrypt: AES-128-CBC
+    Fernet: AES-128-CBC HMAC-SHA-256
+    HKDF.derive: {as: hkdf, arg: 0}
+    HKDF.extract: {as: hkdf, arg: 0}
+    HKDF.expand: {as: hkdf, arg: 0}
+    Kcl.box: X25519 XSalsa20-Poly1305
+    Kcl.unbox: X25519 XSalsa20-Poly1305
+    Kcl.secretbox: XSalsa20-Poly1305
+    Kcl.secretunbox: XSalsa20-Poly1305
+    Kcl.auth: Poly1305
+    Kcl.sign: Ed25519
+    Kcl.valid_signature?: Ed25519
+    Ed25519: Ed25519
+    Ed25519Blake2b: Ed25519
+    Curve25519: X25519
+    Chacha20: ChaCha20
+    Poly1305: Poly1305
+    Poly1305.aead_encrypt: ChaCha20-Poly1305
+    Poly1305.aead_decrypt: ChaCha20-Poly1305
+    SipHash: SipHash
+    Blake2.hash2b: BLAKE2b
+    Blake2.hash2s: BLAKE2s
+    Blake3: BLAKE3
+    B3: BLAKE3
+    ExKeccak.hash_256: Keccak-256
+    ExSha3.keccak_224: Keccak-224
+    ExSha3.keccak_256: Keccak-256
+    ExSha3.keccak_384: Keccak-384
+    ExSha3.keccak_512: Keccak-512
+    ExSha3.sha3_224: SHA3-224
+    ExSha3.sha3_256: SHA3-256
+    ExSha3.sha3_384: SHA3-384
+    ExSha3.sha3_512: SHA3-512
+    ExSha3.shake_128: SHAKE128
+    ExSha3.shake_256: SHAKE256
+    :keccakf1600: SHA-3
+    :sha3: SHA-3
+    ExSecp256k1: ECDSA-secp256k1
+    :libsecp256k1: ECDSA-secp256k1
+    Curvy: ECDSA-secp256k1
+    Curvy.get_shared_secret: ECDH-secp256k1
+    X509.PrivateKey.new_rsa: {alg: RSA, size: 0}
+    X509.PrivateKey.new_ec: {as: curve, arg: 0}
+    X509.Certificate.new: {as: hash, key: [hash], quiet: true}
+    X509.Certificate.self_signed: {as: hash, key: [hash], quiet: true}
+    NimbleTOTP: HMAC-SHA-1
+    :pot: HMAC-SHA-1
+    :totp: HMAC-SHA-1
+    OneTimePassEcto: HMAC-SHA-1
+    HPKE: HPKE
+    ExOqs.Liboqs.KEM: {as: any, arg: 0, quiet: true}
+    ExOqs.Liboqs.Sign: {as: any, arg: 0, quiet: true}
+    Salty.Aead.Aes256gcm: AES-256-GCM
+    Salty.Aead.Chacha20poly1305: ChaCha20-Poly1305
+    Salty.Aead.Chacha20poly1305Ietf: ChaCha20-Poly1305
+    Salty.Aead.Xchacha20poly1305Ietf: XChaCha20-Poly1305
+    Salty.Auth.Hmacsha256: HMAC-SHA-256
+    Salty.Auth.Hmacsha512: HMAC-SHA-512
+    Salty.Auth.Hmacsha512256: HMAC-SHA-512/256
+    Salty.Box.Curve25519xchacha20poly1305: X25519 XChaCha20-Poly1305
+    Salty.Box.Curve25519xsalsa20poly1305: X25519 XSalsa20-Poly1305
+    Salty.Generichash.Blake2b: BLAKE2b
+    Salty.Hash.Sha256: SHA-256
+    Salty.Hash.Sha512: SHA-512
+    Salty.Kdf.Blake2b: BLAKE2b
+    Salty.Kx.X25519blake2b: X25519 BLAKE2b
+    Salty.Onetimeauth.Poly1305: Poly1305
+    Salty.Pwhash: Argon2
+    Salty.Scalarmult.Curve25519: X25519
+    Salty.Secretbox.Xchacha20poly1305: XChaCha20-Poly1305
+    Salty.Secretbox.Xsalsa20poly1305: XSalsa20-Poly1305
+    Salty.Shorthash: SipHash
+    Salty.Sign.Ed25519: Ed25519
+  patterns:
+    - {match: '^:enacl\.(secretbox|box|sign|generichash|hash|auth|onetime_auth|pwhash|kdf|kx|shorthash|stream)(?:_[a-z]\w*)?$', full: true, as: sodium, name: crypto_$1}
+    - {match: '^:enacl\.aead_(x?chacha20poly1305)_ietf_(?:en|de)crypt$', full: true, alg: $1}
+    - {match: '^:enacl\.secretstream_xchacha20poly1305_\w+$', full: true, alg: XChaCha20-Poly1305}
+    - {match: '^:enacl\.curve25519_scalarmult(?:_base)?$', full: true, alg: X25519}
+    - {match: '^:pqclean\.kyber(512|768|1024)_(?:keypair|encapsulate|decapsulate)$', full: true, alg: 'Kyber$1'}
+    - {match: '^:pqclean\.dilithium(\d)(?:aes)?_(?:keypair|sign|verify)$', full: true, alg: Dilithium}
+    - {match: '^:pqclean\.falcon(?:512|1024)_(?:keypair|sign|verify)$', full: true, alg: Falcon}
+  strings:
+    - {match: '^tlsv1$', tls: TLSv1.0}
+    - {match: '^tlsv1\.([123])$', tls: 'TLSv1.$1'}
+    - {match: '^sslv3$', tls: SSLv3}
+    - {match: '^((?:ECDHE|DHE)-(?:ECDSA|RSA)-[A-Z0-9-]+|TLS_[A-Z0-9_]+_SHA\d+)$', as: suite}

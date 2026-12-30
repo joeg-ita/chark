@@ -22,7 +22,10 @@ type region struct {
 }
 
 // functionWords begin a function in the languages where a call can be followed by a block.
-var functionWords = map[string][]string{srclang.Go: {"func"}, srclang.Rust: {"fn"}, srclang.Kotlin: {"fun"}, srclang.PHP: {"function", "fn"}}
+var functionWords = map[string][]string{srclang.Go: {"func"}, srclang.Rust: {"fn"}, srclang.Kotlin: {"fun"}, srclang.PHP: {"function", "fn"}, srclang.Swift: {"func", "init"}}
+
+// defs begin a function in the languages where its body has no brackets.
+var defs = []string{"def", "defp", "defmacro", "defmacrop"}
 
 // control are the words before the brackets of a condition.
 var control = []string{"if", "for", "while", "switch", "catch", "match", "foreach", "using", "lock", "synchronized", "with", "elseif", "until", "unless", "when", "return"}
@@ -31,9 +34,9 @@ var control = []string{"if", "for", "while", "switch", "catch", "match", "foreac
 // of them, whose constants count everywhere.
 func (f *file) functions(language string) {
 	switch language {
-	case srclang.Python, srclang.Ruby:
+	case srclang.Python, srclang.Ruby, srclang.Elixir:
 		for i := range f.tokens {
-			if f.is(i, "def") && f.first(i) {
+			if t := f.at(i); t.kind == ident && slices.Contains(defs, t.text) && f.first(i) {
 				f.indented(i, language)
 			}
 		}
@@ -102,7 +105,7 @@ func (f *file) indented(i int, language string) {
 		}
 		if t := f.at(k); t.line != f.at(k-1).line && t.column <= column {
 			end = k
-			if language == srclang.Ruby {
+			if language != srclang.Python {
 				end++ // the word "end"
 			}
 			break
@@ -136,7 +139,7 @@ func (f *file) around(i int) int {
 }
 
 // implicit are the languages where a function sees the fields of its object without this.
-var implicit = []string{srclang.Java, srclang.Kotlin, srclang.CSharp, srclang.C}
+var implicit = []string{srclang.Java, srclang.Kotlin, srclang.CSharp, srclang.C, srclang.Swift, srclang.Dart}
 
 // lookup returns the values that a name can have at a token: those given to it in the function
 // that contains the token, in those around it and outside of any function. In another function
@@ -189,7 +192,7 @@ func (f *file) field(i int) bool {
 	for k := i - 1; k > i-5; k-- { // a parameter that is also a field: private string $algo
 		if t := f.at(k); t.kind != ident {
 			break
-		} else if slices.Contains([]string{"private", "protected", "public", "readonly"}, t.text) {
+		} else if slices.Contains([]string{"private", "protected", "public", "readonly", "fileprivate", "internal", "open"}, t.text) {
 			return true
 		}
 	}

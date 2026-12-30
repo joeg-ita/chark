@@ -143,16 +143,18 @@ func (m *matcher) keyType(i int) bool {
 	return m.is(i-1, "case") && (strings.HasPrefix(m.at(i).text, "SSH_KEYTYPE_") || strings.HasPrefix(m.at(i).text, "LIBSSH2_HOSTKEY_TYPE_"))
 }
 
-// implemented reports what the file defines, in C, C++, C#, Java and Kotlin: once for each
+// implemented reports what the file defines, in C, C++, C#, Java, Kotlin, Swift and Dart: once for each
 // algorithm, whatever the number of its functions. In Java the function that has the name of an
-// algorithm often only calls the library: it is not said twice.
+// algorithm often only calls the library: it is not said twice. In Swift and Dart only the types are
+// read, for the same reason.
 func (m *matcher) implemented() {
 	java := m.language == srclang.Java
-	if m.language != srclang.C && m.language != srclang.CSharp && !java {
+	mobile := m.language == srclang.Swift || m.language == srclang.Dart
+	if !mobile && m.language != srclang.C && m.language != srclang.CSharp && !java {
 		return
 	}
 	seen, families := map[string]bool{}, map[string]bool{}
-	if java {
+	if java || mobile {
 		for _, a := range m.out.CryptoAssets {
 			if a.Algorithm != nil {
 				families[a.Algorithm.Family] = true
@@ -171,7 +173,7 @@ func (m *matcher) implemented() {
 	}
 	classes := func() {
 		for i := range m.tokens {
-			if !m.is(i, "class") || m.at(i+1).kind != ident {
+			if !m.is(i, "class") && !(mobile && (m.is(i, "struct") || m.is(i, "enum"))) || m.at(i+1).kind != ident {
 				continue
 			}
 			for k := i + 2; k < i+40; k++ {

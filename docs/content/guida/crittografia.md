@@ -12,14 +12,14 @@ chark cbom shop.war > cbom.json
 |---|---|
 | `java-crypto` | What compiled classes ask of the Java API (`Cipher.getInstance`, `Signature`, `KeyPairGenerator`, `SSLContext`, enabled protocols and suites) and what they take from the [known libraries](#libraries-java-go). Names are followed through variables, fields, branches and methods of the same class. |
 | `go-crypto` | The cryptographic functions linked in Go binaries, also stripped ones. |
-| `source-crypto` | What [source code](#source) asks of the cryptographic libraries: Python, JavaScript, TypeScript, C#, Java, Kotlin, Scala, Go, PHP, Ruby, Rust, C and C++. |
+| `source-crypto` | What [source code](#source) asks of the cryptographic libraries: Python, JavaScript, TypeScript, C#, Java, Kotlin, Scala, Go, PHP, Ruby, Rust, C, C++, Swift, Objective-C, Dart and Elixir. |
 | `key-material` | Certificates, public and private keys and keystores: PEM, DER, OpenSSH, PKCS #12, JKS, JCEKS. |
 | `crypto-config` | TLS and SSH settings of OpenSSH, OpenSSL, nginx, Apache, HAProxy, Tomcat, and of properties and YAML files. |
 | `crypto-libraries` | The algorithms that the version of a [known library](#packages) offers. |
 
 ## Known libraries { #packages }
 
-chark knows which algorithms almost 600 packages offer, and from which version: the libraries that it recognizes in the source code, and OpenSSL, GnuTLS, NSS, Libgcrypt, Nettle, libsodium, Mbed TLS and wolfSSL in the packages of Debian, Ubuntu, Fedora, Red Hat, SUSE and Alpine. The relationship is `provides`: the algorithm is available, which does not mean that it is used.
+chark knows which algorithms about 700 packages offer, and from which version: the libraries that it recognizes in the source code, and OpenSSL, GnuTLS, NSS, Libgcrypt, Nettle, libsodium, Mbed TLS and wolfSSL in the packages of Debian, Ubuntu, Fedora, Red Hat, SUSE and Alpine. The relationship is `provides`: the algorithm is available, which does not mean that it is used.
 
 - **A package that is not known**, but whose name suggests cryptography, is named in a warning of `crypto-libraries`. chark does not know what it offers.
 - **What depends on how a distribution builds a library** is left out, such as the post-quantum algorithms of GnuTLS and wolfSSL.
@@ -38,10 +38,15 @@ chark reads the imports of each file, and recognizes the calls to the libraries 
 | Ruby | OpenSSL, `Digest`, RbNaCl, bcrypt, Argon2, scrypt, JWT, json-jwt, JWE, PASETO, Rails and Active Record Encryption, Lockbox, Blind Index, attr_encrypted, symmetric-encryption, Fernet, Devise, Authlogic, ROTP, WebAuthn, net-ssh, SSHKey, ssh_data, GPGME, ruby-saml, Xmlenc, Web Push |
 | Rust | RustCrypto, dalek, coset, webauthn-rs, aws-sdk-kms, ring, aws-lc-rs, openssl, boring, rustls, native-tls, rcgen, libcrux, orion, sodiumoxide, dryoc, cryptoxide, `crypto_box`, secp256k1, blst, snow, russh, ssh-key, sequoia-openpgp, rPGP, age, jsonwebtoken, jwt-simple, josekit, biscuit, openidconnect, pasetors, totp-rs, hpke, cryptoki, FIPS 203–205, pqcrypto, oqs |
 | C, C++ | OpenSSL, BoringSSL, AWS-LC, wolfSSL and wolfCrypt, Mbed TLS and PSA, GnuTLS, Nettle, Libgcrypt, libsodium, NSS, PKCS #11, Botan, Crypto++, liboqs, s2n-tls, Qt, GLib, CNG and CryptoAPI, CommonCrypto, libsecp256k1, libargon2, libssh, libssh2 |
+| Swift | CryptoKit and swift-crypto, CommonCrypto, Security (`SecKey`, Keychain) and Network, CryptoSwift, swift-sodium, RNCryptor, SwiftyRSA, SwCrypt, IDZSwiftCommonCrypto, BlueCryptor, BlueRSA, BlueECC, JWTKit, Swift-JWT, JOSESwift, JSONWebToken, Vapor, Hummingbird, swift-secp256k1, web3swift, Citadel, SwiftNIO SSH, Argon2Swift, SwiftOTP, OneTimePassword, SwiftKyber, SwiftDilithium |
+| Objective-C | CommonCrypto, Security, Network, RNCryptor, JWT, ObjectivePGP, and the libraries of C |
+| Dart | crypto, cryptography, webcrypto, Pointy Castle, encrypt, hashlib, steel_crypt, sodium, flutter_sodium, pinenacl, tweetnacl, bcrypt, dbcrypt, argon2, dargon2, dart_jsonwebtoken, jose, corsac_jwt, jaguar_jwt, otp, fast_rsa, rsa_encrypt, ninja, elliptic, ecdsa, web3dart, blockchain_utils, dartssh2, libsignal_protocol_dart, dart_pg, oqs, `dart:io` |
+| Elixir | `:crypto`, `:public_key` and `:ssl` of Erlang, Plug.Crypto, Phoenix.Token, bcrypt_elixir, argon2_elixir, pbkdf2_elixir, Comeonin, erlang-jose, Joken, Cloak, ExCrypto, X509, enacl, libsalty2, kcl, Paseto, Fernet, NimbleTOTP, pot, Blake2, Blake3, ex_keccak, ExSecp256k1, Curvy, pqclean, HPKE |
 
 - **A name chosen at run time** is reported as `Cipher chosen at run time`. If the same file has names that fit, as in a table of algorithms, they are reported too: the context of the evidence says `near … that takes the name at run time`. They are what the code can use, not what it certainly uses.
 - **The value of a variable** is looked for in the function of the call, in those around it and outside of any function. A parameter without a default is chosen at run time.
 - **In C and C++** a long table of constants, as that of the cipher suites, is what the program knows, not what it uses: the context of the evidence ends with `in a table`.
+- **In Swift** the functions of C are recognized too, such as `CC_SHA256` and `SecKeyCreateSignature`. A name such as `.sha256` means something only as an argument of a call that chark knows.
 - **Tests** are skipped.
 - **Copies of the dependencies** (`node_modules`, `vendor`, `site-packages`…) are skipped, and a warning counts them. To read them too:
 
@@ -129,6 +134,6 @@ plugins:
 ## Limits
 
 - A Go program with `crypto/tls` contains most of the algorithms of the standard library, old ones included: linked does not mean executed.
-- For Java and Go the compiled artifact says more than the source: it has the dependencies too. In the source code names are followed only inside a file, a library outside the table is not seen, and neither is an algorithm that the project implements by itself, such as Diffie-Hellman with `pow()`. In C, C++, C#, Java and Kotlin it is seen if the function or the class has its name: `blowfish_encrypt`, `class RC4`, `CSHA1::Write`. Swift, Objective-C, Dart and Elixir are not read: a warning counts their files. How chark [compares with other tools](../concetti/accuratezza.md#cryptography).
+- For Java and Go the compiled artifact says more than the source: it has the dependencies too. In the source code names are followed only inside a file, a library outside the table is not seen, and neither is an algorithm that the project implements by itself, such as Diffie-Hellman with `pow()`. In C, C++, C#, Java, Kotlin, Swift and Dart it is seen if the function or the class has its name: `blowfish_encrypt`, `class RC4`, `CSHA1::Write`. In Swift and Dart only the types are seen. Other languages, such as Erlang and Perl, are not read: a warning counts their files. How chark [compares with other tools](../concetti/accuratezza.md#cryptography).
 - A name passed between classes, or read from a file, is reported as chosen at run time. Cipher strings such as `HIGH` are not expanded.
 - `.p7b` and BKS files are not read.

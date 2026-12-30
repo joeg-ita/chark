@@ -186,7 +186,7 @@ func DefaultServer() *Server {
 		Images:   Images{Enabled: true, AllowedHosts: []string{}, PrivateHosts: []string{}, MaxSize: 2 << 30},
 		Webhooks: Webhooks{Enabled: true, AllowedHosts: []string{}, PrivateHosts: []string{}},
 		Web:      Web{Enabled: true},
-		VulnDB: VulnDB{Recheck: true, Ecosystems: []string{"maven", "golang", "pypi", "npm", "nuget", "composer", "cargo", "gem", "pub", "github", "debian", "alpine", "redhat", "rocky", "almalinux"},
+		VulnDB: VulnDB{Recheck: true, Ecosystems: []string{"maven", "golang", "pypi", "npm", "nuget", "composer", "cargo", "gem", "pub", "hex", "swift", "github", "debian", "alpine", "redhat", "rocky", "almalinux"},
 			OSVURL:          "https://osv-vulnerabilities.storage.googleapis.com",
 			KEVURL:          "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
 			EPSSURL:         "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz",
@@ -545,7 +545,7 @@ web:
 vulndb:
   update_every: 0s          # e.g. 24h; 0s = only with chark-server vulndb update
   recheck: true             # after an update, compares again the last scan of each target
-  ecosystems: [maven, golang, pypi, npm, nuget, composer, cargo, gem, pub, github, debian, alpine, redhat, rocky, almalinux]
+  ecosystems: [maven, golang, pypi, npm, nuget, composer, cargo, gem, pub, hex, swift, github, debian, alpine, redhat, rocky, almalinux]
                             # also ubuntu (1 GB to download) and wolfi (350 MB)
   # The addresses can be those of a mirror; "" turns a source off.
   osv_url: https://osv-vulnerabilities.storage.googleapis.com

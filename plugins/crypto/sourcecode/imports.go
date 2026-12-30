@@ -30,7 +30,7 @@ type file struct {
 
 func parse(src, language string) *file {
 	s, ok := syntaxes[language]
-	f := &file{language: language, aliases: map[string]string{}, constants: map[string][]constant{}, strict: language == srclang.Python || language == srclang.JavaScript || language == srclang.Go}
+	f := &file{language: language, aliases: map[string]string{}, constants: map[string][]constant{}, strict: language == srclang.Python || language == srclang.JavaScript || language == srclang.Go || language == srclang.Swift || language == srclang.Dart}
 	if !ok {
 		return f
 	}
@@ -77,6 +77,12 @@ func parse(src, language string) *file {
 			if f.is(i, "using") && !f.is(i+1, "(") && !f.is(i+1, "var") || f.is(i, "namespace") {
 				end = f.line(i)
 			}
+		case srclang.Swift:
+			end = f.swift(i)
+		case srclang.Dart:
+			end = f.dart(i)
+		case srclang.Elixir:
+			end = f.elixir(i)
 		case srclang.C:
 			// #if defined(TLS1_3_VERSION) asks what the library has.
 			if f.is(i, "#") && slices.Contains([]string{"if", "ifdef", "ifndef", "elif", "undef", "error", "warning", "pragma"}, f.at(i+1).text) {
@@ -341,10 +347,140 @@ func (f *file) tree(from, to int, prefix string) {
 	}
 }
 
+// swift reads "import CryptoKit" and "import struct CryptoKit.SHA256". The names of a module are
+// used as they are.
+func (f *file) swift(i int) int {
+	if !f.is(i, "import") || f.is(i-1, ".") {
+		return i
+	}
+	k := i + 1
+	if slices.Contains([]string{"struct", "class", "enum", "protocol", "typealias", "func", "let", "var"}, f.at(k).text) && f.at(k+1).kind == ident {
+		k++
+	}
+	t := f.at(k)
+	if t.path == "" || t.line != f.at(i).line {
+		return i
+	}
+	mod, _, _ := strings.Cut(t.path, ".")
+	f.aliases[mod] = mod
+	if !slices.Contains(f.all, mod) {
+		f.all = append(f.all, mod)
+	}
+	return t.end
+}
+
+// dart reads "import 'package:crypto/crypto.dart' as c show sha256;".
+func (f *file) dart(i int) int {
+	if !f.is(i, "import") || f.at(i+1).kind != str {
+		return i
+	}
+	end := i
+	for ; end < min(i+400, len(f.tokens)) && !f.is(end, ";"); end++ {
+	}
+	mod, ok := strings.CutPrefix(f.at(i+1).text, "package:")
+	if mod, _, _ = strings.Cut(mod, "/"); !ok && !strings.HasPrefix(mod, "dart:") {
+		return end // of the project itself
+	}
+	for k := i + 2; k < end; k++ {
+		if f.is(k, "as") && f.at(k+1).kind == ident {
+			f.aliases[f.at(k+1).text] = mod
+			return end
+		}
+	}
+	for k := i + 2; k < end; k++ {
+		if f.is(k, "show") {
+			for k++; k < end && !f.is(k, "hide"); k++ {
+				if t := f.at(k); t.kind == ident {
+					f.aliases[t.text] = mod + "." + t.text
+				}
+			}
+			return end
+		}
+	}
+	if !slices.Contains(f.all, mod) {
+		f.all = append(f.all, mod)
+	}
+	return end
+}
+
+// elixir reads "alias A.B, as: C", "alias A.{B, C}" and "import A". The full name of a module
+// needs no declaration.
+func (f *file) elixir(i int) int {
+	t := f.at(i + 1)
+	if !f.is(i, "alias") && !f.is(i, "import") || !f.first(i) || t.path == "" || t.line != f.at(i).line {
+		return i
+	}
+	if f.is(i, "import") {
+		f.all = append(f.all, t.path)
+		return t.end
+	}
+	k := t.end
+	if f.is(k, ".") && f.is(k+1, "{") {
+		end := f.closing(k + 1)
+		for k += 2; k < end; k++ {
+			if n := f.at(k); n.path != "" {
+				name := strings.TrimPrefix(n.path, ".")
+				f.aliases[name[strings.LastIndexByte(name, '.')+1:]] = t.path + "." + name
+				k = n.end
+			}
+		}
+		return end
+	}
+	short := t.path[strings.LastIndexByte(t.path, '.')+1:]
+	if f.is(k, ",") && f.is(k+1, "as") && f.is(k+2, ":") && f.at(k+3).kind == ident {
+		short, k = f.at(k+3).text, k+4
+	}
+	if short != t.path {
+		f.aliases[short] = t.path
+	}
+	return k
+}
+
+// member returns the text of a name of a list of choices, given where only one of them can be:
+// .sha256 of Swift, HashAlgorithm.sha256, JWTAlgorithm.HS256. The index after it is the second
+// result.
+func (f *file) member(i int) (token, int, bool) {
+	if f.language != srclang.Swift && f.language != srclang.Dart {
+		return token{}, 0, false
+	}
+	t := f.at(i)
+	if f.is(i, ".") && f.language == srclang.Swift && f.at(i+1).path != "" {
+		if p := f.at(i - 1); p.kind != punct && !slices.Contains(beforeChoice, p.text) || p.text == ")" || p.text == "]" || p.text == "}" {
+			return token{}, 0, false
+		}
+		t = f.at(i + 1)
+	} else if t.path == "" || t.path[0] < 'A' || t.path[0] > 'Z' || !strings.Contains(t.path, ".") {
+		return token{}, 0, false // a value of the project: self.algorithm
+	}
+	return token{kind: str, text: t.path[strings.LastIndexByte(t.path, '.')+1:], line: t.line}, t.end, true
+}
+
+// nested returns the choice inside another, that says more: .sha2(.sha256). In .sha3(.sha256) both
+// are needed.
+func (f *file) nested(outer token, i int) (token, bool) {
+	if !f.is(i, "(") {
+		return outer, false
+	}
+	v, _, ok := f.member(i + 1)
+	if !ok {
+		return outer, false
+	}
+	if n, ok := strings.CutPrefix(v.text, "sha"); ok && outer.text == "sha3" {
+		v.text = "sha3-" + n
+	}
+	return v, true
+}
+
 // assignments finds the constants: name = "value", name: "value", and the default values of
 // the parameters. Of a choice all the values are taken.
 func (f *file) assignments() {
 	for i := 1; i < len(f.tokens); i++ {
+		if t := f.at(i); f.language == srclang.Elixir && t.field && f.first(i) && f.at(i+1).line == t.line { // @algorithm :sha256
+			if v := f.values(i + 1); len(v) > 0 && !f.is(i+1, "=") {
+				f.constants[t.text] = append(f.constants[t.text], constant{i, v, true})
+			}
+			continue
+		}
 		if !f.is(i, "=") && !f.is(i, ":=") && !f.is(i, ":") || f.at(i-1).kind != ident && f.at(i-1).kind != str {
 			continue
 		}
@@ -354,7 +490,7 @@ func (f *file) assignments() {
 		if f.is(i, ":") && f.at(i+1).kind != str && f.at(i+1).kind != number {
 			// a type: "name: str = value", "const NAME: &str = value"
 			k := i + 1
-			for ; k < i+6 && (f.at(k).kind == ident || f.is(k, "&") || f.is(k, "[") || f.is(k, "]")); k++ {
+			for ; k < i+6 && (f.at(k).kind == ident || f.is(k, "&") || f.language == srclang.Swift && f.is(k, ".") || f.is(k, "[") || f.is(k, "]")); k++ {
 			}
 			if !f.is(k, "=") {
 				continue
@@ -375,11 +511,18 @@ func (f *file) values(i int) []token {
 	if k := f.elements(i); k > 0 {
 		return f.list(k)
 	}
-	if f.is(i, "[") || f.is(i, "(") {
+	if f.is(i, "[") || f.is(i, "(") || f.is(i, "{") && f.language == srclang.Elixir {
 		return f.list(i)
 	}
 	for end := i + 60; i < min(end, len(f.tokens)); i++ {
 		t := f.tokens[i]
+		if v, next, ok := f.member(i); ok && (t.line == line || f.is(i, ".")) {
+			if v, ok := f.nested(v, next); ok || !f.is(next, "(") {
+				out = append(out, v)
+			}
+			i, line = next-1, t.line
+			continue
+		}
 		switch {
 		case t.kind == str || t.kind == number:
 			if f.is(i+1, "+") || f.is(i-1, "+") {
@@ -435,6 +578,13 @@ func (f *file) resolve(name string) []string {
 	if full, ok := f.aliases[first]; ok {
 		if rest = strings.TrimPrefix(rest, "default."); more {
 			full += "." + rest
+		}
+		if f.language == srclang.Swift && full == name { // a type can have the name of its module
+			out := []string{full}
+			for _, m := range f.all {
+				out = append(out, m+"."+name)
+			}
+			return out
 		}
 		return []string{full}
 	}

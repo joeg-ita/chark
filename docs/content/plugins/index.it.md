@@ -5,7 +5,7 @@ Ogni ecosistema, detector e formato è un plugin. `chark plugin list` mostra que
 | Plugin | Tipo | Cosa fa |
 |---|---|---|
 | `dir`, `file` | source | Aprono una directory o un file. |
-| `java`, `go`, `python`, `npm`, `dotnet`, `cpp`, `php`, `rust`, `ruby`, `dart`, `cocoapods`, `github-actions` | cataloger | Trovano i [componenti](../guida/scansioni.md#ecosystems). |
+| `java`, `go`, `python`, `npm`, `dotnet`, `cpp`, `php`, `rust`, `ruby`, `dart`, `cocoapods`, `swift`, `hex`, `github-actions` | cataloger | Trovano i [componenti](../guida/scansioni.md#ecosystems). |
 | `os-packages` | cataloger | Legge i pacchetti delle [distribuzioni Linux](../guida/scansioni.md#images). |
 | `java-crypto`, `go-crypto`, `source-crypto`, `key-material`, `crypto-config` | crypto detector | Trovano la [crittografia](../guida/crittografia.md). |
 | `crypto-libraries` | analyzer | Aggiunge gli algoritmi offerti dalle librerie note. |

@@ -6,7 +6,7 @@ Le scansioni confrontano i componenti con una copia dei database pubblici, conse
 
 | Fonte | Cosa dà |
 |---|---|
-| **OSV** (avvisi di GitHub, Go, PyPA, RustSec) | Quali versioni sono affette, per Maven, Go, PyPI, npm, NuGet, Packagist, crates.io, RubyGems e Pub (Dart), per le GitHub Actions, e per i pacchetti delle [distribuzioni](#distributions). |
+| **OSV** (avvisi di GitHub, Go, PyPA, RustSec) | Quali versioni sono affette, per Maven, Go, PyPI, npm, NuGet, Packagist, crates.io, RubyGems, Pub (Dart), Hex (Elixir, Erlang) e i pacchetti Swift, per le GitHub Actions, e per i pacchetti delle [distribuzioni](#distributions). |
 | **FriendsOfPHP**, **ruby-advisory-db** | Gli avvisi di due comunità, per Composer e RubyGems. Aggiungono ciò che OSV non ha. |
 | **CISA KEV** | Ciò che è usato in attacchi reali. |
 | **EPSS** | La probabilità di un attacco nei prossimi 30 giorni. |

@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	resyntax "regexp/syntax"
 	"slices"
 	"strconv"
 	"strings"
@@ -56,6 +57,9 @@ type rule struct {
 	// The size of the key, in the same way.
 	Size    *int
 	SizeKey []string `yaml:"size_key"`
+	// Hash is where the hash function beside the algorithm is.
+	Hash    *int
+	HashKey []string `yaml:"hash_key"`
 	// The curve.
 	// Constants are the names that an argument can have, instead of a text.
 	Constants map[string]string
@@ -101,6 +105,21 @@ type pattern struct {
 	// Generic is set for a class that is followed by its types: PasswordHasher<User>.
 	Generic bool
 	re      *regexp.Regexp
+	prefix  string // what every name of this form begins with
+}
+
+// begins returns the fixed text that an expression begins with. Comparing it takes much less time
+// than the expression, and almost no name has it.
+func begins(expr string) string {
+	re, err := resyntax.Parse(expr, resyntax.Perl)
+	if err != nil {
+		return ""
+	}
+	re = re.Simplify()
+	if re.Op != resyntax.OpConcat || len(re.Sub) < 2 || re.Sub[0].Op != resyntax.OpBeginText || re.Sub[1].Op != resyntax.OpLiteral || re.Sub[1].Flags&resyntax.FoldCase != 0 {
+		return ""
+	}
+	return string(re.Sub[1].Rune)
 }
 
 // expand returns the rule of a name for a pattern without As.
@@ -124,6 +143,9 @@ func (p *pattern) expand(name string, m []int) (rule, bool) {
 
 // read returns the rule of a name.
 func (p *pattern) read(name string, call bool) (rule, bool) {
+	if !strings.HasPrefix(name, p.prefix) {
+		return rule{}, false
+	}
 	m := p.re.FindStringSubmatchIndex(name)
 	if m == nil || p.Call && !call {
 		return rule{}, false
@@ -136,6 +158,9 @@ func (p *pattern) read(name string, call bool) (rule, bool) {
 		text = "$1"
 	}
 	text = string(p.re.ExpandString(nil, text, name, m))
+	if p.As == kb.APISodium {
+		text = strings.ToLower(text) // cryptoSecretbox
+	}
 	if !slices.Contains([]string{kb.APISodium, kb.APIPKCS11, kb.APIConst}, p.As) {
 		text = strings.ReplaceAll(text, "_", "-")
 	}
@@ -182,14 +207,14 @@ var catalog = func() map[string]*rules {
 	for _, r := range out {
 		r.Strings = append(r.Strings, all.Strings...)
 		for _, p := range slices.Concat(r.Patterns, r.Strings) {
-			p.re = regexp.MustCompile(p.Match)
+			p.re, p.prefix = regexp.MustCompile(p.Match), begins(p.Match)
 		}
 	}
 	return out
 }()
 
 // sameAs are the languages that use the libraries of another.
-var sameAs = map[string]string{srclang.TypeScript: srclang.JavaScript, srclang.Scala: srclang.Java, srclang.Kotlin: srclang.Java}
+var sameAs = map[string]string{srclang.TypeScript: srclang.JavaScript, srclang.Scala: srclang.Java, srclang.Kotlin: srclang.Java, srclang.ObjectiveC: srclang.C}
 
 type options struct {
 	// Tests and dependencies are not analyzed unless they are asked for.
@@ -198,6 +223,9 @@ type options struct {
 	// MaxSize is that of the longest file that is read.
 	MaxSize int64 `yaml:"max_size"`
 }
+
+// objectiveC is what almost every file of Objective-C has.
+var objectiveC = regexp.MustCompile(`(?m)^\s*(?:#\s*(?:import|include)|@(?:import|implementation|interface|protocol|class)\b)`)
 
 type detector struct{ options }
 
@@ -241,6 +269,12 @@ func (d detector) Detect(_ context.Context, in plugin.Input) (*model.Partial, er
 	case srclang.Scala:
 		language = srclang.Kotlin
 	}
+	if language == srclang.ObjectiveC {
+		if !objectiveC.MatchString(src) {
+			return &model.Partial{}, nil // MATLAB and others have files with the same extension
+		}
+		language = srclang.C
+	}
 	m := newMatcher(src, language, lang)
 	m.location = in.File().Location
 	m.run()
@@ -269,6 +303,33 @@ func newMatcher(src, syntax, language string) *matcher {
 		}
 	}
 	return m
+}
+
+// unread is a name, and what decides whether a pattern can have it.
+type unread struct {
+	name                string
+	full, call, generic bool
+}
+
+// pattern looks for a name in the patterns, those of the full names or the others.
+func (m *matcher) pattern(name string, full, call, generic bool) (rule, bool) {
+	key := unread{name, full, call, generic}
+	if m.unknown[key] {
+		return rule{}, false
+	}
+	for _, p := range m.patterns {
+		if p.Full != full || p.Generic && !generic {
+			continue
+		}
+		if r, ok := p.read(name, call); ok {
+			return r, true
+		}
+	}
+	if m.unknown == nil {
+		m.unknown = map[unread]bool{}
+	}
+	m.unknown[key] = true
+	return rule{}, false
 }
 
 // has reports whether the file has one of the texts, or none is needed.
@@ -326,8 +387,11 @@ type matcher struct {
 	typed    bool
 	patterns []*pattern
 	strings  []*pattern
-	out      *model.Partial
-	seen     map[string]bool
+	// unknown are the names that no pattern has: a file repeats the same ones.
+	unknown map[unread]bool
+	c       *matcher // for the functions of C, in Swift; nil until it is needed
+	out     *model.Partial
+	seen    map[string]bool
 	// used are the strings whose use is known: they are not candidates for another.
 	used map[token]bool
 	// tables are the long lists of C; nil until they are looked for.
@@ -347,6 +411,21 @@ func (m *matcher) add(a *model.CryptoAsset, line int, context string) {
 // definitions are the words before a name that is defined, not used.
 var definitions = []string{"def", "function", "func", "fn", "fun", "class", "interface", "struct", "trait", "enum", "module", "type"}
 
+// newer are the same in Swift, Dart and Elixir, where the others are not enough. In the others
+// they can be before a name that is used.
+var newer = []string{"defp", "defmacro", "defmacrop", "defmodule", "defimpl", "defprotocol", "extension", "protocol", "mixin", "typealias", "typedef", "actor", "case", "library", "part"}
+
+func (m *matcher) defined(i int) bool {
+	p := m.at(i - 1)
+	if (m.language == srclang.Swift || m.language == srclang.Dart) && p.kind == punct && (p.text == "(" || p.text == ",") && m.is(m.tokens[i].end, ":") {
+		return true // the name of an argument
+	}
+	if m.language == srclang.Swift && m.is(i-1, ".") && m.is(i-2, "case") {
+		return true // what a switch accepts
+	}
+	return p.kind == ident && (slices.Contains(definitions, p.text) || slices.Contains(newer, p.text) && slices.Contains([]string{srclang.Swift, srclang.Dart, srclang.Elixir}, m.language))
+}
+
 func (m *matcher) run() {
 	var open []pending
 	for i := 0; i < len(m.tokens); i++ {
@@ -358,11 +437,14 @@ func (m *matcher) run() {
 					for _, a := range r.found {
 						m.add(a.Asset(), t.line, fmt.Sprintf("%q", t.text))
 					}
+					if a, ok := kb.TLS(r.TLS); ok {
+						m.add(a, t.line, fmt.Sprintf("%q", t.text))
+					}
 					break
 				}
 			}
 		}
-		if t.path == "" || m.skip[i] || m.at(i-1).kind == ident && slices.Contains(definitions, m.at(i-1).text) {
+		if t.path == "" || m.skip[i] || m.defined(i) {
 			continue
 		}
 		if m.language == srclang.C && m.at(i-1).kind == ident && m.at(i-1).text != "return" && m.at(i-1).text != "else" && !m.keyType(i) || m.is(i, "define") {
@@ -380,7 +462,7 @@ func (m *matcher) run() {
 		if !ok || modeName.MatchString(t.path[strings.LastIndexByte(t.path, '.')+1:]) {
 			continue
 		}
-		open = append(open, m.apply(i, name, r)...)
+		open = append(open, m.apply(i, name, m.appleKey(i, r))...)
 	}
 	m.implemented()
 	m.foreign()
@@ -444,20 +526,13 @@ func (m *matcher) rule(i int) (string, rule, bool) {
 			if r, ok := m.rules.Names[name]; ok {
 				return full, r, true
 			}
+			if r, ok := m.pattern(name, true, m.is(t.end, "("), m.is(t.end, "<")); ok {
+				return full, r, true
+			}
 		}
 		if m.language == srclang.Go && !(strings.HasPrefix(main, "crypto/tls.") && m.label(i)) {
 			if as := kb.Go(main); as != nil {
 				return full, rule{found: as}, true
-			}
-		}
-		for _, p := range m.patterns {
-			if p.Generic && !m.is(t.end, "<") {
-				continue
-			}
-			for name := main; p.Full && name != ""; name = cut(name) {
-				if r, ok := p.read(name, m.is(t.end, "(")); ok {
-					return full, r, true
-				}
 			}
 		}
 	}
@@ -469,6 +544,7 @@ func (m *matcher) rule(i int) (string, rule, bool) {
 		name = strings.TrimPrefix(name, "wolfSSL_") // the rest is a name of OpenSSL
 	}
 	member := strings.HasPrefix(name, ".")
+	_, _, choice := m.member(i - 1) // .sha256 of Swift, not the method of a value
 	parts := strings.Split(strings.TrimPrefix(name, "."), ".")
 	call := m.is(t.end, "(") || m.is(t.end, "?.") && m.is(t.end+1, "(") || m.macro(i)
 	for from := range parts {
@@ -488,12 +564,10 @@ func (m *matcher) rule(i int) (string, rule, bool) {
 			return last, r, true
 		}
 	}
-	for _, p := range m.patterns {
-		if r, ok := p.read(last, call); ok && !p.Full && (!p.Generic || m.is(t.end, "<")) {
-			return last, r, true
-		}
+	if r, ok := m.pattern(last, false, call, m.is(t.end, "<")); ok {
+		return last, r, true
 	}
-	if r, ok := m.rules.Methods[last]; ok && call && (member || len(parts) > 1) && m.has(m.rules.MethodsOf[last]) {
+	if r, ok := m.rules.Methods[last]; ok && call && !choice && (member || len(parts) > 1) && m.has(m.rules.MethodsOf[last]) {
 		return last, r, true
 	}
 	if m.bouncy {
@@ -506,8 +580,23 @@ func (m *matcher) rule(i int) (string, rule, bool) {
 			}
 		}
 	}
+	if m.language == srclang.Swift && len(parts) == 1 && !member && ofC.MatchString(last) {
+		// Swift calls the functions of C as they are.
+		if m.c == nil {
+			m.c = &matcher{file: m.file, rules: catalog[srclang.C], language: srclang.C, lower: m.lower}
+			for _, p := range m.c.rules.Patterns {
+				if m.has(p.Of) {
+					m.c.patterns = append(m.c.patterns, p)
+				}
+			}
+		}
+		return m.c.rule(i)
+	}
 	return "", rule{}, false
 }
+
+// ofC are the names of the functions and of the constants of C, that have the one of the library.
+var ofC = regexp.MustCompile(`^(?:k?CC[A-Z_]|kSec|kTLS|kSSL|[A-Za-z][A-Za-z0-9]*_)\w+$`)
 
 // macro reports whether the name at i is called without brackets, in the way of what adds
 // something to a class of Ruby: encrypts :email.
@@ -537,6 +626,36 @@ func cut(name string) string {
 	return name[:i]
 }
 
+// appleKey adds to the type of a key of Security the size that is beside it, in the same list of
+// attributes: the curve of an elliptic key is there too.
+func (m *matcher) appleKey(i int, r rule) rule {
+	if !strings.HasPrefix(m.tokens[i].text, "kSecAttrKeyType") || len(r.found) != 1 {
+		return r
+	}
+	found, near := r, 40
+	for k := max(0, i-near); k < min(i+near, len(m.tokens)); k++ {
+		if max(k-i, i-k) >= near || !m.is(k, "kSecAttrKeySizeInBits") || m.around(k) != m.around(i) {
+			continue
+		}
+		for n := max(0, k-8); n < min(k+8, len(m.tokens)); n++ { // [d setObject:@2048 forKey:(id)kSecAttrKeySizeInBits]
+			bits, err := strconv.Atoi(m.tokens[n].text)
+			if m.tokens[n].kind != number || err != nil || bits < 192 {
+				continue
+			}
+			a := r.found[0].WithSize(bits)
+			if r.found[0].Name == "EC" {
+				var ok bool
+				if a, ok = kb.Find("EC-P-" + strconv.Itoa(bits)); !ok {
+					continue
+				}
+			}
+			found, near = rule{found: []kb.Algorithm{a}}, max(k-i, i-k)
+			break
+		}
+	}
+	return found
+}
+
 // pending is a name that the code around the call does not say.
 type pending struct {
 	as, api string
@@ -551,6 +670,17 @@ func (m *matcher) apply(i int, api string, r rule) (pend []pending) {
 	line := m.tokens[i].line
 	if r.Constants != nil {
 		r = m.constant(i, r)
+	}
+	if m.language == srclang.Elixir && strings.HasPrefix(api, ":crypto.mac") {
+		r = m.erlangMAC(i, r)
+	}
+	if end := m.tokens[i].end; m.language == srclang.Swift && m.is(end, "<") { // HMAC<SHA256>
+		if as := map[string]string{"HMAC": kb.APIMAC, "HKDF": kb.APIHKDF}[r.Alg]; as != "" {
+			hash := m.at(end + 1).path
+			if a, ok := kb.API(as, hash[strings.LastIndexByte(hash, '.')+1:]); ok {
+				r.Alg, r.found = "", []kb.Algorithm{a}
+			}
+		}
 	}
 	if r.Join {
 		name := r.Alg
@@ -581,6 +711,9 @@ func (m *matcher) apply(i int, api string, r rule) (pend []pending) {
 		}
 		defer func() { pend = open }()
 	}
+	if r.Hash != nil || r.HashKey != nil {
+		m.named(i, api, rule{As: kb.APIHash, Arg: r.Hash, Key: r.HashKey, Quiet: true})
+	}
 	if r.Alg != "" || r.found != nil {
 		algs := slices.Clip(r.found)
 		for _, name := range strings.Fields(r.Alg) {
@@ -599,6 +732,23 @@ func (m *matcher) apply(i int, api string, r rule) (pend []pending) {
 		}
 	}
 	return nil
+}
+
+// erlangMAC reads the kind of :crypto.mac(:hmac, :sha256, key, data): only HMAC has a hash.
+func (m *matcher) erlangMAC(i int, r rule) rule {
+	first := 0
+	kinds, _ := m.argument(i, &first, nil)
+	for _, k := range kinds {
+		switch k.text {
+		case "cmac":
+			return rule{Alg: "AES-CMAC"}
+		case "poly1305":
+			return rule{Alg: "Poly1305"}
+		case "siphash":
+			return rule{Alg: "SipHash"}
+		}
+	}
+	return r
 }
 
 // constant reads the rule of a call whose argument is a constant of the library. If it is not
@@ -777,6 +927,9 @@ func (m *matcher) variants(i int, a kb.Algorithm, r rule) []kb.Algorithm {
 	if r.Size != nil || r.SizeKey != nil {
 		vals, _ := m.argument(i, r.Size, r.SizeKey)
 		for _, v := range vals {
+			if bits, ok := strings.CutPrefix(v.text, "bits"); ok { // .bits2048 of Swift
+				v.text, v.kind = bits, number
+			}
 			if n, err := strconv.Atoi(v.text); err == nil && v.kind == number && n >= 128 && n <= 32768 {
 				out = append(out, a.WithSize(n))
 			}
@@ -811,7 +964,19 @@ func (m *matcher) mode(i int) string {
 			}
 		}
 	}
+	if m.language == srclang.Dart && m.is(i-1, "(") { // CBCBlockCipher(AESEngine())
+		for k := i - 2; k >= max(0, i-4); k-- {
+			if m.tokens[k].path != "" && m.tokens[k].end == i-1 {
+				if _, r, ok := m.rule(k); ok && r.Mode != "" {
+					return r.Mode
+				}
+			}
+		}
+	}
 	start := m.tokens[i].end
+	if m.is(i-1, "(") && m.is(i-2, "CCAlgorithm") { // CCAlgorithm(kCCAlgorithmAES), of Swift
+		start++
+	}
 	end := len(m.tokens)
 	for depth, k := 0, start; k < min(start+80, len(m.tokens)); k++ {
 		if t := m.tokens[k]; t.kind == punct {
@@ -876,12 +1041,20 @@ func (m *matcher) arguments(i int) []span {
 	case m.is(i, "("):
 		i++
 		end = m.closing(i-1) - 1
-	case m.language == srclang.Ruby && m.at(i).line == m.at(i-1).line && (m.at(i).kind == str || m.at(i).kind == number || m.at(i).kind == ident):
+	case (m.language == srclang.Ruby || m.language == srclang.Elixir) && m.at(i).line == m.at(i-1).line && (m.at(i).kind == str || m.at(i).kind == number || m.at(i).kind == ident):
 		end = m.line(i)
 	default:
 		return nil
 	}
 	var out []span
+	if m.piped(start) {
+		first := span{i, i}
+		// :sha256 |> :crypto.hash(data): only a value alone, not the end of an expression.
+		if at := start - 3; at >= 0 && m.tokens[at].kind == str && (at == 0 || m.at(at-1).line < m.tokens[at].line || m.is(at-1, "=") || m.is(at-1, "(")) {
+			first = span{at, at + 1}
+		}
+		out = append(out, first)
+	}
 	from := i
 	for k := i; k < end; k++ {
 		if t := m.tokens[k]; t.kind == punct {
@@ -897,6 +1070,11 @@ func (m *matcher) arguments(i int) []span {
 		out = append(out, span{from, end})
 	}
 	return out
+}
+
+// piped reports whether the first argument of the call at i is before it: text |> hash(key).
+func (m *matcher) piped(i int) bool {
+	return m.language == srclang.Elixir && m.is(i-1, ">") && m.is(i-2, "|")
 }
 
 // argument returns the values of an argument, given by name or by position. The second result
@@ -958,7 +1136,7 @@ func (m *matcher) value(s span) []token {
 			return c
 		}
 	}
-	if (m.is(s.from, "[") || m.is(s.from, "(")) && m.closing(s.from) == s.to {
+	if (m.is(s.from, "[") || m.is(s.from, "(") || m.is(s.from, "{") && m.language == srclang.Elixir) && m.closing(s.from) == s.to {
 		return m.values(s.from)
 	}
 	if k := m.elements(s.from); k > 0 && m.closing(k) == s.to {
@@ -968,6 +1146,19 @@ func (m *matcher) value(s span) []token {
 	joined, fixed := false, ""
 	for k := s.from; k < s.to; k++ {
 		t := m.tokens[k]
+		if v, next, ok := m.member(k); ok {
+			if t.path != "" {
+				if _, r, ok := m.rule(k); ok && r.text() != "" {
+					v.text, v.known = r.text(), true
+				}
+			}
+			v, _ = m.nested(v, next)
+			out = append(out, v)
+			if k = next - 1; m.is(next, "(") {
+				k = m.closing(next) - 1
+			}
+			continue
+		}
 		if t.kind == punct && strings.Contains("([{", t.text) && t.text != "" {
 			k = m.closing(k) - 1
 			continue
@@ -979,6 +1170,12 @@ func (m *matcher) value(s span) []token {
 		} else if t.path != "" { // hashlib.sha256, given as a function
 			if _, r, ok := m.rule(k); ok && r.text() != "" {
 				out = append(out, token{kind: str, text: r.text(), line: t.line, known: true})
+			} else if ok && r.As != "" && m.language == srclang.Dart { // PBKDF2KeyDerivator(HMac(SHA256Digest(), 64))
+				vals, _ := m.argument(k, r.Arg, r.Key)
+				for _, v := range vals {
+					v.known = true
+					out = append(out, v)
+				}
 			}
 		}
 	}

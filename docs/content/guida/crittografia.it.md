@@ -12,14 +12,14 @@ chark cbom shop.war > cbom.json
 |---|---|
 | `java-crypto` | Ciò che le classi compilate chiedono all'API Java (`Cipher.getInstance`, `Signature`, `KeyPairGenerator`, `SSLContext`, protocolli e suite abilitati) e ciò che prendono dalle [librerie note](#libraries-java-go). I nomi sono seguiti attraverso variabili, campi, rami e metodi della stessa classe. |
 | `go-crypto` | Le funzioni crittografiche collegate nei binari Go, anche stripped. |
-| `source-crypto` | Ciò che il [codice sorgente](#source) chiede alle librerie crittografiche: Python, JavaScript, TypeScript, C#, Java, Kotlin, Scala, Go, PHP, Ruby, Rust, C e C++. |
+| `source-crypto` | Ciò che il [codice sorgente](#source) chiede alle librerie crittografiche: Python, JavaScript, TypeScript, C#, Java, Kotlin, Scala, Go, PHP, Ruby, Rust, C, C++, Swift, Objective-C, Dart ed Elixir. |
 | `key-material` | Certificati, chiavi pubbliche e private e keystore: PEM, DER, OpenSSH, PKCS #12, JKS, JCEKS. |
 | `crypto-config` | Le impostazioni TLS e SSH di OpenSSH, OpenSSL, nginx, Apache, HAProxy, Tomcat, e di file properties e YAML. |
 | `crypto-libraries` | Gli algoritmi che offre la versione di una [libreria nota](#packages). |
 
 ## Librerie note { #packages }
 
-chark sa quali algoritmi offrono quasi 600 pacchetti, e da quale versione: le librerie che riconosce nel codice sorgente, e OpenSSL, GnuTLS, NSS, Libgcrypt, Nettle, libsodium, Mbed TLS e wolfSSL nei pacchetti di Debian, Ubuntu, Fedora, Red Hat, SUSE e Alpine. La relazione è `provides`: l'algoritmo è disponibile, il che non significa che sia usato.
+chark sa quali algoritmi offrono circa 700 pacchetti, e da quale versione: le librerie che riconosce nel codice sorgente, e OpenSSL, GnuTLS, NSS, Libgcrypt, Nettle, libsodium, Mbed TLS e wolfSSL nei pacchetti di Debian, Ubuntu, Fedora, Red Hat, SUSE e Alpine. La relazione è `provides`: l'algoritmo è disponibile, il che non significa che sia usato.
 
 - **Un pacchetto non noto**, ma il cui nome fa pensare alla crittografia, è nominato in un avviso di `crypto-libraries`. chark non sa che cosa offre.
 - **Ciò che dipende da come una distribuzione compila una libreria** è escluso, come gli algoritmi post-quantistici di GnuTLS e wolfSSL.
@@ -38,10 +38,15 @@ chark legge gli import di ogni file e riconosce le chiamate alle librerie che co
 | Ruby | OpenSSL, `Digest`, RbNaCl, bcrypt, Argon2, scrypt, JWT, json-jwt, JWE, PASETO, Rails e Active Record Encryption, Lockbox, Blind Index, attr_encrypted, symmetric-encryption, Fernet, Devise, Authlogic, ROTP, WebAuthn, net-ssh, SSHKey, ssh_data, GPGME, ruby-saml, Xmlenc, Web Push |
 | Rust | RustCrypto, dalek, coset, webauthn-rs, aws-sdk-kms, ring, aws-lc-rs, openssl, boring, rustls, native-tls, rcgen, libcrux, orion, sodiumoxide, dryoc, cryptoxide, `crypto_box`, secp256k1, blst, snow, russh, ssh-key, sequoia-openpgp, rPGP, age, jsonwebtoken, jwt-simple, josekit, biscuit, openidconnect, pasetors, totp-rs, hpke, cryptoki, FIPS 203–205, pqcrypto, oqs |
 | C, C++ | OpenSSL, BoringSSL, AWS-LC, wolfSSL e wolfCrypt, Mbed TLS e PSA, GnuTLS, Nettle, Libgcrypt, libsodium, NSS, PKCS #11, Botan, Crypto++, liboqs, s2n-tls, Qt, GLib, CNG e CryptoAPI, CommonCrypto, libsecp256k1, libargon2, libssh, libssh2 |
+| Swift | CryptoKit e swift-crypto, CommonCrypto, Security (`SecKey`, Keychain) e Network, CryptoSwift, swift-sodium, RNCryptor, SwiftyRSA, SwCrypt, IDZSwiftCommonCrypto, BlueCryptor, BlueRSA, BlueECC, JWTKit, Swift-JWT, JOSESwift, JSONWebToken, Vapor, Hummingbird, swift-secp256k1, web3swift, Citadel, SwiftNIO SSH, Argon2Swift, SwiftOTP, OneTimePassword, SwiftKyber, SwiftDilithium |
+| Objective-C | CommonCrypto, Security, Network, RNCryptor, JWT, ObjectivePGP, e le librerie di C |
+| Dart | crypto, cryptography, webcrypto, Pointy Castle, encrypt, hashlib, steel_crypt, sodium, flutter_sodium, pinenacl, tweetnacl, bcrypt, dbcrypt, argon2, dargon2, dart_jsonwebtoken, jose, corsac_jwt, jaguar_jwt, otp, fast_rsa, rsa_encrypt, ninja, elliptic, ecdsa, web3dart, blockchain_utils, dartssh2, libsignal_protocol_dart, dart_pg, oqs, `dart:io` |
+| Elixir | `:crypto`, `:public_key` e `:ssl` di Erlang, Plug.Crypto, Phoenix.Token, bcrypt_elixir, argon2_elixir, pbkdf2_elixir, Comeonin, erlang-jose, Joken, Cloak, ExCrypto, X509, enacl, libsalty2, kcl, Paseto, Fernet, NimbleTOTP, pot, Blake2, Blake3, ex_keccak, ExSecp256k1, Curvy, pqclean, HPKE |
 
 - **Un nome scelto a runtime** è segnalato come `Cipher chosen at run time`. Se lo stesso file contiene nomi adatti, come in una tabella di algoritmi, vengono segnalati anche quelli: il contesto dell'evidenza dice `near … that takes the name at run time`. Sono ciò che il codice può usare, non ciò che usa di certo.
 - **Il valore di una variabile** è cercato nella funzione della chiamata, in quelle che la contengono e fuori da ogni funzione. Un parametro senza valore di default è scelto a runtime.
 - **In C e C++** una lunga tabella di costanti, come quella delle cipher suite, è ciò che il programma conosce, non ciò che usa: il contesto dell'evidenza finisce con `in a table`.
+- **In Swift** sono riconosciute anche le funzioni di C, come `CC_SHA256` e `SecKeyCreateSignature`. Un nome come `.sha256` significa qualcosa solo come argomento di una chiamata che chark conosce.
 - **I test** sono saltati.
 - **Le copie delle dipendenze** (`node_modules`, `vendor`, `site-packages`…) sono saltate, e un avviso le conta. Per leggere anche quelle:
 
@@ -129,6 +134,6 @@ plugins:
 ## Limiti
 
 - Un programma Go con `crypto/tls` contiene quasi tutti gli algoritmi della standard library, anche quelli vecchi: collegato non significa eseguito.
-- Per Java e Go l'artefatto compilato dice più del sorgente: contiene anche le dipendenze. Nel codice sorgente i nomi sono seguiti solo dentro un file, una libreria fuori dalla tabella non è vista, e nemmeno un algoritmo che il progetto implementa da sé, come Diffie-Hellman con `pow()`. In C, C++, C#, Java e Kotlin lo è se la funzione o la classe ne ha il nome: `blowfish_encrypt`, `class RC4`, `CSHA1::Write`. Swift, Objective-C, Dart ed Elixir non vengono letti: un avviso ne conta i file. Come chark si [confronta con altri strumenti](../concetti/accuratezza.md#cryptography).
+- Per Java e Go l'artefatto compilato dice più del sorgente: contiene anche le dipendenze. Nel codice sorgente i nomi sono seguiti solo dentro un file, una libreria fuori dalla tabella non è vista, e nemmeno un algoritmo che il progetto implementa da sé, come Diffie-Hellman con `pow()`. In C, C++, C#, Java, Kotlin, Swift e Dart lo è se la funzione o la classe ne ha il nome: `blowfish_encrypt`, `class RC4`, `CSHA1::Write`. In Swift e Dart si vedono solo i tipi. Altri linguaggi, come Erlang e Perl, non vengono letti: un avviso ne conta i file. Come chark si [confronta con altri strumenti](../concetti/accuratezza.md#cryptography).
 - Un nome passato tra classi, o letto da un file, è segnalato come scelto a runtime. Le cipher string come `HIGH` non vengono espanse.
 - I file `.p7b` e BKS non vengono letti.

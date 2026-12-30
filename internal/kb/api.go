@@ -35,6 +35,7 @@ const (
 	APISuites    = "suites" // a list of cipher suites: ECDHE-RSA-AES128-GCM-SHA256:!RC4
 	APIGroup     = "group"  // a group of TLS
 	APITLS       = "tls"    // a version of TLS: see TLS
+	APIPointy    = "pointy" // the names of the registry of Pointy Castle: AES/CBC, SHA-256/HMAC/PBKDF2
 	// APIJava is followed by the name of a service of the Java API.
 	APIJava = "java:"
 )
@@ -43,7 +44,7 @@ const (
 var services = map[string]string{
 	APIHash: "MessageDigest", APIMAC: "Mac", APIPBKDF2: "SecretKeyFactory", APIHKDF: "KDF", APICipher: "Cipher", APICurve: "Curve",
 	APISSH: "KeyPairGenerator", APIPassword: "Password hash", APIRSAScheme: "Signature", APIXML: "Signature", APIAny: "Algorithm", APIBotan: "Algorithm", APITLS: "TLS version",
-	APIECDH: "KeyAgreement", APIKey: "KeyPairGenerator", APISignature: "Signature", APIJWA: "Token algorithm", APIWeb: "Algorithm", APIConst: "Algorithm",
+	APIECDH: "KeyAgreement", APIKey: "KeyPairGenerator", APISignature: "Signature", APIJWA: "Token algorithm", APIWeb: "Algorithm", APIConst: "Algorithm", APIPointy: "Algorithm",
 }
 
 // Service returns what a kind of names chooses: "Cipher". It is "" for those that are always
@@ -74,8 +75,58 @@ func Names(as, name string) []Algorithm {
 	case APISSH:
 		out, _ := SSH(name)
 		return out
+	case APIPointy:
+		return pointy(name)
 	}
 	if a, ok := API(as, name); ok {
+		return []Algorithm{a}
+	}
+	return nil
+}
+
+// pointy returns the algorithms of a name of the registry of Pointy Castle, where the last part
+// says what is made with those before: SHA-256/HMAC/PBKDF2, SHA-1/RSA, AES/CBC/PKCS7.
+func pointy(name string) []Algorithm {
+	parts := strings.Split(name, "/")
+	last := strings.ToUpper(parts[len(parts)-1])
+	if len(parts) == 1 {
+		switch n := strings.ToLower(name); n {
+		case "scrypt", "argon2", "rsa", "ec":
+			return findAll([]string{n})
+		}
+		return Names(APICipher, name)
+	}
+	first := strings.Join(parts[:len(parts)-1], "/")
+	names := func(kind, name string, more ...string) []Algorithm {
+		return append(findAll(more), Names(kind, name)...)
+	}
+	switch hash := strings.TrimSuffix(first, "/HMAC"); last {
+	case "HMAC":
+		return names(APIMAC, first)
+	case "PBKDF2":
+		return names(APIPBKDF2, hash)
+	case "HKDF":
+		return names(APIHKDF, hash)
+	case "RSA":
+		return names(APIHash, hash, "RSASSA-PKCS1")
+	case "PSS":
+		return names(APIHash, hash, "RSASSA-PSS")
+	case "ECDSA", "DET-ECDSA":
+		return names(APIHash, hash, "ECDSA")
+	case "OAEP", "PKCS1":
+		if strings.EqualFold(first, "RSA") {
+			return findAll([]string{map[string]string{"OAEP": "RSAES-OAEP", "PKCS1": "RSAES-PKCS1"}[last]})
+		}
+		return nil
+	}
+	mode := strings.ToUpper(parts[1]) // CFB-64
+	if mode == "SIC" {
+		mode = "CTR"
+	}
+	if mode, _, _ = strings.Cut(mode, "-"); !slices.Contains([]string{"CBC", "CTR", "ECB", "GCM", "CCM", "CFB", "OFB", "CMAC", "EAX"}, mode) {
+		return Names(APICipher, strings.Replace(strings.ToLower(parts[0]), "7539", "20", 1)) // ChaCha20/12: the rounds
+	}
+	if a, ok := Find(parts[0] + "-" + mode); ok {
 		return []Algorithm{a}
 	}
 	return nil
@@ -404,6 +455,10 @@ func API(kind, name string) (Algorithm, bool) {
 		return Find(name)
 	case APIKey:
 		switch n := strings.ToLower(name); n {
+		case "eddsa": // which of the two is in the key: it is almost always this
+			return Find("Ed25519")
+		case "dss":
+			return Find("DSA")
 		case "ecc", "ec2":
 			return Find("EC")
 		case "rsa", "rsa-pss", "dsa", "ec", "dh", "ecdsa", "ecdh", "ed25519", "ed448", "x25519", "x448", "sm2":

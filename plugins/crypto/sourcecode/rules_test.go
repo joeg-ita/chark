@@ -12,7 +12,12 @@ import (
 
 // Every rule must name something that exists.
 func TestRules(t *testing.T) {
-	kinds := []string{kb.APIHash, kb.APIMAC, kb.APIPBKDF2, kb.APIHKDF, kb.APICipher, kb.APICurve, kb.APIECDH, kb.APIKey, kb.APISignature, kb.APIJWA, kb.APIWeb, kb.APIAny, kb.APISodium, kb.APIPKCS11, kb.APIXML, kb.APIPassword, kb.APISSH, kb.APIRSAScheme, kb.APITLS, kb.APIConst, kb.APISuite, kb.APISuites, kb.APIGroup, kb.APIBotan}
+	kinds := []string{kb.APIHash, kb.APIMAC, kb.APIPBKDF2, kb.APIHKDF, kb.APICipher, kb.APICurve, kb.APIECDH, kb.APIKey, kb.APISignature, kb.APIJWA, kb.APIWeb, kb.APIAny, kb.APISodium, kb.APIPKCS11, kb.APIXML, kb.APIPassword, kb.APISSH, kb.APIRSAScheme, kb.APITLS, kb.APIConst, kb.APISuite, kb.APISuites, kb.APIGroup, kb.APIBotan, kb.APIPointy}
+	for name := range catalog[srclang.Dart].Names {
+		if !strings.Contains(name, ".") { // every name of a file could be of that package
+			t.Errorf("Dart: %s is a whole package", name)
+		}
+	}
 	for lang, rs := range catalog {
 		if _, ok := syntaxes[lang]; !ok {
 			t.Errorf("%s: no syntax", lang)
@@ -36,7 +41,7 @@ func TestRules(t *testing.T) {
 			if r.As != "" && r.Arg == nil && r.Key == nil {
 				t.Errorf("%s: %s: no argument", lang, name)
 			}
-			if _, ok := kb.API(r.As, r.Default); r.Default != "" && !ok {
+			if _, ok := kb.API(r.As, r.Default); r.Default != "" && !ok && len(kb.Names(r.As, r.Default)) == 0 {
 				t.Errorf("%s: %s: unknown default %q", lang, name, r.Default)
 			}
 		}
@@ -79,7 +84,7 @@ func TestRules(t *testing.T) {
 			}
 		}
 	}
-	for _, l := range []string{srclang.Java, srclang.Python, srclang.JavaScript, srclang.CSharp, srclang.C, srclang.PHP, srclang.Go, srclang.Rust, srclang.Ruby} {
+	for _, l := range []string{srclang.Java, srclang.Python, srclang.JavaScript, srclang.CSharp, srclang.C, srclang.PHP, srclang.Go, srclang.Rust, srclang.Ruby, srclang.Swift, srclang.Dart, srclang.Elixir} {
 		if catalog[l] == nil {
 			t.Errorf("%s: no rules", l)
 		}

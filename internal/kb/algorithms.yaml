@@ -45,6 +45,7 @@ algorithms:
   - {name: RIPEMD-160, family: RIPEMD, primitive: hash, parameter: "160", levels: [80, 0], aliases: [RMD160], oids: [1.3.36.3.2.1]}
   - {name: RIPEMD-128, family: RIPEMD, primitive: hash, parameter: "128", levels: [64, 0]}
   - {name: RIPEMD-256, family: RIPEMD, primitive: hash, parameter: "256"}
+  - {name: RIPEMD-320, family: RIPEMD, primitive: hash, parameter: "320", levels: [80, 0]} # as strong as RIPEMD-160
   - {name: Whirlpool, family: Whirlpool, primitive: hash}
   - {name: Tiger, family: Tiger, primitive: hash}
   - {name: SM3, family: SM3, primitive: hash, levels: [128, 2], oids: [1.2.156.10197.1.401]}

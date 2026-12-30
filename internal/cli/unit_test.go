@@ -19,6 +19,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/joeg-ita/chark/internal/client"
 	"github.com/joeg-ita/chark/pkg/api"
@@ -124,6 +125,9 @@ func TestParseFormats(t *testing.T) {
 func TestPack(t *testing.T) {
 	dir := t.TempDir()
 	for _, f := range []string{"a.txt", "sub/b.txt", "node_modules/x/c.js", ".git/config", "bad\xff"} {
+		if err := os.WriteFile(filepath.Join(t.TempDir(), "\xff"), nil, 0o600); err != nil && !utf8.ValidString(f) {
+			continue // the file system of macOS has no such names
+		}
 		write(t, filepath.Join(dir, f), f)
 	}
 	if err := errors.Join(os.Symlink("/etc", filepath.Join(dir, "link")), os.Chmod(filepath.Join(dir, "a.txt"), 0o755)); err != nil {

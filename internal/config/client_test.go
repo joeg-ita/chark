@@ -22,10 +22,15 @@ func TestLoadClient(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "xdg"))
+	t.Setenv("HOME", filepath.Join(dir, "home")) // macOS does not look at the other
+	user, err := os.UserConfigDir()
+	if err != nil || !strings.HasPrefix(user, dir) {
+		t.Fatalf("the configuration is that of the user: %s, %v", user, err)
+	}
 	if c, err := LoadClient(""); err != nil || c.Path != "" || !slices.Equal(c.Exclude, DefaultExclude) {
 		t.Errorf("without a file: %+v, %v", c, err)
 	}
-	write(t, "xdg/chark/chark.yml", "server: https://user\n")
+	write(t, filepath.Join(user, "chark", "chark.yml"), "server: https://user\n")
 	if c, err := LoadClient(""); err != nil || c.Server != "https://user" || c.Local {
 		t.Errorf("file of the user: %+v, %v", c, err)
 	}

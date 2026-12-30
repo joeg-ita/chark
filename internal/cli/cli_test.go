@@ -43,6 +43,10 @@ func environment(t *testing.T) string {
 	dir := t.TempDir()
 	t.Chdir(dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "xdg"))
+	t.Setenv("HOME", filepath.Join(dir, "home")) // macOS does not look at the other
+	if p, err := credentialsPath(); err != nil || !strings.HasPrefix(p, dir) {
+		t.Fatalf("the credentials are those of the user: %s, %v", p, err)
+	}
 	for _, v := range []string{"CHARK_CONFIG", "CHARK_SERVER", "CHARK_PROJECT", "CHARK_TARGET", "CHARK_SERVER_CONFIG", apiKeyEnv} {
 		t.Setenv(v, "")
 	}

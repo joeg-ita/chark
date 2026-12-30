@@ -70,7 +70,9 @@ func (*Analyzer) Requires() []string { return []string{"components", "crypto-pro
 func (*Analyzer) Provides() []string { return []string{"pqc"} }
 
 // Analyze implements plugin.Analyzer.
-func (a *Analyzer) Analyze(_ context.Context, s *model.Scan) error { return a.Assess(s, nil, s.Metadata.StartedAt) }
+func (a *Analyzer) Analyze(_ context.Context, s *model.Scan) error {
+	return a.Assess(s, nil, s.Metadata.StartedAt)
+}
 
 // Assess replaces the assessment of a scan, also of an old one, with that of the profiles
 // given, or of the default ones, at a day.

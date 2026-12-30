@@ -51,7 +51,7 @@ Five known projects, one for each language, chosen because they use much cryptog
 
 **These figures favor chark.** Before the comparison it found 7 families of 11 in Nimbus and none in the last three projects: the rules for the source code were written afterwards, looking at these five too. Expect less in a new project.
 
-- **Ten other projects**, read after the rules were written and without a reference (Authlib, Borg, jose, xml-crypto, OpenPGP.js, JWT.NET, NAPS2, net-ssh, rage, lcobucci/jwt): where they call a library directly, chark finds the algorithms. Some gaps that they showed were closed. It still misses what goes from a file to another, as in OpenPGP.js and in a part of jose, the Cython code of Borg, and what a project implements by itself.
+- **Ten other projects**, read after the rules were written and without a reference (Authlib, Borg, jose, xml-crypto, OpenPGP.js, JWT.NET, NAPS2, net-ssh, rage, lcobucci/jwt): where they call a library directly, chark finds the algorithms. Some gaps that they showed were closed. It still misses a part of what goes from a file to another: in OpenPGP.js the library itself comes from a function of another file, and in jose the names come from what the functions return. It also misses the Cython code of Borg, and what a project implements by itself.
 - **JavaScript**: in ssh2 nearly all the names come from tables in the same file as the call. chark reports the call as chosen at run time, and the names as candidates.
 - **Python**: in Paramiko it misses Diffie-Hellman, computed with `pow()`.
 - **Java**: the column of chark is the jar; from the sources it finds the same 11 families. No other tool finds X25519 and ChaCha20, that Nimbus asks of Tink, nor PBKDF2, whose name is composed at run time.

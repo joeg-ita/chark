@@ -227,11 +227,14 @@ type options struct {
 // objectiveC is what almost every file of Objective-C has.
 var objectiveC = regexp.MustCompile(`(?m)^\s*(?:#\s*(?:import|include)|@(?:import|implementation|interface|protocol|class)\b)`)
 
-type detector struct{ options }
+type detector struct {
+	options
+	project *project
+}
 
 // Factory creates the detector.
 func Factory(cfg map[string]any, _ *slog.Logger) (plugin.Plugin, error) {
-	d := detector{options{MaxSize: maxSize}}
+	d := detector{options{MaxSize: maxSize}, &project{files: map[string]func() *summary{}, trees: map[string]func() map[string][]string{}}}
 	if err := plugin.DecodeConfig(cfg, &d.options); err != nil {
 		return nil, err
 	}
@@ -258,17 +261,9 @@ func (d detector) Detect(_ context.Context, in plugin.Input) (*model.Partial, er
 	if err != nil {
 		return nil, err
 	}
-	src, language := decode(b), srclang.Of(in.File().Name())
-	lang := language
-	if s := sameAs[lang]; s != "" {
-		lang = s
-	}
-	switch language {
-	case srclang.TypeScript:
-		language = srclang.JavaScript
-	case srclang.Scala:
-		language = srclang.Kotlin
-	}
+	f := in.File()
+	src := decode(b)
+	lang, language := languages(f.Name())
 	if language == srclang.ObjectiveC {
 		if !objectiveC.MatchString(src) {
 			return &model.Partial{}, nil // MATLAB and others have files with the same extension
@@ -276,7 +271,8 @@ func (d detector) Detect(_ context.Context, in plugin.Input) (*model.Partial, er
 		language = srclang.C
 	}
 	m := newMatcher(src, language, lang)
-	m.location = in.File().Location
+	m.location = f.Location
+	m.scope = &scope{d.project, in.Tree(), strings.TrimSuffix(f.Location, f.Path), f.Path, d.options}
 	m.run()
 	return m.out, nil
 }
@@ -378,6 +374,12 @@ type matcher struct {
 	syntax   string
 	language string
 	location string
+	// scope finds the other files; nil if they are not looked at.
+	scope *scope
+	// takes are the functions of the file that give a parameter to a library, by name, and
+	// takesAt where they are.
+	takes   map[string][]taken
+	takesAt map[string][]int
 	// variable has the class of the variables, for Java.
 	variable map[string]string
 	// given are the places where a name is given a value, for Java; nil until they are needed.
@@ -467,6 +469,7 @@ func (m *matcher) run() {
 	m.implemented()
 	m.foreign()
 	m.webAuthn()
+	m.callers()
 	m.candidates(open)
 	m.javaNames()
 }
@@ -791,7 +794,16 @@ func (m *matcher) constant(i int, r rule) rule {
 // are any.
 func (m *matcher) named(i int, api string, r rule) (bool, []pending) {
 	line := m.tokens[i].line
+	m.takesParameter(i, api, r)
 	vals, there := m.argument(i, r.Arg, r.Key)
+	if there && len(vals) == 0 {
+		if s, ok := m.place(i, r); ok {
+			vals = m.imported(s)
+		}
+	}
+	if r.As == kb.APIHash && len(vals) > 0 && !slices.ContainsFunc(vals, func(v token) bool { return v.dynamic || !notCrypto.MatchString(v.text) }) {
+		return false, nil
+	}
 	for _, k := range r.Also {
 		more, ok := m.argument(i, nil, []string{k})
 		vals, there = append(slices.Clip(vals), more...), there || ok

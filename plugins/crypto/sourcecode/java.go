@@ -291,6 +291,11 @@ func (m *matcher) constantText(name string, i, depth int) (string, bool) {
 		}
 	}
 	at := m.given[short]
+	if len(at) == 0 {
+		if v := m.constantOf(name); len(v) == 1 {
+			return v[0].text, true
+		}
+	}
 	if len(at) != 1 || at[0] < i && i < at[0]+3 {
 		return "", false
 	}

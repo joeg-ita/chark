@@ -724,7 +724,7 @@ $user->generatePasswordHash($p); $factory->rsa(2048); $o->setDigest('sha256');
 
 func TestMatch(t *testing.T) {
 	d := detector{}
-	all := detector{options{Tests: true, Dependencies: true}}
+	all := detector{options: options{Tests: true, Dependencies: true}}
 	for name, want := range map[string][2]bool{
 		"src/a.py": {true, true}, "a.tsx": {true, true}, "a.d.ts": {false, false}, "a.txt": {false, false}, "a.swift": {true, true}, "a.lua": {false, false}, "AppTests/a.swift": {false, true}, "Pods/x/a.m": {false, true}, "deps/x/a.ex": {false, true}, "deps/a.rs": {true, true},
 		"tests/a.py": {false, true}, "a_test.go": {false, true}, "node_modules/x/a.js": {false, true}, "org/bouncycastle/A.java": {false, false},

@@ -13,6 +13,10 @@ type file struct {
 	tokens []token
 	// aliases are the names given by the imports, with the full name.
 	aliases map[string]string
+	// origins are where the names of the other files of the project come from, in JavaScript and
+	// Python; passed are the files whose names are also of this one.
+	origins map[string]origin
+	passed  []string
 	// all are the modules imported with *.
 	all []string
 	// constants are the strings and the numbers given to a name, by its last part.
@@ -30,7 +34,7 @@ type file struct {
 
 func parse(src, language string) *file {
 	s, ok := syntaxes[language]
-	f := &file{language: language, aliases: map[string]string{}, constants: map[string][]constant{}, strict: language == srclang.Python || language == srclang.JavaScript || language == srclang.Go || language == srclang.Swift || language == srclang.Dart}
+	f := &file{language: language, aliases: map[string]string{}, origins: map[string]origin{}, constants: map[string][]constant{}, strict: language == srclang.Python || language == srclang.JavaScript || language == srclang.Go || language == srclang.Swift || language == srclang.Dart}
 	if !ok {
 		return f
 	}
@@ -138,23 +142,28 @@ func (f *file) python(i int) int {
 			k = t.end
 			if f.is(k, "as") {
 				f.aliases[f.at(k+1).text] = t.path
+				f.origins[f.at(k+1).text] = origin{module: t.path}
 				k += 2
 			} else {
 				root, _, _ := strings.Cut(t.path, ".")
 				f.aliases[root] = root
+				f.origins[root] = origin{module: root}
 			}
 		}
 		return end
 	case first && f.is(i, "from"):
 		mod := f.at(i + 1)
-		k := mod.end
+		k, from := mod.end, mod.path
 		if mod.path == "" || strings.HasPrefix(mod.path, ".") || !f.is(k, "import") {
 			for k = i; k < len(f.tokens) && !f.is(k, "import") && f.at(k).line == f.at(i).line; k++ {
 			}
 			if !f.is(k, "import") {
 				return i
 			}
-			mod.path = "." // of the project itself
+			mod.path, from = ".", "" // of the project itself
+			for n := i + 1; n < k; n++ {
+				from += f.at(n).text
+			}
 		}
 		k++
 		end := f.line(k - 1)
@@ -165,11 +174,14 @@ func (f *file) python(i int) int {
 			switch t := f.at(k); {
 			case t.kind == punct && t.text == "*":
 				f.all = append(f.all, mod.path)
+				f.passed = append(f.passed, from)
 			case t.kind == ident && f.is(k+1, "as"):
 				f.aliases[f.at(k+2).text] = mod.path + "." + t.text
+				f.origins[f.at(k+2).text] = origin{from, t.text}
 				k += 2
 			case t.kind == ident:
 				f.aliases[t.text] = mod.path + "." + t.text
+				f.origins[t.text] = origin{from, t.text}
 			}
 		}
 		return end
@@ -179,6 +191,12 @@ func (f *file) python(i int) int {
 
 // module is the name of a module of JavaScript without what does not identify it.
 func module(name string) string {
+	if strings.HasPrefix(name, ".") { // a file of the project
+		for _, ext := range []string{".js", ".mjs", ".cjs"} {
+			name = strings.TrimSuffix(name, ext)
+		}
+		return name
+	}
 	for _, scheme := range []string{"node:", "npm:", "jsr:"} {
 		name = strings.TrimPrefix(name, scheme)
 	}
@@ -196,6 +214,27 @@ func module(name string) string {
 // javascript reads the imports, and the calls to require given to a name.
 func (f *file) javascript(i int) int {
 	switch {
+	case f.is(i, "export") && (f.is(i+1, "*") || f.is(i+1, "{")): // of another file: export * from "./a"
+		k := i + 2
+		if f.is(i+1, "{") {
+			k = f.closing(i + 1)
+		}
+		if f.is(k, "from") && f.at(k+1).kind == str {
+			mod := module(f.at(k + 1).text)
+			if f.is(i+1, "*") {
+				f.passed = append(f.passed, mod)
+				return k + 2
+			}
+			for n := i + 2; n < k-1; n++ {
+				if t := f.at(n); t.kind == ident {
+					if f.is(n+1, "as") {
+						n += 2
+					}
+					f.origins[f.at(n).text] = origin{mod, t.text}
+				}
+			}
+			return k + 2
+		}
 	case f.is(i, "import") && !f.is(i+1, "("):
 		end := i + 1
 		for ; end < len(f.tokens) && f.tokens[end].kind != str; end++ {
@@ -212,9 +251,11 @@ func (f *file) javascript(i int) int {
 				k = last - 1
 			case f.is(k, "*") && f.is(k+1, "as"):
 				f.aliases[f.at(k+2).text] = mod
+				f.origins[f.at(k+2).text] = origin{module: mod}
 				k += 2
 			case t.kind == ident && t.text != "from" && t.text != "type":
 				f.aliases[t.text] = mod // the default export is the module
+				f.origins[t.text] = origin{module: mod}
 			}
 		}
 		return end + 1
@@ -231,11 +272,14 @@ func (f *file) javascript(i int) int {
 		if !f.is(k, "=") {
 			return i
 		}
+		from := origin{module: mod}
 		if f.is(i+3, ")") && f.is(i+4, ".") && f.at(i+5).kind == ident { // require("crypto").webcrypto
+			from.member = f.at(i + 5).text
 			mod += "." + strings.TrimPrefix(f.at(i+5).path, ".")
 		}
 		if k--; !f.is(k, "}") {
 			f.aliases[f.at(k).text] = mod
+			f.origins[f.at(k).text] = from
 			return i
 		}
 		start := k
@@ -269,6 +313,7 @@ func (f *file) members(from, to int, mod, as string) {
 			k += 2
 		}
 		f.aliases[name] = mod + "." + t.text
+		f.origins[name] = origin{mod, t.text}
 		if f.is(k+1, "=") { // a default
 			k += 2
 		}
@@ -483,6 +528,9 @@ func (f *file) assignments() {
 		}
 		if !f.is(i, "=") && !f.is(i, ":=") && !f.is(i, ":") || f.at(i-1).kind != ident && f.at(i-1).kind != str {
 			continue
+		}
+		if f.is(i, ":") && f.language == srclang.Python && f.at(i+1).line != f.at(i).line {
+			continue // the first line of a class, not a type
 		}
 		at := i - 1
 		name := f.at(at).text

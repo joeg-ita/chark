@@ -61,6 +61,7 @@ I [profili incorporati](https://github.com/joeg-ita/chark/tree/master/internal/p
 
 ## Leggerlo bene
 
+- Sotto ogni passo c'è come farlo: prima le librerie che [il tuo codice chiama](crittografia.md#called), poi le altre del target negli stessi linguaggi, e la piattaforma. `no version known to chark has a post-quantum replacement` significa che aggiornare quella libreria non basta: il codice deve usarne un'altra, o aspettare.
 - Una chiave RSA o EC può firmare o scambiare chiavi: se il codice non dice quale delle due, conta la data più vicina.
 - Ciò che è solo collegato in un binario Go è a parte, perché nulla mostra che venga eseguito.
 - Con TLS 1.3 e SSH lo scambio di chiavi è negoziato: senza una configurazione che indichi i gruppi, il piano dice che non si sa.

@@ -495,6 +495,8 @@ type packages struct {
 	Packages  []string
 	// Imports are the names that the source code uses for them.
 	Imports []string
+	// Owners are the packages of an import, where its name does not say which one it is.
+	Owners map[string][]string
 }
 
 func (p packages) has(ecosystem, name string) bool {
@@ -588,6 +590,93 @@ func Imports(ecosystem string) []string {
 		}
 	}
 	return out
+}
+
+// Caller tells the packages that something called by the code can be part of.
+type Caller struct {
+	// Import is the name of the library in the code.
+	Import    string
+	ecosystem string
+	packages  []packages
+}
+
+// Has reports whether a package is one of them.
+func (c *Caller) Has(group, name string) bool {
+	return slices.ContainsFunc(c.packages, func(p packages) bool { return p.has(c.ecosystem, fullName(group, name)) })
+}
+
+// dotted writes the names of all the languages in the same way.
+var dotted = strings.NewReplacer("::", ".", "/", ".", "\\", ".")
+
+// Called finds the library of a name of the code, such as "jwt.encode" or
+// "org.mindrot.jbcrypt.BCrypt.hashpw": the packages of the most specific import that the name
+// begins with. It returns nil if there is none, or if the import is of packages that have
+// nothing to do with each other and nothing says which one it is. Go is not here: the names of
+// its packages begin with that of the module.
+func Called(ecosystem, api string) *Caller {
+	api = dotted.Replace(api)
+	best := &Caller{ecosystem: ecosystem}
+	look := func(p packages) {
+		if p.Ecosystem != ecosystem {
+			return
+		}
+		for _, i := range p.Imports {
+			if len(i) < len(best.Import) || !begins(api, dotted.Replace(i), ecosystem == "maven") {
+				continue
+			}
+			if len(i) > len(best.Import) {
+				best.Import, best.packages = i, nil
+			}
+			if names := p.owners(i); names != nil {
+				best.packages = append(best.packages, packages{Ecosystem: ecosystem, Packages: names})
+			}
+		}
+	}
+	for _, l := range libs.Libraries {
+		look(l.packages)
+	}
+	for _, o := range libs.Others {
+		look(o.packages)
+	}
+	if best.packages == nil {
+		return nil
+	}
+	return best
+}
+
+// begins reports whether the parts of a name begin with those of an import. In Java the first
+// parts of a package are not in the import: "org" of org.mindrot.
+func begins(name, library string, inside bool) bool {
+	for {
+		if rest, ok := strings.CutPrefix(name, library); ok && (rest == "" || rest[0] == '.' || rest[0] == ':') {
+			return true
+		}
+		i := strings.IndexByte(name, '.')
+		if !inside || i < 0 {
+			return false
+		}
+		name = name[i+1:]
+	}
+}
+
+// owners returns the packages of an import: those written beside it, the one with the same name,
+// all of them if there are no other imports.
+func (p packages) owners(library string) []string {
+	if o := p.Owners[library]; o != nil {
+		return o
+	}
+	plain := func(s string) string {
+		return strings.NewReplacer("-", "", "_", "", ".", "").Replace(strings.ToLower(s))
+	}
+	for _, n := range p.Packages {
+		if plain(n) == plain(library) {
+			return []string{n}
+		}
+	}
+	if len(p.Imports) == 1 || len(p.Packages) == 1 {
+		return p.Packages
+	}
+	return nil
 }
 
 // Library returns the algorithms that a version of a library implements. Those that came with a

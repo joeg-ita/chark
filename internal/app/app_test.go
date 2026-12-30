@@ -78,3 +78,38 @@ func TestNewEngineScans(t *testing.T) {
 		t.Errorf("scan = %+v, %v", s, err)
 	}
 }
+
+// From a call in a repository to the version of the library to upgrade to, with the real plugins.
+func TestPlanNamesTheLibrary(t *testing.T) {
+	dir := t.TempDir()
+	for name, text := range map[string]string{
+		"svc/requirements.txt": "cryptography==41.0.0\n",
+		"svc/src/key.py":       "from cryptography.hazmat.primitives.asymmetric import rsa\nk = rsa.generate_private_key(public_exponent=65537, key_size=2048)\n",
+	} {
+		f := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(f), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reg := NewPlugins()
+	if err := Activate(reg, config.Default(), Selection{}, quiet); err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewEngine(reg, config.Default(), quiet).Run(context.Background(), engine.Options{Target: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.PQC.Plan) != 1 || len(s.PQC.Plan[0].Libraries) != 1 {
+		t.Fatalf("plan = %+v", s.PQC.Plan)
+	}
+	st := s.PQC.Plan[0]
+	if c := s.Component(st.Libraries[0]); c == nil || c.Name != "cryptography" {
+		t.Errorf("library = %+v", c)
+	}
+	if len(st.How) != 1 || !strings.HasPrefix(st.How[0], "cryptography 41.0.0: upgrade to 49.0.0 for ML-KEM-768") {
+		t.Errorf("how = %q", st.How)
+	}
+}

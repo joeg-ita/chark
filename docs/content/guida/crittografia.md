@@ -56,6 +56,22 @@ plugins:
   source-crypto: {dependencies: true, tests: false}
 ```
 
+### Which library is called { #called }
+
+In source code and in Java classes chark links each call to the component that it calls, so that the [post-quantum plan](post-quantum.md) can say what to upgrade. The component must be in the scan, and visible from that file: in a lock file or a manifest of its directory or of one above, or in the same archive.
+
+```sh
+chark report SCAN_ID -f chark-json | jq '.components as $c | .cryptoAssets[] | .name as $n | .evidence[]? | select(.library)
+  | {algorithm: $n, location, line, api, library: (.library as $l | $c[] | select(.id == $l) | .name + " " + .version)}'
+```
+
+A wrong library is worse than none, so nothing is said when:
+
+- more than one package fits, or the nearest place has more versions of it;
+- the code does not name the package, as often in C# and Ruby, where a class is known by its name alone;
+- the language is C, C++ or Objective-C, or the package comes from CocoaPods;
+- it is a Go binary: there the modules already have `provides`.
+
 ### Libraries of Python and JavaScript { #libraries }
 
 | | Python | JavaScript, TypeScript |

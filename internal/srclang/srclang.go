@@ -52,6 +52,20 @@ func Of(name string) string {
 	return extensions[strings.ToLower(path.Ext(name))]
 }
 
+var ecosystems = map[string]string{
+	Java: "maven", Kotlin: "maven", Scala: "maven", Groovy: "maven", Go: "golang", Python: "pypi", JavaScript: "npm", TypeScript: "npm", CSharp: "nuget", VB: "nuget",
+	PHP: "composer", Rust: "cargo", Ruby: "gem", Swift: "swift", Dart: "pub", Elixir: "hex", Erlang: "hex",
+}
+
+// Ecosystem returns that of the packages that a file of code can use, or "". C and C++ have more
+// than one.
+func Ecosystem(name string) string {
+	if path.Ext(name) == ".class" {
+		return "maven"
+	}
+	return ecosystems[Of(name)]
+}
+
 var (
 	testDirs = []string{"test", "tests", "testing", "__tests__", "__mocks__", "testdata", "spec", "specs", "e2e", "androidtest", "fixtures", "__fixtures__", "test-fixtures", "testfixtures", "integration_test"}
 	depDirs  = []string{"node_modules", "bower_components", "site-packages", "dist-packages", "vendor", "third_party", "third-party", ".venv", "venv", "gems", "pods", "carthage", ".build", ".pub-cache", ".dart_tool"}

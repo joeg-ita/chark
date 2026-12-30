@@ -27,6 +27,8 @@ Un crypto asset è un algoritmo, un protocollo, un certificato o una chiave. Due
 - **uses**: un file mostra che il componente chiede quell'algoritmo, o lo ha configurato.
 - **provides**: il codice dell'algoritmo è nel componente, come è normale per una libreria. Nulla dice che venga eseguito.
 
+Dove il codice chiama una libreria, la prova dell'uso dice quale: `api` è il nome di ciò che viene chiamato, e `library` il componente di cui fa parte. Così da un algoritmo si arriva alla libreria da aggiornare, e alle sue vulnerabilità. `library` manca per la piattaforma, come `javax.crypto`, e dove chark non è sicuro: vedi i [limiti](../guida/crittografia.md#called).
+
 Un algoritmo solo fornito è contato nella tabella, non elencato.
 
 ## Vulnerabilità

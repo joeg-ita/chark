@@ -400,13 +400,23 @@ type matcher struct {
 	tables []span
 }
 
-func (m *matcher) add(a *model.CryptoAsset, line int, context string) {
+// table is what is added to the name of what is called in a long list.
+const table = ", in a table"
+
+// add reports an asset. api is what the code calls, "" if it is only a name.
+func (m *matcher) add(a *model.CryptoAsset, line int, context, api string) {
 	key := a.ID + "@" + strconv.Itoa(line)
 	if m.seen[key] {
 		return
 	}
 	m.seen[key] = true
-	a.Evidence = []model.Evidence{{Location: m.location, Line: line, Context: context, FoundBy: Name}}
+	api = strings.TrimSuffix(api, table)
+	if api != "" && !strings.Contains(api, ".") { // a class that is known by its name alone
+		if full := m.resolve(api); len(full) == 1 {
+			api = full[0]
+		}
+	}
+	a.Evidence = []model.Evidence{{Location: m.location, Line: line, Context: context, API: api, FoundBy: Name}}
 	m.out.AddAsset(a)
 }
 
@@ -437,10 +447,10 @@ func (m *matcher) run() {
 				if r, ok := p.read(t.text, false); ok {
 					m.used[token{text: t.text, line: t.line}] = true
 					for _, a := range r.found {
-						m.add(a.Asset(), t.line, fmt.Sprintf("%q", t.text))
+						m.add(a.Asset(), t.line, fmt.Sprintf("%q", t.text), "")
 					}
 					if a, ok := kb.TLS(r.TLS); ok {
-						m.add(a, t.line, fmt.Sprintf("%q", t.text))
+						m.add(a, t.line, fmt.Sprintf("%q", t.text), "")
 					}
 					break
 				}
@@ -455,7 +465,7 @@ func (m *matcher) run() {
 		if parts := strings.Split(t.path, "."); len(parts) > 1 && tink.MatchString(parts[len(parts)-2]) {
 			if as := kb.Tink(parts[len(parts)-1]); as != nil {
 				for _, a := range as {
-					m.add(a.Asset(), t.line, t.path)
+					m.add(a.Asset(), t.line, t.path, m.resolve(t.path)[0])
 				}
 				continue
 			}
@@ -482,7 +492,7 @@ func (m *matcher) webAuthn() {
 	add := func(i int) {
 		if n := m.at(i + 1); m.is(i, "-") && n.kind == number {
 			if a, ok := kb.COSE(n.text); ok {
-				m.add(a.Asset(), n.line, "-"+n.text+", an algorithm of COSE")
+				m.add(a.Asset(), n.line, "-"+n.text+", an algorithm of COSE", "")
 			}
 		}
 	}
@@ -697,15 +707,15 @@ func (m *matcher) apply(i int, api string, r rule) (pend []pending) {
 		}
 	}
 	if m.inTable(i) {
-		api += ", in a table"
+		api += table
 	}
 	if r.TLS != "" {
 		if a, ok := kb.TLS(r.TLS); ok {
-			m.add(a, line, api)
+			m.add(a, line, api, api)
 		}
 	}
 	if r.Run != "" {
-		m.add(kb.Unresolved(kb.Service(r.Run), model.Evidence{}), line, api)
+		m.add(kb.Unresolved(kb.Service(r.Run), model.Evidence{}), line, api, api)
 	}
 	if r.As != "" {
 		found, open := m.named(i, api, r)
@@ -730,7 +740,7 @@ func (m *matcher) apply(i int, api string, r rule) (pend []pending) {
 				}
 			}
 			for _, x := range m.variants(i, a, r) {
-				m.add(x.Asset(), line, api)
+				m.add(x.Asset(), line, api, api)
 			}
 		}
 	}
@@ -826,12 +836,12 @@ func (m *matcher) named(i int, api string, r rule) (bool, []pending) {
 			found = true
 			m.used[token{text: v.text, line: v.line}] = true
 			if a.Algorithm == nil { // a version of TLS
-				m.add(a, line, api+" "+v.text)
+				m.add(a, line, api+" "+v.text, api)
 				continue
 			}
 			alg := kb.Algorithm{Name: a.Name, OID: a.OID, Algorithm: *a.Algorithm}
 			for _, x := range m.variants(i, alg, r) {
-				m.add(x.Asset(), line, api+" "+v.text)
+				m.add(x.Asset(), line, api+" "+v.text, api)
 			}
 		}
 	}
@@ -905,7 +915,7 @@ func (m *matcher) candidates(open []pending) {
 	for _, p := range open {
 		java := strings.HasPrefix(p.as, kb.APIJava)
 		if !p.known {
-			m.add(kb.Unresolved(kb.Service(p.as), model.Evidence{}), p.line, p.api)
+			m.add(kb.Unresolved(kb.Service(p.as), model.Evidence{}), p.line, p.api, p.api)
 		}
 		if done[p.as] {
 			continue
@@ -924,7 +934,7 @@ func (m *matcher) candidates(open []pending) {
 			}
 			for _, a := range names(p.as, t.text) {
 				near = append(near, token{text: t.text, line: t.line})
-				m.add(a.Asset(), t.line, fmt.Sprintf("%q, near %s that takes the name at run time", t.text, p.api))
+				m.add(a.Asset(), t.line, fmt.Sprintf("%q, near %s that takes the name at run time", t.text, p.api), p.api)
 			}
 		}
 	}

@@ -19,6 +19,7 @@ libraries:
       - {since: "2.6.0", algorithms: [X25519, Ed25519, ML-KEM-768, ML-KEM-1024, ML-DSA-65, ML-DSA-87, SLH-DSA]}
   - ecosystem: maven
     packages: [com.google.crypto.tink/tink, com.google.crypto.tink/tink-android]
+    imports: [google/crypto/tink]
     provides:
       - algorithms: [AES-GCM, AES-EAX, AES-CTR, ChaCha20-Poly1305, XChaCha20-Poly1305, AES-CMAC, HMAC, HKDF, ECDSA, Ed25519, ECIES, RSASSA-PKCS1, RSASSA-PSS]
       - {since: "1.21.0", algorithms: [ML-DSA-65, ML-DSA-87]}
@@ -30,6 +31,7 @@ libraries:
   - ecosystem: maven
     packages: [org.mindrot/jbcrypt, at.favre.lib/bcrypt, de.svenkubiak/jBCrypt]
     imports: [mindrot/jbcrypt, favre/lib/crypto/bcrypt]
+    owners: {mindrot/jbcrypt: [org.mindrot/jbcrypt, de.svenkubiak/jBCrypt], favre/lib/crypto/bcrypt: [at.favre.lib/bcrypt]}
     provides: [{algorithms: [bcrypt]}]
   - ecosystem: maven
     packages: [de.mkammerer/argon2-jvm, de.mkammerer/argon2-jvm-nolibs]
@@ -38,6 +40,7 @@ libraries:
   - ecosystem: maven
     packages: [com.goterl/lazysodium-java, com.goterl/lazysodium-android, org.abstractj.kalium/kalium]
     imports: [goterl/lazysodium, goterl/lazycode/lazysodium, abstractj/kalium]
+    owners: {goterl/lazysodium: [com.goterl/lazysodium-*], goterl/lazycode/lazysodium: [com.goterl/lazysodium-*], abstractj/kalium: [org.abstractj.kalium/kalium]}
     provides: [{algorithms: [XSalsa20-Poly1305, X25519, Ed25519, BLAKE2b]}]
   - ecosystem: maven
     packages: [net.i2p.crypto/eddsa]
@@ -108,6 +111,7 @@ libraries:
   - ecosystem: pypi
     packages: [pycryptodome, pycryptodomex]
     imports: [Crypto, Cryptodome]
+    owners: {Crypto: [pycryptodome], Cryptodome: [pycryptodomex]}
     provides:
       - algorithms: [AES, 3DES, DES, RC2, RC4, Blowfish, CAST5, ChaCha20, ChaCha20-Poly1305, Salsa20, MD2, MD4, MD5, SHA-1, SHA-2, SHA-3, RIPEMD-160,
           BLAKE2b, HMAC, AES-CMAC, HKDF, PBKDF2, scrypt, bcrypt, RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP, DSA, ECDSA, ElGamal]
@@ -529,6 +533,7 @@ libraries:
   - ecosystem: maven
     packages: [com.eatthepath/java-otp, dev.samstevens.totp/totp]
     imports: [eatthepath/otp, samstevens/totp]
+    owners: {eatthepath/otp: [com.eatthepath/java-otp], samstevens/totp: [dev.samstevens.totp/totp]}
     provides:
       - algorithms: [HMAC, SHA-1, SHA-2]
   - ecosystem: maven
@@ -2162,6 +2167,7 @@ libraries:
   - ecosystem: gem
     packages: [ruby-saml, xmldsig]
     imports: [XMLSecurity]
+    owners: {XMLSecurity: [ruby-saml]}
     provides:
       - algorithms: [SHA-1, SHA-2, RSASSA-PKCS1]
   - ecosystem: gem
@@ -2317,6 +2323,7 @@ libraries:
   - ecosystem: nuget
     packages: [libsodium, Sodium.Core]
     imports: [Sodium]
+    owners: {Sodium: [Sodium.Core]}
     provides:
       - algorithms: [XSalsa20-Poly1305, XChaCha20-Poly1305, ChaCha20-Poly1305, X25519, Ed25519, BLAKE2b, Argon2]
   - ecosystem: nuget
@@ -2448,6 +2455,7 @@ libraries:
   - ecosystem: composer
     packages: [laminas/laminas-crypt, zendframework/zend-crypt]
     imports: [Laminas.Crypt, Zend.Crypt]
+    owners: {Laminas.Crypt: [laminas/laminas-crypt], Zend.Crypt: [zendframework/zend-crypt]}
     provides:
       - algorithms: [AES, HMAC, PBKDF2, scrypt, bcrypt, RSASSA-PKCS1, DH]
   - ecosystem: composer
@@ -3199,6 +3207,7 @@ others:
     packages: [com.squareup.okhttp3/okhttp, com.squareup.okhttp3/okhttp-jvm, com.squareup.okhttp3/okhttp-tls, io.netty/netty-handler,
           io.vertx/vertx-core]
     imports: [okhttp3, netty/handler/ssl, vertx/core]
+    owners: {okhttp3: [com.squareup.okhttp3/okhttp, com.squareup.okhttp3/okhttp-jvm], netty/handler/ssl: [io.netty/netty-handler], vertx/core: [io.vertx/vertx-core]}
   - ecosystem: maven
     why: "uses vertx-auth-common"
     packages: [io.vertx/vertx-auth-jwt]
@@ -3211,6 +3220,9 @@ others:
     packages: [com.amazonaws/aws-java-sdk-kms, software.amazon.awssdk/kms, com.azure/azure-security-keyvault-keys, com.google.cloud/google-cloud-kms,
           com.google.api.grpc/proto-google-cloud-kms-v1]
     imports: [amazonaws/services/kms/model, awssdk/services/kms/model, azure/security/keyvault/keys, google/cloud/kms/v1]
+    owners: {amazonaws/services/kms/model: [com.amazonaws/aws-java-sdk-kms], awssdk/services/kms/model: [software.amazon.awssdk/kms],
+      azure/security/keyvault/keys: [com.azure/azure-security-keyvault-keys],
+      google/cloud/kms/v1: [com.google.api.grpc/proto-google-cloud-kms-v1]}
   - ecosystem: maven
     why: "parts without algorithms of WebAuthn4J"
     packages: [com.webauthn4j/webauthn4j-util]
@@ -3227,6 +3239,7 @@ others:
     why: "uses cryptography"
     packages: [pyopenssl, acme, josepy, aioquic, msoffcrypto-tool, endesive, pyhanko, pyhanko-certvalidator, noiseprotocol]
     imports: [OpenSSL, josepy, aioquic, endesive, pyhanko]
+    owners: {OpenSSL: [pyopenssl]}
   - ecosystem: pypi
     why: "uses bcrypt"
     packages: [flask-bcrypt]
@@ -3267,6 +3280,7 @@ others:
     why: "the algorithms are those of the PKCS #11 token"
     packages: [python-pkcs11, pykcs11]
     imports: [pkcs11]
+    owners: {pkcs11: [python-pkcs11]}
   - ecosystem: pypi
     why: "uses xmlsec, the library of the system"
     packages: [xmlsec]
@@ -3275,6 +3289,7 @@ others:
     why: "uses cryptography and the xmlsec1 of the system"
     packages: [pysaml2, python3-saml]
     imports: [saml2]
+    owners: {saml2: [pysaml2]}
   - ecosystem: pypi
     why: "uses the GnuPG of the system"
     packages: [python-gnupg]
@@ -3455,6 +3470,7 @@ others:
     why: "the algorithms are those of the keys in the service"
     packages: [azure-keyvault-keys, google-cloud-kms, hvac]
     imports: [azure.keyvault.keys, google.cloud.kms]
+    owners: {azure.keyvault.keys: [azure-keyvault-keys], google.cloud.kms: [google-cloud-kms]}
   - ecosystem: npm
     why: "the algorithms are those of the keys in the service"
     packages: ["@aws-sdk/client-kms", "@azure/keyvault-keys", "@google-cloud/kms", node-vault]
@@ -3641,6 +3657,7 @@ others:
     why: "uses swift-crypto"
     packages: [github.com/apple/swift-nio-ssh, github.com/apple/swift-certificates]
     imports: [NIOSSH]
+    owners: {NIOSSH: [github.com/apple/swift-nio-ssh]}
   - ecosystem: pub
     why: "uses Pointy Castle"
     packages: [steel_crypt, rsa_encrypt, simple_rsa, crypton, basic_utils, web3dart, bip32, bip39, fernet, dartssh2, crypto_keys, x509]

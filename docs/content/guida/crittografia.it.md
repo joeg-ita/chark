@@ -56,6 +56,22 @@ plugins:
   source-crypto: {dependencies: true, tests: false}
 ```
 
+### Quale libreria viene chiamata { #called }
+
+Nel codice sorgente e nelle classi Java chark collega ogni chiamata al componente chiamato, così il [piano post-quantum](post-quantum.md) può dire cosa aggiornare. Il componente deve essere nella scansione, e visibile da quel file: in un lock file o in un manifest della sua directory o di una superiore, oppure nello stesso archivio.
+
+```sh
+chark report SCAN_ID -f chark-json | jq '.components as $c | .cryptoAssets[] | .name as $n | .evidence[]? | select(.library)
+  | {algorithm: $n, location, line, api, library: (.library as $l | $c[] | select(.id == $l) | .name + " " + .version)}'
+```
+
+Una libreria sbagliata è peggio di nessuna, quindi non si dice nulla quando:
+
+- più di un pacchetto è adatto, o il posto più vicino ne ha più versioni;
+- il codice non nomina il pacchetto, come spesso in C# e Ruby, dove una classe è nota solo per il suo nome;
+- il linguaggio è C, C++ o Objective-C, o il pacchetto viene da CocoaPods;
+- è un binario Go: lì i moduli hanno già `provides`.
+
 ### Librerie di Python e JavaScript { #libraries }
 
 | | Python | JavaScript, TypeScript |

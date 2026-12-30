@@ -180,7 +180,7 @@ func (m *matcher) implemented() {
 		}
 		if a, ok := own(t.text, class); ok && !seen[a.Name] && !families[a.Family] {
 			seen[a.Name] = true
-			m.add(a.Asset(), t.line, t.text+", defined here")
+			m.add(a.Asset(), t.line, t.text+", defined here", "")
 		}
 	}
 	classes := func() {

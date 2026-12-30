@@ -1,5 +1,6 @@
 // Package knownlibs links the libraries that implement cryptography to the algorithms that
-// their version offers. That a library offers an algorithm does not say that it is used.
+// their version offers. That a library offers an algorithm does not say that it is used. It also
+// links what the code calls to the library that it calls.
 package knownlibs
 
 import (
@@ -36,6 +37,7 @@ func (analyzer) Requires() []string { return []string{"components"} }
 func (analyzer) Provides() []string { return []string{"crypto-providers"} }
 
 func (analyzer) Analyze(_ context.Context, s *model.Scan) error {
+	called(s)
 	p := &model.Partial{}
 	unknown := map[string]bool{}
 	for _, c := range s.Components {

@@ -219,7 +219,7 @@ func (m *matcher) javaNames() {
 			continue
 		}
 		for _, a := range kb.JavaName(t.text) {
-			m.add(a.Asset(), t.line, fmt.Sprintf("%q, a name of the Java API", t.text))
+			m.add(a.Asset(), t.line, fmt.Sprintf("%q, a name of the Java API", t.text), "")
 		}
 	}
 }

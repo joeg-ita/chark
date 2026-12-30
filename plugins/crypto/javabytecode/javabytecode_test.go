@@ -298,3 +298,22 @@ func TestLibraries(t *testing.T) {
 		t.Errorf("switch: %v %v", p, err)
 	}
 }
+
+// What is taken from a library says which one; the Java API is part of the platform.
+func TestCalledAPI(t *testing.T) {
+	for file, want := range map[string]string{"Libraries.class": "org.mindrot.jbcrypt.BCrypt.hashpw", "Tink.class": "com.google.crypto.tink.KeyTemplates.get", "Bouncy.class": "org.bouncycastle.crypto.engines.AESEngine", "Crypto.class": ""} {
+		p, err := detect(t, file, load(t, file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := map[string]bool{}
+		for _, a := range p.CryptoAssets {
+			for _, e := range a.Evidence {
+				found[e.API] = true
+			}
+		}
+		if !found[want] || want == "" && len(found) != 1 {
+			t.Errorf("%s: %v, want %q", file, found, want)
+		}
+	}
+}

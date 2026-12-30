@@ -102,7 +102,12 @@ type Evidence struct {
 	Symbol   string `json:"symbol,omitempty"`  // class and method, function, directive, alias
 	Line     int    `json:"line,omitempty"`    // of a text file
 	Context  string `json:"context,omitempty"` // what was read there; never a secret
-	FoundBy  string `json:"foundBy"`
+	// API is what the code calls there, with the name of its package if the code says it.
+	API string `json:"api,omitempty"`
+	// Library is the ID of the component that API is part of. It is empty if it is part of the
+	// platform or not in the scan, or if it could be more than one.
+	Library string `json:"library,omitempty"`
+	FoundBy string `json:"foundBy"`
 }
 
 // AssetID is a stable ID made of what tells an asset from the others.
@@ -223,7 +228,7 @@ func (s *Scan) normalizeAssets() {
 	for _, a := range s.CryptoAssets {
 		slices.SortFunc(a.Evidence, func(x, y Evidence) int {
 			return cmp.Or(strings.Compare(x.Location, y.Location), cmp.Compare(x.Line, y.Line), strings.Compare(x.Symbol, y.Symbol),
-				strings.Compare(x.Context, y.Context), strings.Compare(x.FoundBy, y.FoundBy))
+				strings.Compare(x.Context, y.Context), strings.Compare(x.FoundBy, y.FoundBy), strings.Compare(x.API, y.API), strings.Compare(x.Library, y.Library))
 		})
 		a.Evidence = slices.Compact(a.Evidence)
 		if p := a.Protocol; p != nil {

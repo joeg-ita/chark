@@ -70,7 +70,7 @@ func (detector) Detect(_ context.Context, in plugin.Input) (*model.Partial, erro
 func report(in *interpreter, location string) *model.Partial {
 	p := &model.Partial{}
 	evidence := func(o *object, context string) model.Evidence {
-		return model.Evidence{Location: location, Symbol: strings.ReplaceAll(in.class.name, "/", ".") + "." + o.method.name, Line: o.line, Context: context, FoundBy: Name}
+		return model.Evidence{Location: location, Symbol: strings.ReplaceAll(in.class.name, "/", ".") + "." + o.method.name, Line: o.line, Context: context, API: strings.ReplaceAll(o.api, "/", "."), FoundBy: Name}
 	}
 	for _, key := range slices.Sorted(maps.Keys(in.objects)) {
 		o := in.objects[key]

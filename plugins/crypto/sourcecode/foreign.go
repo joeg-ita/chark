@@ -33,7 +33,7 @@ func (m *matcher) foreign() {
 		c := newMatcher("void f(void) { x = "+name+"(a, b); }", srclang.C, srclang.C)
 		c.run()
 		for _, a := range c.out.CryptoAssets {
-			m.add(a, t.line, name+", a function of C")
+			m.add(a, t.line, name+", a function of C", "")
 		}
 	}
 }

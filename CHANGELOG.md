@@ -2,6 +2,11 @@
 
 The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a minor version can change the API, the configuration and the format `chark-json`: the changes that need an action are marked **Breaking**. The database is migrated by the new version; to go back, restore a backup.
 
+## Unreleased
+
+- Cryptography: the evidence of a use says which library the code calls. In `chark-json` it has `api` and `library`, the ID of the component. Scan again to have them.
+- `chark pqc`: the plan of a repository says how to do each step, which was missing: the version of the libraries to upgrade to, first of those that the code calls, or that no known version is enough. In `chark-json` a step has `libraries`.
+
 ## 0.3.0 (2026-12-30)
 
 Mostly cryptography in the source code: four more languages, many more libraries, and a [comparison](docs/content/concetti/accuratezza.md#cryptography) with two other tools on 19 projects. The database is not migrated.

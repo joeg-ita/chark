@@ -43,6 +43,8 @@ type object struct {
 	quiet bool
 	// algs are the algorithms, if they are known already.
 	algs []kb.Algorithm
+	// api is the member of a library that is used, "" for the Java API.
+	api string
 }
 
 // array is an array of strings.
@@ -659,7 +661,9 @@ func (in *interpreter) call(m *method, pc int, owner, name string, params []stri
 		return value{}
 	}
 	if strings.HasSuffix(owner, tink+templatesService) && name == "get" && str {
-		in.name(in.object(m, pc, "", templatesService), m, args[0])
+		o := in.object(m, pc, "", templatesService)
+		o.api = owner + "." + name
+		in.name(o, m, args[0])
 		return value{}
 	}
 	if owner == in.class.name {
@@ -711,7 +715,7 @@ func (in *interpreter) call(m *method, pc int, owner, name string, params []stri
 func (in *interpreter) use(m *method, pc int, class string) {
 	if strings.Contains(class, "bouncycastle/") || strings.Contains(class, tink) {
 		key := m.name + m.desc + "@" + strconv.Itoa(pc)
-		in.uses[key] = &object{names: []string{class}, method: m, line: m.line(pc)}
+		in.uses[key] = &object{names: []string{class}, api: class, method: m, line: m.line(pc)}
 	}
 }
 
@@ -738,19 +742,19 @@ func (in *interpreter) library(m *method, pc int, owner, name string, params []s
 		u.Algs = kb.Names(u.As, u.Name)
 	}
 	if u.Algs != nil {
-		in.uses[key+"+"] = &object{names: []string{owner + "." + name}, algs: u.Algs, method: m, line: m.line(pc)}
+		in.uses[key+"+"] = &object{names: []string{owner + "." + name}, api: owner + "." + name, algs: u.Algs, method: m, line: m.line(pc)}
 		return
 	}
 	if u.Name != "" { // a version of TLS
 		o := in.object(m, pc, "", tlsService)
-		o.names = add(o.names, u.Name)
+		o.names, o.api = add(o.names, u.Name), owner+"."+name
 		return
 	}
 	if u.Arg >= len(args) || !slices.Contains([]string{"Ljava/lang/String;", "[Ljava/lang/String;"}, params[u.Arg]) {
 		return // another method with the same name: its constant is seen where it is taken
 	}
 	o := in.object(m, pc, "", kb.Service(u.As))
-	o.as, o.quiet = u.As, u.Quiet
+	o.as, o.quiet, o.api = u.As, u.Quiet, owner+"."+name
 	v := args[u.Arg]
 	if v.arr != nil {
 		v = value{strs: v.arr.strs}

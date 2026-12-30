@@ -88,9 +88,11 @@ type PQCUpgrade struct {
 
 // PQCStep is something to do in a component.
 type PQCStep struct {
-	Component  string   `json:"component"` // ID
-	Kind       string   `json:"kind"`      // key-establishment, signature, certificate, ...
-	Assets     []string `json:"assets"`    // IDs
+	Component string   `json:"component"` // ID
+	Kind      string   `json:"kind"`      // key-establishment, signature, certificate, ...
+	Assets    []string `json:"assets"`    // IDs
+	// Libraries are the IDs of the components that the code calls for these assets, if known.
+	Libraries  []string `json:"libraries,omitempty"`
 	Status     string   `json:"status,omitempty"`
 	Deadline   string   `json:"deadline,omitempty"`
 	Deprecated string   `json:"deprecated,omitempty"`

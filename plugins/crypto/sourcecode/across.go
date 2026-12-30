@@ -640,7 +640,7 @@ func (m *matcher) give(i int, fs []taken, where string) {
 				if where != "" {
 					context += fmt.Sprintf(" in %s:%d", where, f.line)
 				}
-				m.add(a, t.line, context)
+				m.add(a, t.line, context, f.api)
 			}
 		}
 	}

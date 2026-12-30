@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/joeg-ita/chark/internal/kb"
+	"github.com/joeg-ita/chark/internal/srclang"
 	"github.com/joeg-ita/chark/internal/versions"
 	"github.com/joeg-ita/chark/pkg/model"
 )
@@ -230,14 +231,10 @@ func (as *assessor) libraries() {
 		lib := model.PQCLibrary{Component: c.ID}
 		classical := false
 		for _, o := range kb.Offers(c.Ecosystem, c.Group, c.Name) {
-			var names []string
-			for _, a := range o.Algorithms {
-				d := describe(a.Name, &a.Algorithm)
-				classical = classical || d.quantum == model.QuantumVulnerable
-				if d.quantum == model.QuantumResistant && d.public() {
-					names = append(names, a.Name)
-				}
-			}
+			classical = classical || slices.ContainsFunc(o.Algorithms, func(a kb.Algorithm) bool {
+				return describe(a.Name, &a.Algorithm).quantum == model.QuantumVulnerable
+			})
+			names := resistantOnly(o.Algorithms)
 			if names == nil {
 				continue
 			}
@@ -251,6 +248,16 @@ func (as *assessor) libraries() {
 			as.out.Libraries = append(as.out.Libraries, lib)
 		}
 	}
+}
+
+// resistantOnly returns the names of the public key algorithms that a quantum computer does not break.
+func resistantOnly(as []kb.Algorithm) (names []string) {
+	for _, a := range as {
+		if d := describe(a.Name, &a.Algorithm); d.quantum == model.QuantumResistant && d.public() {
+			names = append(names, a.Name)
+		}
+	}
+	return names
 }
 
 // Kinds of steps that are not uses.
@@ -288,6 +295,7 @@ func (as *assessor) plan() {
 		}
 	}
 	steps := map[string]*model.PQCStep{}
+	languages := map[string][]string{} // the ecosystems of the files, by step
 	for _, x := range as.out.Assets {
 		if x.Status != model.PQCDisallowed && x.Status != model.PQCDeprecated && x.Status != model.PQCTransition {
 			continue
@@ -306,6 +314,17 @@ func (as *assessor) plan() {
 				steps[key] = st
 			}
 			st.Assets = append(st.Assets, x.Asset)
+			for _, e := range a.Evidence {
+				if as.user(e, users[x.Asset]) != u {
+					continue
+				}
+				if e.Library != "" && as.scan.Component(e.Library) != nil {
+					st.Libraries = append(st.Libraries, e.Library)
+				}
+				if eco := srclang.Ecosystem(e.Location); eco != "" {
+					languages[key] = append(languages[key], eco)
+				}
+			}
 			if model.ComparePQC(x.Status, "", st.Status, "") < 0 {
 				st.Status = x.Status
 			}
@@ -319,7 +338,9 @@ func (as *assessor) plan() {
 	}
 	for _, key := range slices.Sorted(maps.Keys(steps)) {
 		st := steps[key]
-		as.advise(st)
+		slices.Sort(st.Libraries)
+		st.Libraries = slices.Compact(st.Libraries)
+		as.advise(st, languages[key])
 		as.out.Plan = append(as.out.Plan, *st)
 	}
 	last := func(b bool) int {
@@ -337,6 +358,19 @@ func (as *assessor) plan() {
 	})
 }
 
+// user returns the one, of the components that use an asset, whose file has the evidence: the
+// nearest archive, or the target.
+func (as *assessor) user(e model.Evidence, users []string) string {
+	for loc := e.Location; loc != ""; loc = model.ParentLocation(loc) {
+		for _, u := range users {
+			if c := as.scan.Component(u); c != nil && slices.Contains(c.Locations, loc) {
+				return u
+			}
+		}
+	}
+	return as.scan.Metadata.Target.Root
+}
+
 // replacement is the strongest among those that the profiles ask for.
 func (as *assessor) replacement(use string) string {
 	best, level := "", -1
@@ -349,7 +383,7 @@ func (as *assessor) replacement(use string) string {
 	return best
 }
 
-func (as *assessor) advise(st *model.PQCStep) {
+func (as *assessor) advise(st *model.PQCStep, languages []string) {
 	kem, sig := cmp.Or(as.replacement(useKey), "ML-KEM-768"), cmp.Or(as.replacement(useSignature), "ML-DSA-65")
 	cipher, hash := cmp.Or(as.replacement(useCipher), "AES-256"), cmp.Or(as.replacement(useHash), "SHA-256")
 	public := true
@@ -390,7 +424,7 @@ func (as *assessor) advise(st *model.PQCStep) {
 		st.Action = "Replace the hash functions with " + hash
 	}
 	if public {
-		st.How = as.enablers(st.Component, st.Kind)
+		st.How = as.enablers(st, languages)
 	}
 }
 
@@ -400,10 +434,11 @@ var platforms = map[string]string{
 	"nuget": ".NET 10 has ML-KEM, ML-DSA and SLH-DSA, with OpenSSL 3.5 on Linux or a Windows that has them",
 }
 
-// enablers says what offers the new algorithms to a component: the libraries of the same
-// ecosystem that are in the target, or the platform.
-func (as *assessor) enablers(component, kind string) []string {
-	c := as.scan.Component(component)
+// enablers says what offers the new algorithms to a component: first the libraries that its code
+// calls, then the others of the same ecosystem that are in the target, and the platform. The
+// target itself has no ecosystem: those of its files count.
+func (as *assessor) enablers(st *model.PQCStep, languages []string) []string {
+	c, kind := as.scan.Component(st.Component), st.Kind
 	// useful keeps the algorithms for this kind of step.
 	useful := func(names []string) string {
 		var out []string
@@ -417,29 +452,77 @@ func (as *assessor) enablers(component, kind string) []string {
 		}
 		return strings.Join(out, ", ")
 	}
-	var out []string
+	ecosystems := []string{c.Ecosystem}
+	if c.Ecosystem == "" {
+		ecosystems = slices.Compact(slices.Sorted(slices.Values(languages)))
+	}
+	known := map[string]model.PQCLibrary{}
 	for _, l := range as.out.Libraries {
+		known[l.Component] = l
+	}
+	var called, others []string
+	offers := func(l model.PQCLibrary) (out []string) {
 		lib := as.scan.Component(l.Component)
-		if lib.Ecosystem != c.Ecosystem || lib.Ecosystem == "golang" && !slices.ContainsFunc(lib.Locations, func(loc string) bool { return slices.Contains(c.Locations, loc) }) {
-			continue
-		}
-		name := strings.TrimSpace(lib.Name + " " + lib.Version)
-		if lib.Ecosystem == "golang" && lib.Name == "stdlib" {
-			name = "Go " + lib.Version
-		}
 		if names := useful(l.Offers); names != "" {
-			out = append(out, name+" has "+names)
+			out = append(out, title(lib)+" has "+names)
 		}
 		for _, u := range l.Upgrades {
 			if names := useful(u.Algorithms); names != "" {
-				out = append(out, name+": upgrade to "+u.Version+" for "+names)
+				out = append(out, title(lib)+": upgrade to "+u.Version+" for "+names)
 			}
 		}
+		return out
 	}
-	slices.Sort(out)
-	out = slices.Compact(out)
-	if p := platforms[c.Ecosystem]; p != "" {
-		out = append(out, p)
+	for _, id := range st.Libraries {
+		lib := as.scan.Component(id)
+		how := offers(known[id])
+		if how == nil && kb.KnownPackage(lib.Ecosystem, lib.Group, lib.Name) {
+			how = []string{title(lib) + ", which the code calls: no version known to chark has a post-quantum replacement"}
+		}
+		called = append(called, how...)
+	}
+	for _, l := range as.out.Libraries {
+		lib := as.scan.Component(l.Component)
+		if slices.Contains(st.Libraries, l.Component) || !slices.Contains(ecosystems, lib.Ecosystem) || lib.Ecosystem == "golang" && !as.linkedWith(lib, c) {
+			continue
+		}
+		others = append(others, offers(l)...)
+	}
+	slices.Sort(called)
+	slices.Sort(others)
+	out := slices.Compact(called)
+	for _, o := range slices.Compact(others) {
+		if !slices.Contains(out, o) {
+			out = append(out, o)
+		}
+	}
+	for _, e := range ecosystems {
+		if e == "golang" && c.Ecosystem == "" && !slices.ContainsFunc(as.scan.Components, func(c *model.Component) bool { return c.Ecosystem == e && c.Name == "stdlib" }) {
+			for _, o := range kb.Offers(e, "", "stdlib") { // a go.mod does not list it
+				if names := useful(resistantOnly(o.Algorithms)); names != "" {
+					out = append(out, "Go "+cmp.Or(o.Since, "1")+" has "+names)
+				}
+			}
+		}
+		if p := platforms[e]; p != "" {
+			out = append(out, p)
+		}
 	}
 	return out
+}
+
+// linkedWith reports whether a module of Go is in the same binary, or in the same go.mod. The
+// target has the modules of its go.mod.
+func (as *assessor) linkedWith(lib, c *model.Component) bool {
+	return slices.ContainsFunc(lib.Locations, func(l string) bool {
+		return slices.Contains(c.Locations, l) || c.Ecosystem == "" && strings.HasSuffix("/"+l, "/go.mod")
+	})
+}
+
+func title(lib *model.Component) string {
+	name := strings.TrimSpace(lib.Name + " " + lib.Version)
+	if lib.Ecosystem == "golang" && lib.Name == "stdlib" {
+		name = "Go " + lib.Version
+	}
+	return name
 }

@@ -27,6 +27,8 @@ A crypto asset is an algorithm, a protocol, a certificate or a key. Two relation
 - **uses**: a file shows that the component asks for that algorithm, or has it configured.
 - **provides**: the code of the algorithm is in the component, which is what a library is for. Nothing says that it runs.
 
+Where the code calls a library, the evidence of the use says which one: `api` is the name of what is called, and `library` the component that it is part of. So from an algorithm you get to the library to upgrade, and to its vulnerabilities. `library` is missing for the platform, as `javax.crypto`, and where chark is not sure: see the [limits](../guida/crittografia.md#called).
+
 An algorithm that is only provided is counted in the table, not listed.
 
 ## Vulnerabilities

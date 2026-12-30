@@ -387,6 +387,9 @@ func TestJavaPackages(t *testing.T) {
 		}
 	}
 	for _, name := range known {
+		if name == "google/crypto/tink" { // its templates are read by Tink
+			continue
+		}
 		if first, _, _ := strings.Cut(name, "/"); !slices.ContainsFunc(javaLibs[first], func(j javaLib) bool { return j.root == name }) {
 			t.Errorf("libraries.yaml: java.yaml does not have %s", name)
 		}

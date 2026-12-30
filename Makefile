@@ -4,7 +4,7 @@ LDFLAGS := -s -w -X github.com/joeg-ita/chark/internal/version.Version=$(VERSION
 # Database of the tests: started by make db-up, or an existing one.
 export CHARK_TEST_DATABASE_URL ?= postgres://chark:chark@127.0.0.1:55432/chark?sslmode=disable
 
-.PHONY: helm-test docs docs-serve screenshots vuln lint-ci release-test proto db-up db-down image image-test build check test race cover lint fmt clean
+.PHONY: helm-test docs docs-serve screenshots vuln lint-ci release-test proto db-up db-down image image-test build check test race cover crypto-coverage crypto-apis lint fmt clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/ ./cmd/chark ./cmd/chark-server
@@ -22,6 +22,16 @@ race:
 
 cover:
 	./scripts/cover.sh
+
+# How many of the names of the crypto libraries source-crypto recognizes. LIB=openssl also lists
+# those that it does not. make test fails if one becomes less than "min" in libraries.yaml.
+LIB ?= 1
+crypto-coverage:
+	@CHARK_API_COVERAGE=$(LIB) go test -count=1 -v -run 'TestCoverage$$' ./internal/apicoverage
+
+# Writes the names again from the published packages. Uses the network.
+crypto-apis:
+	go run ./cmd/chark-apis
 
 lint:
 	go vet ./...

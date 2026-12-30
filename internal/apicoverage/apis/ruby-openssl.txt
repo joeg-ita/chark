@@ -1,0 +1,16 @@
+# The public names of openssl 4.1.0. Written by make crypto-apis.
+OpenSSL::Digest MD4
+OpenSSL::Digest MD5
+OpenSSL::Digest RIPEMD160
+OpenSSL::Digest SHA1
+OpenSSL::Digest SHA224
+OpenSSL::Digest SHA256
+OpenSSL::Digest SHA384
+OpenSSL::Digest SHA512
+OpenSSL::KDF hkdf
+OpenSSL::KDF pbkdf2_hmac
+OpenSSL::KDF scrypt
+OpenSSL::PKey DH
+OpenSSL::PKey DSA
+OpenSSL::PKey EC
+OpenSSL::PKey RSA

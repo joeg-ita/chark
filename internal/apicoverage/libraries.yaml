@@ -1,0 +1,438 @@
+# The libraries whose public names are measured, with what counts of them: the names that name
+# an algorithm, and those in "also". See apicoverage.go for the fields.
+# make crypto-apis writes the names again; make crypto-coverage shows the measure.
+- id: pyca-cryptography
+  language: Python
+  package: cryptography 51.0.1
+  sources:
+    - {url: "https://files.pythonhosted.org/packages/e5/a7/3c9b78fd33e9c264b88fb9233dba784eb3516c892386b404f93e4cb5c68b/cryptography-51.0.1.tar.gz", sha256: 1f763c5bcb70bd3edcf94ba085ea576de3e1f8ca77703b7c06838a67762d7483}
+  names:
+    - {files: '/src/(cryptography)/(hazmat)/(primitives|decrepit)/(?:([a-z]\w*)/)?(?:([a-z]\w*)/)?([a-z]\w*)\.py$', module: '$1.$2.$3.$4.$5.$6', match: '^(?:class|def) ([A-Za-z]\w*)|^([A-Z]\w*) = rust_', name: '$1$2'}
+  file: x.py
+  use: |
+    import {module}
+    x = {module}.{name}(a, b)
+  skip:
+    - {match: ' (?:EllipticCurve|EllipticCurve(?:OID|SignatureAlgorithm)|get_curve_for_oid|rsa_\w+)$', why: helper}
+    - {match: '(?:Parameters|Numbers|Context|Error)(?:WithSerialization)?$', why: data of a key}
+    - {match: ' [a-z_]*(?:check|verify_|validate|convert|to_|from_)\w*$', why: helper}
+  min: 88.2
+
+- id: pycryptodome
+  language: Python
+  package: pycryptodome 4.8.1
+  sources:
+    - {url: "https://files.pythonhosted.org/packages/02/c9/53d756f9e9dfaf804354b7fe383fd6660701e0eebe47f2341dab1b7124db/pycryptodome-4.8.1.tar.gz", sha256: 693d42605003de166ce91f4b0eaf1d952a20e32f0c1f723e73913cc9b9410d3d}
+  names:
+    - {files: '/lib/(Crypto)/(Cipher|Hash|Signature|PublicKey|Protocol)/([A-Za-z]\w*)\.py$', module: '$1.$2.$3', match: '^def ([a-z]\w*)'}
+  file: x.py
+  use: |
+    import {module}
+    x = {module}.{name}(a, b)
+  also:
+    - Crypto.Protocol.KDF HKDF
+  skip:
+    - {match: ' digest$', why: helper}
+    - {match: ' (?:import_key|construct|oid|adjust_key_parity)$', why: data of a key}
+  min: 72.4
+
+- id: pynacl
+  language: Python
+  package: PyNaCl 1.6.2
+  sources:
+    - {url: "https://files.pythonhosted.org/packages/d9/9a/4019b524b03a13438637b11538c82781a5eda427394380381af8f04f467a/pynacl-1.6.2.tar.gz", sha256: 018494d6d696ae03c7e656e5e74cdfd8ea1326962cc401bcf018f1ed8436811c}
+  names:
+    - {files: '/src/(nacl)/([a-z]\w*)\.py$', module: '$1.$2', match: '^(?:class|def) ([A-Za-z]\w*)'}
+    - {files: '/src/(nacl)/(pwhash)/([a-z]\w*)\.py$', module: '$1.$2.$3', match: '^(?:class|def) ([A-Za-z]\w*)'}
+  file: x.py
+  use: |
+    import {module}
+    x = {module}.{name}(a, b)
+  also:
+    - nacl.secret SecretBox
+    - nacl.secret Aead
+    - nacl.public Box
+    - nacl.public SealedBox
+    - nacl.public PrivateKey
+    - nacl.signing SigningKey
+    - nacl.signing VerifyKey
+    - nacl.hash generichash
+    - nacl.hash shorthash
+  min: 100
+
+- id: noble-hashes
+  language: JavaScript
+  package: "@noble/hashes 2.5.1"
+  sources:
+    - {url: "https://registry.npmjs.org/@noble/hashes/-/hashes-2.5.1.tgz", sha256: 18479df876992847d34781934b9a516afe86288718e34b7b320fbb02a01254ce}
+  names:
+    - {files: '^package/([a-z][\w-]*)\.d\.ts$', module: '@noble/hashes/$1.js', match: '^export (?:declare )?(?:const|function|class) (\w+)'}
+  file: x.js
+  use: |
+    import * as m from "{module}";
+    const x = m.{name}(a, b);
+  skip:
+    - {match: ' (?:_\w*|[A-Z]\w*_IV|\w*(?:Opts|_CURVE))$', why: internal}
+    - {match: ' _?[A-Z][A-Za-z0-9]*$', why: class of the implementation}
+  min: 59.4
+
+- id: noble-curves
+  language: JavaScript
+  package: "@noble/curves 2.5.2"
+  sources:
+    - {url: "https://registry.npmjs.org/@noble/curves/-/curves-2.5.2.tgz", sha256: 3ff0c93cd8d47161526abf152a3fbdb6abb1aa1ae93b7dd81823c7748fbaf8e1}
+  names:
+    - {files: '^package/([a-z][\w-]*)\.d\.ts$', module: '@noble/curves/$1.js', match: '^export (?:declare )?(?:const|function|class) (\w+)'}
+  file: x.js
+  use: |
+    import * as m from "{module}";
+    const x = m.{name}(a, b);
+  skip:
+    - {match: 'TORSION_SUBGROUP$', why: data of a curve}
+    - {match: ' _\w*$', why: internal}
+  min: 48.8
+
+- id: noble-ciphers
+  language: JavaScript
+  package: "@noble/ciphers 2.5.0"
+  sources:
+    - {url: "https://registry.npmjs.org/@noble/ciphers/-/ciphers-2.5.0.tgz", sha256: 4a3951c6f4522be9589dea91bd483486692286b739bd672a53bb2dec77f9c69f}
+  names:
+    - {files: '^package/([a-z][\w-]*)\.d\.ts$', module: '@noble/ciphers/$1.js', match: '^export (?:declare )?(?:const|function|class) (\w+)'}
+  file: x.js
+  use: |
+    import * as m from "{module}";
+    const x = m.{name}(a, b);
+  skip:
+    - {match: ' (?:unsafe|utils)$', why: not an algorithm}
+    - {match: ' _\w*$', why: internal}
+  min: 67.8
+
+- id: node-crypto
+  language: JavaScript
+  package: "Node.js 26 (@types/node 26.6.12)"
+  sources:
+    - {url: "https://registry.npmjs.org/@types/node/-/node-26.6.12.tgz", sha256: 6f95258fb2191ed1bd8b5c4e5408e90493e21d33458e14223328612bb2dd7cc2}
+  names:
+    - {files: '^node/crypto\.d\.ts$', module: 'crypto', match: '^    (?:export )?function (\w+)'}
+  file: x.js
+  use: |
+    import * as m from "node:{module}";
+    const x = m.{name}(a, b, c, d, e, g);
+  also:
+    - crypto createHash
+    - crypto createHmac
+    - crypto createCipheriv
+    - crypto createDecipheriv
+    - crypto createSign
+    - crypto createVerify
+    - crypto sign
+    - crypto verify
+    - crypto generateKeyPair
+    - crypto generateKeyPairSync
+    - crypto generateKey
+    - crypto generateKeySync
+    - crypto publicEncrypt
+    - crypto privateDecrypt
+    - crypto privateEncrypt
+    - crypto publicDecrypt
+    - crypto hash
+    - crypto encapsulate
+    - crypto decapsulate
+    - crypto argon2
+    - crypto argon2Sync
+  skip:
+    - {match: ' (?:get|check|random|secure|set)\w*$', why: not an algorithm}
+  min: 90.3
+
+- id: crypto-js
+  language: JavaScript
+  package: "crypto-js 4 (@types/crypto-js 4.2.2)"
+  sources:
+    - {url: "https://registry.npmjs.org/@types/crypto-js/-/crypto-js-4.2.2.tgz", sha256: 1a0d9251d2150678c1053152c55f77734c9eda73ee0245879eff384ae057131a}
+  names:
+    - {files: '^crypto-js/index\.d\.ts$', module: 'crypto-js', match: '^\s*export (?:const|import|function) (\w+)'}
+  file: x.js
+  use: |
+    import CryptoJS from "crypto-js";
+    const x = CryptoJS.{name}(a, b);
+  min: 95.6
+
+- id: bcprov
+  language: Java
+  package: bcprov-jdk18on 1.87
+  sources:
+    - {url: "https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk18on/1.87/bcprov-jdk18on-1.87.jar", sha256: 12d2d3dd82a9ec15e92ec7c7943ee64f6097c6dc12c07e984f1693b77565b9aa}
+  names:
+    - {files: '^org/bouncycastle/(?:crypto/(?:engines|digests|macs|signers|generators|agreement|kems|encodings|modes)|pqc/crypto/\w+)/(?:\w+/)?(?P<name>[A-Z]\w*)\.class$', module: 'org.bouncycastle.crypto'}
+  file: X.java
+  use: |
+    import org.bouncycastle.crypto.engines.*;
+    class X { Object f() { return new {name}(k); } }
+  skip:
+    - {match: '(?:Helper|Encoding|Address|Node|Oid|[SM]Signature|SSSignature|ReducedSignature|MTSignature|KCalculator|Context\w*|Sampling|OWCPA|IndCpa|WitnessExtension|Config|EngineBase|MatrixGenerator|BlindingFactorGenerator|CoreEngine|RandomGenerator|SignedPubKey|Curve)$| (?:Faest\w+|Falcon(?:Codec|Common|FFT|KeyGen|NIST|RNG|Sign|SmallPrime\w*|Vrfy)|SIG_\w+)$', why: internal}
+    - {match: '(?:Parameters|Params|KeySize|Utils?|Packer|Properties|Spec|Table|Tables|Native\w*|Field|Constants|Exception)$', why: data of a key}
+    - {match: ' (?:Abstract|Base)\w+', why: cannot be created}
+  min: 78.8
+
+- id: jca
+  language: Java
+  package: "Java 27, the providers of java.base"
+  sources:
+    - {url: "https://raw.githubusercontent.com/openjdk/jdk/jdk-27-ga/src/java.base/share/classes/com/sun/crypto/provider/SunJCE.java", sha256: f539d0501be923e837b89e98c3596345aa27839dad6b1d52797c06096c8925d7}
+    - {url: "https://raw.githubusercontent.com/openjdk/jdk/jdk-27-ga/src/java.base/share/classes/sun/security/provider/SunEntries.java", sha256: ddb3149dffbe73b25dbe9f06ff457371115687f55eed07552f43686726c7b457}
+    - {url: "https://raw.githubusercontent.com/openjdk/jdk/jdk-27-ga/src/java.base/share/classes/sun/security/rsa/SunRsaSignEntries.java", sha256: 87ea20aa62c66f14ec173a94a4737610b8dc3c05edfc217a9eebf93998b71729}
+    - {url: "https://raw.githubusercontent.com/openjdk/jdk/jdk-27-ga/src/java.base/share/classes/sun/security/ec/SunEC.java", sha256: f30d56c8676620c337f2f6442cb7a88c0ed33dccd4e91099e8f68e040c39e687}
+  names:
+    - {files: '\.java$', match: '(?:psA?|addW?i?t?h?A?l?i?a?s?|add|ProviderServiceA?)\((?:p|this)?,? ?"(Cipher|Mac|MessageDigest|Signature|KeyAgreement|KeyGenerator|KeyPairGenerator|SecretKeyFactory|KEM|KDF|KeyFactory)",\s*"([^"]+)"', name: '$1.getInstance("$2")'}
+  file: X.java
+  use: |
+    import javax.crypto.*;
+    import java.security.*;
+    class X { Object f() throws Exception { return {name}; } }
+  min: 100
+
+- id: dotnet
+  language: "C#"
+  package: Microsoft.NETCore.App.Ref 11.0.1
+  sources:
+    - {url: "https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.ref/11.0.1/microsoft.netcore.app.ref.11.0.1.nupkg", sha256: bfac48f29c233676ff6e96e74f79f7e63cff0ba39bae052ba5ce4fc5a70ca497}
+  names:
+    - {files: '/System\.Security\.Cryptography\.xml$', module: 'System.Security.Cryptography', match: 'member name="T:System\.Security\.Cryptography\.(\w+)"'}
+    - {files: '/System\.Security\.Cryptography\.xml$', module: 'System.Security.Cryptography', match: 'member name="[PF]:System\.Security\.Cryptography\.((?:HashAlgorithmName|ECCurve\.NamedCurves|RSASignaturePadding|RSAEncryptionPadding|CngAlgorithm|MLKemAlgorithm|MLDsaAlgorithm|SlhDsaAlgorithm)\.\w+)"'}
+  file: X.cs
+  use: |
+    using {module};
+    class X { object F() { g({name}); var x = {name}.Create(k); var y = new {name}(k); {name}.GenerateKey(k); {name}.HashData(k); return {name}.DeriveKey(k, a, b); } }
+  skip:
+    - {match: '(?:SizeInBytes|\.Name|\.Mode|XmlFormat|SignatureFormat|KeyDerivationFunction|PublicKey| ECCurve)$', why: data of a key}
+    - {match: '(?:Parameters|Exception|Formatter|Deformatter|Flags|Algorithm|Padding|PaddingMode)$', why: data of a key}
+    - {match: '(?:HashAlgorithmName|CngAlgorithm)\.(?:Algorithm|Name|Provider)', why: not an algorithm}
+  min: 64.8
+
+- id: go-crypto
+  language: Go
+  package: "the standard library of Go 1.27.5"
+  sources:
+    - {url: "https://go.dev/dl/go1.27.5.src.tar.gz", sha256: 72b8bac669666b1a72706f0703babf8936f316183afd4cdc479adb2a59b34779}
+  names:
+    - {files: '^go/src/(crypto/[a-z0-9/]+)/\w+\.go$', not: '_test\.go$|/internal/|/testdata/|crypto/x509|crypto/tls|/fips140', match: '^func ([A-Z]\w*)\('}
+    - {files: '^go/src/(crypto/[a-z0-9/]+)/\w+\.go$', not: '_test\.go$|/internal/|/testdata/|crypto/x509|crypto/tls|/fips140', match: '^type ([A-Z]\w*) '}
+    - {files: '^go/src/(crypto/tls)/(?:cipher_suites|common)\.go$', match: '^\t((?:TLS_|VersionTLS|Curve|X25519|PKCS1With|PSSWith|ECDSAWith|Ed25519|SecP)\w*)'}
+  file: x.go
+  use: |
+    package x
+    
+    import "{module}"
+    
+    var x = {base}.{name}(a, b)
+  skip:
+    - {match: ' (?:Parameters|ParameterSizes|Data|CRTValue|PrecomputedValues|Equal|KeyExchanger|Curve)$', why: data of a key}
+    - {match: ' (?:\w*(?:Error|Size|Config|Options|Opts|ClientHello\w*|State|Callback))$', why: not an algorithm}
+    - {match: '(?:Marshal|Unmarshal|Parse|Append)\w*$', why: data of a key}
+  min: 82.4
+
+- id: x-crypto
+  language: Go
+  package: golang.org/x/crypto v0.62.0
+  sources:
+    - {url: "https://proxy.golang.org/golang.org/x/crypto/@v/v0.62.0.zip", sha256: 0dc2d6be83f19bd73f4a9e241b61eefcb4d5064dcfe3553ebf336af17a34d1c3}
+  names:
+    - {files: '^(golang\.org/x/crypto)@v[0-9.]+/([a-z0-9/]+)/\w+\.go$', module: '$1/$2', not: '_test\.go$|/internal/|/testdata/|/testing/|/acme|/ocsp|/openpgp|/x509roots|/test/', match: '^func ([A-Z]\w*)\('}
+    - {files: '^(golang\.org/x/crypto)@v[0-9.]+/([a-z0-9/]+)/\w+\.go$', module: '$1/$2', not: '_test\.go$|/internal/|/testdata/|/testing/|/acme|/ocsp|/openpgp|/x509roots|/test/', match: '^type ([A-Z]\w*) '}
+  file: x.go
+  use: |
+    package x
+    
+    import "{module}"
+    
+    var x = {base}.{name}(a, b)
+  skip:
+    - {match: ' Cost$', why: not an algorithm}
+    - {match: ' (?:\w*(?:Error|Size|Config|Options|Opts|ClientHello\w*|State|Callback))$', why: not an algorithm}
+    - {match: '(?:Marshal|Unmarshal|Parse|Append)\w*$', why: data of a key}
+  min: 74.3
+
+- id: ring
+  language: Rust
+  package: ring 0.17.14
+  sources:
+    - {url: "https://static.crates.io/crates/ring/ring-0.17.14.crate", sha256: a4689e6c2294d81e88dc6261c768b63bc4fcdb852be6d1352498b114f61383b7}
+  names:
+    - {files: '/src/(digest|aead|hmac|hkdf|pbkdf2|agreement|signature)\.rs$', module: 'ring::$1', match: '^pub (?:static|const) ([A-Z][A-Z0-9_]+)'}
+    - {files: '/src/ec/.*(?:ecdsa|ed25519|eddsa).*\.rs$|/src/rsa/.*\.rs$', module: 'ring::signature', match: '^pub (?:static|const) ([A-Z][A-Z0-9_]+):'}
+    - {files: '/src/ec/.*(?:ecdh|x25519).*\.rs$', module: 'ring::agreement', match: '^pub (?:static|const) ([A-Z][A-Z0-9_]+):'}
+    - {files: '/src/aead/.*\.rs$', not: '/quic\.rs$', module: 'ring::aead', match: '^pub (?:static|const) ([A-Z][A-Z0-9_]+):'}
+    - {files: '/src/aead/quic\.rs$', module: 'ring::aead::quic', match: '^pub (?:static|const) ([A-Z][A-Z0-9_]+):'}
+  file: x.rs
+  use: |
+    use {module};
+    fn f() { let x = {base}::{name}; }
+  skip:
+    - {match: '_OPS$', why: internal}
+    - {match: '(?:_LEN|_MAX|_SIZE)$', why: a size}
+  min: 77.1
+
+- id: rust-openssl
+  language: Rust
+  package: openssl 0.10.83
+  sources:
+    - {url: "https://static.crates.io/crates/openssl/openssl-0.10.83.crate", sha256: 5afbb421262f92493420c49d81f59a59357241666f42859ed77403785685df51}
+  names:
+    - {files: '/src/(symm)\.rs$', module: 'openssl::symm::Cipher', match: '^    pub (?:const )?(?:unsafe )?fn ([a-z]\w*)\(\) -> '}
+    - {files: '/src/(hash)\.rs$', module: 'openssl::hash::MessageDigest', match: '^    pub (?:const )?(?:unsafe )?fn ([a-z]\w*)\(\) -> '}
+    - {files: '/src/(md)\.rs$', module: 'openssl::md::Md', match: '^    pub (?:const )?(?:unsafe )?fn ([a-z]\w*)\(\) -> '}
+    - {files: '/src/(cipher)\.rs$', module: 'openssl::cipher::Cipher', match: '^    pub (?:const )?(?:unsafe )?fn ([a-z]\w*)\(\) -> '}
+  file: x.rs
+  use: |
+    use {module};
+    fn f() { let x = {base}::{name}(); }
+  min: 32.5
+
+- id: openssl
+  language: C
+  package: OpenSSL 4.1.1
+  sources:
+    - {url: "https://github.com/openssl/openssl/releases/download/openssl-4.1.1/openssl-4.1.1.tar.gz", sha256: cb6a1080edd2f71fd0cf785d57df479fe67998aa166151f407cb50e50db8fc62}
+  names:
+    - {files: '^openssl-[0-9.]+/include/openssl/(evp|md[245]|sha|aes|des|rc[245]|blowfish|camellia|cast|idea|seed|whrlpool|ripemd|hmac|cmac|rsa|dsa|dh|ec|ecdsa|ecdh|kdf|hpke|ml_kem|modes)\.h(?:\.in)?$', module: 'openssl/$1.h', match: '\b((?:EVP|MD[245]|SHA\d*|AES|DES|RC[245]|BF|CAMELLIA|Camellia|CAST|IDEA|SEED|WHIRLPOOL|RIPEMD160|HMAC|CMAC|RSA|DSA|DH|EC|ECDSA|ECDH|EVP_PKEY)_\w+|SHA1|SHA224|SHA256|SHA384|SHA512|MD5|HMAC|RIPEMD160|WHIRLPOOL) ?\('}
+  file: x.c
+  use: |
+    #include <{module}>
+    void f(void) { x = {name}(a, b); }
+  skip:
+    - {match: '_(?:SZ|WORD_LEN|SIZE|[LC]BLOCK|COUNTER|DIGEST_LENGTH)$| \w+_CTRL_|_resume$', why: not a function}
+    - {match: '(?i)_(?:free|update|final\w*|up_ref|dup|it|new_null|print\w*|size|bits|security_bits|flags|(?:test|set|clear)_flags|get\w*|set\w*|copy|cleanup|options|check\w*|meth\w*|OpenSSL|engine\w*|cmp\w*|is\w*|i2d\w*|d2i\w*|pkey_ctx_ctrl|str2ctrl|hex2ctrl|b2i\w*|encode\w*|decode\w*|blinding\w*|param\w*|parameters\w*|method\w*)(?:\(|$)', why: data of a key}
+    - {match: ' (?:ERR_|\w*_(?:F|R)_[A-Z])', why: an error}
+  min: 48.5
+
+- id: psa
+  language: C
+  package: TF-PSA-Crypto 1.3.0
+  sources:
+    - {url: "https://github.com/Mbed-TLS/TF-PSA-Crypto/archive/refs/tags/tf-psa-crypto-1.3.0.tar.gz", sha256: f6ef576d6bfee82f558074503aebeb9181cb152688ed4645a8e94dd209b9a7b4}
+  names:
+    - {files: '/include/(psa/crypto_values)\.h$', module: 'psa/crypto.h', match: '^#define (PSA_(?:ALG|KEY_TYPE|ECC_FAMILY|DH_FAMILY)_\w+)'}
+  file: x.c
+  use: |
+    #include <{module}>
+    void f(void) { g({name}); }
+  skip:
+    - {match: '(?:_BASE|_MASK|_FLAG|_IS_\w*|_GET_\w*|_LENGTH)$', why: only for the header}
+    - {match: '_IS_|_GET_|_FROM_', why: a question}
+  min: 0
+
+- id: libsodium
+  language: C
+  package: libsodium 1.0.23
+  sources:
+    - {url: "https://github.com/jedisct1/libsodium/archive/refs/tags/1.0.23-RELEASE.tar.gz", sha256: c0c33f431c74b54b02375168589293bacba0cfb17dd5b0e801e4b06d47829b53}
+  names:
+    - {files: '/include/sodium/(crypto_\w+)\.h$', module: 'sodium.h', match: '^\w[\w ]*\b(crypto_\w+) ?\('}
+  file: x.c
+  use: |
+    #include <{module}>
+    void f(void) { x = {name}(a, b); }
+  also:
+    - sodium.h crypto_box_easy
+    - sodium.h crypto_box_open_easy
+    - sodium.h crypto_box_keypair
+    - sodium.h crypto_box_seal
+    - sodium.h crypto_secretbox_easy
+    - sodium.h crypto_secretbox_open_easy
+    - sodium.h crypto_sign
+    - sodium.h crypto_sign_open
+    - sodium.h crypto_sign_detached
+    - sodium.h crypto_sign_verify_detached
+    - sodium.h crypto_sign_keypair
+    - sodium.h crypto_generichash
+    - sodium.h crypto_hash
+    - sodium.h crypto_auth
+    - sodium.h crypto_onetimeauth
+    - sodium.h crypto_pwhash
+    - sodium.h crypto_pwhash_str
+    - sodium.h crypto_shorthash
+    - sodium.h crypto_scalarmult
+    - sodium.h crypto_kx_keypair
+    - sodium.h crypto_kdf_derive_from_key
+    - sodium.h crypto_stream
+    - sodium.h crypto_stream_xor
+    - sodium.h crypto_kem_keypair
+    - sodium.h crypto_kem_enc
+  skip:
+    - {match: '_(?:\w*bytes\w*|primitive|update|final|\w+_update|\w+_final|\w*_afternm|beforenm|is_available|statebytes|\w+_(?:min|max)|\w*limit\w*|is_available|keygen)$|_core_|_verify_\d', why: a size}
+  min: 10.7
+
+- id: php
+  language: PHP
+  package: "PHP, the extensions openssl, sodium and hash (phpstorm-stubs 2026.3.1)"
+  sources:
+    - {url: "https://github.com/JetBrains/phpstorm-stubs/archive/refs/tags/v2026.3.1.tar.gz", sha256: bc314b51f35ac93d741d2d6ab076514554a2a53462f67eb7b02955f1171d1762}
+  names:
+    - {files: '^phpstorm-stubs-[0-9.]+/(sodium|openssl|hash)/\w+\.php$', match: '^    ?function ((?:sodium_crypto|openssl|hash)_\w+)|^function ((?:sodium_crypto|openssl|hash)_\w+)|define\(["\x27](OPENSSL_(?:CIPHER|ALGO|KEYTYPE)_\w+)["\x27]|^const (OPENSSL_(?:CIPHER|ALGO|KEYTYPE)_\w+)', name: '$1$2$3$4'}
+  file: x.php
+  use: |
+    <?php
+    $x = f({name});
+    $y = {name}($a, $b);
+  also:
+    - openssl openssl_encrypt
+    - openssl openssl_decrypt
+    - openssl openssl_sign
+    - openssl openssl_verify
+    - openssl openssl_digest
+    - openssl openssl_public_encrypt
+    - openssl openssl_private_decrypt
+    - openssl openssl_seal
+    - openssl openssl_open
+    - openssl openssl_pbkdf2
+    - hash hash_file
+    - hash hash_init
+    - hash hash_hmac_file
+    - sodium sodium_crypto_secretbox
+    - sodium sodium_crypto_box
+    - sodium sodium_crypto_sign_detached
+    - sodium sodium_crypto_generichash
+    - sodium sodium_crypto_pwhash
+    - sodium sodium_crypto_auth
+    - sodium sodium_crypto_shorthash
+    - sodium sodium_crypto_scalarmult
+    - sodium sodium_crypto_kx_keypair
+    - sodium sodium_crypto_kdf_derive_from_key
+    - sodium sodium_crypto_stream_xor
+  skip:
+    - {match: ' hash_hmac_algos$', why: a list}
+    - {match: '_keygen$|_bytes$|_update$|_final$|_is_available$|_core_', why: not the choice of an algorithm}
+  min: 43.6
+
+- id: phpseclib
+  language: PHP
+  package: phpseclib 4.0.5
+  sources:
+    - {url: "https://github.com/phpseclib/phpseclib/archive/refs/tags/4.0.5.tar.gz", sha256: cdb470d955b812f0cb55b88594a5b80780a5104668051a65ea1639a1979e62f8}
+  names:
+    - {files: '/phpseclib/Crypt/(?P<name>[A-Z]\w*)\.php$', module: 'phpseclib4\Crypt'}
+  file: x.php
+  use: |
+    <?php
+    use {module}\{name};
+    $x = new {name}($a);
+  min: 92.8
+
+- id: ruby-openssl
+  language: Ruby
+  package: openssl 4.1.0
+  sources:
+    - {url: "https://github.com/ruby/openssl/archive/refs/tags/v4.1.0.tar.gz", sha256: 2f6a780fa45cd371e6d8775bd6823c6ac5d358b8e2c1407e25af5b78e37e4d05}
+  names:
+    - {files: '/ext/openssl/ossl_pkey_\w+\.c$', module: 'OpenSSL::PKey', match: 'rb_define_class_under\(mPKey, "(\w+)"'}
+    - {files: '/ext/openssl/ossl_kdf\.c$', module: 'OpenSSL::KDF', match: 'rb_define_module_function\(mKDF, "(\w+)"'}
+    - {files: '/lib/openssl/digest\.rb$', module: 'OpenSSL::Digest', match: '\b((?:MD[45]|RIPEMD160|SHA\d+))\b'}
+  file: x.rb
+  use: |
+    require "openssl"
+    x = {module}::{name}.new(a)
+    y = {module}.{name}(a)
+  skip:
+    - {match: 'Error$', why: an error}
+  min: 86.6

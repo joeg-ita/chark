@@ -1,0 +1,17 @@
+# The public names of phpseclib 4.0.5. Written by make crypto-apis.
+phpseclib4\Crypt AES
+phpseclib4\Crypt Blowfish
+phpseclib4\Crypt ChaCha20
+phpseclib4\Crypt DES
+phpseclib4\Crypt DH
+phpseclib4\Crypt DSA
+phpseclib4\Crypt EC
+phpseclib4\Crypt Hash
+phpseclib4\Crypt PublicKeyLoader
+phpseclib4\Crypt RC2
+phpseclib4\Crypt RC4
+phpseclib4\Crypt RSA
+phpseclib4\Crypt Rijndael
+phpseclib4\Crypt Salsa20
+phpseclib4\Crypt TripleDES
+phpseclib4\Crypt Twofish

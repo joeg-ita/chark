@@ -14,6 +14,8 @@ make check      # everything a change must pass
 |---|---|
 | `make test`, `make race` | The tests, and the tests with the race detector. |
 | `make cover` | Fails if a package has less than 80% of coverage. |
+| `make crypto-coverage` | How many names of the crypto libraries chark recognizes. With `LIB=openssl` it also lists those that are missing. |
+| `make crypto-apis` | Writes the lists of those names again from the published packages. Uses the network. |
 | `make lint`, `make fmt` | `go vet` and gofmt. |
 | `make image`, `make image-test` | Builds the container image; starts it and makes a scan. |
 | `make helm-test` | Checks the Helm chart against the schemas of Kubernetes, and its configuration with `chark-server`. |

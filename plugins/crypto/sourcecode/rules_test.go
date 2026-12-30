@@ -11,13 +11,13 @@ import (
 
 // Every rule must name something that exists.
 func TestRules(t *testing.T) {
-	kinds := []string{kb.APIHash, kb.APIMAC, kb.APIPBKDF2, kb.APIHKDF, kb.APICipher, kb.APICurve, kb.APIECDH, kb.APIKey, kb.APISignature, kb.APIJWA, kb.APIWeb, kb.APIAny, kb.APISodium, kb.APIPKCS11, kb.APIXML, kb.APIPassword, kb.APISSH, kb.APIRSAScheme, kb.APITLS, kb.APIConst, kb.APISuite, kb.APIGroup}
+	kinds := []string{kb.APIHash, kb.APIMAC, kb.APIPBKDF2, kb.APIHKDF, kb.APICipher, kb.APICurve, kb.APIECDH, kb.APIKey, kb.APISignature, kb.APIJWA, kb.APIWeb, kb.APIAny, kb.APISodium, kb.APIPKCS11, kb.APIXML, kb.APIPassword, kb.APISSH, kb.APIRSAScheme, kb.APITLS, kb.APIConst, kb.APISuite, kb.APIGroup, kb.APIBotan}
 	for lang, rs := range catalog {
 		if _, ok := syntaxes[lang]; !ok {
 			t.Errorf("%s: no syntax", lang)
 		}
 		check := func(name string, r rule) {
-			if r.Alg == "" && r.TLS == "" && r.Mode == "" && r.As == "" && !r.None {
+			if r.Alg == "" && r.TLS == "" && r.Mode == "" && r.As == "" && kb.Service(r.Run) == "" && !r.None {
 				t.Errorf("%s: %s means nothing", lang, name)
 			}
 			for _, alg := range strings.Fields(r.Alg) {
@@ -58,7 +58,17 @@ func TestRules(t *testing.T) {
 			}
 		}
 		for _, p := range slices.Concat(rs.Patterns, rs.Strings) {
-			if !slices.Contains(kinds, p.As) || p.re.NumSubexp() < 1 || p.Name == "" && p.re.NumSubexp() > 1 {
+			if p.As == "" {
+				r := rule{Alg: p.Alg, TLS: p.TLS, Mode: p.Mode}
+				if p.Name != "" || p.Alg+p.TLS+p.Mode+p.Run == "" || p.Run != "" && !slices.Contains(kinds, p.Run) {
+					t.Errorf("%s: pattern %s", lang, p.Match)
+				}
+				if p.Alg+p.TLS+p.Mode != "" && !strings.Contains(p.Alg+p.TLS, "$") {
+					check(p.Match, r)
+				}
+				continue
+			}
+			if p.Alg+p.TLS+p.Mode+p.Run != "" || !slices.Contains(kinds, p.As) || p.re.NumSubexp() < 1 || p.Name == "" && p.re.NumSubexp() > 1 {
 				t.Errorf("%s: pattern %s", lang, p.Match)
 			}
 		}

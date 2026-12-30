@@ -6,6 +6,11 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 
 - Cryptography: `crypto-libraries` knows the algorithms of almost 600 packages, up from the most common ones: every library recognized in the source code, and OpenSSL, GnuTLS, NSS, Libgcrypt, Nettle, libsodium, Mbed TLS and wolfSSL as packages of Debian, Ubuntu, Fedora, Red Hat, SUSE and Alpine. A warning names the packages that seem cryptographic and are not known.
 - Go: `github.com/go-crypt/x`, `github.com/ProtonMail/bcrypt`, `github.com/pjbgf/sha1cd` and the curve of `github.com/go-webauthn/x` are recognized.
+- C and C++: wolfCrypt, the PSA API of Mbed TLS, GnuTLS, Nettle, NSS, PKCS #11, Botan, Crypto++, liboqs, s2n-tls, Qt and GLib are recognized, and almost all the names of OpenSSL, libsodium, Libgcrypt, CNG and CommonCrypto. The functions of the single ciphers say the mode too: `DES_ecb3_encrypt` is `3DES-ECB`, before it was `DES`.
+- C#, PHP, Ruby and Rust: about 100 more libraries, among them ASP.NET Core Data Protection, NSec, Pkcs11Interop, web-token, Laravel, Symfony, Rails, Lockbox, net-ssh, rustls, rcgen, russh, sequoia-openpgp and the post-quantum crates. The [guide](docs/content/guida/crittografia.md) has the list.
+- Rust: `Encryptor<Aes256>` and `Ctr128BE<Aes128>` say the mode: `AES-256-CBC`, `AES-128-CTR`. The ciphers, the hashes and the versions of TLS of the `openssl` crate are all recognized.
+- JavaScript: `schnorr` of noble is `Schnorr`, before it was `EC-secp256k1`; KangarooTwelve, TupleHash, ParallelHash, BLAKE, ristretto255 and decaf448 are recognized.
+- The names of some findings are more precise, so a comparison with a scan of an earlier version can show an algorithm removed and another added in the same place.
 
 ## 0.2.0 (2026-12-29)
 

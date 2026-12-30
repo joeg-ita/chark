@@ -379,6 +379,349 @@ static void f(void) {
 `)
 }
 
+// The libraries of C, with names that are like theirs.
+func TestCLibraries(t *testing.T) {
+	check(t, "openssl.c", `#include <openssl/evp.h>
+static void f(void) {
+    DES_ecb3_encrypt(&in, &out, &a, &b, &c, 1); // want: 3DES-ECB
+    DES_ede3_cbc_encrypt(in, out, n, &a, &b, &c, &iv, 1); // want: 3DES-CBC
+    AES_cfb128_encrypt(in, out, n, &k, iv, &num, 1); // want: AES-CFB
+    AES_wrap_key(&k, NULL, out, in, n); // want: AES-KW
+    EVP_EncryptInit_ex(c, EVP_aes_256_wrap_pad(), NULL, k, NULL); // want: AES-256-KWP
+    EVP_CipherInit(c, EVP_rc2_40_cbc(), k, iv, 1); // want: RC2-CBC
+    EVP_DigestInit(c, EVP_md5_sha1()); // want: MD5, SHA-1
+    EC_KEY_new_by_curve_name(NID_sect233k1); // want: EC-K-233
+    EC_KEY_new_by_curve_name(nid); // want: Curve chosen at run time
+    EC_POINT_mul(g, r, n, NULL, NULL, ctx); // want: EC
+    EC_POINT_free(r); EC_GROUP_get_degree(g); EVP_aes_free(k);
+    ECDSA_do_sign_ex(d, n, a, b, key); // want: ECDSA
+    RSA_padding_add_PKCS1_OAEP(to, n, from, m, p, q); // want: RSA-OAEP
+    RSA_padding_add_PKCS1_type_2(to, n, from, m); // want: RSA-PKCS1-1.5
+    SSL_CTX_new(TLSv1_1_client_method()); // want: TLS 1.1
+    EVP_AEAD_CTX_init(c, EVP_aead_aes_128_gcm_siv(), k, n, 0, NULL); // want: AES-128-GCM-SIV
+    EVP_HPKE_CTX_setup_sender(c, e, &n, m, EVP_hpke_x25519_hkdf_sha256(), k); // want: X25519
+    MLKEM768_encap(ct, ss, pub); // want: ML-KEM-768
+    MLDSA65_sign(sig, key, m, n, NULL, 0); // want: ML-DSA-65
+    crypto_box_easy(c, m, n, no, pk, sk); // want: X25519
+    crypto_pwhash_str(out, p, n, a, b); // want: Argon2
+}
+`)
+	check(t, "embedded.c", `#include "psa/crypto.h"
+static void f(void) {
+    psa_set_key_type(&a, PSA_KEY_TYPE_AES); // want: AES
+    psa_set_key_algorithm(&a, PSA_ALG_GCM); // want: AES-GCM
+    psa_mac_compute(k, PSA_ALG_HMAC(PSA_ALG_SHA_256), m, n, o, l, &z); // want: HMAC-SHA-256, SHA-256
+    psa_sign_hash(k, PSA_ALG_ECDSA_ANY, h, n, s, m, &l); // want: ECDSA
+    psa_status_t s = PSA_ALG_IS_HMAC(a) ? PSA_SUCCESS : PSA_ERROR_NOT_SUPPORTED;
+    mbedtls_aes_crypt_cbc(&c, 1, n, iv, in, out); // want: AES-CBC
+    mbedtls_ecp_group_load(&g, MBEDTLS_ECP_DP_BP384R1); // want: EC-brainpoolP384r1
+    mbedtls_md_info_from_type(MBEDTLS_MD_SHA3_256); // want: SHA3-256
+    mbedtls_aes_init(&c); mbedtls_ssl_config_init(&s); MBEDTLS_MD_CAN_MD5;
+    mbedtls_ssl_conf_min_tls_version(&s, MBEDTLS_SSL_VERSION_TLS1_2); // want: TLS 1.2
+    wc_AesGcmEncrypt(&a, out, in, n, iv, 12, tag, 16, NULL, 0); // want: AES-GCM
+    wc_InitSha3_256(&s, NULL, 0); // want: SHA3-256
+    wc_MakeRsaKey(&k, 3072, WC_RSA_EXPONENT, &rng); // want: RSA-3072
+    wc_RsaPSS_Sign(h, n, o, m, WC_HASH_TYPE_SHA256, g, &k, &rng); // want: RSA-PSS, SHA-256
+    wc_ed25519_sign_msg(m, n, s, &l, &k); // want: Ed25519
+    wc_curve25519_shared_secret(&a, &b, o, &l); // want: X25519
+    wolfTLSv1_2_client_method(); // want: TLS 1.2
+    wc_InitRng(&rng); wc_AesFree(&a);
+    wolfSSL_EVP_aes_128_ctr(); // want: AES-128-CTR
+}
+`)
+	check(t, "other.c", `static void f(void) {
+    sha256_init(&c); aes128_set_encrypt_key(&c, k); // the names of anyone
+    crypto_alloc_shash("x", 0, 0); crypto_auth_user(u); crypto_hash_walk_done(w, 0);
+    gnutls_cipher_init(&h, GNUTLS_CIPHER_AES_256_GCM, &k, &iv); // want: AES-256-GCM
+    gnutls_hash_fast(GNUTLS_DIG_SHA512, p, n, o); // want: SHA-512
+    gnutls_privkey_sign_data2(k, GNUTLS_SIGN_RSA_PSS_SHA256, 0, &d, &s); // want: RSA-PSS-SHA-256
+    gcry_cipher_open(&h, GCRY_CIPHER_TWOFISH, GCRY_CIPHER_MODE_CTR, 0); // want: Twofish-CTR
+    gcry_mac_open(&h, GCRY_MAC_HMAC_SHA256, 0, NULL); // want: HMAC-SHA-256
+    gcry_kdf_derive(p, n, GCRY_KDF_SCRYPT, 0, s, m, 1, l, o); // want: scrypt
+    gcry_sexp_build(&s, NULL, "(genkey (rsa (nbits 4:2048)))"); // want: RSA
+    m.mechanism = CKM_AES_CBC_PAD; // want: AES-CBC
+    CK_MECHANISM d = {CKM_VENDOR_DEFINED, NULL, 0};
+    PK11_HashBuf(SEC_OID_SHA1, o, b, n); // want: SHA-1
+    CERT_Sign(c, SEC_OID_PKCS1_SHA256_WITH_RSA_ENCRYPTION); // want: RSA-PKCS1-1.5-SHA-256
+    OQS_KEM_new(OQS_KEM_alg_ml_kem_768); // want: ML-KEM-768
+    OQS_SIG_new(OQS_SIG_alg_slh_dsa_pure_sha2_128s); // want: SLH-DSA-SHA2-128s
+    s2n_set(S2N_TLS_SIGNATURE_RSA_PSS_RSAE, S2N_TLS13); // want: RSA-PSS, TLS 1.3
+    BCryptHash(BCRYPT_HMAC_SHA256_ALG_HANDLE, k, n, b, m, o, l); // want: HMAC-SHA-256
+    CryptGenKey(p, CALG_RC2, 0, &k); // want: RC2
+    CCCrypt(kCCEncrypt, kCCAlgorithm3DES, kCCOptionECBMode, k, n, NULL, b, m, o, l, &z); // want: 3DES-ECB
+    CCHmac(kCCHmacAlgSHA1, k, n, b, m, o); // want: HMAC-SHA-1
+    g_checksum_new(G_CHECKSUM_MD5); // want: MD5
+    g_compute_hmac_for_data(G_CHECKSUM_SHA256, k, n, d, m); // want: HMAC-SHA-256, SHA-256
+}
+`)
+	check(t, "nettle.c", `#include <nettle/sha2.h>
+static void f(void) {
+    sha256_init(&c); // want: SHA-256
+    hmac_sha512_set_key(&h, n, k); // want: HMAC-SHA-512
+    gcm_aes256_set_key(&g, k); // want: AES-256-GCM
+    aes128_set_encrypt_key(&c, k); // want: AES-128
+    curve25519_mul(q, n, p); // want: X25519
+    sha256_update(&c, n, d); buffer_init(&b); list_encrypt(x);
+}
+`)
+	check(t, "a.cpp", `#include <cryptopp/gcm.h>
+void f() {
+    CryptoPP::SHA256 hash; // want: SHA-256
+    GCM<AES>::Encryption e; // want: AES-GCM
+    CryptoPP::CBC_Mode<CryptoPP::Serpent>::Decryption d; // want: Serpent-CBC
+    PKCS5_PBKDF2_HMAC<SHA1> k; // want: PBKDF2, SHA-1
+    RSASSA_PKCS1v15_SHA_Signer s(key); // want: RSA-PKCS1-1.5-SHA-1
+    SecByteBlock b(16); StringSource x(s, true);
+}
+`)
+	check(t, "b.cpp", `#include <botan/hash.h>
+void f() {
+    auto h = Botan::HashFunction::create("SHA-3(256)"); // want: SHA3-256
+    auto c = Botan::Cipher_Mode::create("AES-128/CBC/PKCS7", Botan::Cipher_Dir::Encryption); // want: AES-128-CBC
+    auto m = Botan::MessageAuthenticationCode::create_or_throw("HMAC(SHA-256)"); // want: HMAC-SHA-256
+    auto n = Botan::KDF::create(name);
+    Botan::RSA_PrivateKey key(rng, 2048); // want: RSA
+    botan_cipher_init(&x, "ChaCha20Poly1305", 0); // want: ChaCha20-Poly1305
+}
+`)
+	check(t, "qt.cpp", `void f() {
+    QCryptographicHash::hash(data, QCryptographicHash::Sha3_256); // want: SHA3-256
+    QCryptographicHash h(QCryptographicHash::Algorithm::Md5); // want: MD5
+    config.setProtocol(QSsl::TlsV1_2); // want: TLS 1.2
+    Qt::Sha1; GCM<AES> x; SHA256 y; HashFunction::create("thing"); Style::Md5;
+}
+`)
+}
+
+// The libraries of .NET, with names that are like theirs.
+func TestCSharpLibraries(t *testing.T) {
+	check(t, "Net.cs", `using System.Security.Cryptography;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.DataProtection;
+class A {
+  void F() {
+    var e = ECDsa.Create(ECCurve.NamedCurves.brainpoolP320r1); // want: EC-brainpoolP320r1, ECDSA
+    var c = CngKey.Create(CngAlgorithm.ECDsaP384); // want: ECDSA-P-384
+    var s = SlhDsa.GenerateKey(SlhDsaAlgorithm.SlhDsaSha2_128s); // want: SLH-DSA, SLH-DSA-SHA2-128s
+    var k = new Kmac256(key); // want: KMAC256
+    var t = SecurityAlgorithms.EcdsaSha256; // want: ECDSA-P-256-SHA-256
+    var u = SecurityAlgorithms.Aes256CbcHmacSha512; // want: AES-256-CBC
+    var v = SecurityAlgorithms.RsaOAEP; var w = SecurityAlgorithms.None; // want: RSA-OAEP
+    var x = Microsoft.IdentityModel.Tokens.SecurityAlgorithms.HmacSha512Signature; // want: HMAC-SHA-512
+    signed.SignedInfo.SignatureMethod = SignedXml.XmlDsigRSASHA256Url; // want: RSA-PKCS1-1.5-SHA-256
+    signed.SignedInfo.CanonicalizationMethod = SignedXml.XmlDsigExcC14NTransformUrl;
+    r.DigestMethod = SignedXml.XmlDsigSHA1Url; // want: SHA-1
+    m = new EncryptionMethod(EncryptedXml.XmlEncAES256Url); // want: AES-256-CBC
+    m = new EncryptionMethod(EncryptedXml.XmlEncTripleDESKeyWrapUrl); // want: 3DES-KW
+    services.AddDataProtection().SetApplicationName("x"); // want: AES-256-CBC, HMAC-SHA-256
+    var o = new Configuration { EncryptionAlgorithm = EncryptionAlgorithm.AES_128_GCM }; // want: AES-128-GCM
+    services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>(); // want: PBKDF2
+    var y = PasswordHasher.VerifyHashedPassword(user, h, p); IPasswordHasher<User> PasswordHasher = z;
+    var p = new CipherSuitesPolicy(new[] { TlsCipherSuite.TLS_AES_256_GCM_SHA384 }); // want: AES-256-GCM, HKDF-SHA-384
+  }
+}
+`)
+	check(t, "Cloud.cs", `using Amazon.KeyManagementService;
+using Azure.Security.KeyVault.Keys.Cryptography;
+using Google.Cloud.Kms.V1;
+class A {
+  void F() {
+    var a = new CreateKeyRequest { KeySpec = KeySpec.ECC_NIST_P384 }; // want: EC-P-384
+    var b = new SignRequest { SigningAlgorithm = SigningAlgorithmSpec.RSASSA_PSS_SHA_256 }; // want: RSA-PSS-SHA-256
+    var c = new GenerateDataKeyRequest { KeySpec = DataKeySpec.AES_256 }; // want: AES-256
+    await client.SignAsync(SignatureAlgorithm.PS256, digest); // want: RSA-PSS-SHA-256
+    await client.WrapKeyAsync(KeyWrapAlgorithm.RsaOaep256, key); // want: RSA-OAEP-SHA-256
+    await keys.CreateRsaKeyAsync(new CreateRsaKeyOptions("k")); // want: RSA
+    var d = CryptoKeyVersion.Types.CryptoKeyVersionAlgorithm.RsaSignPkcs14096Sha512; // want: RSA-PKCS1-1.5-SHA-512
+    var e = KeyUsageType.SIGN_VERIFY; var f = KeyState.Enabled;
+  }
+}
+`)
+	check(t, "Other.cs", `using NSec.Cryptography;
+using Sodium;
+using Jose;
+using OtpNet;
+using JWT.Algorithms;
+using MimeKit.Cryptography;
+using Blake3;
+class A {
+  void F() {
+    var a = AeadAlgorithm.Aes256Gcm; // want: AES-256-GCM
+    var b = SignatureAlgorithm.Ed25519; // want: Ed25519
+    var c = MacAlgorithm.HmacSha256_128; // want: HMAC-SHA-256
+    var d = PasswordBasedKeyDerivationAlgorithm.Argon2id(p); // want: Argon2
+    var e = SecretBox.Create(m, n, k); // want: XSalsa20-Poly1305
+    var f = PasswordHash.ScryptHashString(p); // want: scrypt
+    var g = PublicKeyBox.GenerateKeyPair(); // want: X25519
+    var h = JWT.Encode(p, k, JweAlgorithm.RSA_OAEP_256, JweEncryption.A256GCM); // want: RSA-OAEP-SHA-256, AES-256-GCM
+    var i = new Totp(k, mode: OtpHashMode.Sha256); // want: HMAC-SHA-256
+    var j = new Totp(k); // want: HMAC-SHA-1
+    var l = new RS256Algorithm(pub, priv); // want: RSA-PKCS1-1.5-SHA-256
+    var m = new DkimSigner(k, d, s) { SignatureAlgorithm = DkimSignatureAlgorithm.RsaSha256 }; // want: RSA-PKCS1-1.5-SHA-256
+    var n = Hasher.Hash(x); // want: BLAKE3
+    var o = new Mechanism(CKM.CKM_AES_GCM, x); // want: AES-GCM
+    var q = Argon2.Verify(h, p); // want: Argon2
+    var r = GeneratorUtilities.GetKeyPairGenerator("Ed25519"); // want: Ed25519
+    var s = ECNamedCurveTable.GetByName("secp256k1"); // want: EC-secp256k1
+    var t = SymmetricKeyAlgorithmTag.Aes256; // want: AES-256
+    var u = SecretBox.GenerateNonce(); var v = CompressionAlgorithmTag.Zip;
+  }
+}
+`)
+	check(t, "App.cs", `using App;
+class PasswordHasher {
+  void F() {
+    var a = SignatureAlgorithm.Ed25519; var b = KeySpec.RSA_2048; var c = new Totp(x); var d = Hasher.Hash(x);
+    var e = EncryptionAlgorithm.Aes256; var f = SecretBox.Create(m); var g = new PasswordHasher(); var h = JwsAlgorithm.HS256;
+    var i = KeyType.Rsa; var j = new Secp256k1(); var k = AeadAlgorithm.Aes256Gcm;
+  }
+}
+`)
+}
+
+// The gems of Ruby, with names that are like theirs.
+func TestRubyLibraries(t *testing.T) {
+	check(t, "user.rb", `class User < ApplicationRecord
+  devise :database_authenticatable, :recoverable # want: bcrypt
+  has_secure_password # want: bcrypt
+  has_secure_password :recovery, validations: false # want: bcrypt
+  encrypts :email, deterministic: true # want: AES-256-GCM
+  has_encrypted :phone, :address # want: AES-256-GCM
+  attr_encrypted :ssn, key: :k, algorithm: 'aes-256-cbc' # want: AES-256-CBC
+  blind_index :phone # want: Argon2
+  blind_index :address, algorithm: :pbkdf2_sha256 # want: PBKDF2-HMAC-SHA-256
+  validates :encrypts, presence: true
+  belongs_to :sha256
+  def encrypts; self.encrypts? && x.encrypts(:a); end
+end
+`)
+	check(t, "lib.rb", `require 'json/jwt'
+ALGS = %i[ES256 none]
+JWT.encode(payload, key, :RS512) # want: RSA-PKCS1-1.5-SHA-512
+JWT.decode(token, key, true, algorithms: ALGS) # want: ECDSA-P-256-SHA-256
+JSON::JWT.new(claims).sign(key, :PS256) # want: RSA-PSS-SHA-256
+JSON::JWT.decode(token, key)
+JWE.encrypt(data, key, enc: 'A192GCM', alg: 'A256KW') # want: AES-256-KW, AES-192-GCM
+OpenSSL::Cipher::AES.new(256, :CBC) # want: AES-256-CBC
+OpenSSL::Cipher::AES256.new(:GCM) # want: AES-256-GCM
+OpenSSL::Cipher::AES256.new(mode) # want: AES-256
+OpenSSL::Cipher.new(:"aes-128-ctr") # want: AES-128-CTR
+key.sign_pss('SHA256', data, salt_length: :max, mgf1_hash: 'SHA256') # want: RSA-PSS
+ctx = OpenSSL::SSL::SSLContext.new(:TLSv1_2) # want: TLS 1.2
+OpenSSL::PKey::EC::Group.new('secp384r1') # want: EC-P-384
+ROTP::TOTP.new(secret, issuer: 'x') # want: HMAC-SHA-1
+ROTP::HOTP.new(secret, digest: 'sha512') # want: HMAC-SHA-512
+RbNaCl::AEAD::XChaCha20Poly1305IETF.new(key) # want: XChaCha20-Poly1305
+RbNaCl::Hash.sha256(x); RbNaCl::Random.random_bytes(3) # want: SHA-256
+RbNaCl::PasswordHash.scrypt(p, s, 1, 2) # want: scrypt
+Net::SSH.start(host, user, encryption: %w[aes256-ctr # want: 3DES-CBC, AES-256-CTR, HMAC-SHA-1
+  3des-cbc], hmac: 'hmac-sha1') { }
+cookies.encrypted[:token] = x # want: AES
+cookies.signed.permanent[:id] = 1 # want: HMAC
+cookies[:signed] = 1; cookies.delete(:encrypted)
+ActiveSupport::MessageVerifier.new(secret, digest: 'SHA256') # want: HMAC-SHA-256
+ActiveSupport::KeyGenerator.new(secret, iterations: 1000) # want: PBKDF2
+settings.security[:signature_method] = XMLSecurity::Document::RSA_SHA256 # want: RSA-PKCS1-1.5-SHA-256
+settings.security[:canon] = XMLSecurity::Document::C14N
+uri = 'http://www.w3.org/2001/04/xmlenc#aes128-cbc' # want: AES-128-CBC
+Lockbox.new(key: key, algorithm: 'xchacha20').encrypt(x) # want: XChaCha20
+COSE::Algorithm.by_name('ES384') # want: ECDSA-P-384-SHA-384
+SSHKey.generate(type: 'RSA', bits: 4096) # want: RSA-4096
+ECDSA::Group::Secp256k1.generator # want: EC-secp256k1
+a = cond ? :x:y; b = "a:sha1"; c = { sha256: 1, 'md5': 2 }; d = x % w[1]
+OtherLockbox.new(algorithm: 'aes-gcm'); Style.encrypts :x
+`)
+}
+
+// The libraries of PHP, with names that are like theirs.
+func TestPHPLibraries(t *testing.T) {
+	check(t, "jwt.php", `<?php
+use Lcobucci\JWT\Signer;
+use Lcobucci\JWT\Signer\Rsa\Sha256;
+use Lcobucci\JWT\Signer\Key\InMemory;
+use Jose\Component\Signature\Algorithm\{ES256, PS512, MLDSA65};
+use Jose\Component\Encryption\Algorithm\KeyEncryption\RSAOAEP256;
+use Jose\Component\Encryption\Algorithm\ContentEncryption\A256CBCHS512;
+use Jose\Component\Encryption\JWEBuilder;
+use Jose\Component\KeyManagement\JWKFactory;
+use Cose\Algorithms;
+use Cose\Algorithm\Signature\RSA\RS1;
+use Firebase\JWT\{JWT, Key};
+use Tymon\JWTAuth\Providers\JWT\Provider;
+$c = Configuration::forAsymmetricSigner(new Sha256(), $k, $p); // want: RSA-PKCS1-1.5-SHA-256
+$h = new Signer\Hmac\Sha512(); // want: HMAC-SHA-512
+$e = \Lcobucci\JWT\Signer\Ecdsa\Sha384::create(); // want: ECDSA-SHA-384
+$x = InMemory::plainText('sha256'); $y = new Sha384();
+$m = new AlgorithmManager([new ES256(), new PS512()]); // want: ECDSA-P-256-SHA-256, RSA-PSS-SHA-512
+$q = new MLDSA65(); // want: ML-DSA-65
+$b = new JWEBuilder(new AlgorithmManager([new RSAOAEP256(), new A256CBCHS512()])); // want: RSA-OAEP-SHA-256, AES-256-CBC
+$j = JWKFactory::createRSAKey(4096); // want: RSA-4096
+$j = JWKFactory::createECKey('P-384'); // want: EC-P-384
+$j = $factory->okp('X25519'); // want: X25519
+$a = [Algorithms::COSE_ALGORITHM_ES384, Algorithms::COSE_ALGORITHM_RS1]; // want: ECDSA-P-384-SHA-384
+$a = new RS1(); // want: RSA-PKCS1-1.5-SHA-1
+$t = JWT::encode($payload, $key, 'ES256K'); // want: ECDSA-secp256k1-SHA-256
+$t = JWT::decode($jwt, new Key($pem, 'PS256')); // want: RSA-PSS-SHA-256
+$z = Provider::ALGO_RS512; // want: RSA-PKCS1-1.5-SHA-512
+`)
+	check(t, "crypt.php", `<?php
+use Defuse\Crypto\Crypto;
+use ParagonIE\Halite\KeyFactory;
+use ParagonIE\Halite\Symmetric\Crypto as Symmetric;
+use ParagonIE\Paseto\Protocol\Version4;
+use Illuminate\Support\Facades\{Crypt, Hash};
+use Illuminate\Encryption\Encrypter;
+use Symfony\Component\PasswordHasher\Hasher\{NativePasswordHasher, Pbkdf2PasswordHasher};
+use OTPHP\TOTP;
+use Zend\Crypt\BlockCipher;
+use phpseclib\Crypt\{AES, RSA};
+use Cake\Utility\Security;
+Crypto::encryptWithPassword($m, $p); // want: AES-256-CTR, HMAC-SHA-256, PBKDF2-HMAC-SHA-256
+Symmetric::authenticate($m, $k); // want: BLAKE2b
+Symmetric::encrypt($m, $k); // want: BLAKE2b, Cipher chosen at run time
+KeyFactory::generateEncryptionKeyPair(); // want: X25519
+KeyFactory::loadEncryptionKey($path);
+Version4::sign($m, $k); // want: Ed25519
+Crypt::encryptString($v); // want: AES
+Hash::make($p); // want: bcrypt
+Hash::info($p); $aliases = ['Crypt' => Crypt::class];
+new Encrypter($k, 'AES-256-GCM'); // want: AES-256-GCM
+new Encrypter($k); // want: AES-128-CBC
+new NativePasswordHasher(3, 65536); // want: bcrypt
+new NativePasswordHasher(3, 65536, 4, \PASSWORD_ARGON2ID); // want: Argon2
+new Pbkdf2PasswordHasher('sha256'); // want: PBKDF2-HMAC-SHA-256
+TOTP::create($s, 30, 'sha512'); // want: HMAC-SHA-512
+TOTP::create($s); // want: HMAC-SHA-1
+$otp->setDigest('sha256'); // want: HMAC-SHA-256
+BlockCipher::factory('openssl', ['algo' => 'aes']); // want: AES
+$c = new AES(AES::MODE_CTR); // want: AES-CTR
+$r->setEncryptionMode(RSA::ENCRYPTION_OAEP); // want: RSA-OAEP
+Security::encrypt($m, $k); // want: AES-256-CBC, HMAC-SHA-256
+password_hash($p, PASSWORD_ARGON2I); // want: Argon2
+password_hash($p, null);
+$repository->encrypt($m); $cache->make($k); Style::make('aes');
+`)
+	check(t, "ext.php", `<?php
+sodium_crypto_secretstream_xchacha20poly1305_init_push($k); // want: XChaCha20-Poly1305
+sodium_crypto_kem_mlkem768_keypair(); // want: ML-KEM-768
+sodium_crypto_sign_verify_detached($s, $m, $k); // want: Ed25519
+openssl_sign($d, $s, $k, OPENSSL_ALGO_RMD160); // want: RIPEMD-160
+openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_ED25519]); // want: Ed25519
+openssl_seal($d, $s, $e, [$k], 'aes-256-cbc', $iv); // want: AES-256-CBC
+mcrypt_encrypt(MCRYPT_RIJNDAEL_128, $k, $d, MCRYPT_MODE_CBC); // want: AES
+mcrypt_encrypt(MCRYPT_RIJNDAEL_256, $k, $d, MCRYPT_MODE_CBC);
+stream_socket_enable_crypto($s, true, STREAM_CRYPTO_METHOD_TLSv1_1_CLIENT); // want: TLS 1.1
+stream_socket_enable_crypto($s, true, STREAM_CRYPTO_METHOD_TLS_CLIENT);
+curl_setopt($c, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2); // want: TLS 1.2
+$k = new XMLSecurityKey(XMLSecurityKey::RSA_OAEP_MGF1P, ['type' => 'public']); // want: RSA-OAEP
+$k->addReference($d, \RobRichards\XMLSecLibs\XMLSecurityDSig::SHA1); // want: SHA-1
+$k->setCanonicalMethod(\RobRichards\XMLSecLibs\XMLSecurityDSig::EXC_C14N);
+sodium_memzero($k); Other::RSA_SHA256;
+$user->generatePasswordHash($p); $factory->rsa(2048); $o->setDigest('sha256');
+`)
+}
+
 func TestMatch(t *testing.T) {
 	d := detector{}
 	all := detector{options{Tests: true, Dependencies: true}}
@@ -464,7 +807,7 @@ pyotp.TOTP(s)  # want: HMAC-SHA-1
 pyotp.TOTP(s, digest=hashlib.sha256)  # want: HMAC-SHA-256, SHA-256
 pysodium.crypto_aead_xchacha20poly1305_ietf_encrypt(m)  # want: XChaCha20-Poly1305
 nb.crypto_pwhash_scryptsalsa208sha256_str(m)  # want: scrypt
-nb.crypto_scalarmult_ristretto255(m), nb.crypto_secretbox_NONCEBYTES
+nb.crypto_scalarmult_ristretto255(m), nb.crypto_secretbox_NONCEBYTES # want: ristretto255
 asyncssh.generate_private_key("ssh-ed25519")  # want: Ed25519
 paramiko.RSAKey.generate(3072)  # want: RSA-3072
 oqs.KeyEncapsulation("ML-KEM-768")  # want: ML-KEM-768
@@ -608,4 +951,162 @@ sjcl.encrypt(p, m); // want: AES-CCM, PBKDF2-HMAC-SHA-256
 sig.signatureAlgorithm = 'http://www.w3.org/2000/09/xmldsig#rsa-sha1'; // want: RSA-PKCS1-1.5-SHA-1
 `)
 	check(t, "page.js", "CryptoJS.MD5(m); // want: MD5\nnew JSEncrypt(); // want: RSA-PKCS1-1.5\nBun.password.hash(p); // want: Argon2\nwindow.x.MD5(m); foo.crypto_sign(m); a.register({ algorithm: 'HS256' });\n")
+}
+
+// The names are those of the crates, as published.
+func TestRustLibraries(t *testing.T) {
+	check(t, "tls.rs", `use rustls::crypto::ring::{cipher_suite, kx_group};
+use rustls::{version, ProtocolVersion, SignatureScheme, CipherSuite};
+use native_tls::{Protocol, TlsConnector};
+use rcgen::{KeyPair, PKCS_ECDSA_P384_SHA384, PKCS_ED25519};
+fn f() {
+    let s = [cipher_suite::TLS13_AES_256_GCM_SHA384]; // want: AES-256-GCM, HKDF-SHA-384
+    let c = CipherSuite::TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256; // want: AES-128-GCM, ECDH, RSA-PKCS1-1.5, SHA-256
+    let k = [kx_group::X25519MLKEM768]; // want: ML-KEM-768, X25519
+    let g = kx_group::SECP256R1; // want: ECDH-P-256
+    config.with_protocol_versions(&[&version::TLS13]); // want: TLS 1.3
+    if v == ProtocolVersion::TLSv1_2 {} // want: TLS 1.2
+    let v = vec![SignatureScheme::RSA_PSS_SHA256, // want: RSA-PSS-SHA-256
+        SignatureScheme::ECDSA_NISTP384_SHA384, // want: ECDSA-P-384-SHA-384
+        SignatureScheme::ED25519]; // want: Ed25519
+    b.min_protocol_version(Some(Protocol::Tlsv10)); // want: TLS 1.0
+    let cert = rcgen::generate_simple_self_signed(names); // want: ECDSA-P-256-SHA-256
+    let k = KeyPair::generate_for(&PKCS_ED25519); // want: Ed25519
+    let k = KeyPair::generate_for(&PKCS_ECDSA_P384_SHA384); // want: ECDSA-P-384-SHA-384
+    let p = version::CURRENT; let q = SignatureScheme::Unknown(3); let r = CipherSuite::Unknown(1);
+}
+`)
+	check(t, "openssl.rs", `use openssl::{symm::Cipher, hash::MessageDigest, ssl::SslVersion, pkey::{PKey, Id}, nid::Nid, rsa::{Rsa, Padding}, sha};
+fn f() {
+    let c = Cipher::des_ede3_cfb64(); // want: 3DES-CFB
+    let c = Cipher::camellia_256_cbc(); // want: CAMELLIA-256-CBC
+    let c = Cipher::sm4_ctr(); // want: SM4-CTR
+    let h = MessageDigest::sha3_384(); // want: SHA3-384
+    let h = MessageDigest::ripemd160(); // want: RIPEMD-160
+    b.set_min_proto_version(Some(SslVersion::TLS1_1)); // want: TLS 1.1
+    let k = PKey::generate_ed25519()?; // want: Ed25519
+    if k.id() == Id::X25519 {} // want: X25519
+    r.public_encrypt(d, o, Padding::PKCS1_OAEP); // want: RSA-OAEP
+    let h = sha::Sha256::new(); // want: SHA-256
+    openssl::pkcs5::pbkdf2_hmac(p, s, 1000, h, &mut k); // want: PBKDF2
+    let c = Cipher::from_nid(n); let n = Nid::COMMONNAME; let x = Cipher::describe();
+}
+`)
+	check(t, "aws.rs", `use aws_lc_rs::{signature::{self, RsaKeyPair}, kem::ML_KEM_768, cipher, rsa::OAEP_SHA256_MGF1SHA256, aead};
+fn f() {
+    let a = &signature::ECDSA_P521_SHA512_ASN1; // want: ECDSA-P-521-SHA-512
+    let a = &signature::RSA_PKCS1_2048_8192_SHA256; // want: RSA-PKCS1-1.5-SHA-256
+    let k = RsaKeyPair::from_pkcs8(d); // want: RSA
+    let k = DecapsulationKey::generate(&ML_KEM_768); // want: ML-KEM-768
+    let c = &cipher::AES_256; // want: AES-256
+    let o = &OAEP_SHA256_MGF1SHA256; // want: RSA-OAEP-SHA-256
+    let n = aead::NONCE_LEN; let m = cipher::AES_256_KEY_LEN;
+}
+`)
+	check(t, "crypto.rs", `use aes::{Aes128, Aes256};
+use crypto_box::{SalsaBox, aead::Aead};
+use blake2::{Blake2b256, Digest};
+use curve25519_dalek::ristretto::RistrettoPoint;
+type Enc = cbc::Encryptor<Aes256>; // want: AES-256-CBC
+type Ctr = ctr::Ctr128BE<Aes128>; // want: AES-128-CTR
+fn f() {
+    let b = SalsaBox::new(&p, &s); // want: X25519, XSalsa20-Poly1305
+    let h = Blake2b256::digest(x); // want: BLAKE2b
+    let p = RistrettoPoint::random(&mut rng); // want: ristretto255
+    let k = secp256k1::SecretKey::new(&mut rng); // want: EC-secp256k1
+    let t = ascon_aead::AsconAead128::new(&k); // want: Ascon
+    let c = Encryptor::new(w); let d = zstd::Encoder::new(w);
+}
+`)
+	check(t, "pq.rs", `use libcrux_ml_kem::mlkem768;
+use fips204::ml_dsa_65;
+use fips205::slh_dsa_shake_128s as slh;
+use pqcrypto_kyber::kyber768;
+use oqs::{kem, sig};
+fn f() {
+    let k = mlkem768::generate_key_pair(r); // want: ML-KEM-768
+    let (p, s) = ml_dsa_65::try_keygen()?; // want: ML-DSA-65
+    let (p, s) = slh::try_keygen()?; // want: SLH-DSA-SHAKE-128s
+    let (p, s) = kyber768::keypair(); // want: Kyber
+    let a = kem::Kem::new(kem::Algorithm::MlKem1024); // want: ML-KEM-1024
+    let a = sig::Sig::new(sig::Algorithm::Falcon512); // want: Falcon
+    let n = fips204::Ph::NONE; let m = kem::Algorithm::Other;
+}
+`)
+	check(t, "ssh.rs", `use russh::{cipher, kex, mac, Preferred};
+use ssh_key::{Algorithm, EcdsaCurve};
+fn f() {
+    let p = [kex::CURVE25519, kex::DH_G14_SHA256]; // want: FFDH, X25519
+    let c = [cipher::CHACHA20_POLY1305, cipher::AES_256_CTR]; // want: AES-256-CTR, ChaCha20-Poly1305
+    let m = [mac::HMAC_SHA512_ETM]; // want: HMAC-SHA-512
+    let k = PrivateKey::random(&mut r, Algorithm::Ed25519); // want: Ed25519
+    let n = [cipher::NONE, cipher::CLEAR, kex::NONE, mac::NONE];
+}
+`)
+	check(t, "pgp.rs", `use sequoia_openpgp as openpgp;
+use openpgp::types::{HashAlgorithm, SymmetricAlgorithm};
+use openpgp::cert::prelude::*;
+fn f() {
+    b.set_cipher_suite(CipherSuite::RSA4k); // want: RSA-4096
+    b.set_cipher_suite(CipherSuite::Cv25519); // want: Ed25519, X25519
+    let h = HashAlgorithm::SHA512; // want: SHA-512
+    let s = SymmetricAlgorithm::AES256; // want: AES-256
+    let u = SymmetricAlgorithm::Unencrypted;
+}
+`)
+	check(t, "tokens.rs", `use jwt_simple::prelude::*;
+use josekit::{jws::RS256, jwe::{self, RSA_OAEP_256}};
+use snow::Builder;
+fn f() {
+    let k = HS256Key::generate(); // want: HMAC-SHA-256
+    let k = ES384KeyPair::generate(); // want: ECDSA-P-384-SHA-384
+    let s = RS256.signer_from_pem(k); // want: RSA-PKCS1-1.5-SHA-256
+    let e = RSA_OAEP_256.encrypter_from_pem(k); // want: RSA-OAEP-SHA-256
+    let b = Builder::new("Noise_XX_25519_ChaChaPoly_BLAKE2s".parse()?); // want: BLAKE2s, ChaCha20-Poly1305, X25519
+    let k = orion::aead::SecretKey::default(); // want: XChaCha20-Poly1305
+    let c = Claims::create(d); let n = "Noise_level";
+}
+`)
+	check(t, "hsm.rs", `use cryptoki::mechanism::{Mechanism, MechanismType};
+fn f() {
+    s.sign(&Mechanism::Sha256RsaPkcs, k, d); // want: RSA-PKCS1-1.5-SHA-256
+    s.encrypt(&Mechanism::AesCbcPad(iv), k, d); // want: AES-CBC
+    if m == MechanismType::ECDSA_SHA384 {} // want: ECDSA-SHA-384
+    s.derive(&Mechanism::ConcatenateBaseAndKey(h), k, t);
+}
+`)
+	check(t, "lib.rs", `mod x448;
+mod md5;
+fn f() { x448::x448(k, u); md5::compute(d); let h = sha1_smol::Sha1::new(); } // want: SHA-1
+`)
+	// The same names, of something else.
+	check(t, "other.rs", `use game::{Mechanism, Algorithm, HashAlgorithm, CipherSuite};
+fn f() {
+    let a = Algorithm::Rsa; let b = HashAlgorithm::Fast; let m = Mechanism::Ecdsa; let c = CipherSuite::RSA4k;
+    let x = Encryptor::new(k); let i = Id::X25519; let k = kx_group::X25519; let t = version::TLS12;
+}
+`)
+}
+
+func TestNoble(t *testing.T) {
+	check(t, "a.ts", `import { kt128, kmac256, tuplehash128 } from '@noble/hashes/sha3-addons.js';
+import { blake256 } from '@noble/hashes/blake1.js';
+import { extract } from '@noble/hashes/hkdf.js';
+import { ristretto255 } from '@noble/curves/ed25519.js';
+import { schnorr } from '@noble/curves/secp256k1.js';
+import { chacha12, rngChacha20 } from '@noble/ciphers/chacha.js';
+import { ml_kem768_x25519 } from '@noble/post-quantum/hybrid.js';
+import { randomBytes, bytesToHex } from '@noble/hashes/utils.js';
+import { extract as unzip } from './zip.js';
+const a = kt128(x); // want: KT128
+const b = kmac256(k, x); // want: KMAC256
+const c = tuplehash128([x]); // want: TupleHash128
+const d = blake256(x); // want: BLAKE
+const e = extract(sha, k); // want: HKDF
+const p = ristretto255.Point.BASE; // want: ristretto255
+const s = schnorr.sign(m, k); // want: Schnorr
+const f = chacha12(k, n, x); // want: ChaCha12
+const g = ml_kem768_x25519.keygen(); // want: ML-KEM-768, X25519
+const h = bytesToHex(randomBytes(32)); unzip(h); schnorrkel(h);
+`)
 }

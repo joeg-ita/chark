@@ -199,10 +199,11 @@ libraries:
     provides: [{algorithms: [Argon2]}]
   - ecosystem: nuget
     packages: [NSec.Cryptography]
+    imports: [NSec]
     provides: [{algorithms: [AES-GCM, ChaCha20-Poly1305, X25519, Ed25519, BLAKE2b, SHA-2, HMAC, HKDF, Argon2]}]
   - ecosystem: composer
     packages: [phpseclib/phpseclib]
-    imports: [phpseclib3, phpseclib4]
+    imports: [phpseclib, phpseclib3, phpseclib4]
     provides:
       - algorithms: [AES, 3DES, DES, RC2, RC4, Blowfish, Twofish, MD5, SHA-1, SHA-2, HMAC, PBKDF2, RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP]
       - {since: "3.0.0", algorithms: [DSA, DH, ECDSA, ECDH, Ed25519, X25519, ChaCha20-Poly1305, Salsa20]}
@@ -211,6 +212,7 @@ libraries:
     provides: [{algorithms: [XSalsa20-Poly1305, XChaCha20-Poly1305, ChaCha20-Poly1305, X25519, Ed25519, BLAKE2b]}]
   - ecosystem: composer
     packages: [defuse/php-encryption]
+    imports: [Defuse.Crypto]
     provides: [{algorithms: [AES-CTR, HMAC, HKDF, PBKDF2]}]
   - ecosystem: cargo
     packages: [ring]
@@ -276,6 +278,7 @@ libraries:
     provides: [{algorithms: [ML-DSA-44, ML-DSA-65, ML-DSA-87]}]
   - ecosystem: cargo
     packages: [slh-dsa]
+    imports: [slh_dsa]
     provides: [{algorithms: [SLH-DSA]}]
   - ecosystem: gem
     packages: [rbnacl]
@@ -1170,6 +1173,7 @@ libraries:
       - algorithms: [XSalsa20-Poly1305, X25519, Ed25519, BLAKE2b]
   - ecosystem: npm
     packages: [jsrsasign]
+    imports: [jsrsasign]
     provides:
       - algorithms: [AES, 3DES, MD5, SHA-1, SHA-2, HMAC, PBKDF2, RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP, DSA, ECDSA]
   - ecosystem: npm
@@ -1367,10 +1371,12 @@ libraries:
       - algorithms: [AES-GCM-SIV]
   - ecosystem: cargo
     packages: [aes-siv]
+    imports: [aes_siv]
     provides:
       - algorithms: [AES-SIV]
   - ecosystem: cargo
     packages: [aes-kw]
+    imports: [aes_kw]
     provides:
       - algorithms: [AES-KW]
   - ecosystem: cargo
@@ -1380,18 +1386,22 @@ libraries:
       - algorithms: [Blowfish]
   - ecosystem: cargo
     packages: [twofish]
+    imports: [twofish]
     provides:
       - algorithms: [Twofish]
   - ecosystem: cargo
     packages: [serpent]
+    imports: [serpent]
     provides:
       - algorithms: [Serpent]
   - ecosystem: cargo
     packages: [camellia]
+    imports: [camellia]
     provides:
       - algorithms: [CAMELLIA]
   - ecosystem: cargo
     packages: [cast5]
+    imports: [cast5]
     provides:
       - algorithms: [CAST5]
   - ecosystem: cargo
@@ -1406,10 +1416,12 @@ libraries:
       - algorithms: [RC4]
   - ecosystem: cargo
     packages: [sm3]
+    imports: [sm3]
     provides:
       - algorithms: [SM3]
   - ecosystem: cargo
     packages: [sm4]
+    imports: [sm4]
     provides:
       - algorithms: [SM4]
   - ecosystem: cargo
@@ -1433,10 +1445,12 @@ libraries:
       - algorithms: [Salsa20]
   - ecosystem: cargo
     packages: [xsalsa20poly1305, crypto_secretbox]
+    imports: [xsalsa20poly1305, crypto_secretbox]
     provides:
       - algorithms: [XSalsa20-Poly1305]
   - ecosystem: cargo
     packages: [crypto_box]
+    imports: [crypto_box]
     provides:
       - algorithms: [XSalsa20-Poly1305, X25519]
   - ecosystem: cargo
@@ -1451,6 +1465,7 @@ libraries:
       - algorithms: [BLAKE3]
   - ecosystem: cargo
     packages: [md2]
+    imports: [md2]
     provides:
       - algorithms: [MD2]
   - ecosystem: cargo
@@ -1469,16 +1484,18 @@ libraries:
     provides:
       - algorithms: [RIPEMD-160]
   - ecosystem: cargo
-    packages: [sha-1, sha1_smol, sha1dc]
+    packages: [sha-1, sha1_smol, sha1dc, sha1-checked]
+    imports: [sha1_smol, sha1, sha1_checked]
     provides:
       - algorithms: [SHA-1]
   - ecosystem: cargo
     packages: [sha3, keccak, tiny-keccak]
-    imports: [sha3]
+    imports: [sha3, tiny_keccak]
     provides:
       - algorithms: [SHA-3]
   - ecosystem: cargo
     packages: [whirlpool]
+    imports: [whirlpool]
     provides:
       - algorithms: [Whirlpool]
   - ecosystem: cargo
@@ -1513,10 +1530,12 @@ libraries:
       - algorithms: [scrypt]
   - ecosystem: cargo
     packages: [bcrypt-pbkdf]
+    imports: [bcrypt_pbkdf]
     provides:
       - algorithms: [bcrypt]
   - ecosystem: cargo
     packages: [hmac-sha256, hmac-sha512]
+    imports: [hmac_sha256, hmac_sha512]
     provides:
       - algorithms: [SHA-2, HMAC, HKDF]
   - ecosystem: cargo
@@ -1544,14 +1563,17 @@ libraries:
       - algorithms: [ECDSA-secp256k1, ECDH-secp256k1]
   - ecosystem: cargo
     packages: [ed25519, ed25519-compact]
+    imports: [ed25519_compact]
     provides:
       - algorithms: [Ed25519]
   - ecosystem: cargo
     packages: [curve25519-dalek]
+    imports: [curve25519_dalek]
     provides:
       - algorithms: [X25519, Ed25519]
   - ecosystem: cargo
     packages: [ed448, ed448-goldilocks]
+    imports: [ed448_goldilocks]
     provides:
       - algorithms: [Ed448]
   - ecosystem: cargo
@@ -1569,6 +1591,7 @@ libraries:
       - {since: "8.0.0", algorithms: [Ed25519]}
   - ecosystem: cargo
     packages: [jwt-simple]
+    imports: [jwt_simple]
     provides:
       - algorithms: [HMAC, RSASSA-PKCS1, RSASSA-PSS, ECDSA, Ed25519]
       - {since: "0.13.0", algorithms: [ML-DSA-44, ML-DSA-65, ML-DSA-87]}
@@ -1579,6 +1602,7 @@ libraries:
           DH, ECDSA, ECDH, Ed25519, X25519]
   - ecosystem: cargo
     packages: [boring]
+    imports: [boring]
     provides:
       - algorithms: [AES, 3DES, ChaCha20-Poly1305, MD5, SHA-1, SHA-2, HMAC, RSASSA-PKCS1, RSASSA-PSS, RSAES-PKCS1, RSAES-OAEP, ECDSA, ECDH, Ed25519,
           X25519]
@@ -1591,6 +1615,7 @@ libraries:
       - algorithms: [XSalsa20-Poly1305, XChaCha20-Poly1305, ChaCha20-Poly1305, X25519, Ed25519, BLAKE2b, Argon2, SHA-2, HMAC, AES-GCM, scrypt]
   - ecosystem: cargo
     packages: [libsodium-sys]
+    imports: [libsodium_sys]
     provides:
       - algorithms: [XSalsa20-Poly1305, XChaCha20-Poly1305, ChaCha20-Poly1305, X25519, Ed25519, BLAKE2b, Argon2]
   - ecosystem: cargo
@@ -1604,11 +1629,13 @@ libraries:
       - {since: "0.3.0", algorithms: [ML-KEM-768]}
   - ecosystem: cargo
     packages: [russh]
+    imports: [russh]
     provides:
       - algorithms: [AES, 3DES, ChaCha20-Poly1305, AES-CTR, AES-GCM, HMAC, SHA-1, SHA-2, RSASSA-PKCS1, ECDSA, ECDH, DH, Ed25519, X25519]
       - {since: "0.54.6", algorithms: [ML-KEM-768]}
   - ecosystem: cargo
     packages: [ssh-key]
+    imports: [ssh_key]
     provides:
       - algorithms: [RSASSA-PKCS1, DSA, ECDSA, Ed25519]
   - ecosystem: cargo
@@ -1617,31 +1644,37 @@ libraries:
       - algorithms: [AES-GCM, AES-CBC, AES-CTR, ChaCha20-Poly1305]
   - ecosystem: cargo
     packages: [snow]
+    imports: [snow]
     provides:
       - algorithms: [X25519, AES-GCM, ChaCha20-Poly1305, SHA-2, BLAKE2b, BLAKE2s]
   - ecosystem: cargo
     packages: [orion]
+    imports: [orion]
     provides:
       - algorithms: [ChaCha20-Poly1305, XChaCha20-Poly1305, BLAKE2b, SHA-2, HMAC, HKDF, PBKDF2, Argon2]
       - {since: "0.17.9", algorithms: [ML-KEM-512, ML-KEM-768, ML-KEM-1024]}
       - {since: "0.18.0", algorithms: [ML-DSA-44, ML-DSA-65, ML-DSA-87]}
   - ecosystem: cargo
     packages: [sequoia-openpgp]
+    imports: [sequoia_openpgp]
     provides:
       - algorithms: [AES, 3DES, CAST5, Blowfish, MD5, SHA-1, SHA-2, RIPEMD-160, RSASSA-PKCS1, RSAES-PKCS1, DSA, ElGamal, ECDSA, ECDH, Ed25519, X25519]
       - {since: "2.4.0", algorithms: [ML-KEM-768, ML-KEM-1024, ML-DSA-65, ML-DSA-87, SLH-DSA]}
   - ecosystem: cargo
     packages: [pgp]
+    imports: [pgp]
     provides:
       - algorithms: [AES, 3DES, CAST5, Blowfish, MD5, SHA-1, SHA-2, RIPEMD-160, RSASSA-PKCS1, RSAES-PKCS1, DSA, ElGamal, ECDSA, ECDH, Ed25519, X25519]
       - {since: "0.16.0", algorithms: [ML-KEM-768, ML-KEM-1024, ML-DSA-65, ML-DSA-87, SLH-DSA]}
   - ecosystem: cargo
     packages: [age]
+    imports: [age]
     provides:
       - algorithms: [X25519, ChaCha20-Poly1305, scrypt, HKDF]
       - {since: "0.12.0", algorithms: [ML-KEM-768]}
   - ecosystem: cargo
     packages: [libcrux-chacha20poly1305]
+    imports: [libcrux_chacha20poly1305]
     provides:
       - algorithms: [ChaCha20-Poly1305]
   - ecosystem: cargo
@@ -1650,6 +1683,7 @@ libraries:
       - algorithms: [X25519]
   - ecosystem: cargo
     packages: [libcrux-hkdf]
+    imports: [libcrux_hkdf]
     provides:
       - algorithms: [HKDF]
   - ecosystem: cargo
@@ -1662,6 +1696,7 @@ libraries:
       - algorithms: [Poly1305]
   - ecosystem: cargo
     packages: [libcrux-sha2]
+    imports: [libcrux_sha2]
     provides:
       - algorithms: [SHA-2]
   - ecosystem: cargo
@@ -1674,28 +1709,248 @@ libraries:
       - algorithms: [ECDH, X25519]
   - ecosystem: cargo
     packages: [libcrux-ml-kem, libcrux-kem]
+    imports: [libcrux_ml_kem]
     provides:
       - algorithms: [ML-KEM-512, ML-KEM-768, ML-KEM-1024]
   - ecosystem: cargo
     packages: [libcrux-ml-dsa]
+    imports: [libcrux_ml_dsa]
     provides:
       - algorithms: [ML-DSA-44, ML-DSA-65, ML-DSA-87]
   - ecosystem: cargo
     packages: [pqcrypto-mlkem]
+    imports: [pqcrypto_mlkem]
     provides:
       - algorithms: [ML-KEM-512, ML-KEM-768, ML-KEM-1024]
   - ecosystem: cargo
     packages: [pqcrypto-mldsa]
+    imports: [pqcrypto_mldsa]
     provides:
       - algorithms: [ML-DSA-44, ML-DSA-65, ML-DSA-87]
   - ecosystem: cargo
     packages: [totp-rs, totp-lite, totp-lite_]
+    imports: [totp_rs]
     provides:
       - algorithms: [HMAC, SHA-1, SHA-2]
   - ecosystem: cargo
     packages: [webauthn-rs-core]
     provides:
       - algorithms: [SHA-2, RSASSA-PKCS1, ECDSA, Ed25519]
+  - ecosystem: cargo
+    packages: [blake2b_simd]
+    imports: [blake2b_simd]
+    provides:
+      - algorithms: [BLAKE2b]
+  - ecosystem: cargo
+    packages: [blake2s_simd]
+    imports: [blake2s_simd]
+    provides:
+      - algorithms: [BLAKE2s]
+  - ecosystem: cargo
+    packages: [k12]
+    imports: [k12]
+    provides:
+      - algorithms: [KT128]
+  - ecosystem: cargo
+    packages: [sm2]
+    imports: [sm2]
+    provides:
+      - algorithms: [SM2]
+  - ecosystem: cargo
+    packages: [streebog]
+    imports: [streebog]
+    provides:
+      - algorithms: [Streebog]
+  - ecosystem: cargo
+    packages: [tiger]
+    imports: [tiger]
+    provides:
+      - algorithms: [Tiger]
+  - ecosystem: cargo
+    packages: [ascon-aead, ascon-hash]
+    imports: [ascon_aead, ascon_hash]
+    provides:
+      - algorithms: [Ascon]
+  - ecosystem: cargo
+    packages: [aria]
+    imports: [aria]
+    provides:
+      - algorithms: [ARIA]
+  - ecosystem: cargo
+    packages: [cast6]
+    imports: [cast6]
+    provides:
+      - algorithms: [CAST6]
+  - ecosystem: cargo
+    packages: [idea]
+    imports: [idea]
+    provides:
+      - algorithms: [IDEA]
+  - ecosystem: cargo
+    packages: [rc2]
+    imports: [rc2]
+    provides:
+      - algorithms: [RC2]
+  - ecosystem: cargo
+    packages: [kuznyechik]
+    imports: [kuznyechik]
+    provides:
+      - algorithms: [Kuznyechik]
+  - ecosystem: cargo
+    packages: [magma]
+    imports: [magma]
+    provides:
+      - algorithms: [Magma]
+  - ecosystem: cargo
+    packages: [threefish]
+    imports: [threefish]
+    provides:
+      - algorithms: [Threefish]
+  - ecosystem: cargo
+    packages: [groestl]
+    imports: [groestl]
+    provides:
+      - algorithms: [Groestl]
+  - ecosystem: cargo
+    packages: [skein]
+    imports: [skein]
+    provides:
+      - algorithms: [Skein]
+  - ecosystem: cargo
+    packages: [crypto_kx]
+    imports: [crypto_kx]
+    provides:
+      - algorithms: [X25519, BLAKE2b]
+  - ecosystem: cargo
+    packages: [sha-crypt]
+    imports: [sha_crypt]
+    provides:
+      - algorithms: [SHA-2]
+  - ecosystem: cargo
+    packages: [x448]
+    imports: [x448]
+    provides:
+      - algorithms: [X448]
+  - ecosystem: cargo
+    packages: [schnorrkel]
+    imports: [schnorrkel]
+    provides:
+      - algorithms: [Schnorr]
+  - ecosystem: cargo
+    packages: [blst, bls12_381]
+    imports: [blst, bls12_381]
+    provides:
+      - algorithms: [BLS]
+  - ecosystem: cargo
+    packages: [x-wing]
+    imports: [x_wing]
+    provides:
+      - algorithms: [ML-KEM-768, X25519]
+  - ecosystem: cargo
+    packages: [fips203]
+    imports: [fips203]
+    provides:
+      - algorithms: [ML-KEM-512, ML-KEM-768, ML-KEM-1024]
+  - ecosystem: cargo
+    packages: [fips204]
+    imports: [fips204]
+    provides:
+      - algorithms: [ML-DSA-44, ML-DSA-65, ML-DSA-87]
+  - ecosystem: cargo
+    packages: [fips205]
+    imports: [fips205]
+    provides:
+      - algorithms: [SLH-DSA]
+  - ecosystem: cargo
+    packages: [pqcrypto-kyber, pqc_kyber]
+    imports: [pqcrypto_kyber, pqc_kyber]
+    provides:
+      - algorithms: [Kyber]
+  - ecosystem: cargo
+    packages: [pqcrypto-dilithium]
+    imports: [pqcrypto_dilithium]
+    provides:
+      - algorithms: [Dilithium]
+  - ecosystem: cargo
+    packages: [pqcrypto-sphincsplus]
+    imports: [pqcrypto_sphincsplus]
+    provides:
+      - algorithms: [SPHINCS+]
+  - ecosystem: cargo
+    packages: [pqcrypto-falcon]
+    imports: [pqcrypto_falcon]
+    provides:
+      - algorithms: [Falcon]
+  - ecosystem: cargo
+    packages: [frodo-kem]
+    imports: [frodo_kem]
+    provides:
+      - algorithms: [FrodoKEM]
+  - ecosystem: cargo
+    packages: [libcrux-ed25519]
+    imports: [libcrux_ed25519]
+    provides:
+      - algorithms: [Ed25519]
+  - ecosystem: cargo
+    packages: [josekit]
+    imports: [josekit]
+    provides:
+      - algorithms: [HMAC, RSASSA-PKCS1, RSASSA-PSS, ECDSA, Ed25519, RSAES-OAEP, ECDH, AES-GCM, AES-KW]
+  - ecosystem: cargo
+    packages: [biscuit]
+    imports: [biscuit]
+    provides:
+      - algorithms: [HMAC, RSASSA-PKCS1, RSASSA-PSS, ECDSA, AES-GCM]
+  - ecosystem: cargo
+    packages: [pasetors, rusty_paseto]
+    imports: [pasetors, rusty_paseto]
+    provides:
+      - algorithms: [XChaCha20-Poly1305, BLAKE2b, Ed25519, ECDSA]
+  - ecosystem: cargo
+    packages: [minisign]
+    imports: [minisign]
+    provides:
+      - algorithms: [Ed25519, scrypt, BLAKE2b]
+  - ecosystem: cargo
+    packages: [web-push, ece]
+    imports: [web_push, ece]
+    provides:
+      - algorithms: [ECDH, AES-128-GCM, HKDF]
+  - ecosystem: cargo
+    packages: [dryoc]
+    imports: [dryoc]
+    provides:
+      - algorithms: [X25519, XSalsa20-Poly1305, XChaCha20-Poly1305, Ed25519, Argon2, BLAKE2b, SHA-2]
+  - ecosystem: cargo
+    packages: [cryptoxide]
+    imports: [cryptoxide]
+    provides:
+      - algorithms: [SHA-1, SHA-2, SHA-3, BLAKE2b, BLAKE2s, ChaCha20-Poly1305, X25519, Ed25519, HKDF, PBKDF2, scrypt, HMAC]
+  - ecosystem: cargo
+    packages: [magic-crypt]
+    imports: [magic_crypt]
+    provides:
+      - algorithms: [AES-CBC, DES-CBC]
+  - ecosystem: cargo
+    packages: [libaes]
+    imports: [libaes]
+    provides:
+      - algorithms: [AES-CBC]
+  - ecosystem: cargo
+    packages: [crypto-hash]
+    imports: [crypto_hash]
+    provides:
+      - algorithms: [MD5, SHA-1, SHA-2]
+  - ecosystem: cargo
+    packages: [openidconnect]
+    imports: [openidconnect]
+    provides:
+      - algorithms: [HMAC, RSASSA-PKCS1, RSASSA-PSS, ECDSA, Ed25519]
+  - ecosystem: cargo
+    packages: [rust-crypto]
+    imports: [crypto]
+    provides:
+      - algorithms: [AES, Blowfish, ChaCha20-Poly1305, MD5, SHA-1, SHA-2, HMAC, bcrypt, scrypt, PBKDF2, Ed25519]
   - ecosystem: cargo
     packages: [pkcs5]
     provides:
@@ -1708,11 +1963,73 @@ libraries:
       - {since: "2.2.0", algorithms: [RSASSA-PSS]}
       - {since: "3.5.0", algorithms: [ML-DSA-44, ML-DSA-65, ML-DSA-87]}
   - ecosystem: gem
+    packages: [jwe]
+    imports: [JWE]
+    provides:
+      - algorithms: [AES-GCM, AES-CBC, AES-KW, RSAES-OAEP, RSAES-PKCS1]
+  - ecosystem: gem
+    packages: [paseto]
+    imports: [Paseto]
+    provides:
+      - algorithms: [XChaCha20-Poly1305, Ed25519]
+  - ecosystem: gem
+    packages: [blind_index]
+    imports: [BlindIndex]
+    provides:
+      - algorithms: [Argon2, PBKDF2, scrypt]
+  - ecosystem: gem
+    packages: [strongbox]
+    imports: [Strongbox]
+    provides:
+      - algorithms: [RSAES-PKCS1, AES-CBC]
+  - ecosystem: gem
+    packages: [sshkey]
+    imports: [SSHKey]
+    provides:
+      - algorithms: [RSA, DSA]
+  - ecosystem: gem
+    packages: [hkdf]
+    imports: [HKDF]
+    provides:
+      - algorithms: [HKDF]
+  - ecosystem: gem
+    packages: [web-push, webpush]
+    imports: [WebPush, Webpush]
+    provides:
+      - algorithms: [ECDSA, ECDH, HKDF, AES-GCM]
+  - ecosystem: gem
+    packages: [ecdsa]
+    imports: [ECDSA]
+    provides:
+      - algorithms: [ECDSA]
+  - ecosystem: gem
+    packages: [eth]
+    imports: [Eth]
+    provides:
+      - algorithms: [ECDSA, Keccak-256]
+  - ecosystem: gem
+    packages: [xmlenc]
+    imports: [Xmlenc]
+    provides:
+      - algorithms: [AES-CBC, AES-GCM, 3DES, RSAES-PKCS1, RSAES-OAEP]
+  - ecosystem: gem
+    packages: [authlogic]
+    imports: [Authlogic]
+    provides:
+      - algorithms: [bcrypt, scrypt, SHA-2]
+  - ecosystem: gem
+    packages: [activerecord]
+    imports: [ActiveRecord]
+    provides:
+      - {since: "7.0.0", algorithms: [AES-GCM]}
+  - ecosystem: gem
     packages: [json-jwt]
+    imports: [JSON.JWT]
     provides:
       - algorithms: [HMAC, RSASSA-PKCS1, RSASSA-PSS, ECDSA, RSAES-OAEP, ECDH, AES-GCM, AES-KW]
   - ecosystem: gem
     packages: [jose]
+    imports: [JOSE]
     provides:
       - algorithms: [HMAC, RSASSA-PKCS1, RSASSA-PSS, ECDSA, Ed25519, RSAES-OAEP, ECDH, AES-GCM, AES-KW, X25519, ChaCha20-Poly1305]
   - ecosystem: gem
@@ -1722,11 +2039,13 @@ libraries:
       - algorithms: [MD5, SHA-1, SHA-2, RIPEMD-160]
   - ecosystem: gem
     packages: [net-ssh]
+    imports: [Net.SSH, Net.SCP]
     provides:
       - algorithms: [AES, 3DES, MD5, AES-CTR, AES-GCM, HMAC, SHA-1, SHA-2, RSASSA-PKCS1, ECDSA, ECDH, DH, DSA, Ed25519, X25519]
       - {since: "8.3.0", algorithms: [ML-KEM-768]}
   - ecosystem: gem
     packages: [ssh_data]
+    imports: [SSHData]
     provides:
       - algorithms: [RSASSA-PKCS1, DSA, ECDSA, Ed25519]
   - ecosystem: gem
@@ -1746,6 +2065,7 @@ libraries:
       - algorithms: [bcrypt]
   - ecosystem: gem
     packages: [rotp]
+    imports: [ROTP]
     provides:
       - algorithms: [HMAC, SHA-1, SHA-2]
   - ecosystem: gem
@@ -1763,22 +2083,27 @@ libraries:
       - algorithms: [AES-GCM, AES-CBC, HMAC, PBKDF2, MD5, SHA-1, SHA-2]
   - ecosystem: gem
     packages: [encryptor, symmetric-encryption]
+    imports: [Encryptor, SymmetricEncryption]
     provides:
       - algorithms: [AES-GCM, AES-CBC]
   - ecosystem: gem
     packages: [fernet]
+    imports: [Fernet]
     provides:
       - algorithms: [AES-CBC, HMAC]
   - ecosystem: gem
     packages: [lockbox]
+    imports: [Lockbox]
     provides:
       - algorithms: [AES-GCM, HKDF, XChaCha20-Poly1305, XSalsa20-Poly1305, X25519]
   - ecosystem: gem
     packages: [cose, openssl-signature_algorithm]
+    imports: [COSE]
     provides:
       - algorithms: [RSASSA-PKCS1, RSASSA-PSS, ECDSA, Ed25519]
   - ecosystem: gem
     packages: [ruby-saml, xmldsig]
+    imports: [XMLSecurity]
     provides:
       - algorithms: [SHA-1, SHA-2, RSASSA-PKCS1]
   - ecosystem: gem
@@ -1822,6 +2147,7 @@ libraries:
       - algorithms: [PBKDF2, HMAC]
   - ecosystem: nuget
     packages: [Microsoft.AspNetCore.DataProtection]
+    imports: [Microsoft.AspNetCore.DataProtection]
     provides:
       - algorithms: [AES-CBC, AES-GCM, HMAC]
   - ecosystem: nuget
@@ -1837,16 +2163,84 @@ libraries:
       - {since: "2024.2.0", algorithms: [ChaCha20-Poly1305]}
       - {since: "2025.0.0", algorithms: [ML-KEM-768]}
   - ecosystem: nuget
+    packages: [Microsoft.Extensions.Identity.Core, Microsoft.AspNetCore.Identity]
+    imports: [Microsoft.AspNetCore.Identity]
+    provides:
+      - algorithms: [PBKDF2]
+  - ecosystem: nuget
+    packages: [AWSSDK.KeyManagementService]
+    imports: [Amazon.KeyManagementService]
+    provides:
+      - algorithms: [AES-GCM, RSAES-OAEP, RSASSA-PSS, ECDSA, HMAC]
+  - ecosystem: nuget
+    packages: [Azure.Security.KeyVault.Keys]
+    imports: [Azure.Security.KeyVault.Keys]
+    provides:
+      - algorithms: [RSASSA-PKCS1, RSASSA-PSS, ECDSA, RSAES-OAEP, AES-KW]
+  - ecosystem: nuget
+    packages: [Google.Cloud.Kms.V1]
+    imports: [Google.Cloud.Kms]
+    provides:
+      - algorithms: [AES-GCM, RSAES-OAEP, RSASSA-PSS, ECDSA, HMAC]
+  - ecosystem: nuget
+    packages: [Geralt]
+    imports: [Geralt]
+    provides:
+      - algorithms: [ChaCha20-Poly1305, XChaCha20-Poly1305, X25519, Ed25519, BLAKE2b, Argon2]
+  - ecosystem: nuget
+    packages: [NaCl.Core]
+    imports: [NaCl.Core]
+    provides:
+      - algorithms: [ChaCha20-Poly1305, XChaCha20-Poly1305, ChaCha20, Salsa20, Poly1305]
+  - ecosystem: nuget
+    packages: [JWT]
+    imports: [JWT]
+    provides:
+      - algorithms: [HMAC, RSASSA-PKCS1, ECDSA]
+  - ecosystem: nuget
+    packages: [Certes]
+    imports: [Certes]
+    provides:
+      - algorithms: [ECDSA, RSASSA-PKCS1]
+  - ecosystem: nuget
+    packages: [Blake3]
+    imports: [Blake3]
+    provides:
+      - algorithms: [BLAKE3]
+  - ecosystem: nuget
+    packages: [SauceControl.Blake2Fast]
+    imports: [Blake2Fast]
+    provides:
+      - algorithms: [BLAKE2b, BLAKE2s]
+  - ecosystem: nuget
+    packages: [Secp256k1.Net]
+    imports: [Secp256k1Net]
+    provides:
+      - algorithms: [ECDSA]
+  - ecosystem: nuget
+    packages: [WebPush]
+    imports: [WebPush]
+    provides:
+      - algorithms: [ECDSA, ECDH, AES-GCM]
+  - ecosystem: nuget
+    packages: [LibOQS.NET, Liboqs.NET]
+    imports: [LibOQS.NET]
+    provides:
+      - algorithms: [ML-KEM-768, ML-DSA-65]
+  - ecosystem: nuget
     packages: [jose-jwt]
+    imports: [Jose]
     provides:
       - algorithms: [HMAC, RSASSA-PKCS1, RSASSA-PSS, ECDSA, RSAES-OAEP, ECDH, AES-GCM, AES-KW, PBKDF2]
       - {since: "5.4.0", algorithms: [ML-DSA-44, ML-DSA-65, ML-DSA-87]}
   - ecosystem: nuget
     packages: [Fido2]
+    imports: [Fido2NetLib]
     provides:
       - algorithms: [SHA-2, RSASSA-PKCS1, RSASSA-PSS, ECDSA, Ed25519]
   - ecosystem: nuget
     packages: [Otp.NET]
+    imports: [OtpNet]
     provides:
       - algorithms: [HMAC, SHA-1, SHA-2]
   - ecosystem: nuget
@@ -1863,6 +2257,7 @@ libraries:
       - algorithms: [ECDSA, SHA-2]
   - ecosystem: nuget
     packages: [libsodium, Sodium.Core]
+    imports: [Sodium]
     provides:
       - algorithms: [XSalsa20-Poly1305, XChaCha20-Poly1305, ChaCha20-Poly1305, X25519, Ed25519, BLAKE2b, Argon2]
   - ecosystem: nuget
@@ -1872,10 +2267,12 @@ libraries:
       - algorithms: [bcrypt]
   - ecosystem: nuget
     packages: [Isopoh.Cryptography.Argon2]
+    imports: [Isopoh.Cryptography.Argon2]
     provides:
       - algorithms: [Argon2]
   - ecosystem: nuget
     packages: [Scrypt.NET]
+    imports: [Scrypt]
     provides:
       - algorithms: [scrypt]
   - ecosystem: nuget
@@ -1895,10 +2292,12 @@ libraries:
       - {since: "7.1.0", algorithms: [RSASSA-PSS]}
   - ecosystem: composer
     packages: [lcobucci/jwt]
+    imports: [Lcobucci.JWT]
     provides:
       - algorithms: [HMAC, RSASSA-PKCS1, ECDSA]
   - ecosystem: composer
     packages: [web-token/jwt-library, web-token/jwt-framework]
+    imports: [Jose.Component]
     provides:
       - algorithms: [HMAC, RSASSA-PKCS1, RSASSA-PSS, ECDSA, Ed25519, RSAES-OAEP, ECDH, AES-GCM, AES-KW, X25519]
       - {since: "4.3.0", algorithms: [ML-DSA-44, ML-DSA-65, ML-DSA-87]}
@@ -1916,15 +2315,18 @@ libraries:
       - algorithms: [RSASSA-PKCS1, RSASSA-PSS]
   - ecosystem: composer
     packages: [web-auth/cose-lib]
+    imports: [Cose]
     provides:
       - algorithms: [HMAC, RSASSA-PKCS1, RSASSA-PSS, ECDSA, Ed25519]
       - {since: "4.9.0", algorithms: [ML-DSA-44, ML-DSA-65, ML-DSA-87]}
   - ecosystem: composer
     packages: [robrichards/xmlseclibs]
+    imports: [RobRichards.XMLSecLibs, XMLSecurityKey, XMLSecurityDSig]
     provides:
       - algorithms: [AES-CBC, 3DES, SHA-1, SHA-2, HMAC, RSASSA-PKCS1, RSAES-PKCS1, RSAES-OAEP]
   - ecosystem: composer
     packages: [paragonie/halite]
+    imports: [ParagonIE.Halite]
     provides:
       - algorithms: [X25519, Ed25519, BLAKE2b, Argon2, HKDF]
   - ecosystem: composer
@@ -1933,6 +2335,7 @@ libraries:
       - algorithms: [AES-CBC, 3DES, DES, RC2, PBKDF2, RSASSA-PKCS1, ECDSA, Ed25519, Ed448]
   - ecosystem: composer
     packages: [spomky-labs/otphp, pragmarx/google2fa]
+    imports: [OTPHP, PragmaRX.Google2FA]
     provides:
       - algorithms: [HMAC, SHA-1, SHA-2]
   - ecosystem: composer
@@ -1945,14 +2348,67 @@ libraries:
       - algorithms: [AES, 3DES, CAST5, RSASSA-PKCS1, SHA-1, SHA-2]
   - ecosystem: composer
     packages: [symfony/password-hasher]
+    imports: [Symfony.Component.PasswordHasher]
     provides:
       - algorithms: [bcrypt, Argon2, PBKDF2]
   - ecosystem: composer
+    packages: [symfony/security-core, symfony/security]
+    imports: [Symfony.Component.Security.Core.Encoder]
+    provides:
+      - algorithms: [HMAC, SHA-2]
+  - ecosystem: composer
+    packages: [paragonie/paseto]
+    imports: [ParagonIE.Paseto]
+    provides:
+      - algorithms: [Ed25519, HMAC]
+  - ecosystem: composer
+    packages: [mdanter/ecc, paragonie/ecc, phpecc/phpecc]
+    imports: [Mdanter.Ecc]
+    provides:
+      - algorithms: [ECDSA, ECDH]
+  - ecosystem: composer
+    packages: [adhocore/jwt]
+    imports: [Ahc.Jwt]
+    provides:
+      - algorithms: [HMAC, RSASSA-PKCS1]
+  - ecosystem: composer
+    packages: [namshi/jose]
+    imports: [Namshi.JOSE]
+    provides:
+      - algorithms: [HMAC, RSASSA-PKCS1, ECDSA]
+  - ecosystem: composer
+    packages: [tymon/jwt-auth, php-open-source-saver/jwt-auth]
+    imports: [Tymon.JWTAuth]
+    provides:
+      - algorithms: [HMAC, RSASSA-PKCS1, ECDSA]
+  - ecosystem: composer
+    packages: [laminas/laminas-crypt, zendframework/zend-crypt]
+    imports: [Laminas.Crypt, Zend.Crypt]
+    provides:
+      - algorithms: [AES, HMAC, PBKDF2, scrypt, bcrypt, RSASSA-PKCS1, DH]
+  - ecosystem: composer
+    packages: [simplesamlphp/xml-security]
+    imports: [SimpleSAML.XMLSecurity]
+    provides:
+      - algorithms: [AES-CBC, AES-GCM, 3DES, SHA-1, SHA-2, HMAC, RSASSA-PKCS1, RSAES-OAEP]
+  - ecosystem: composer
+    packages: [cakephp/utility, cakephp/cakephp]
+    imports: [Cake.Utility.Security]
+    provides:
+      - algorithms: [AES-CBC, HMAC]
+  - ecosystem: composer
+    packages: [codeigniter4/framework]
+    imports: [CodeIgniter.Encryption]
+    provides:
+      - algorithms: [AES-CTR, HMAC, HKDF]
+  - ecosystem: composer
     packages: [illuminate/encryption]
+    imports: [Illuminate.Encryption, Illuminate.Support.Facades.Crypt]
     provides:
       - algorithms: [AES-CBC, AES-GCM, HMAC]
   - ecosystem: composer
     packages: [illuminate/hashing]
+    imports: [Illuminate.Hashing, Illuminate.Support.Facades.Hash]
     provides:
       - algorithms: [bcrypt, Argon2]
   - ecosystem: golang
@@ -2448,14 +2904,28 @@ others:
   - ecosystem: cargo
     why: "uses the OpenSSL that it is linked with"
     packages: [openssl, openssl-sys, openssl-macros, native-tls, hyper-tls, tokio-native-tls, openssl-probe]
-    imports: [openssl]
+    imports: [openssl, native_tls]
   - ecosystem: cargo
     why: "uses its provider: ring, aws-lc-rs or another"
     packages: [rustls, rustls-webpki, tokio-rustls, hyper-rustls, rustls-platform-verifier, rustls-platform-verifier-android, rustls-native-certs,
           rustls-tokio-stream, actix-tls, rcgen]
+    imports: [rustls, rcgen]
   - ecosystem: cargo
     why: "uses the crates pqcrypto-*"
     packages: [pqcrypto]
+    imports: [pqcrypto]
+  - ecosystem: cargo
+    why: "modes and message codes of a cipher that is another crate"
+    packages: [cbc, ecb, ctr, cfb-mode, cfb8, ofb, ccm, eax, xts-mode]
+    imports: [cbc, ecb, ctr, cfb_mode, cfb8, ofb, ccm, eax, xts_mode]
+  - ecosystem: cargo
+    why: "uses the TLS that is chosen with it: rustls or the one of the system"
+    packages: [reqwest]
+    imports: [reqwest]
+  - ecosystem: cargo
+    why: "uses the token, or the liboqs, that it is linked with"
+    packages: [cryptoki, cryptoki-sys, oqs, oqs-sys]
+    imports: [cryptoki, oqs]
   - ecosystem: cargo
     why: "uses webauthn-rs-core"
     packages: [webauthn-rs, webauthn-rs-proto, webauthn-attestation-ca]
@@ -2526,9 +2996,11 @@ others:
   - ecosystem: nuget
     why: "uses Bouncy Castle"
     packages: [MimeKit, FluentFTP.BouncyCastle]
+    imports: [MimeKit]
   - ecosystem: nuget
     why: "the algorithms are those of the PKCS #11 token"
     packages: [Pkcs11Interop]
+    imports: [Net.Pkcs11Interop]
   - ecosystem: nuget
     why: "encodes and decodes, without cryptography"
     packages: [System.Formats.Asn1]

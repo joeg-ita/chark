@@ -28,6 +28,7 @@ const (
 	APIPassword  = "password" // the ways to keep a password: pbkdf2_sha256
 	APISSH       = "ssh"      // the types of the keys of SSH
 	APIRSAScheme = "rsa-scheme"
+	APIBotan     = "botan" // the names of Botan: AES-256/GCM, HMAC(SHA-256)
 	APIAny       = "any"
 	APIConst     = "const" // the names of constants and functions: RSASSA_PSS_SHA_256
 	APISuite     = "suite" // a cipher suite
@@ -40,7 +41,7 @@ const (
 // services are the names of what is chosen at run time, those of the Java API if there is one.
 var services = map[string]string{
 	APIHash: "MessageDigest", APIMAC: "Mac", APIPBKDF2: "SecretKeyFactory", APIHKDF: "KDF", APICipher: "Cipher", APICurve: "Curve",
-	APISSH: "KeyPairGenerator", APIPassword: "Password hash", APIRSAScheme: "Signature", APIXML: "Signature", APIAny: "Algorithm", APITLS: "TLS version",
+	APISSH: "KeyPairGenerator", APIPassword: "Password hash", APIRSAScheme: "Signature", APIXML: "Signature", APIAny: "Algorithm", APIBotan: "Algorithm", APITLS: "TLS version",
 	APIECDH: "KeyAgreement", APIKey: "KeyPairGenerator", APISignature: "Signature", APIJWA: "Token algorithm", APIWeb: "Algorithm", APIConst: "Algorithm",
 }
 
@@ -103,7 +104,26 @@ var jwaNames = sync.OnceValue(func() map[string]string {
 })
 
 // short names of OpenSSL and of the languages, in lower case and with -.
-var cipherNames = regexp.MustCompile(`^(?:id-)?(bf|cast5?|des-ede3?|des3|3des|tripledes|aes|rijndael|sm4|aria|camellia|chacha20(?:-ietf)?(?:-poly1305)?|chacha20poly1305|xchacha20(?:-ietf)?-?poly1305|rc4|arcfour|arc4|rc2|des|blowfish|twofish|serpent|idea|seed|gost28147)(?:-|\d|$)`)
+var cipherNames = regexp.MustCompile(`^(?:id-)?(bf|cast5?|des-ede3?|des3|3des|tripledes|aes|rijndael|sm4|aria|camellia|chacha20(?:-ietf)?(?:-poly1305)?|chacha20poly1305|xchacha20(?:-ietf)?-?poly1305|rc4|arcfour|arc4|rc2|des|blowfish|twofish|serpent|idea|seed|gost28147|kuznyechik|magma|rc5|rc6|xtea|cast6|salsa20|xsalsa20)(?:-|\d|$)`)
+
+// cipherForms are other ways to write the end of the name of a cipher.
+var cipherForms = []struct {
+	re *regexp.Regexp
+	to string
+}{
+	{regexp.MustCompile(`-wrap-pad(?:-inv)?$`), "-kwp"},
+	{regexp.MustCompile(`-wrap(?:-inv)?$`), "-kw"},
+	{regexp.MustCompile(`-(?:(cfb)64|(ofb)(?:64|128)|(ctr)128)$`), "-$1$2$3"},
+	{regexp.MustCompile(`-cbc-hmac-(?:sha\d+|md5)(?:-etm)?$`), "-cbc"},
+	{regexp.MustCompile(`-ccm-(?:8|star-no-tag)$`), "-ccm"},
+	{regexp.MustCompile(`-ctr-acpkm(?:-omac)?$`), "-ctr"},
+	{regexp.MustCompile(`^rc2-(?:40|64|128)-`), "rc2-"},
+	{regexp.MustCompile(`^rc5-(?:32-12-16-)?`), "rc5-"},
+	{regexp.MustCompile(`^rc4-(?:40|56|64|hmac-md5)$`), "rc4"},
+	{regexp.MustCompile(`^chacha20-(?:32|64)$`), "chacha20"},
+	{regexp.MustCompile(`^gost28147-.*$`), "gost28147"},
+	{regexp.MustCompile(`^(aes|camellia|aria)-(\d+)-siv-gcm$`), "$1-$2-gcm-siv"},
+}
 
 var blockPrimitives = []string{"block-cipher", "stream-cipher", "ae", "key-wrap"}
 
@@ -122,7 +142,9 @@ func forms(prefix, suffix string, pairs ...string) []naming {
 	return out
 }
 
-const p11Hash = `(SHA_?1|SHA(?:224|256|384|512)|SHA3_(?:224|256|384|512)|MD5|MD2|RIPEMD160)`
+const p11Hash = `(SHA_?1|SHA(?:224|256|384|512|512_224|512_256)|SHA3_(?:224|256|384|512)|MD5|MD2|RIPEMD(?:128|160))`
+
+const p11Cipher = `(AES|DES[23]?|CAMELLIA|ARIA|SEED|RC2|RC4|RC5|CAST|CAST5|CAST128|BLOWFISH|TWOFISH|IDEA|SKIPJACK|GOST28147|CHACHA20|SALSA20)`
 
 var apiNames = map[string][]naming{
 	// The constants, with capital letters, are not a use.
@@ -132,8 +154,11 @@ var apiNames = map[string][]naming{
 		`aead_chacha20poly1305`, "ChaCha20-Poly1305",
 		`aead_aes256gcm`, "AES-256-GCM",
 		`aead_aegis(128l|256)`, "AEGIS-$1",
-		`(?:scalarmult|core)_(?:ristretto255|ed25519)`, "",
+		`(?:scalarmult|core)_ristretto255`, "ristretto255",
+		`(?:scalarmult|core)_ed25519`, "",
 		`box|kx|scalarmult|scalarmult_(?:base|curve25519|curve25519_base)`, "X25519",
+		`pqsign_mldsa(44|65|87)`, "ML-DSA-$1",
+		`pqsign_slhdsa_(sha2|shake)(\d+[sf])`, "SLH-DSA-$1-$2",
 		`sign`, "Ed25519",
 		`pwhash_scryptsalsa208sha256`, "scrypt",
 		`pwhash`, "Argon2",
@@ -143,37 +168,59 @@ var apiNames = map[string][]naming{
 		`auth_hmacsha(256|512)`, "HMAC-SHA-$1",
 		`auth|auth_hmacsha512256`, "HMAC-SHA-512",
 		`onetimeauth`, "Poly1305",
+		`hash_sha3(256|512)`, "SHA3-$1",
+		`xof_shake(128|256)`, "SHAKE$1",
+		`xof_turboshake(128|256)`, "TurboSHAKE$1",
 		`hash_sha(256|512)`, "SHA-$1",
 		`hash`, "SHA-512",
 		`stream_(x?)chacha20`, "${1}ChaCha20",
 		`stream|stream_x?salsa20\d*`, "Salsa20",
 		`kem_mlkem768|kem_xwing`, "ML-KEM-768",
 	),
-	APIPKCS11: forms(`^(?:CKM_|_)?`, `$`,
+	APIPKCS11: forms(`^(?:CK[MK]_|_)?`, `$`,
 		`AES_KEY_WRAP`, "AES-KW",
 		`AES_KEY_WRAP_(?:PAD|KWP|PKCS7)`, "AES-KWP",
 		`AES_CMAC(?:_GENERAL)?`, "AES-CMAC",
 		`AES_GMAC`, "AES-GMAC",
-		`(AES|DES3?|CAMELLIA|ARIA|SEED|RC2|CAST5|CAST128|BLOWFISH|TWOFISH|IDEA)_(ECB|CBC|CTR|OFB|GCM|CCM|CFB)\d*(?:_PAD)?`, "$1-$2",
-		`(AES|DES3?|CAMELLIA|ARIA|SEED|RC2|RC4|CAST5|CAST128|BLOWFISH|TWOFISH|IDEA)(?:_KEY_GEN)?`, "$1",
+		`(?:ECDH|ECDH_X|ECDH_COF)_AES_KEY_WRAP`, "ECDH",
+		`RSA_AES_KEY_WRAP`, "RSAES-OAEP",
+		`DES[23]_(ECB|CBC)(?:_PAD|_ENCRYPT_DATA)?`, "3DES-$1",
+		`(?:DES[23]|3DES)(?:_KEY_GEN|_C?MAC|_C?MAC_GENERAL)?`, "3DES",
+		p11Cipher+`_(ECB|CBC|CTR|OFB|GCM|CCM|CFB|XTS|CTS)\d*(?:_PAD|_ENCRYPT_DATA|_KEY_GEN)?`, "$1-$2",
+		`(CHACHA20|SALSA20)_POLY1305`, "${1}-POLY1305",
+		p11Cipher+`(?:_KEY_GEN|_MAC|_MAC_GENERAL|_XCBC_MAC(?:_96)?|_KEY_WRAP)?`, "$1",
+		`POLY1305(?:_KEY_GEN)?`, "Poly1305",
+		`BLAKE2B(?:_\d+)?(?:_HMAC(?:_GENERAL)?|_KEY_GEN|_KEY_DERIVE)?`, "BLAKE2b",
+		`PBE_\w+`, "PBES1",
 		p11Hash+`_HMAC(?:_GENERAL)?`, "HMAC-$1",
 		p11Hash+`_RSA_PKCS_PSS`, "RSASSA-PSS-$1",
 		p11Hash+`_RSA_PKCS`, "RSASSA-PKCS1-$1",
 		`RSA_PKCS_OAEP(?:_TPM_1_1)?`, "RSAES-OAEP",
 		`RSA_PKCS_PSS`, "RSASSA-PSS",
 		`RSA_PKCS`, "RSASSA-PKCS1",
-		`RSA|RSA_X_509|RSA_\w*KEY_PAIR_GEN`, "RSA",
+		`RSA|RSA_X_509|RSA_9796|(?:SHA1_)?RSA_X9_31|RSA_\w*KEY_PAIR_GEN`, "RSA",
 		`ECDSA_`+p11Hash, "ECDSA-$1",
 		`ECDSA`, "ECDSA",
 		`ECDH1_(?:COFACTOR_)?DERIVE`, "ECDH",
-		`EC(?:DSA)?_KEY_PAIR_GEN|EC`, "EC",
+		`EC(?:DSA)?_KEY_PAIR_GEN(?:_W_EXTRA_BITS)?|EC`, "EC",
+		`EC_MONTGOMERY(?:_KEY_PAIR_GEN)?`, "X25519",
+		`(?:X9_42|EC)_?MQV_DERIVE`, "MQV",
 		`EDDSA|EC_EDWARDS(?:_KEY_PAIR_GEN)?`, "Ed25519",
 		`DSA_`+p11Hash, "DSA-$1",
-		`DSA(?:_KEY_PAIR_GEN|_PARAMETER_GEN)?`, "DSA",
-		`(?:X9_42_)?DH(?:_PKCS)?(?:_KEY_PAIR_GEN|_PARAMETER_GEN|_DERIVE)?`, "DH",
+		`DSA(?:_KEY_PAIR_GEN|_\w*PARAMETER_GEN)?`, "DSA",
+		`(?:X9_42_)?DH(?:_PKCS)?(?:_KEY_PAIR_GEN|_PARAMETER_GEN|_(?:HYBRID_)?DERIVE)?`, "DH",
 		`PKCS5_PBKD2`, "PBKDF2",
 		`HKDF_\w+`, "HKDF",
-		`ML_(KEM|DSA)(?:_KEY_PAIR_GEN)?`, "ML-$1",
+		`(?:HASH_)?ML_(KEM|DSA)(?:_KEY_PAIR_GEN|_SHA\w+)?`, "ML-$1",
+		`(?:HASH_)?SLH_DSA(?:_KEY_PAIR_GEN|_SHA\w+)?`, "SLH-DSA",
+		`HSS(?:_KEY_PAIR_GEN)?`, "LMS",
+		`XMSS(?:MT)?(?:_KEY_PAIR_GEN)?`, "XMSS",
+		`SP800_108_\w+`, "SP800-108",
+		`(?:TLS12_KDF|TLS_KDF|TLS_PRF|TLS12_MAC|TLS_MAC|TLS1[02]?_\w*DERIVE\w*|TLS_\w*DERIVE\w*)`, "TLS-PRF",
+		`GOSTR3410\w*`, "GOST3410",
+		`GOSTR3411\w*`, "GOST3411",
+		`SHAKE_(128|256)_KEY_DERIV\w+`, "SHAKE$1",
+		p11Hash+`_KEY_(?:GEN|DERIVATION|DERIVE)`, "$1",
 		p11Hash, "$1",
 	),
 	APIXML: forms(`(?i)^(?:http://www\.w3\.org/[\w/]*(?:xmldsig|xmlenc)(?:-more|11)?#)?`, `$`,
@@ -200,6 +247,35 @@ var apiNames = map[string][]naming{
 		`(?:ldap_salted_|ldap_|salted_|unsalted_)?(md5|sha1|sha256|sha512)`, "$1",
 		`des_crypt`, "DES",
 		`nthash|lmhash`, "MD4",
+	),
+	APIBotan: forms(`(?i)^`, `$`,
+		`((?:AES|ARIA|CAMELLIA|TWOFISH|SERPENT)-\d+|[a-z0-9-]+)/(GCM-SIV|GCM|CCM|EAX|OCB|SIV|CBC|CFB|XTS)(?:\([\d,]+\))?(?:/\w[\w.]*)?`, "$1-$2",
+		`(?:CTR|CTR-BE)\(([\w-]+)(?:,\d+)?\)`, "$1-CTR",
+		`OFB\(([\w-]+)\)`, "$1-OFB",
+		`HMAC\(([^()]+)\)`, "HMAC-$1",
+		`HKDF(?:-Extract|-Expand)?\((?:HMAC\()?([^()]+)\)*`, "HKDF-$1",
+		`PBKDF2\((?:HMAC\()?([^()]+)\)*`, "PBKDF2-HMAC-$1",
+		`SHA-3\((\d+)\)`, "SHA3-$1",
+		`Keccak-1600(?:\((\d+)\))?`, "Keccak-$1",
+		`(SHAKE)-(128|256)(?:\(\d+\)|-XOF)?`, "$1$2",
+		`(BLAKE2[bs])(?:\(\d+\))?`, "$1",
+		`Skein-512(?:\(.*\))?`, "Skein",
+		`(CMAC|GMAC)\(AES-\d+\)`, "AES-$1",
+		`KMAC-(128|256)(?:\(\d+\))?`, "KMAC$1",
+		`SipHash(?:\([\d,]+\))?`, "SipHash",
+		`SP800-108-\w+\(.*\)`, "SP800-108",
+		`SP800-56[AC]\(.*\)`, "ConcatKDF",
+		`TLS-12-PRF\(.*\)`, "TLS-PRF",
+		`(?:EMSA4|PSSR?|PSS_Raw|PSSR_Raw)\(([^(),]+)[^()]*\)`, "RSASSA-PSS-$1",
+		`(?:EMSA3|EMSA_PKCS1|PKCS1v15|EMSA-PKCS1-v1_5)\(([^(),]+)\)`, "RSASSA-PKCS1-$1",
+		`(?:OAEP|EME1|EME-OAEP)\(([^(),]+)[^()]*(?:\(.*\))?\)`, "RSAES-OAEP-$1",
+		`(?:PKCS1v15|EME-PKCS1-v1_5)`, "RSAES-PKCS1",
+		`EMSA1\(([^()]+)\)`, "$1",
+		`Bcrypt-PBKDF`, "bcrypt",
+		`ChaCha\((?:20|12|8)\)`, "ChaCha20",
+		`(RC4|ARC4|MARK-4)(?:\(\w+\))?`, "RC4",
+		`SHACAL2`, "SHACAL-2",
+		`([\w. -]+)`, "$1",
 	),
 	APIRSAScheme: forms(`^`, `$`,
 		`pkcs1_oaep`, "RSAES-OAEP",
@@ -256,6 +332,9 @@ func API(kind, name string) (Algorithm, bool) {
 				n = r[1] + rest
 				break
 			}
+		}
+		for _, f := range cipherForms {
+			n = f.re.ReplaceAllString(n, f.to)
 		}
 		if rest, ok := strings.CutPrefix(n, "rijndael-"); ok { // the size is that of the block
 			_, mode, _ := strings.Cut(rest, "-")
@@ -314,7 +393,7 @@ func API(kind, name string) (Algorithm, bool) {
 				return a, true
 			}
 		}
-	case APISodium, APIPKCS11, APIXML, APIPassword, APIRSAScheme:
+	case APISodium, APIPKCS11, APIXML, APIPassword, APIRSAScheme, APIBotan:
 		if kind == APISodium && !strings.Contains(name, "_") {
 			return sodium(name)
 		}

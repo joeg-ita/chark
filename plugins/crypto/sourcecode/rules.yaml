@@ -891,7 +891,7 @@ JavaScript:
     otpauth.TOTP: {as: mac, key: [algorithm], default: sha1}
     otpauth.HOTP: {as: mac, key: [algorithm], default: sha1}
     # elliptic curves
-    "@noble/curves/secp256k1.schnorr": EC-secp256k1
+    "@noble/curves/secp256k1.schnorr": Schnorr
     "@noble/curves/ed25519.ed25519ph": Ed25519
     "@noble/curves/ed25519.ed25519ctx": Ed25519
     "@noble/curves/ed448.ed448ph": Ed448
@@ -1119,6 +1119,28 @@ JavaScript:
     - {match: '^_?(crypto_[a-z0-9_]+)$', as: sodium, of: [sodium, nacl]}
     - {match: '^(CKM_\w+)$', as: pkcs11}
     - {match: '^@noble/hashes/[\w-]+\.([a-z0-9_]+)(?:Async)?$', full: true, as: any}
+    - {match: '^@noble/hashes/hkdf\.(?:extract|expand)$', full: true, alg: HKDF}
+    - {match: '^@noble/hashes/blake1\.blake(224|256|384|512)$', full: true, alg: 'BLAKE-$1'}
+    - {match: '^@noble/hashes/sha3-addons\.((?:kmac|tuplehash|parallelhash|turboshake|kt)\d+)(?:xof)?$', full: true, alg: '$1'}
+    - {match: '^@noble/hashes/sha3-addons\.HopMAC(\d+)$', full: true, alg: 'KT$1'}
+    - {match: '^@noble/hashes/sha3\.shake(128|256)_\d+$', full: true, alg: 'SHAKE$1'}
+    - {match: '^@noble/curves/ed25519\.ristretto255\w*$', full: true, alg: ristretto255}
+    - {match: '^@noble/curves/ed448\.decaf448\w*$', full: true, alg: decaf448}
+    - {match: '^@noble/curves/ed448\.(?:E448|ed448_\w+)$', full: true, alg: Ed448}
+    - {match: '^@noble/curves/ed25519\.ed25519_\w+$', full: true, alg: Ed25519}
+    - {match: '^@noble/curves/nist\.p(\d+)_\w+$', full: true, alg: 'EC-P-$1'}
+    - {match: '^@noble/curves/secp256k1\.(?:schnorr|secp256k1)_FROST$', full: true, alg: Schnorr}
+    - {match: '^@noble/curves/secp256k1\.secp256k1_hasher$', full: true, alg: EC-secp256k1}
+    - {match: '^@noble/ciphers/aes\.rngAesCtrDrbg\d+$', full: true, alg: DRBG}
+    - {match: '^@noble/ciphers/chacha\.chacha(8|12)$', full: true, alg: 'ChaCha$1'}
+    - {match: '^@noble/ciphers/chacha\.(?:chacha20orig|hchacha|rngChacha20)$', full: true, alg: ChaCha20}
+    - {match: '^@noble/ciphers/chacha\.rngChacha8$', full: true, alg: ChaCha8}
+    - {match: '^@noble/ciphers/salsa\.hsalsa$', full: true, alg: Salsa20}
+    - {match: '^@noble/ciphers/ff1\.(?:Binary)?FF1$', full: true, alg: AES}
+    - {match: '^@noble/post-quantum/webcrypto\.ml_(kem|dsa)(\d+)$', full: true, alg: 'ML-$1-$2'}
+    - {match: '^@noble/post-quantum/(?:hybrid|webcrypto)\.(?:KitchenSink_)?ml_kem768_x25519$', full: true, alg: ML-KEM-768 X25519}
+    - {match: '^@noble/post-quantum/hybrid\.QSF_ml_kem768_p256$', full: true, alg: ML-KEM-768 ECDH-P-256}
+    - {match: '^@noble/post-quantum/hybrid\.QSF_ml_kem1024_p384$', full: true, alg: ML-KEM-1024 ECDH-P-384}
     - {match: '^@noble/curves/webcrypto\.p(\d+)$', full: true, as: any, name: 'ECDSA-P-$1'}
     - {match: '^@noble/curves/webcrypto\.(ed25519|ed448|x25519|x448)$', full: true, as: any}
     - {match: '^@noble/ciphers/(?:aes|webcrypto)\.(gcm|cbc|ctr|ecb|cfb)$', full: true, as: any, name: 'AES-$1'}
@@ -1406,12 +1428,6 @@ C#:
     RSASignaturePadding.Pkcs1: RSASSA-PKCS1
     RSASignaturePadding.Pss: RSASSA-PSS
     RSAEncryptionPadding.Pkcs1: RSAES-PKCS1
-    ECCurve.NamedCurves.nistP256: P-256
-    ECCurve.NamedCurves.nistP384: P-384
-    ECCurve.NamedCurves.nistP521: P-521
-    ECCurve.NamedCurves.brainpoolP256r1: brainpoolP256r1
-    ECCurve.NamedCurves.brainpoolP384r1: brainpoolP384r1
-    ECCurve.NamedCurves.brainpoolP512r1: brainpoolP512r1
     Rfc2898DeriveBytes: PBKDF2
     Rfc2898DeriveBytes.Pbkdf2: PBKDF2
     KeyDerivation.Pbkdf2: PBKDF2
@@ -1444,26 +1460,6 @@ C#:
     CipherUtilities.GetCipher: {as: "java:Cipher", arg: 0}
     SignerUtilities.GetSigner: {as: "java:Signature", arg: 0}
     MacUtilities.GetMac: {as: "java:Mac", arg: 0}
-    SecurityAlgorithms.HmacSha256: HMAC-SHA-256
-    SecurityAlgorithms.HmacSha256Signature: HMAC-SHA-256
-    SecurityAlgorithms.HmacSha384: HMAC-SHA-384
-    SecurityAlgorithms.HmacSha384Signature: HMAC-SHA-384
-    SecurityAlgorithms.HmacSha512: HMAC-SHA-512
-    SecurityAlgorithms.HmacSha512Signature: HMAC-SHA-512
-    SecurityAlgorithms.RsaSha256: RSASSA-PKCS1-SHA-256
-    SecurityAlgorithms.RsaSha256Signature: RSASSA-PKCS1-SHA-256
-    SecurityAlgorithms.RsaSha384: RSASSA-PKCS1-SHA-384
-    SecurityAlgorithms.RsaSha384Signature: RSASSA-PKCS1-SHA-384
-    SecurityAlgorithms.RsaSha512: RSASSA-PKCS1-SHA-512
-    SecurityAlgorithms.RsaSha512Signature: RSASSA-PKCS1-SHA-512
-    SecurityAlgorithms.RsaSsaPssSha256: RSASSA-PSS-SHA-256
-    SecurityAlgorithms.RsaSsaPssSha256Signature: RSASSA-PSS-SHA-256
-    SecurityAlgorithms.EcdsaSha256: ECDSA-P-256-SHA-256
-    SecurityAlgorithms.EcdsaSha256Signature: ECDSA-P-256-SHA-256
-    SecurityAlgorithms.EcdsaSha384: ECDSA-P-384-SHA-384
-    SecurityAlgorithms.EcdsaSha384Signature: ECDSA-P-384-SHA-384
-    SecurityAlgorithms.EcdsaSha512: ECDSA-P-521-SHA-512
-    SecurityAlgorithms.EcdsaSha512Signature: ECDSA-P-521-SHA-512
     SslProtocols.Ssl3: {tls: SSLv3}
     SecurityProtocolType.Ssl3: {tls: SSLv3}
     SslProtocols.Tls: {tls: TLSv1}
@@ -1485,6 +1481,179 @@ C#:
     Argon2id: Argon2
     Argon2i: Argon2
     Argon2d: Argon2
+    HMACSHA3_384: HMAC-SHA3-384
+    HMACSHA3_384.HashData: HMAC-SHA3-384
+    Kmac128: KMAC128
+    Kmac128.HashData: KMAC128
+    KmacXof128: KMAC128
+    KmacXof128.HashData: KMAC128
+    Kmac256: KMAC256
+    Kmac256.HashData: KMAC256
+    KmacXof256: KMAC256
+    KmacXof256.HashData: KMAC256
+    SP800108HmacCounterKdf: SP800-108
+    SP800108HmacCounterKdf.DeriveBytes: SP800-108
+    DSAOpenSsl: DSA
+    MLKemOpenSsl: ML-KEM
+    MLDsaOpenSsl: ML-DSA
+    SlhDsaOpenSsl: SLH-DSA
+    SlhDsaCng: SLH-DSA
+    CompositeMLDsa: ML-DSA
+    CompositeMLDsa.GenerateKey: ML-DSA
+    CompositeMLDsaCng: ML-DSA
+    ECCurve.CreateFromFriendlyName: {as: curve, arg: 0}
+    Oid.FromFriendlyName: {as: any, arg: 0, quiet: true}
+    GeneratorUtilities.GetKeyPairGenerator: {as: "java:KeyPairGenerator", arg: 0}
+    GeneratorUtilities.GetKeyGenerator: {as: "java:KeyGenerator", arg: 0}
+    AgreementUtilities.GetBasicAgreement: {as: "java:KeyAgreement", arg: 0}
+    WrapperUtilities.GetWrapper: {as: "java:Cipher", arg: 0}
+    Asn1SignatureFactory: {as: "java:Signature", arg: 0}
+    ECNamedCurveTable.GetByName: {as: curve, arg: 0}
+    CustomNamedCurves.GetByName: {as: curve, arg: 0}
+    SecNamedCurves.GetByName: {as: curve, arg: 0}
+    NistNamedCurves.GetByName: {as: curve, arg: 0}
+    Crypto.HashPassword: PBKDF2
+    Crypto.VerifyHashedPassword: PBKDF2
+    BCrypt.EnhancedHashPassword: bcrypt
+    BCrypt.EnhancedVerify: bcrypt
+    Argon2.Hash: Argon2
+    Argon2.Verify: Argon2
+    ScryptEncoder: scrypt
+    Totp: {alg: HMAC, as: mac, arg: 2, key: [mode], default: sha1, of: [using otpnet]}
+    Hotp: {alg: HMAC, as: mac, arg: 1, key: [mode], default: sha1, of: [using otpnet]}
+    OtpHashMode.Sha1: HMAC-SHA-1
+    OtpHashMode.Sha256: HMAC-SHA-256
+    OtpHashMode.Sha512: HMAC-SHA-512
+    VapidHelper.GenerateVapidKeys: EC-P-256
+    WebPushClient: ECDH-P-256 AES-128-GCM
+    Blake2b.ComputeHash: BLAKE2b
+    Blake2b.CreateIncrementalHasher: BLAKE2b
+    Blake2s.ComputeHash: BLAKE2s
+    Blake2s.CreateIncrementalHasher: BLAKE2s
+    Hasher.Hash: {alg: BLAKE3, of: [using blake3]}
+    Hasher.New: {alg: BLAKE3, of: [using blake3]}
+    Secp256k1: {alg: EC-secp256k1, call: true, of: [using secp256k1net]}
+  strings:
+    - {match: '^(http://www\.w3\.org/\S+#\S+)$', as: xml}
+  patterns:
+    - {match: '^(?:.+\.)?ECCurve\.NamedCurves\.(\w+)$', full: true, as: curve}
+    - {match: '^(?:.+\.)?CngAlgorithm\.ECDsa(P\d+)$', full: true, alg: 'ECDSA-$1'}
+    - {match: '^(?:.+\.)?CngAlgorithm\.ECDiffieHellman(P\d+)$', full: true, alg: 'ECDH-$1'}
+    - {match: '^(?:.+\.)?CngAlgorithm\.(ECDsa|ECDiffieHellman|Rsa|MD5|Sha\d+|MLDsa|MLKem|SlhDsa)$', full: true, alg: '$1'}
+    - {match: '^(?:.+\.)?SlhDsaAlgorithm\.SlhDsa(Sha2_|Shake)(\d+[sf])$', full: true, alg: 'SLH-DSA-${1}-$2'}
+    - {match: '^(?:.+\.)?RSAEncryptionPadding\.OaepSHA3_(\d+)$', full: true, alg: 'RSAES-OAEP-SHA3-$1'}
+    - {match: '^(?:.+\.)?KeyDerivationPrf\.HMAC(SHA\d+)$', full: true, alg: 'HMAC-$1'}
+    - {match: '^(?:.+\.)?SecurityAlgorithms\.Hmac(Sha\d+)(?:Signature)?$', full: true, alg: 'HMAC-$1'}
+    - {match: '^(?:.+\.)?SecurityAlgorithms\.Ecdsa(Sha256)(?:Signature)?$', full: true, alg: 'ECDSA-P-256-$1'}
+    - {match: '^(?:.+\.)?SecurityAlgorithms\.Ecdsa(Sha384)(?:Signature)?$', full: true, alg: 'ECDSA-P-384-$1'}
+    - {match: '^(?:.+\.)?SecurityAlgorithms\.Ecdsa(Sha512)(?:Signature)?$', full: true, alg: 'ECDSA-P-521-$1'}
+    - {match: '^(?:.+\.)?SecurityAlgorithms\.Rsa(Sha\d+)(?:Signature)?$', full: true, alg: 'RSASSA-PKCS1-$1'}
+    - {match: '^(?:.+\.)?SecurityAlgorithms\.RsaSsaPss(Sha\d+)(?:Signature)?$', full: true, alg: 'RSASSA-PSS-$1'}
+    - {match: '^(?:.+\.)?SecurityAlgorithms\.(Sha\d+|Ripemd160)(?:Digest)?$', full: true, alg: '$1'}
+    - {match: '^(?:.+\.)?SecurityAlgorithms\.Aes(\d+)CbcHmacSha\d+$', full: true, alg: 'AES-$1-CBC'}
+    - {match: '^(?:.+\.)?SecurityAlgorithms\.Aes(\d+)Gcm$', full: true, alg: 'AES-$1-GCM'}
+    - {match: '^(?:.+\.)?SecurityAlgorithms\.Aes(\d+)Encryption$', full: true, alg: 'AES-$1-CBC'}
+    - {match: '^(?:.+\.)?SecurityAlgorithms\.Aes(\d+)(?:KW|KeyWrap)$', full: true, alg: 'AES-$1-KW'}
+    - {match: '^(?:.+\.)?SecurityAlgorithms\.(?:RsaPKCS1|RsaV15KeyWrap)$', full: true, alg: RSAES-PKCS1}
+    - {match: '^(?:.+\.)?SecurityAlgorithms\.(?:RsaOAEP|RsaOaepKeyWrap)$', full: true, alg: RSAES-OAEP}
+    - {match: '^(?:.+\.)?SecurityAlgorithms\.DesEncryption$', full: true, alg: DES-CBC}
+    - {match: '^(?:.+\.)?SecurityAlgorithms\.EcdhEs(?:A\d+kw)?$', full: true, alg: ECDH}
+    - {match: '^(?:.+\.)?SecurityAlgorithms\.MlDsa(\d+)$', full: true, alg: 'ML-DSA-$1'}
+    - {match: '^(?:.+\.)?JsonWebKeyECTypes\.(\w+)$', full: true, as: curve}
+    - {match: '^(?:.+\.)?SignedXml\.XmlDsigRSA(SHA\d+)Url$', full: true, alg: 'RSASSA-PKCS1-$1'}
+    - {match: '^(?:.+\.)?SignedXml\.XmlDsig(HMAC|)(SHA\d+)Url$', full: true, alg: '${1}-$2'}
+    - {match: '^(?:.+\.)?SignedXml\.XmlDsigDSAUrl$', full: true, alg: DSA-SHA-1}
+    - {match: '^(?:.+\.)?EncryptedXml\.XmlEnc(AES\d+|TripleDES)KeyWrapUrl$', full: true, as: cipher, name: '${1}-kw'}
+    - {match: '^(?:.+\.)?EncryptedXml\.XmlEnc(AES\d+|TripleDES|DES)Url$', full: true, as: cipher, name: '${1}-cbc'}
+    - {match: '^(?:.+\.)?EncryptedXml\.XmlEncRSA15Url$', full: true, alg: RSAES-PKCS1}
+    - {match: '^(?:.+\.)?EncryptedXml\.XmlEncRSAOAEPUrl$', full: true, alg: RSAES-OAEP}
+    - {match: '^(?:.+\.)?EncryptedXml\.XmlEnc(SHA\d+)Url$', full: true, alg: '$1'}
+    - {match: '^AddDataProtection$', alg: AES-256-CBC HMAC-SHA-256, call: true}
+    - {match: '^PasswordHasher$', alg: PBKDF2, generic: true, of: [aspnetcore.identity]}
+    - {match: '^(?:.+\.)?EncryptionAlgorithm\.(AES_\d+_(?:CBC|GCM))$', full: true, alg: '$1', of: [aspnetcore.dataprotection]}
+    - {match: '^(?:.+\.)?ValidationAlgorithm\.HMAC(SHA\d+)$', full: true, alg: 'HMAC-$1', of: [aspnetcore.dataprotection]}
+    - {match: '^(?:.+\.)?AeadAlgorithm\.Aegis128L$', full: true, alg: AEGIS-128L, of: [using nsec]}
+    - {match: '^(?:.+\.)?AeadAlgorithm\.Aegis256$', full: true, alg: AEGIS-256, of: [using nsec]}
+    - {match: '^(?:.+\.)?AeadAlgorithm\.(\w+)$', full: true, as: cipher, of: [using nsec]}
+    - {match: '^(?:.+\.)?(?:HashAlgorithm|MacAlgorithm)\.(Blake2b)_\d+$', full: true, alg: '$1', of: [using nsec]}
+    - {match: '^(?:.+\.)?HashAlgorithm\.(\w+)$', full: true, as: hash, of: [using nsec]}
+    - {match: '^(?:.+\.)?MacAlgorithm\.Hmac(Sha\d+)(?:_\d+)?$', full: true, alg: 'HMAC-$1', of: [using nsec]}
+    - {match: '^(?:.+\.)?KeyDerivationAlgorithm\.Hkdf(Sha\d+)$', full: true, alg: 'HKDF-$1', of: [using nsec]}
+    - {match: '^(?:.+\.)?(?:KeyAgreementAlgorithm|PasswordBasedKeyDerivationAlgorithm)\.(X25519|Argon2id|Scrypt)$', full: true, alg: '$1', of: [using nsec]}
+    - {match: '^(?:.+\.)?SignatureAlgorithm\.(Ed25519)(?:ph)?$', full: true, alg: '$1', of: [using nsec]}
+    - {match: '^(?:.+\.)?SecretBox\.(?:Create|CreateDetached|Open|OpenDetached|GenerateKey)$', full: true, alg: XSalsa20-Poly1305, of: [using sodium]}
+    - {match: '^(?:.+\.)?(?:PublicKeyBox|SealedPublicKeyBox|ScalarMult)\.\w+$', full: true, alg: X25519, of: [using sodium]}
+    - {match: '^(?:.+\.)?PublicKeyAuth\.(?:Generate|Sign|Verify|Convert)\w*$', full: true, alg: Ed25519, of: [using sodium]}
+    - {match: '^(?:.+\.)?GenericHash\.\w+$', full: true, alg: BLAKE2b, of: [using sodium]}
+    - {match: '^(?:.+\.)?ShortHash\.\w+$', full: true, alg: SipHash, of: [using sodium]}
+    - {match: '^(?:.+\.)?OneTimeAuth\.\w+$', full: true, alg: Poly1305, of: [using sodium]}
+    - {match: '^(?:.+\.)?(?:SecretAeadChaCha20Poly1305(?:IETF)?|SecretAead)\.(?:Encrypt|Decrypt)$', full: true, alg: ChaCha20-Poly1305, of: [using sodium]}
+    - {match: '^(?:.+\.)?SecretAeadXChaCha20Poly1305\.(?:Encrypt|Decrypt)$', full: true, alg: XChaCha20-Poly1305, of: [using sodium]}
+    - {match: '^(?:.+\.)?SecretAeadAes\.(?:Encrypt|Decrypt)$', full: true, alg: AES-256-GCM, of: [using sodium]}
+    - {match: '^(?:.+\.)?SecretKeyAuth\.(?:Sign|Verify|GenerateKey|SignHmacSha512|VerifyHmacSha512)$', full: true, alg: HMAC-SHA-512, of: [using sodium]}
+    - {match: '^(?:.+\.)?SecretKeyAuth\.(?:Sign|Verify)HmacSha256$', full: true, alg: HMAC-SHA-256, of: [using sodium]}
+    - {match: '^(?:.+\.)?PasswordHash\.Argon\w+$', full: true, alg: Argon2, of: [using sodium]}
+    - {match: '^(?:.+\.)?PasswordHash\.Scrypt\w+$', full: true, alg: scrypt, of: [using sodium]}
+    - {match: '^(?:.+\.)?CryptoHash\.(?:Hash|Sha512)$', full: true, alg: SHA-512, of: [using sodium]}
+    - {match: '^(?:.+\.)?CryptoHash\.Sha256$', full: true, alg: SHA-256, of: [using sodium]}
+    - {match: '^(?:.+\.)?StreamEncryption\.(?:Encrypt|Decrypt|GenerateKey)$', full: true, alg: XSalsa20, of: [using sodium]}
+    - {match: '^(?:.+\.)?StreamEncryption\.(?:Encrypt|Decrypt)ChaCha20(?:Ietf)?$', full: true, alg: ChaCha20, of: [using sodium]}
+    - {match: '^(?:.+\.)?StreamEncryption\.(?:Encrypt|Decrypt)XChaCha20$', full: true, alg: XChaCha20, of: [using sodium]}
+    - {match: '^(?:.+\.)?(Argon2id|BLAKE2b|ChaCha20Poly1305|ChaCha20|Ed25519|Poly1305|X25519|XChaCha20|XChaCha20Poly1305)\.[A-Z]\w+$', full: true, alg: '$1', of: [using geralt]}
+    - {match: '^(?:.+\.)?MLKEM768\.[A-Z]\w+$', full: true, alg: ML-KEM-768, of: [using geralt]}
+    - {match: '^(X?ChaCha20|X?ChaCha20Poly1305|X?Salsa20)$', alg: '$1', call: true, of: [using nacl.core]}
+    - {match: '^(?:.+\.)?(?:JwsAlgorithm|JweAlgorithm|JweEncryption)\.(\w+)$', full: true, as: jwa, of: [using jose]}
+    - {match: '^HMAC(SHA\d+)Algorithm$', alg: 'HMAC-$1', call: true, of: [using jwt]}
+    - {match: '^((?:RS|ES)(?:256|384|512))Algorithm$', as: jwa, call: true, of: [using jwt]}
+    - {match: '^(?:.+\.)?COSE\.Algorithm\.(\w+)$', full: true, as: jwa}
+    - {match: '^(?:.+\.)?KeyAlgorithm\.((?:RS|ES)\d+)$', full: true, as: jwa, of: [using certes]}
+    - {match: '^(?:.+\.)?SignatureAlgorithm\.(\w+)$', full: true, as: jwa, of: [azure.security.keyvault]}
+    - {match: '^(?:.+\.)?(?:EncryptionAlgorithm|KeyWrapAlgorithm)\.A(\d+)Cbc(?:Pad)?$', full: true, alg: 'AES-$1-CBC', of: [azure.security.keyvault]}
+    - {match: '^(?:.+\.)?(?:EncryptionAlgorithm|KeyWrapAlgorithm)\.A(\d+)(GCM|Gcm|KW)(?:Pad)?$', full: true, alg: 'AES-$1-$2', of: [azure.security.keyvault]}
+    - {match: '^(?:.+\.)?(?:EncryptionAlgorithm|KeyWrapAlgorithm)\.Rsa15$', full: true, alg: RSAES-PKCS1, of: [azure.security.keyvault]}
+    - {match: '^(?:.+\.)?(?:EncryptionAlgorithm|KeyWrapAlgorithm)\.RsaOaep$', full: true, alg: RSAES-OAEP-SHA-1, of: [azure.security.keyvault]}
+    - {match: '^(?:.+\.)?(?:EncryptionAlgorithm|KeyWrapAlgorithm)\.RsaOaep256$', full: true, alg: RSAES-OAEP-SHA-256, of: [azure.security.keyvault]}
+    - {match: '^(?:.+\.)?KeyCurveName\.(P\d+K?)$', full: true, as: curve, of: [azure.security.keyvault]}
+    - {match: '^(?:.+\.)?KeyType\.(Rsa|Ec)(?:Hsm)?$', full: true, alg: '$1', of: [azure.security.keyvault]}
+    - {match: '^CreateRsaKey(?:Async|Options)?$', alg: RSA, call: true, of: [azure.security.keyvault]}
+    - {match: '^CreateEcKey(?:Async|Options)?$', alg: EC, call: true, of: [azure.security.keyvault]}
+    - {match: '^(?:.+\.)?(?:KeySpec|CustomerMasterKeySpec|DataKeyPairSpec|WrappingKeySpec)\.ECC_NIST_(P\d+)$', full: true, as: curve, of: [amazon.keymanagement]}
+    - {match: '^(?:.+\.)?(?:KeySpec|CustomerMasterKeySpec|DataKeyPairSpec|WrappingKeySpec)\.ECC_SECG_P256K1$', full: true, alg: EC-secp256k1, of: [amazon.keymanagement]}
+    - {match: '^(?:.+\.)?(?:KeySpec|CustomerMasterKeySpec|DataKeyPairSpec|WrappingKeySpec)\.ECC_NIST_EDWARDS25519$', full: true, alg: Ed25519, of: [amazon.keymanagement]}
+    - {match: '^(?:.+\.)?(?:KeySpec|CustomerMasterKeySpec|DataKeyPairSpec|WrappingKeySpec)\.RSA_(\d+)$', full: true, alg: 'RSA-$1', of: [amazon.keymanagement]}
+    - {match: '^(?:.+\.)?(?:KeySpec|CustomerMasterKeySpec|DataKeyPairSpec|WrappingKeySpec)\.HMAC_(\d+)$', full: true, alg: 'HMAC-SHA-$1', of: [amazon.keymanagement]}
+    - {match: '^(?:.+\.)?(?:KeySpec|CustomerMasterKeySpec|DataKeyPairSpec|WrappingKeySpec)\.(ML_(?:DSA|KEM)_\d+|SM2)$', full: true, alg: '$1', of: [amazon.keymanagement]}
+    - {match: '^(?:.+\.)?(?:KeySpec|CustomerMasterKeySpec|EncryptionAlgorithmSpec)\.SYMMETRIC_DEFAULT$', full: true, alg: AES-256-GCM, of: [amazon.keymanagement]}
+    - {match: '^(?:.+\.)?DataKeySpec\.(AES_\d+)$', full: true, alg: '$1', of: [amazon.keymanagement]}
+    - {match: '^(?:.+\.)?(?:EncryptionAlgorithmSpec|AlgorithmSpec)\.(RSAES_OAEP_SHA_\d+)$', full: true, alg: '$1', of: [amazon.keymanagement]}
+    - {match: '^(?:.+\.)?AlgorithmSpec\.RSAES_PKCS1_V1_5$', full: true, alg: RSAES-PKCS1, of: [amazon.keymanagement]}
+    - {match: '^(?:.+\.)?MacAlgorithmSpec\.(HMAC_SHA_\d+)$', full: true, alg: '$1', of: [amazon.keymanagement]}
+    - {match: '^(?:.+\.)?SigningAlgorithmSpec\.RSASSA_PKCS1_V1_5_(SHA_\d+)$', full: true, alg: 'RSASSA-PKCS1-$1', of: [amazon.keymanagement]}
+    - {match: '^(?:.+\.)?SigningAlgorithmSpec\.((?:RSASSA_PSS|ECDSA)_SHA_\d+)$', full: true, alg: '$1', of: [amazon.keymanagement]}
+    - {match: '^(?:.+\.)?SigningAlgorithmSpec\.ED25519_\w+$', full: true, alg: Ed25519, of: [amazon.keymanagement]}
+    - {match: '^(?:.+\.)?SigningAlgorithmSpec\.ML_DSA_SHAKE_256$', full: true, alg: ML-DSA, of: [amazon.keymanagement]}
+    - {match: '^(?:.+\.)?CryptoKeyVersionAlgorithm\.(Aes\d+)(Cbc|Ctr|Gcm|Kwp)$', full: true, as: cipher, name: '$1-$2', of: [google.cloud.kms]}
+    - {match: '^(?:.+\.)?CryptoKeyVersionAlgorithm\.EcSignP(\d+)(Sha\d+)$', full: true, alg: 'ECDSA-P-$1-$2', of: [google.cloud.kms]}
+    - {match: '^(?:.+\.)?CryptoKeyVersionAlgorithm\.EcSignSecp256K1Sha256$', full: true, alg: ECDSA-secp256k1-SHA-256, of: [google.cloud.kms]}
+    - {match: '^(?:.+\.)?CryptoKeyVersionAlgorithm\.EcSignEd25519$', full: true, alg: Ed25519, of: [google.cloud.kms]}
+    - {match: '^(?:.+\.)?CryptoKeyVersionAlgorithm\.Hmac(Sha\d+)$', full: true, alg: 'HMAC-$1', of: [google.cloud.kms]}
+    - {match: '^(?:.+\.)?CryptoKeyVersionAlgorithm\.RsaDecryptOaep\d{4}(Sha\d+)$', full: true, alg: 'RSAES-OAEP-$1', of: [google.cloud.kms]}
+    - {match: '^(?:.+\.)?CryptoKeyVersionAlgorithm\.RsaSignPss\d{4}(Sha\d+)$', full: true, alg: 'RSASSA-PSS-$1', of: [google.cloud.kms]}
+    - {match: '^(?:.+\.)?CryptoKeyVersionAlgorithm\.RsaSignPkcs1\d{4}(Sha\d+)$', full: true, alg: 'RSASSA-PKCS1-$1', of: [google.cloud.kms]}
+    - {match: '^(?:.+\.)?CryptoKeyVersionAlgorithm\.PqSignMlDsa(\d\d)(?:ExternalMu)?$', full: true, alg: 'ML-DSA-$1', of: [google.cloud.kms]}
+    - {match: '^(?:.+\.)?CryptoKeyVersionAlgorithm\.MlKem(\d+)$', full: true, alg: 'ML-KEM-$1', of: [google.cloud.kms]}
+    - {match: '^(?:.+\.)?CryptoKeyVersionAlgorithm\.GoogleSymmetricEncryption$', full: true, alg: AES-256-GCM, of: [google.cloud.kms]}
+    - {match: '^(CK[MK]_\w+)$', as: pkcs11}
+    - {match: '^(?:.+\.)?DkimSignatureAlgorithm\.Rsa(Sha\d+)$', full: true, alg: 'RSASSA-PKCS1-$1', of: [using mimekit]}
+    - {match: '^(?:.+\.)?DkimSignatureAlgorithm\.Ed25519Sha256$', full: true, alg: Ed25519, of: [using mimekit]}
+    - {match: '^(?:.+\.)?DigestAlgorithm\.(\w+)$', full: true, as: hash, of: [using mimekit]}
+    - {match: '^(?:.+\.)?EncryptionAlgorithm\.(\w+)$', full: true, as: any, of: [using mimekit]}
+    - {match: '^(?:.+\.)?(?:SymmetricKeyAlgorithmTag|HashAlgorithmTag|PublicKeyAlgorithmTag)\.(?:Rsa)(?:General|Encrypt|Sign)$', full: true, alg: RSA}
+    - {match: '^(?:.+\.)?(?:SymmetricKeyAlgorithmTag|HashAlgorithmTag|PublicKeyAlgorithmTag)\.(\w+)$', full: true, as: any}
+    - {match: '^(?:.+\.)?(?:MLDsaParameters|MLKemParameters)\.(ml_(?:dsa|kem)_\d+)(?:_with_sha512)?$', full: true, alg: '$1'}
+    - {match: '^(?:.+\.)?SlhDsaParameters\.(slh_dsa_(?:sha2|shake)_\d+[sf])(?:_with_\w+)?$', full: true, alg: '$1'}
+    - {match: '^(?:.+\.)?(?:KemAlgorithm|SigAlgorithm)\.(\w+)$', full: true, as: any, of: [using liboqs]}
+    - {match: '^(?:.+\.)?TlsCipherSuite\.(TLS_\w+)$', full: true, as: suite}
 
 Go: # what needs an argument, or is only in the source: the rest is in go.yaml of internal/kb
   names:
@@ -1720,6 +1889,365 @@ Rust:
     sodiumoxide.crypto.box_: X25519
     sodiumoxide.crypto.sign: Ed25519
     sodiumoxide.crypto.pwhash: Argon2
+    aes_siv.siv.Aes128Siv: AES-SIV
+    aes_siv.siv.Aes256Siv: AES-SIV
+    aes_siv.Aes128SivAead: AES-SIV
+    aes_siv.Aes256SivAead: AES-SIV
+    blake2.Blake2b256: BLAKE2b
+    blake2.Blake2b128: BLAKE2b
+    blake2.Blake2bMac: BLAKE2b
+    blake2.Blake2bMac512: BLAKE2b
+    blake2.Blake2s: BLAKE2s
+    blake2.Blake2s128: BLAKE2s
+    blake2.Blake2sMac: BLAKE2s
+    blake2.Blake2sMac256: BLAKE2s
+    blake2b_simd.blake2b: BLAKE2b
+    blake2b_simd.Params: BLAKE2b
+    blake2b_simd.State: BLAKE2b
+    blake2s_simd.blake2s: BLAKE2s
+    blake2s_simd.Params: BLAKE2s
+    blake2s_simd.State: BLAKE2s
+    sha3.Sha3_224: SHA3-224
+    sha3.Keccak224: Keccak-224
+    sha3.Keccak384: Keccak-384
+    sha3.Keccak512: Keccak-512
+    sha2.Sha512_224: SHA-512/224
+    sha1_smol.Sha1: SHA-1
+    sha1_smol: SHA-1
+    md2.Md2: MD2
+    ripemd.Ripemd128: RIPEMD-128
+    ripemd.Ripemd256: RIPEMD-256
+    k12.Kt128: KT128
+    k12.Kt256: KT256
+    k12.KangarooTwelve: KT128
+    sm2: SM2
+    sm3.Sm3: SM3
+    sm4.Sm4: SM4
+    streebog.Streebog256: Streebog
+    streebog.Streebog512: Streebog
+    whirlpool.Whirlpool: Whirlpool
+    tiger.Tiger: Tiger
+    ascon_aead: Ascon
+    ascon_hash: Ascon
+    aes_kw: AES-KW
+    aria.Aria128: ARIA-128
+    aria.Aria192: ARIA-192
+    aria.Aria256: ARIA-256
+    camellia.Camellia128: CAMELLIA-128
+    camellia.Camellia192: CAMELLIA-192
+    camellia.Camellia256: CAMELLIA-256
+    cast5.Cast5: CAST5
+    cast6.Cast6: CAST6
+    idea.Idea: IDEA
+    rc2.Rc2: RC2
+    serpent.Serpent: Serpent
+    twofish.Twofish: Twofish
+    kuznyechik.Kuznyechik: Kuznyechik
+    magma.Magma: Magma
+    threefish.Threefish256: Threefish
+    threefish.Threefish512: Threefish
+    threefish.Threefish1024: Threefish
+    des.TdesEde2: 3DES
+    des.TdesEee3: 3DES
+    des.TdesEee2: 3DES
+    chacha20.ChaCha8: ChaCha8
+    chacha20.ChaCha12: ChaCha12
+    chacha20poly1305.XChaCha20Poly1305: XChaCha20-Poly1305
+    salsa20.XSalsa20: XSalsa20
+    xsalsa20poly1305.XSalsa20Poly1305: XSalsa20-Poly1305
+    crypto_secretbox.XSalsa20Poly1305: XSalsa20-Poly1305
+    crypto_secretbox.XChaCha20Poly1305: XChaCha20-Poly1305
+    crypto_box.SalsaBox: X25519 XSalsa20-Poly1305
+    crypto_box.ChaChaBox: X25519 XChaCha20-Poly1305
+    crypto_box.SecretKey: X25519
+    crypto_kx.Keypair: X25519
+    bcrypt_pbkdf: bcrypt
+    sha_crypt.sha512_crypt: SHA-512
+    sha_crypt.sha256_crypt: SHA-256
+    scrypt.Scrypt: scrypt
+    hmac_sha256.HMAC: HMAC-SHA-256
+    hmac_sha256.Hash: SHA-256
+    hmac_sha256.HKDF: HKDF-SHA-256
+    hmac_sha512.HMAC: HMAC-SHA-512
+    hmac_sha512.Hash: SHA-512
+    ed25519_compact: Ed25519
+    ed448_goldilocks: Ed448
+    x448: X448
+    schnorrkel: Schnorr
+    k256.schnorr: Schnorr
+    p521.ecdh: ECDH-P-521
+    secp256k1.ecdsa: ECDSA-secp256k1
+    secp256k1.ecdh: ECDH-secp256k1
+    secp256k1.schnorr: Schnorr
+    secp256k1.Keypair: EC-secp256k1
+    secp256k1.SecretKey: EC-secp256k1
+    blst.min_pk: BLS
+    blst.min_sig: BLS
+    bls12_381: BLS
+    curve25519_dalek.montgomery: X25519
+    curve25519_dalek.ristretto: ristretto255
+    x_wing: ML-KEM-768 X25519
+    hpke.kem.DhP521HkdfSha512: ECDH-P-521
+    hpke.kem.MlKem768: ML-KEM-768
+    hpke.kem.MlKem1024: ML-KEM-1024
+    hpke.kem.MlKem768P256: ML-KEM-768 ECDH-P-256
+    hpke.kem.MlKem1024P384: ML-KEM-1024 ECDH-P-384
+    openssl.dsa.Dsa.generate: {alg: DSA, size: 0}
+    openssl.dsa.Dsa: DSA
+    openssl.dh.Dh: DH
+    openssl.ecdsa.EcdsaSig: ECDSA
+    openssl.aes.wrap_key: AES-KW
+    openssl.aes.unwrap_key: AES-KW
+    openssl.aes.aes_ige: AES
+    openssl.pkcs5.pbkdf2_hmac: PBKDF2
+    openssl.pkcs5.scrypt: scrypt
+    openssl.rsa.Rsa.generate_with_e: {alg: RSA, size: 0}
+    openssl.kdf.argon2id: Argon2
+    openssl.kdf.argon2i: Argon2
+    openssl.kdf.argon2d: Argon2
+    openssl.kdf.hkdf: HKDF
+    openssl.hash.hmac_sha1: HMAC-SHA-1
+    openssl.hash.hmac_sha256: HMAC-SHA-256
+    openssl.hash.hmac_sha512: HMAC-SHA-512
+    aws_lc_rs.digest.SHA224: SHA-224
+    aws_lc_rs.aead.AES_128_GCM_SIV: AES-128-GCM-SIV
+    aws_lc_rs.aead.AES_192_GCM: AES-192-GCM
+    aws_lc_rs.aead.AES_256_GCM_SIV: AES-256-GCM-SIV
+    aws_lc_rs.agreement.ECDH_P521: ECDH-P-521
+    aws_lc_rs.hmac.HMAC_SHA224: HMAC-SHA-224
+    aws_lc_rs.cmac: AES-CMAC
+    aws_lc_rs.key_wrap: AES-KW
+    aws_lc_rs.rsa.Pkcs1PublicEncryptingKey: RSAES-PKCS1
+    aws_lc_rs.rsa.Pkcs1PrivateDecryptingKey: RSAES-PKCS1
+    libcrux_chacha20poly1305: ChaCha20-Poly1305
+    libcrux_chacha20poly1305.xchacha20_poly1305: XChaCha20-Poly1305
+    libcrux_ed25519: Ed25519
+    libcrux_hkdf: HKDF
+    libcrux_ml_kem.mlkem512: ML-KEM-512
+    libcrux_ml_kem.mlkem768: ML-KEM-768
+    libcrux_ml_kem.mlkem1024: ML-KEM-1024
+    libcrux_ml_dsa.ml_dsa_44: ML-DSA-44
+    libcrux_ml_dsa.ml_dsa_65: ML-DSA-65
+    libcrux_ml_dsa.ml_dsa_87: ML-DSA-87
+    # Orion: what is at the top of the crate has one algorithm in all the versions.
+    orion.aead: XChaCha20-Poly1305
+    orion.auth: BLAKE2b
+    orion.hash: BLAKE2b
+    orion.kdf: Argon2
+    orion.pwhash: Argon2
+    age.x25519: X25519
+    age.scrypt: scrypt ChaCha20-Poly1305
+    age.ssh: RSA Ed25519
+    age.Encryptor: ChaCha20-Poly1305
+    age.Decryptor: ChaCha20-Poly1305
+    rcgen.generate_simple_self_signed: ECDSA-P-256-SHA-256
+    rcgen.KeyPair.generate: {as: any, arg: 0, default: ecdsa-p-256, quiet: true}
+    pasetors.version2.LocalToken: XChaCha20-Poly1305
+    pasetors.version3.PublicToken: ECDSA-P-384-SHA-384
+    pasetors.version4.LocalToken: XChaCha20 BLAKE2b
+    pasetors.version4.PublicToken: Ed25519
+    pasetors.version2.PublicToken: Ed25519
+    pasetors.local: XChaCha20 BLAKE2b
+    pasetors.public: Ed25519
+    minisign: Ed25519
+    web_push.WebPushMessageBuilder: ECDH-P-256 AES-128-GCM HKDF-SHA-256
+    ece.encrypt: ECDH-P-256 AES-128-GCM HKDF-SHA-256
+    ece.decrypt: ECDH-P-256 AES-128-GCM HKDF-SHA-256
+    magic_crypt.MagicCrypt128: AES-128-CBC
+    magic_crypt.MagicCrypt192: AES-192-CBC
+    magic_crypt.MagicCrypt256: AES-256-CBC
+    magic_crypt.MagicCrypt64: DES-CBC
+    libaes.Cipher.new_128: AES-128
+    libaes.Cipher.new_192: AES-192
+    libaes.Cipher.new_256: AES-256
+    crypto_hash.Algorithm.MD5: MD5
+    crypto_hash.Algorithm.SHA1: SHA-1
+    crypto_hash.Algorithm.SHA256: SHA-256
+    crypto_hash.Algorithm.SHA512: SHA-512
+    pqc_kyber: Kyber
+    tiny_keccak.KangarooTwelve: KT128
+    # The modes, with the cipher in their type: Encryptor<Aes256>.
+    cbc.Encryptor: {mode: CBC}
+    cbc.Decryptor: {mode: CBC}
+    ecb.Encryptor: {mode: ECB}
+    ecb.Decryptor: {mode: ECB}
+    cfb_mode.Encryptor: {mode: CFB}
+    cfb_mode.Decryptor: {mode: CFB}
+    cfb8.Encryptor: {mode: CFB}
+    cfb8.Decryptor: {mode: CFB}
+    ofb.Ofb: {mode: OFB}
+    ctr.Ctr128BE: {mode: CTR}
+    ctr.Ctr128LE: {mode: CTR}
+    ctr.Ctr64BE: {mode: CTR}
+    ctr.Ctr64LE: {mode: CTR}
+    ctr.Ctr32BE: {mode: CTR}
+    ctr.Ctr32LE: {mode: CTR}
+    ccm.Ccm: {mode: CCM}
+    eax.Eax: {mode: EAX}
+    xts_mode.Xts128: {mode: XTS}
+  modules:
+    boring: openssl
+    sha1_checked: sha1
+    crypto.md5: md5
+    crypto.sha1: sha1
+    crypto.sha2: sha2
+    crypto.hmac: hmac
+    crypto.blowfish: blowfish
+    crypto.rc4: rc4
+  patterns:
+    - {match: '^(?:.+\.)?Cipher\.((?:aes|camellia_?|cast5|chacha20|des|idea|sm4|rc2|rc4|bf|seed)_?\w*)$', full: true, as: cipher}
+    - {match: '^(?:.+\.)?MessageDigest\.(md5|sha\w+|ripemd160|sm3)$', full: true, as: any}
+    - {match: '^(?:.+\.)?Md\.(md5|sha\w+|ripemd160|sm3)$', full: true, as: any, of: [openssl]}
+    - {match: '^openssl\.sha\.[Ss]ha(1|224|256|384|512)$', full: true, alg: 'SHA-$1'}
+    - {match: '^(?:.+\.)?Nid\.((?:AES|SM4|CAMELLIA|DES|CHACHA20|BF|CAST5|RC4|SHA|MD5|RIPEMD160|BRAINPOOL|SECP)\w*)$', full: true, as: any}
+    - {match: '^(?:.+\.)?SslVersion\.(TLS1(?:_\d)?|SSL3)$', full: true, tls: '$1'}
+    - {match: '^(?:.+\.)?PKey\.generate_(x25519|x448|ed25519|ed448)$', full: true, alg: '$1'}
+    - {match: '^(?:.+\.)?Id\.(ED25519|ED448|X25519|X448)$', full: true, alg: '$1', of: [openssl, boring]}
+    - {match: '^openssl\.(?:.+\.)?Padding\.PKCS1_OAEP$', full: true, alg: RSAES-OAEP}
+    - {match: '^openssl\.(?:.+\.)?Padding\.PKCS1_PSS$', full: true, alg: RSASSA-PSS}
+    # ring and AWS-LC
+    - {match: '^(?:ring|aws_lc_rs)\.(?:signature|unstable\.signature)\.ECDSA_P(256|384|521)_SHA(\d+)_(?:ASN1|FIXED)(?:_SIGNING)?$', full: true, alg: 'ECDSA-P-$1-SHA-$2'}
+    - {match: '^aws_lc_rs\.signature\.ECDSA_P(256|384|521)_SHA3_\d+_(?:ASN1|FIXED)(?:_SIGNING)?$', full: true, alg: 'ECDSA-P-$1'}
+    - {match: '^aws_lc_rs\.signature\.ECDSA_P256K1_\w+$', full: true, alg: ECDSA-secp256k1}
+    - {match: '^(?:ring|aws_lc_rs)\.signature\.RSA_(PKCS1|PSS)_\d+_\d+_SHA(\d+)(?:_FOR_LEGACY_USE_ONLY)?$', full: true, alg: 'RSASSA-$1-SHA-$2'}
+    - {match: '^(?:ring|aws_lc_rs)\.signature\.RsaKeyPair$', full: true, alg: RSA}
+    - {match: '^(?:ring|aws_lc_rs)\.signature\.EcdsaKeyPair$', full: true, alg: ECDSA}
+    - {match: '^(?:ring|aws_lc_rs)\.(?:aead\.quic|aead|cipher|cmac|key_wrap)\.(AES_\d+|CHACHA20)$', full: true, alg: '$1'}
+    - {match: '^aws_lc_rs\.cipher\.T?DES(_EDE3?)?_FOR_LEGACY_USE_ONLY$', full: true, alg: 3DES}
+    - {match: '^aws_lc_rs\.digest\.(SHA3_\d+)$', full: true, alg: '$1'}
+    - {match: '^aws_lc_rs\.(?:unstable\.)?(?:kem|signature)\.(ML_(?:KEM|DSA)_\d+)(?:_SIGNING)?$', full: true, alg: '$1'}
+    - {match: '^aws_lc_rs\.rsa\.OAEP_SHA(\d+)_MGF1SHA\d+$', full: true, alg: 'RSAES-OAEP-SHA-$1'}
+    # rustls, and what is made with it
+    - {match: '^(?:.+\.)?(?:cipher_suite|CipherSuite)\.TLS(?:13)?_(\w+)$', full: true, as: suite, name: 'TLS-$1', of: [rustls]}
+    - {match: '^(?:.+\.)?(?:kx_group|NamedGroup)\.(\w+)$', full: true, as: group, of: [rustls]}
+    - {match: '^rustls\.(?:.+\.)?version\.(TLS1[23])$', full: true, tls: '$1'}
+    - {match: '^(?:.+\.)?ProtocolVersion\.((?:TLS|SSL)v\d(?:_\d)?)$', full: true, tls: '$1', of: [rustls]}
+    - {match: '^(?:.+\.)?SignatureScheme\.RSA_(PKCS1|PSS)_SHA(\d+)$', full: true, alg: 'RSASSA-$1-SHA-$2', of: [rustls]}
+    - {match: '^(?:.+\.)?SignatureScheme\.ECDSA_NISTP(\d+)_SHA(\d+)$', full: true, alg: 'ECDSA-P-$1-SHA-$2', of: [rustls]}
+    - {match: '^(?:.+\.)?SignatureScheme\.(ED25519|ED448|ML_DSA_\d+)$', full: true, alg: '$1', of: [rustls]}
+    - {match: '^rcgen\.PKCS_RSA_SHA(\d+)$', full: true, alg: 'RSASSA-PKCS1-SHA-$1'}
+    - {match: '^rcgen\.PKCS_ECDSA_P(\d+)_SHA(\d+)$', full: true, alg: 'ECDSA-P-$1-SHA-$2'}
+    - {match: '^rcgen\.PKCS_(ED25519|ML_DSA_\d+)$', full: true, alg: '$1'}
+    - {match: '^native_tls\.Protocol\.((?:Tls|Ssl)v\d+)$', full: true, tls: '$1'}
+    - {match: '^reqwest\.tls\.(?:Tls)?Version\.(TLS_1_\d)$', full: true, tls: '$1'}
+    # SSH
+    - {match: '^russh\.cipher\.TRIPLE_DES_CBC$', full: true, alg: 3DES-CBC}
+    - {match: '^russh\.cipher\.(AES_\d+_\w+|CHACHA20_POLY1305)$', full: true, as: cipher}
+    - {match: '^russh\.mac\.HMAC_SHA(\d+)(?:_ETM)?$', full: true, alg: 'HMAC-SHA-$1'}
+    - {match: '^russh\.kex\.CURVE25519\w*$', full: true, alg: X25519}
+    - {match: '^russh\.kex\.ECDH_SHA2_NISTP(\d+)$', full: true, alg: 'ECDH-P-$1'}
+    - {match: '^russh\.kex\.DH_G\w+_SHA\d+$', full: true, alg: DH}
+    - {match: '^russh\.kex\.MLKEM768X25519_SHA256$', full: true, alg: ML-KEM-768 X25519}
+    - {match: '^russh\.kex\.MLKEM(768NISTP256|1024NISTP384)_SHA\d+$', full: true, alg: ML-KEM}
+    - {match: '^russh\.kex\.SNTRUP761X25519_\w+$', full: true, alg: sntrup761 X25519}
+    - {match: '^(?:.+\.)?Algorithm\.(Ed25519|Rsa|Dsa|Ecdsa)$', full: true, alg: '$1', of: [ssh_key, 'russh::keys', russh_keys]}
+    - {match: '^(?:.+\.)?EcdsaCurve\.(NistP\d+)$', full: true, as: curve, of: [ssh_key, 'russh::keys', russh_keys]}
+    - {match: '^snow\.params\.CipherChoice\.ChaChaPoly$', full: true, alg: ChaCha20-Poly1305}
+    - {match: '^snow\.params\.CipherChoice\.AESGCM$', full: true, alg: AES-256-GCM}
+    - {match: '^snow\.params\.DHChoice\.(Curve25519|Curve448)$', full: true, as: curve}
+    - {match: '^snow\.params\.HashChoice\.(\w+)$', full: true, as: any}
+    # OpenPGP
+    - {match: '^sequoia_openpgp\.types\.Curve\.(\w+)$', full: true, as: curve}
+    - {match: '^(?:.+\.)?HashAlgorithm\.(MD5|Md5|S[Hh][Aa]\w+|RipeMD|Ripemd160)$', full: true, as: any, of: [sequoia, 'use pgp', 'pgp::']}
+    - {match: '^(?:.+\.)?Symmetric(?:Key)?Algorithm\.(AES\d+|TripleDES|IDEA|CAST5|Blowfish|Twofish|Camellia\d+)$', full: true, alg: '$1', of: [sequoia, 'use pgp', 'pgp::']}
+    - {match: '^(?:.+\.)?PublicKeyAlgorithm\.RSA\w*$', full: true, alg: RSA, of: [sequoia, 'use pgp', 'pgp::']}
+    - {match: '^(?:.+\.)?PublicKeyAlgorithm\.(DSA|ECDSA|ECDH|ElGamal|Ed25519|Ed448|X25519|X448)\w*$', full: true, alg: '$1', of: [sequoia, 'use pgp', 'pgp::']}
+    - {match: '^(?:.+\.)?PublicKeyAlgorithm\.EdDSA(?:Legacy)?$', full: true, alg: Ed25519, of: [sequoia, 'use pgp', 'pgp::']}
+    - {match: '^(?:.+\.)?PublicKeyAlgorithm\.ML(KEM|DSA)(\d+)_\w+$', full: true, alg: 'ML-$1-$2', of: [sequoia]}
+    - {match: '^(?:.+\.)?CipherSuite\.RSA2k$', full: true, alg: RSA-2048, of: [sequoia]}
+    - {match: '^(?:.+\.)?CipherSuite\.RSA3k$', full: true, alg: RSA-3072, of: [sequoia]}
+    - {match: '^(?:.+\.)?CipherSuite\.RSA4k$', full: true, alg: RSA-4096, of: [sequoia]}
+    - {match: '^(?:.+\.)?CipherSuite\.Cv25519$', full: true, alg: Ed25519 X25519, of: [sequoia]}
+    - {match: '^(?:.+\.)?CipherSuite\.P(\d+)$', full: true, alg: 'EC-P-$1', of: [sequoia]}
+    - {match: '^pgp\.(?:.+\.)?KeyType\.(Rsa|ECDSA|ECDH|Dsa|Ed25519|Ed448|X25519|X448)(?:Legacy)?$', full: true, alg: '$1'}
+    - {match: '^pgp\.(?:.+\.)?KeyType\.(MlKem|MlDsa)(\d+)\w+$', full: true, as: any, name: '$1$2'}
+    # Tokens
+    - {match: '^josekit\.(?:jws|jwe)\.(\w+)$', full: true, as: jwa}
+    - {match: '^(?:josekit\.)?(?:.+\.)?\w+Jw[es](?:Algorithm|Encryption)\.(\w+)$', full: true, as: jwa, of: [josekit]}
+    - {match: '^jwt_simple\.(?:.+\.)?((?:HS|RS|PS|ES)\d+k?)(?:KeyPair|PublicKey|Key)$', full: true, as: jwa}
+    - {match: '^jwt_simple\.(?:.+\.)?(Ed25519|Blake2b)(?:KeyPair|PublicKey|Key)$', full: true, alg: '$1'}
+    - {match: '^jwt_simple\.(?:.+\.)?ML_?DSA(\d+)(?:KeyPair|PublicKey)$', full: true, alg: 'ML-DSA-$1'}
+    - {match: '^biscuit\.jwa\.\w+Algorithm\.(\w+)$', full: true, as: jwa}
+    - {match: '^openidconnect\.core\.CoreJwsSigningAlgorithm\.RsaSsaPkcs1V15Sha(\d+)$', full: true, alg: 'RSASSA-PKCS1-SHA-$1'}
+    - {match: '^openidconnect\.core\.CoreJwsSigningAlgorithm\.RsaSsaPssSha(\d+)$', full: true, alg: 'RSASSA-PSS-SHA-$1'}
+    - {match: '^openidconnect\.core\.CoreJwsSigningAlgorithm\.HmacSha(\d+)$', full: true, alg: 'HMAC-SHA-$1'}
+    - {match: '^openidconnect\.core\.CoreJwsSigningAlgorithm\.EcdsaP(\d+)Sha(\d+)$', full: true, alg: 'ECDSA-P-$1-SHA-$2'}
+    - {match: '^openidconnect\.core\.CoreJwsSigningAlgorithm\.EdDsa\w*$', full: true, alg: Ed25519}
+    - {match: '^totp_rs\.Algorithm\.SHA(1|256|512)$', full: true, alg: 'HMAC-SHA-$1'}
+    - {match: '^rusty_paseto\.(?:.+\.)?V4$', full: true, run: cipher}
+    # Libraries with a module for each algorithm
+    - {match: '^orion\.hazardous\.(?:\w+\.)+(x?chacha20(?:poly1305)?|poly1305|x25519|scrypt|blake3)$', full: true, as: any}
+    - {match: '^orion\.hazardous\.hash\.(?:sha2|sha3)\.(sha\d+|sha3_\d+|shake\d+)$', full: true, as: any}
+    - {match: '^orion\.hazardous\.(?:hash|mac)\.(?:blake2\.)?blake2b$', full: true, alg: BLAKE2b}
+    - {match: '^orion\.hazardous\.(mac|kdf)\.(hmac|hkdf|pbkdf2)\.sha(\d+)$', full: true, as: any, name: '$2-sha-$3'}
+    - {match: '^orion\.hazardous\.kdf\.argon2\w*$', full: true, alg: Argon2}
+    - {match: '^orion\.hazardous\.kem\.ml_?kem(\d+)$', full: true, alg: 'ML-KEM-$1'}
+    - {match: '^orion\.hazardous\.dsa\.(?:ml_?dsa\.)?ml_?dsa(\d+)$', full: true, alg: 'ML-DSA-$1'}
+    - {match: '^orion\.hazardous\.kem\.(?:xwing|x25519_hkdf_sha256)$', full: true, alg: X25519}
+    - {match: '^libcrux_sha2\.(?:Sha|sha)(\d+)$', full: true, alg: 'SHA-$1'}
+    - {match: '^fips203\.ml_kem_(\d+)$', full: true, alg: 'ML-KEM-$1'}
+    - {match: '^fips204\.ml_dsa_(\d+)$', full: true, alg: 'ML-DSA-$1'}
+    - {match: '^fips205\.slh_dsa_(sha2|shake)_(\d+[sf])$', full: true, alg: 'SLH-DSA-$1-$2'}
+    - {match: '^slh_dsa\.(Sha2|Shake)_?(\d+[sf])$', full: true, alg: 'SLH-DSA-$1-$2'}
+    - {match: '^(?:pqcrypto|pqcrypto_mlkem|pqcrypto_mldsa)\.(?:\w+\.)?ml(kem|dsa)(\d+)$', full: true, alg: 'ML-$1-$2'}
+    - {match: '^(?:pqcrypto|pqcrypto_kyber|pqcrypto_dilithium)\.(?:\w+\.)?(kyber|dilithium)\d+$', full: true, alg: '$1'}
+    - {match: '^(?:pqcrypto|pqcrypto_sphincsplus)\.(?:\w+\.)?sphincs\w+$', full: true, alg: SPHINCS+}
+    - {match: '^(?:pqcrypto|pqcrypto_falcon)\.(?:\w+\.)?falcon(?:padded)?\d+$', full: true, alg: Falcon}
+    - {match: '^oqs\.(?:kem|sig)\.Algorithm\.(Ml(?:Kem|Dsa)\d+|Kyber\d+|Dilithium\d|Falcon\d+)$', full: true, as: any}
+    - {match: '^oqs\.kem\.Algorithm\.(ClassicMcEliece|FrodoKem|Hqc|Bike)\w*$', full: true, as: any}
+    - {match: '^oqs\.kem\.Algorithm\.NtruPrimeSntrup761$', full: true, alg: sntrup761}
+    - {match: '^oqs\.sig\.Algorithm\.Sphincs\w+$', full: true, alg: SPHINCS+}
+    - {match: '^frodo_kem\.(?:Algorithm\.)?(?:Ephemeral)?Frodo\w+$', full: true, alg: FrodoKEM}
+    - {match: '^crypto\.(?:\w+\.)?(Md5|Sha1|Sha224|Sha256|Sha384|Sha512|Ripemd160|Whirlpool|Blake2b|Blake2s|Rc4|Blowfish|ChaCha20|ChaCha20Poly1305|Salsa20|Poly1305|Sosemanuk)$', full: true, as: any}
+    - {match: '^crypto\.aes\.(cbc|ecb)_\w+$', full: true, alg: 'AES-$1'}
+    - {match: '^crypto\.(scrypt|bcrypt|pbkdf2|hkdf|ed25519)$', full: true, alg: '$1'}
+    - {match: '^cryptoxide\.(?:\w+\.)?(sha1|blake2b|blake2s|blake3|ripemd160|argon2|chacha20|chacha20poly1305|x25519|ed25519|hkdf|pbkdf2|poly1305|scrypt|salsa20|mlkem|mldsa)$', full: true, as: any}
+    - {match: '^tiny_keccak\.(Keccak|Shake|CShake|Kmac)\.v(\d+)$', full: true, as: any, name: '$1-$2'}
+    - {match: '^tiny_keccak\.Sha3\.v(\d+)$', full: true, alg: 'SHA3-$1'}
+    - {match: '^tiny_keccak\.(TupleHash|ParallelHash)(?:Xof)?\.v(\d+)$', full: true, alg: '$1$2'}
+    - {match: '^groestl\.Groestl\d+$', full: true, alg: Groestl}
+    - {match: '^skein\.Skein\d+(?:_\d+)?$', full: true, alg: Skein}
+    - {match: '^dryoc\.(?:classic\.)?(?:\w+\.)?(crypto_\w+)$', full: true, as: sodium}
+    - {match: '^libsodium_sys\.(crypto_\w+)$', full: true, as: sodium}
+    - {match: '^dryoc\.dryocsecretbox$', full: true, alg: XSalsa20-Poly1305}
+    - {match: '^dryoc\.dryocbox$', full: true, alg: X25519}
+    - {match: '^dryoc\.pwhash$', full: true, alg: Argon2}
+    - {match: '^dryoc\.sign$', full: true, alg: Ed25519}
+    # PKCS #11
+    - {match: '^(?:.+\.)?MechanismType\.([A-Z][A-Z0-9_]+)$', full: true, as: pkcs11, name: 'CKM_$1', of: [cryptoki]}
+    - {match: '^(?:.+\.)?Mechanism\.Aes(Cbc|Ecb|Gcm)\w*$', full: true, alg: 'AES-$1', of: [cryptoki]}
+    - {match: '^(?:.+\.)?Mechanism\.AesKeyWrap(?:Pad)?$', full: true, alg: AES-KW, of: [cryptoki]}
+    - {match: '^(?:.+\.)?Mechanism\.AesCMac$', full: true, alg: AES-CMAC, of: [cryptoki]}
+    - {match: '^(?:.+\.)?Mechanism\.Des3(Cbc|Ecb)\w*$', full: true, alg: '3DES-$1', of: [cryptoki]}
+    - {match: '^(?:.+\.)?Mechanism\.Des(Cbc|Ecb)\w*$', full: true, alg: 'DES-$1', of: [cryptoki]}
+    - {match: '^(?:.+\.)?Mechanism\.Sha(1|224|256|384|512)RsaPkcs$', full: true, alg: 'RSASSA-PKCS1-SHA-$1', of: [cryptoki]}
+    - {match: '^(?:.+\.)?Mechanism\.Sha(1|256|384|512)RsaPkcsPss$', full: true, alg: 'RSASSA-PSS-SHA-$1', of: [cryptoki]}
+    - {match: '^(?:.+\.)?Mechanism\.RsaPkcsPss$', full: true, alg: RSASSA-PSS, of: [cryptoki]}
+    - {match: '^(?:.+\.)?Mechanism\.RsaPkcsOaep$', full: true, alg: RSAES-OAEP, of: [cryptoki]}
+    - {match: '^(?:.+\.)?Mechanism\.Rsa(?:PkcsKeyPairGen|Pkcs|X509)$', full: true, alg: RSA, of: [cryptoki]}
+    - {match: '^(?:.+\.)?Mechanism\.Ecdsa(?:Sha(?:1|224|256|384|512))?$', full: true, alg: ECDSA, of: [cryptoki]}
+    - {match: '^(?:.+\.)?Mechanism\.Ecdh1Derive$', full: true, alg: ECDH, of: [cryptoki]}
+    - {match: '^(?:.+\.)?Mechanism\.(?:Eddsa|EccEdwardsKeyPairGen)$', full: true, alg: Ed25519, of: [cryptoki]}
+    - {match: '^(?:.+\.)?Mechanism\.EccKeyPairGen$', full: true, alg: EC, of: [cryptoki]}
+    - {match: '^(?:.+\.)?Mechanism\.Sha(1|224|256|384|512)$', full: true, alg: 'SHA-$1', of: [cryptoki]}
+    - {match: '^(?:.+\.)?Mechanism\.Sha(1|224|256|384|512)Hmac$', full: true, alg: 'HMAC-SHA-$1', of: [cryptoki]}
+    - {match: '^(?:.+\.)?Mechanism\.(?:Hash)?(MlKem|MlDsa|SlhDsa)(?:KeyPairGen|Sha\w+|Shake\d+)?$', full: true, as: any, of: [cryptoki]}
+    # sodiumoxide has more modules than its default ones.
+    - {match: '^sodiumoxide\.crypto\.(?:\w+\.)*(x?chacha20poly1305|sha256|sha512|hmacsha256|hmacsha512|xsalsa20poly1305|xsalsa20|salsa20|ed25519|poly1305|siphash24|curve25519|blake2b|xchacha20|chacha20)(?:_ietf)?$', full: true, as: any}
+    - {match: '^sodiumoxide\.crypto\.auth$', full: true, alg: HMAC-SHA-512}
+    - {match: '^sodiumoxide\.crypto\.(?:generichash|kdf)$', full: true, alg: BLAKE2b}
+    - {match: '^sodiumoxide\.crypto\.(?:kx|sealedbox|scalarmult)$', full: true, alg: X25519}
+    - {match: '^sodiumoxide\.crypto\.hash$', full: true, alg: SHA-512}
+    - {match: '^sodiumoxide\.crypto\.shorthash$', full: true, alg: SipHash}
+    - {match: '^sodiumoxide\.crypto\.onetimeauth$', full: true, alg: Poly1305}
+    - {match: '^sodiumoxide\.crypto\.stream$', full: true, alg: XSalsa20}
+    - {match: '^sodiumoxide\.crypto\.secretstream$', full: true, alg: XChaCha20-Poly1305}
+    - {match: '^sodiumoxide\.crypto\.aead$', full: true, alg: XChaCha20-Poly1305}
+  strings:
+    - {match: '^Noise(?:PSK)?_[A-Z0-9a-z+]+_25519(?:\+\w+)?_ChaChaPoly_(SHA256|SHA512)$', alg: 'X25519 ChaCha20-Poly1305 $1'}
+    - {match: '^Noise(?:PSK)?_[A-Z0-9a-z+]+_25519(?:\+\w+)?_AESGCM_(SHA256|SHA512)$', alg: 'X25519 AES-256-GCM $1'}
+    - {match: '^Noise(?:PSK)?_[A-Z0-9a-z+]+_25519(?:\+\w+)?_ChaChaPoly_(BLAKE2[bs])$', alg: 'X25519 ChaCha20-Poly1305 $1'}
+    - {match: '^Noise(?:PSK)?_[A-Z0-9a-z+]+_25519(?:\+\w+)?_AESGCM_(BLAKE2[bs])$', alg: 'X25519 AES-256-GCM $1'}
   suffixes:
     MessageDigest.md5: MD5
     MessageDigest.sha1: SHA-1
@@ -1775,6 +2303,8 @@ Ruby:
     OpenSSL.Digest.SHA384: SHA-384
     OpenSSL.Digest.SHA512: SHA-512
     OpenSSL.Digest.RMD160: RIPEMD-160
+    OpenSSL.Digest.RIPEMD160: RIPEMD-160
+    OpenSSL.Digest.MD4: MD4
     Digest.MD5: MD5
     Digest.SHA1: SHA-1
     Digest.SHA224: SHA-224
@@ -1812,6 +2342,30 @@ Ruby:
     RbNaCl.SigningKey: Ed25519
     RbNaCl.VerifyKey: Ed25519
     RbNaCl.PasswordHash: Argon2
+    RbNaCl.PasswordHash.scrypt: scrypt
+    RbNaCl.PasswordHash.SCrypt: scrypt
+    RbNaCl.PublicKey: X25519
+    RbNaCl.SealedBox: X25519
+    RbNaCl.GroupElement: X25519
+    RbNaCl.Boxes.Curve25519XSalsa20Poly1305: X25519
+    RbNaCl.Boxes.Sealed: X25519
+    RbNaCl.GroupElements.Curve25519: X25519
+    RbNaCl.SecretBoxes.XSalsa20Poly1305: XSalsa20-Poly1305
+    RbNaCl.AEAD.ChaCha20Poly1305IETF: ChaCha20-Poly1305
+    RbNaCl.AEAD.ChaCha20Poly1305Legacy: ChaCha20-Poly1305
+    RbNaCl.AEAD.XChaCha20Poly1305IETF: XChaCha20-Poly1305
+    RbNaCl.Hash.sha256: SHA-256
+    RbNaCl.Hash.sha512: SHA-512
+    RbNaCl.Hash.blake2b: BLAKE2b
+    RbNaCl.Hash.Blake2b: BLAKE2b
+    RbNaCl.Hash.SHA256: SHA-256
+    RbNaCl.Hash.SHA512: SHA-512
+    RbNaCl.HMAC.SHA256: HMAC-SHA-256
+    RbNaCl.HMAC.SHA512: HMAC-SHA-512
+    RbNaCl.HMAC.SHA512256: HMAC-SHA-512
+    RbNaCl.Signatures.Ed25519: Ed25519
+    RbNaCl.OneTimeAuth: Poly1305
+    RbNaCl.OneTimeAuths.Poly1305: Poly1305
     Ed25519.SigningKey: Ed25519
     Ed25519.VerifyKey: Ed25519
     X25519.Scalar: X25519
@@ -1823,16 +2377,134 @@ Ruby:
     OpenSSL.SSL.TLS1_1_VERSION: {tls: TLSv1.1}
     OpenSSL.SSL.TLS1_2_VERSION: {tls: TLSv1.2}
     OpenSSL.SSL.TLS1_3_VERSION: {tls: TLSv1.3}
+    OpenSSL.Cipher.AES: AES
+    OpenSSL.Cipher.AES.new: {alg: AES, join: true}
+    OpenSSL.Cipher.AES128: AES-128
+    OpenSSL.Cipher.AES128.new: {alg: AES-128, join: true}
+    OpenSSL.Cipher.AES192: AES-192
+    OpenSSL.Cipher.AES192.new: {alg: AES-192, join: true}
+    OpenSSL.Cipher.AES256: AES-256
+    OpenSSL.Cipher.AES256.new: {alg: AES-256, join: true}
+    OpenSSL.Cipher.DES: DES
+    OpenSSL.Cipher.DES.new: {alg: DES, join: true}
+    OpenSSL.Cipher.BF: Blowfish
+    OpenSSL.Cipher.BF.new: {alg: Blowfish, join: true}
+    OpenSSL.Cipher.CAST5: CAST5
+    OpenSSL.Cipher.CAST5.new: {alg: CAST5, join: true}
+    OpenSSL.Cipher.IDEA: IDEA
+    OpenSSL.Cipher.IDEA.new: {alg: IDEA, join: true}
+    OpenSSL.Cipher.RC2: RC2
+    OpenSSL.Cipher.RC2.new: {alg: RC2, join: true}
+    OpenSSL.Cipher.RC4: RC4
+    OpenSSL.Cipher.RC4.new: {alg: RC4, join: true}
+    OpenSSL.PKey.EC.Group.new: {as: curve, arg: 0}
+    OpenSSL.PKey.RSA.PKCS1_PADDING: RSAES-PKCS1
+    OpenSSL.PKey.RSA.PKCS1_OAEP_PADDING: RSAES-OAEP
+    OpenSSL.SSL.SSLContext.new: {as: tls, arg: 0}
+    JWE.encrypt: {as: jwa, key: [alg], also: [enc], default: RSA-OAEP}
+    JSON.JWT.decode: {as: jwa, arg: 2, quiet: true}
+    JOSE.JWK.sign: {as: jwa, key: [alg], quiet: true}
+    JOSE.JWS.sign: {as: jwa, key: [alg], quiet: true}
+    Paseto.V2.Local: XChaCha20-Poly1305
+    Paseto.V2.Public: Ed25519
+    ROTP.TOTP.new: {alg: HMAC, as: mac, key: [digest], default: sha1}
+    ROTP.HOTP.new: {alg: HMAC, as: mac, key: [digest], default: sha1}
+    COSE.Algorithm.by_name: {as: jwa, arg: 0}
+    COSE.Key.RSA: RSA
+    COSE.Key.EC2: EC
+    WebAuthn.Credential.options_for_create: ECDSA-P-256-SHA-256 RSASSA-PSS-SHA-256 RSASSA-PKCS1-SHA-256
+    Net.SSH.start: {as: ssh, key: [encryption], also: [kex, hmac, host_key], quiet: true}
+    Net.SCP.start: {as: ssh, key: [encryption], also: [kex, hmac, host_key], quiet: true}
+    # Rails: its cookies have AES with GCM, or CBC in the old configurations.
+    cookies.encrypted: AES
+    cookies.signed: HMAC
+    ActiveSupport.MessageVerifier.new: {alg: HMAC, as: mac, key: [digest], default: sha1}
+    ActiveSupport.KeyGenerator.new: PBKDF2
+    ActiveSupport.EncryptedConfiguration.new: AES-128-GCM
+    ActiveSupport.EncryptedFile.new: AES-128-GCM
+    ActiveRecord.Encryption.Encryptor.new: AES-256-GCM
+    ActiveRecord.Encryption.Cipher.Aes256Gcm: AES-256-GCM
+    Rails.application.message_verifier: HMAC
+    encrypts: {alg: AES-256-GCM, call: true}
+    has_encrypted: {as: cipher, key: [algorithm], default: aes-256-gcm}
+    lockbox_encrypts: {as: cipher, key: [algorithm], default: aes-256-gcm}
+    attr_encrypted: {as: cipher, key: [algorithm], default: aes-256-gcm}
+    blind_index: {as: password, key: [algorithm], default: argon2id}
+    encrypt_with_public_key: RSAES-PKCS1 AES-256-CBC
+    BlindIndex.generate_bidx: {as: password, key: [algorithm], default: argon2id}
+    Lockbox.new: {as: any, key: [algorithm], default: aes-256-gcm, quiet: true}
+    Lockbox.generate_key_pair: X25519
+    Encryptor.encrypt: {as: cipher, key: [algorithm], default: aes}
+    Encryptor.decrypt: {as: cipher, key: [algorithm], default: aes}
+    SymmetricEncryption.encrypt: {run: cipher}
+    SymmetricEncryption.decrypt: {run: cipher}
+    SymmetricEncryption.Cipher.new: {as: cipher, key: [cipher_name], default: aes-256-cbc}
+    Fernet.generate: AES-128-CBC HMAC-SHA-256
+    Fernet.verifier: AES-128-CBC HMAC-SHA-256
+    SSHKey.generate: {as: key, key: [type], default: rsa, size_key: [bits]}
+    SSHData.PrivateKey.RSA.generate: {alg: RSA, size: 0}
+    SSHData.PrivateKey.DSA.generate: DSA
+    SSHData.PrivateKey.ECDSA.generate: {as: curve, arg: 0}
+    SSHData.PrivateKey.ED25519.generate: Ed25519
+    HKDF.new: {alg: HKDF, as: hkdf, key: [algorithm], default: sha256}
+    WebPush.payload_send: ECDH-P-256 AES-128-GCM HKDF-SHA-256
+    WebPush.generate_key: EC-P-256
+    Webpush.payload_send: ECDH-P-256 AES-128-GCM HKDF-SHA-256
+    Webpush.generate_key: EC-P-256
+    ECDSA.sign: ECDSA
+    ECDSA.valid_signature?: ECDSA
+    Eth.Key.new: EC-secp256k1
+    Eth.Util.keccak256: Keccak-256
+    Xmlenc.Algorithms.AESCBC: AES-CBC
+    Xmlenc.Algorithms.AESGCM: AES-GCM
+    Xmlenc.Algorithms.DES3CBC: 3DES-CBC
+    Xmlenc.Algorithms.RSA15: RSAES-PKCS1
+    Xmlenc.Algorithms.RsaOaepMgf1p: RSAES-OAEP
+    Authlogic.CryptoProviders.BCrypt: bcrypt
+    Authlogic.CryptoProviders.SCrypt: scrypt
+    Authlogic.CryptoProviders.MD5: MD5
+    Authlogic.CryptoProviders.Sha1: SHA-1
+    Authlogic.CryptoProviders.Sha256: SHA-256
+    Authlogic.CryptoProviders.Sha512: SHA-512
+  patterns:
+    - {match: '^has_secure_password$', alg: bcrypt}
+    - {match: '^XMLSecurity\.Document\.(\w+)$', full: true, as: xml}
+    - {match: '^GPGME\.(?:GPGME_)?(?:PK|MD)_(\w+)$', full: true, as: any}
+    - {match: '^ECDSA\.Group\.(\w+)$', full: true, as: curve}
+  strings:
+    - {match: '^(http://www\.w3\.org/\S+#\S+)$', as: xml}
+    - {match: '^database_authenticatable$', alg: bcrypt, of: [devise]}
+  methods:
+    sign: {as: jwa, arg: 1, quiet: true}
+    encrypt: {as: jwa, arg: 1, quiet: true}
+    sign_pss: RSASSA-PSS
+    verify_pss: RSASSA-PSS
+    dsa_sign_asn1: ECDSA
+    dsa_verify_asn1: ECDSA
+    dh_compute_key: ECDH
+  methods_of:
+    sign: ['json::jwt', json/jwt]
+    encrypt: ['json::jwt', json/jwt]
+    sign_pss: [openssl]
+    verify_pss: [openssl]
+    dsa_sign_asn1: [openssl]
+    dsa_verify_asn1: [openssl]
+    dh_compute_key: [openssl]
 
 PHP:
   names:
     phpseclib3.Crypt.AES: AES
     phpseclib3.Crypt.RSA: RSA
+    phpseclib3.Crypt.RSA.ENCRYPTION_OAEP: RSAES-OAEP
+    phpseclib3.Crypt.RSA.ENCRYPTION_PKCS1: RSAES-PKCS1
+    phpseclib3.Crypt.RSA.SIGNATURE_PSS: RSASSA-PSS
+    phpseclib3.Crypt.RSA.SIGNATURE_PKCS1: RSASSA-PKCS1
     phpseclib3.Crypt.DES: DES
     phpseclib3.Crypt.TripleDES: 3DES
     phpseclib3.Crypt.Blowfish: Blowfish
     phpseclib3.Crypt.Twofish: Twofish
     phpseclib3.Crypt.RC4: RC4
+    phpseclib3.Crypt.Rijndael: AES
     phpseclib3.Crypt.RC2: RC2
     phpseclib3.Crypt.ChaCha20: ChaCha20
     phpseclib3.Crypt.Salsa20: Salsa20
@@ -1842,24 +2514,135 @@ PHP:
     phpseclib3.Crypt.Hash: {as: hash, arg: 0}
     phpseclib3.Crypt.RSA.createKey: {alg: RSA, size: 0}
     phpseclib3.Crypt.EC.createKey: {as: any, arg: 0}
-    phpseclib4.Crypt.AES: AES
-    phpseclib4.Crypt.RSA: RSA
-    phpseclib4.Crypt.DES: DES
-    phpseclib4.Crypt.TripleDES: 3DES
-    phpseclib4.Crypt.Blowfish: Blowfish
-    phpseclib4.Crypt.Twofish: Twofish
-    phpseclib4.Crypt.RC4: RC4
-    phpseclib4.Crypt.RC2: RC2
-    phpseclib4.Crypt.ChaCha20: ChaCha20
-    phpseclib4.Crypt.Salsa20: Salsa20
-    phpseclib4.Crypt.DSA: DSA
-    phpseclib4.Crypt.EC: EC
-    phpseclib4.Crypt.DH: DH
-    phpseclib4.Crypt.Hash: {as: hash, arg: 0}
-    phpseclib4.Crypt.RSA.createKey: {alg: RSA, size: 0}
-    phpseclib4.Crypt.EC.createKey: {as: any, arg: 0}
     Firebase.JWT.JWT.encode: {as: jwa, arg: 2}
     Firebase.JWT.Key: {as: jwa, arg: 1}
+    Firebase.JWT.JWT.sign: {as: jwa, arg: 2}
+    Ahc.Jwt.JWT: {as: jwa, arg: 1, default: HS256}
+    Jose.Component.KeyManagement.JWKFactory.createRSAKey: {alg: RSA, size: 0}
+    Jose.Component.KeyManagement.JWKFactory.createECKey: {as: curve, arg: 0}
+    Jose.Component.KeyManagement.JWKFactory.createOKPKey: {as: any, arg: 0}
+    Lcobucci.JWT.Signer.Eddsa: Ed25519
+    Lcobucci.JWT.Signer.Blake2b: BLAKE2b
+    Defuse.Crypto.Key.createNewRandomKey: AES-256-CTR
+    Defuse.Crypto.Key.loadFromAsciiSafeString: AES-256-CTR
+    Defuse.Crypto.Crypto.encrypt: AES-256-CTR HMAC-SHA-256
+    Defuse.Crypto.Crypto.encryptWithPassword: AES-256-CTR HMAC-SHA-256 PBKDF2-HMAC-SHA-256
+    Defuse.Crypto.Crypto.decrypt: AES-256-CTR HMAC-SHA-256
+    Defuse.Crypto.Crypto.decryptWithPassword: AES-256-CTR HMAC-SHA-256 PBKDF2-HMAC-SHA-256
+    Defuse.Crypto.File.encryptFile: AES-256-CTR HMAC-SHA-256
+    Defuse.Crypto.File.encryptFileWithPassword: AES-256-CTR HMAC-SHA-256 PBKDF2-HMAC-SHA-256
+    Defuse.Crypto.File.decryptFile: AES-256-CTR HMAC-SHA-256
+    Defuse.Crypto.File.decryptFileWithPassword: AES-256-CTR HMAC-SHA-256 PBKDF2-HMAC-SHA-256
+    Defuse.Crypto.File.encryptResource: AES-256-CTR HMAC-SHA-256
+    Defuse.Crypto.File.encryptResourceWithPassword: AES-256-CTR HMAC-SHA-256 PBKDF2-HMAC-SHA-256
+    Defuse.Crypto.File.decryptResource: AES-256-CTR HMAC-SHA-256
+    Defuse.Crypto.File.decryptResourceWithPassword: AES-256-CTR HMAC-SHA-256 PBKDF2-HMAC-SHA-256
+    Defuse.Crypto.Crypto.legacyDecrypt: AES-128-CBC
+    Defuse.Crypto.KeyProtectedByPassword: PBKDF2-HMAC-SHA-256
+    # The cipher and the signature of Halite are not the same in all its versions.
+    ParagonIE.Halite.Symmetric.Crypto.authenticate: BLAKE2b
+    ParagonIE.Halite.Symmetric.Crypto.verify: BLAKE2b
+    ParagonIE.Halite.Symmetric.Crypto.encrypt: {run: cipher, alg: BLAKE2b}
+    ParagonIE.Halite.Symmetric.Crypto.decrypt: {run: cipher, alg: BLAKE2b}
+    ParagonIE.Halite.Asymmetric.Crypto.encrypt: X25519
+    ParagonIE.Halite.Asymmetric.Crypto.decrypt: X25519
+    ParagonIE.Halite.Asymmetric.Crypto.seal: X25519
+    ParagonIE.Halite.Asymmetric.Crypto.unseal: X25519
+    ParagonIE.Halite.Asymmetric.Crypto.sign: {run: signature}
+    ParagonIE.Halite.Asymmetric.Crypto.verify: {run: signature}
+    ParagonIE.Halite.KeyFactory.generateEncryptionKeyPair: X25519
+    ParagonIE.Halite.KeyFactory.generateEncapsulationKeyPair: X25519
+    ParagonIE.Halite.KeyFactory.generateAuthenticationKey: BLAKE2b
+    ParagonIE.Halite.Password: Argon2
+    ParagonIE.Halite.Cookie: {run: cipher, alg: BLAKE2b}
+    ParagonIE.Halite.File.checksum: BLAKE2b
+    ParagonIE.Halite.File.encrypt: {run: cipher, alg: BLAKE2b}
+    ParagonIE.Halite.File.decrypt: {run: cipher, alg: BLAKE2b}
+    ParagonIE.Halite.File.seal: X25519
+    ParagonIE.Halite.File.unseal: X25519
+    ParagonIE.Halite.File.sign: {run: signature}
+    ParagonIE.Halite.File.verify: {run: signature}
+    ParagonIE.Paseto.Protocol.Version1.encrypt: AES-256-CTR
+    ParagonIE.Paseto.Protocol.Version1.decrypt: AES-256-CTR
+    ParagonIE.Paseto.Protocol.Version1.sign: RSASSA-PSS-SHA-384
+    ParagonIE.Paseto.Protocol.Version1.verify: RSASSA-PSS-SHA-384
+    ParagonIE.Paseto.Protocol.Version2.encrypt: XChaCha20-Poly1305
+    ParagonIE.Paseto.Protocol.Version2.decrypt: XChaCha20-Poly1305
+    ParagonIE.Paseto.Protocol.Version2.sign: Ed25519
+    ParagonIE.Paseto.Protocol.Version2.verify: Ed25519
+    ParagonIE.Paseto.Protocol.Version3.encrypt: AES-256-CTR
+    ParagonIE.Paseto.Protocol.Version3.decrypt: AES-256-CTR
+    ParagonIE.Paseto.Protocol.Version3.sign: ECDSA-P-384-SHA-384
+    ParagonIE.Paseto.Protocol.Version3.verify: ECDSA-P-384-SHA-384
+    ParagonIE.Paseto.Protocol.Version4.encrypt: XChaCha20 BLAKE2b
+    ParagonIE.Paseto.Protocol.Version4.decrypt: XChaCha20 BLAKE2b
+    ParagonIE.Paseto.Protocol.Version4.sign: Ed25519
+    ParagonIE.Paseto.Protocol.Version4.verify: Ed25519
+    ParagonIE.Paseto.Protocol.Version5.encrypt: AES-256-CTR
+    ParagonIE.Paseto.Protocol.Version5.decrypt: AES-256-CTR
+    ParagonIE.Paseto.Protocol.Version5.sign: ML-DSA-87
+    ParagonIE.Paseto.Protocol.Version5.verify: ML-DSA-87
+    ParagonIE.Paseto.Protocol.Version6.encrypt: XChaCha20 BLAKE2b
+    ParagonIE.Paseto.Protocol.Version6.decrypt: XChaCha20 BLAKE2b
+    ParagonIE.Paseto.Protocol.Version6.sign: ML-DSA-44
+    ParagonIE.Paseto.Protocol.Version6.verify: ML-DSA-44
+    Mdanter.Ecc.Curves.CurveFactory.getCurveByName: {as: curve, arg: 0}
+    Mdanter.Ecc.Curves.CurveFactory.getGeneratorByName: {as: curve, arg: 0}
+    Mdanter.Ecc.Curves.SecureCurveFactory.getCurveByName: {as: curve, arg: 0}
+    Mdanter.Ecc.Curves.SecureCurveFactory.getGeneratorByName: {as: curve, arg: 0}
+    Mdanter.Ecc.Crypto.Signature.Signer: ECDSA
+    Mdanter.Ecc.Crypto.Signature.SignHasher: {as: hash, arg: 0}
+    Mdanter.Ecc.Crypto.Signature.SchnorrSigner: Schnorr
+    Mdanter.Ecc.Crypto.EcDH.EcDH: ECDH
+    # Laravel takes AES-128 or AES-256, with CBC or GCM, from its configuration.
+    Illuminate.Support.Facades.Crypt.encrypt: AES
+    Illuminate.Support.Facades.Crypt.encryptString: AES
+    Illuminate.Support.Facades.Crypt.decrypt: AES
+    Illuminate.Support.Facades.Crypt.decryptString: AES
+    Illuminate.Encryption.Encrypter: {as: cipher, arg: 1, default: aes-128-cbc}
+    Illuminate.Encryption.Encrypter.generateKey: {as: cipher, arg: 0}
+    Illuminate.Support.Facades.Hash.make: bcrypt
+    Illuminate.Hashing.BcryptHasher: bcrypt
+    Illuminate.Hashing.ArgonHasher: Argon2
+    Illuminate.Hashing.Argon2IdHasher: Argon2
+    Symfony.Component.PasswordHasher.Hasher.NativePasswordHasher: &php_password
+      alg: bcrypt
+      arg: 3
+      constants: {PASSWORD_BCRYPT: bcrypt, PASSWORD_ARGON2I: Argon2, PASSWORD_ARGON2ID: Argon2, "?": bcrypt}
+    Symfony.Component.PasswordHasher.Hasher.SodiumPasswordHasher: Argon2
+    Symfony.Component.PasswordHasher.Hasher.Pbkdf2PasswordHasher: {alg: PBKDF2, as: pbkdf2, arg: 0, default: sha512}
+    Symfony.Component.PasswordHasher.Hasher.MessageDigestPasswordHasher: {as: hash, arg: 0, default: sha512}
+    Symfony.Component.Security.Core.Encoder.SodiumPasswordEncoder: Argon2
+    Symfony.Component.Security.Core.Encoder.Pbkdf2PasswordEncoder: {alg: PBKDF2, as: pbkdf2, arg: 0, default: sha512}
+    Symfony.Component.Security.Core.Encoder.MessageDigestPasswordEncoder: {as: hash, arg: 0, default: sha512}
+    OTPHP.TOTP.create: {alg: HMAC, as: mac, arg: 2, default: sha1}
+    OTPHP.HOTP.create: {alg: HMAC, as: mac, arg: 2, default: sha1}
+    OTPHP.TOTP.createFromSecret: HMAC-SHA-1
+    OTPHP.HOTP.createFromSecret: HMAC-SHA-1
+    OTPHP.TOTP.generate: HMAC-SHA-1
+    OTPHP.HOTP.generate: HMAC-SHA-1
+    PragmaRX.Google2FA.Google2FA: HMAC-SHA-1
+    Laminas.Crypt.BlockCipher.factory: {as: cipher, key: [algo, algorithm], default: aes}
+    Laminas.Crypt.Symmetric.Openssl: {as: cipher, key: [algo, algorithm], default: aes}
+    Laminas.Crypt.FileCipher: AES
+    Laminas.Crypt.Hash.compute: {as: hash, arg: 0}
+    Laminas.Crypt.Hmac.compute: {alg: HMAC, as: mac, arg: 1}
+    Laminas.Crypt.Key.Derivation.Pbkdf2.calc: {alg: PBKDF2, as: pbkdf2, arg: 0}
+    Laminas.Crypt.Key.Derivation.SaltedS2k.calc: {as: hash, arg: 0}
+    Laminas.Crypt.Key.Derivation.Scrypt: scrypt
+    Laminas.Crypt.Password.Bcrypt: bcrypt
+    Laminas.Crypt.Password.BcryptSha: bcrypt
+    Laminas.Crypt.PublicKey.Rsa: RSA
+    Laminas.Crypt.PublicKey.DiffieHellman: DH
+    Cake.Utility.Security.encrypt: AES-256-CBC HMAC-SHA-256
+    Cake.Utility.Security.decrypt: AES-256-CBC HMAC-SHA-256
+    Cake.Utility.Security.hash: {as: hash, arg: 1, default: sha1}
+    Cake.Utility.Security.setHash: {as: hash, arg: 0}
+    CodeIgniter.Encryption.Handlers.SodiumHandler: XSalsa20-Poly1305
+  modules:
+    phpseclib: phpseclib3 # 2.0, with the same classes
+    phpseclib4: phpseclib3
+    Zend.Crypt: Laminas.Crypt
   suffixes:
     md5: MD5
     md5_file: MD5
@@ -1891,51 +2674,88 @@ PHP:
     openssl_private_encrypt: RSASSA-PKCS1
     openssl_public_decrypt: RSASSA-PKCS1
     openssl_dh_compute_key: DH
-    OPENSSL_ALGO_SHA1: SHA-1
-    OPENSSL_ALGO_SHA224: SHA-224
-    OPENSSL_ALGO_SHA256: SHA-256
-    OPENSSL_ALGO_SHA384: SHA-384
-    OPENSSL_ALGO_SHA512: SHA-512
-    OPENSSL_ALGO_MD5: MD5
-    OPENSSL_KEYTYPE_RSA: RSA
-    OPENSSL_KEYTYPE_EC: EC
-    OPENSSL_KEYTYPE_DSA: DSA
-    OPENSSL_KEYTYPE_DH: DH
+    openssl_seal: {alg: RSAES-PKCS1, as: cipher, arg: 4}
+    openssl_open: {alg: RSAES-PKCS1, as: cipher, arg: 4}
+    password_hash: {as: password, arg: 1, quiet: true}
     PASSWORD_BCRYPT: bcrypt
     PASSWORD_DEFAULT: bcrypt
     PASSWORD_ARGON2I: Argon2
     PASSWORD_ARGON2ID: Argon2
-    MCRYPT_RIJNDAEL_128: AES
-    MCRYPT_DES: DES
-    MCRYPT_3DES: 3DES
-    MCRYPT_BLOWFISH: Blowfish
-    sodium_crypto_secretbox: XSalsa20-Poly1305
-    sodium_crypto_secretbox_open: XSalsa20-Poly1305
-    sodium_crypto_box: X25519
-    sodium_crypto_box_open: X25519
-    sodium_crypto_box_seal: X25519
-    sodium_crypto_box_seal_open: X25519
-    sodium_crypto_box_keypair: X25519
-    sodium_crypto_kx_keypair: X25519
-    sodium_crypto_scalarmult: X25519
-    sodium_crypto_sign: Ed25519
-    sodium_crypto_sign_open: Ed25519
-    sodium_crypto_sign_detached: Ed25519
-    sodium_crypto_sign_verify_detached: Ed25519
-    sodium_crypto_sign_keypair: Ed25519
-    sodium_crypto_pwhash: Argon2
-    sodium_crypto_pwhash_str: Argon2
-    sodium_crypto_pwhash_str_verify: Argon2
-    sodium_crypto_generichash: BLAKE2b
-    sodium_crypto_shorthash: SipHash
-    sodium_crypto_auth: HMAC-SHA-512
-    sodium_crypto_aead_aes256gcm_encrypt: AES-256-GCM
-    sodium_crypto_aead_aes256gcm_decrypt: AES-256-GCM
-    sodium_crypto_aead_chacha20poly1305_encrypt: ChaCha20-Poly1305
-    sodium_crypto_aead_chacha20poly1305_ietf_encrypt: ChaCha20-Poly1305
-    sodium_crypto_aead_chacha20poly1305_ietf_decrypt: ChaCha20-Poly1305
-    sodium_crypto_aead_xchacha20poly1305_ietf_encrypt: XChaCha20-Poly1305
-    sodium_crypto_aead_xchacha20poly1305_ietf_decrypt: XChaCha20-Poly1305
+  patterns:
+    - {match: '^sodium_(crypto_\w+)$', as: sodium}
+    - {match: '^SODIUM_CRYPTO_PWHASH_ALG_ARGON2', alg: Argon2}
+    - {match: '^OPENSSL_ALGO_(\w+)$', as: hash}
+    - {match: '^OPENSSL_CIPHER_(\w+)$', as: cipher}
+    - {match: '^OPENSSL_KEYTYPE_(\w+)$', alg: '$1'}
+    - {match: '^MCRYPT_(RIJNDAEL)_128$', alg: AES}
+    - {match: '^MCRYPT_(DES|3DES|TRIPLEDES|BLOWFISH|TWOFISH|SERPENT|IDEA|RC2|CAST_128|XTEA)$', as: cipher}
+    - {match: '^MCRYPT_(?:ARCFOUR|RC4)$', alg: RC4}
+    - {match: '^STREAM_CRYPTO_(?:METHOD|PROTO)_(SSLv[23]|TLSv1_\d)(?:_CLIENT|_SERVER)?$', tls: '$1'}
+    - {match: '^CURL_SSLVERSION_(SSLv[23]|TLSv1_\d)$', tls: '$1'}
+    - {match: '^Lcobucci\.JWT\.Signer\.Hmac\.(Sha\d+)$', full: true, alg: 'HMAC-$1'}
+    - {match: '^Lcobucci\.JWT\.Signer\.Rsa\.(Sha\d+)$', full: true, alg: 'RSASSA-PKCS1-$1'}
+    - {match: '^Lcobucci\.JWT\.Signer\.Ecdsa\.(Sha\d+)$', full: true, alg: 'ECDSA-$1'}
+    - {match: '^Jose\.Component\.(?:Signature|Encryption)\.Algorithm\.(?:\w+\.)?(\w+)$', full: true, as: jwa}
+    - {match: '^Namshi\.JOSE\.Signer\.\w+\.(\w+)$', full: true, as: jwa}
+    - {match: '^Tymon\.JWTAuth\.Providers\.JWT\.Provider\.ALGO_(\w+)$', full: true, as: jwa}
+    - {match: '^Cose\.Algorithm\.Signature\.RSA\.RS1$', full: true, alg: RSASSA-PKCS1-SHA-1}
+    - {match: '^Cose\.Algorithm\.Signature\.\w+\.(\w+)$', full: true, as: jwa}
+    - {match: '^Cose\.Algorithm\.(?:Mac|KeyManagement|ContentEncryption)\.(\w+)$', full: true, as: jwa}
+    - {match: '^Cose\.Algorithm\.ContentEncryption\.A(\d+)CCM_', full: true, alg: 'AES-$1-CCM'}
+    - {match: '^Cose\.Algorithm\.ContentEncryption\.(ChaCha20Poly1305)$', full: true, alg: '$1'}
+    - {match: '^Cose\.Algorithm\.KeyManagement\.ECDH_[ES]S_', full: true, alg: ECDH}
+    - {match: '^Cose\.Algorithm\.KeyManagement\.DirectHKDF_SHA', full: true, alg: HKDF}
+    - {match: '^Cose\.Algorithm\.Hash\.(SHA1|SHA256|SHA384|SHA512|SHAKE\d+)$', full: true, alg: '$1'}
+    - {match: '^Cose\.Algorithms\.COSE_ALGORITHM_AES_CCM_\d+_\d+_(\d+)$', full: true, alg: 'AES-$1-CCM'}
+    - {match: '^Cose\.Algorithms\.COSE_ALGORITHM_CHACHA20_POLY1305$', full: true, alg: ChaCha20-Poly1305}
+    - {match: '^Cose\.Algorithms\.COSE_ALGORITHM_ECDH_', full: true, alg: ECDH}
+    - {match: '^Cose\.Algorithms\.COSE_ALGORITHM_DIRECT_HKDF_SHA_(\d+)$', full: true, alg: HKDF}
+    - {match: '^Cose\.Algorithms\.COSE_ALGORITHM_RSAES_OAEP$', full: true, alg: RSAES-OAEP}
+    - {match: '^Cose\.Algorithms\.COSE_ALGORITHM_RSAES_OAEP_(\d+)$', full: true, alg: 'RSAES-OAEP-SHA-$1'}
+    - {match: '^Cose\.Algorithms\.COSE_ALGORITHM_(\w+)$', full: true, as: jwa}
+    - {match: '^RobRichards\.XMLSecLibs\.XMLSecurity(?:Key|DSig)\.([A-Z]\w+)$', full: true, as: xml}
+    - {match: '^XMLSecurity(?:Key|DSig)\.([A-Z]\w+)$', full: true, as: xml}
+    - {match: '^SimpleSAML\.XMLSecurity\.Constants\.BLOCK_ENC_(3DES|AES\d+)$', full: true, alg: '$1-CBC'}
+    - {match: '^SimpleSAML\.XMLSecurity\.Constants\.SIG_RSA_PSS_(SHA\d+)$', full: true, alg: 'RSASSA-PSS-$1'}
+    - {match: '^SimpleSAML\.XMLSecurity\.Constants\.(?:BLOCK_ENC|KEY_TRANSPORT|SIG|DIGEST)_(\w+)$', full: true, as: xml}
+    - {match: '^Mdanter\.Ecc\.Curves\.NistCurve\.NAME_(P\d+)$', full: true, as: curve}
+    - {match: '^Mdanter\.Ecc\.Curves\.SecgCurve\.NAME_SECP_(\w+)$', full: true, as: curve, name: 'secp$1'}
+    - {match: '^Mdanter\.Ecc\.Curves\.BrainpoolCurve\.NAME_(P\w+)$', full: true, as: curve, name: 'brainpool$1'}
+    - {match: '^PragmaRX\.Google2FA\.Support\.Constants\.(SHA\d+)$', full: true, alg: 'HMAC-$1'}
+  methods:
+    setDigest: {alg: HMAC, as: mac, arg: 0, quiet: true}
+    encryptByKey: AES
+    decryptByKey: AES
+    encryptByPassword: AES PBKDF2
+    decryptByPassword: AES PBKDF2
+    generatePasswordHash: bcrypt
+    generator192: EC-P-192
+    generator224: EC-P-224
+    generator256: EC-P-256
+    generator384: EC-P-384
+    generator521: EC-P-521
+    generator256k1: EC-secp256k1
+    rsa: {alg: RSA, size: 0}
+    ec: {as: curve, arg: 0, quiet: true}
+    okp: {as: any, arg: 0, quiet: true}
+    mldsa: {as: any, arg: 0, quiet: true}
+  methods_of:
+    setDigest: ['use otphp\']
+    encryptByKey: [yii]
+    decryptByKey: [yii]
+    encryptByPassword: [yii]
+    decryptByPassword: [yii]
+    generatePasswordHash: [yii]
+    generator192: ['mdanter\ecc']
+    generator224: ['mdanter\ecc']
+    generator256: ['mdanter\ecc']
+    generator384: ['mdanter\ecc']
+    generator521: ['mdanter\ecc']
+    generator256k1: ['mdanter\ecc']
+    rsa: ['keymanagement\jwkfactory']
+    ec: ['keymanagement\jwkfactory']
+    okp: ['keymanagement\jwkfactory']
+    mldsa: ['keymanagement\jwkfactory']
 
 C/C++:
   suffixes:
@@ -1968,14 +2788,9 @@ C/C++:
     RIPEMD160_Init: RIPEMD-160
     AES_set_encrypt_key: {alg: AES, size: 1}
     AES_set_decrypt_key: {alg: AES, size: 1}
-    AES_cbc_encrypt: AES-CBC
     DES_set_key: DES
     DES_set_key_checked: DES
     DES_set_key_unchecked: DES
-    DES_ecb_encrypt: DES
-    DES_ncbc_encrypt: DES
-    DES_ede3_cbc_encrypt: 3DES
-    DES_ecb3_encrypt: 3DES
     RC4: {alg: RC4, call: true}
     RC4_set_key: RC4
     BF_set_key: Blowfish
@@ -1993,19 +2808,11 @@ C/C++:
     RSA_PKCS1_OAEP_PADDING: RSAES-OAEP
     RSA_PKCS1_PSS_PADDING: RSASSA-PSS
     RSA_PKCS1_PADDING: RSAES-PKCS1
-    DSA_new: DSA
-    DSA_sign: DSA
-    DSA_do_sign: DSA
-    DSA_do_verify: DSA
     EVP_PKEY_DSA: DSA
     DH_new: DH
     DH_generate_key: DH
     DH_compute_key: DH
     EVP_PKEY_DH: DH
-    ECDSA_sign: ECDSA
-    ECDSA_do_sign: ECDSA
-    ECDSA_verify: ECDSA
-    ECDSA_do_verify: ECDSA
     ECDH_compute_key: ECDH
     EVP_PKEY_EC: EC
     EC_KEY_generate_key: EC
@@ -2030,24 +2837,10 @@ C/C++:
     TLS1_1_VERSION: {tls: TLSv1.1}
     TLS1_2_VERSION: {tls: TLSv1.2}
     TLS1_3_VERSION: {tls: TLSv1.3}
-    SSLv3_method: {tls: SSLv3}
-    TLSv1_method: {tls: TLSv1}
-    TLSv1_1_method: {tls: TLSv1.1}
-    TLSv1_2_method: {tls: TLSv1.2}
     TLS_method: {tls: TLS}
     TLS_client_method: {tls: TLS}
     TLS_server_method: {tls: TLS}
     SSLv23_method: {tls: TLS}
-    mbedtls_md5: MD5
-    mbedtls_sha1: SHA-1
-    mbedtls_sha256: SHA-256
-    mbedtls_sha512: SHA-512
-    mbedtls_md5_starts: MD5
-    mbedtls_sha1_starts: SHA-1
-    mbedtls_sha256_starts: SHA-256
-    mbedtls_sha512_starts: SHA-512
-    mbedtls_des_setkey_enc: DES
-    mbedtls_des3_set3key_enc: 3DES
     mbedtls_arc4_setup: RC4
     mbedtls_chachapoly_setkey: ChaCha20-Poly1305
     mbedtls_rsa_pkcs1_sign: RSASSA-PKCS1
@@ -2064,50 +2857,471 @@ C/C++:
     mbedtls_aes_setkey_dec: {alg: AES, size: 2}
     mbedtls_gcm_setkey: {alg: AES-GCM, size: 3}
     mbedtls_rsa_gen_key: {alg: RSA, size: 3}
-    crypto_secretbox_easy: XSalsa20-Poly1305
-    crypto_secretbox_open_easy: XSalsa20-Poly1305
-    crypto_box_easy: X25519
-    crypto_box_open_easy: X25519
-    crypto_box_seal: X25519
-    crypto_box_keypair: X25519
-    crypto_kx_keypair: X25519
-    crypto_scalarmult: X25519
-    crypto_sign_detached: Ed25519
-    crypto_sign_verify_detached: Ed25519
-    crypto_sign_keypair: Ed25519
-    crypto_pwhash: Argon2
-    crypto_pwhash_str: Argon2
-    crypto_generichash: BLAKE2b
-    crypto_shorthash: SipHash
-    crypto_hash_sha256: SHA-256
-    crypto_hash_sha512: SHA-512
-    crypto_auth_hmacsha256: HMAC-SHA-256
-    crypto_aead_xchacha20poly1305_ietf_encrypt: XChaCha20-Poly1305
-    crypto_aead_chacha20poly1305_ietf_encrypt: ChaCha20-Poly1305
-    crypto_aead_aes256gcm_encrypt: AES-256-GCM
-    CC_MD5: MD5
-    CC_SHA1: SHA-1
-    CC_SHA256: SHA-256
-    CC_SHA512: SHA-512
-    kCCAlgorithmAES: AES
-    kCCAlgorithmAES128: AES
-    kCCAlgorithmDES: DES
-    kCCAlgorithm3DES: 3DES
-    CALG_MD5: MD5
-    CALG_SHA1: SHA-1
-    CALG_SHA_256: SHA-256
-    CALG_AES_256: AES-256
-    CALG_AES_128: AES-128
-    CALG_DES: DES
-    CALG_3DES: 3DES
-    CALG_RC4: RC4
-    OQS_KEM_alg_ml_kem_512: ML-KEM-512
-    OQS_KEM_alg_ml_kem_768: ML-KEM-768
-    OQS_KEM_alg_ml_kem_1024: ML-KEM-1024
+    EC_KEY_new_by_curve_name: {as: curve, arg: 0}
+    EC_KEY_new_by_curve_name_ex: {as: curve, arg: 2}
+    EC_GROUP_new_by_curve_name: {as: curve, arg: 0}
+    EC_GROUP_new_by_curve_name_ex: {as: curve, arg: 2}
+    EVP_PKEY_new_CMAC_key: AES-CMAC
+    HMAC_Init: HMAC
+    HMAC_CTX_reset: HMAC
+    CMAC_CTX_new: AES-CMAC
+    WHIRLPOOL: {alg: Whirlpool, call: true}
+    WHIRLPOOL_Init: Whirlpool
+    EVP_md5_sha1: MD5 SHA-1
+    # BoringSSL and AWS-LC
+    AES_CMAC: {alg: AES-CMAC, call: true}
+    HKDF: {alg: HKDF, call: true}
+    HKDF_extract: HKDF
+    HKDF_expand: HKDF
+    CRYPTO_chacha_20: ChaCha20
+    CRYPTO_poly1305_init: Poly1305
+    X25519_keypair: X25519
+    X25519_public_from_private: X25519
+    # Mbed TLS
+    mbedtls_md_info_from_string: {as: hash, arg: 0}
+    mbedtls_cipher_info_from_string: {as: cipher, arg: 0}
+    mbedtls_md_hmac: HMAC
+    mbedtls_md_hmac_starts: HMAC
+    mbedtls_pkcs5_pbkdf2_hmac_ext: PBKDF2
+    mbedtls_cipher_cmac: AES-CMAC
+    mbedtls_cipher_cmac_starts: AES-CMAC
+    mbedtls_ccm_setkey: {alg: AES-CCM, size: 3}
+    mbedtls_poly1305_starts: Poly1305
+    mbedtls_poly1305_mac: Poly1305
+    mbedtls_nist_kw_setkey: AES-KW
+    MBEDTLS_SSL_MINOR_VERSION_0: {tls: SSLv3}
+    MBEDTLS_SSL_MINOR_VERSION_1: {tls: TLSv1}
+    MBEDTLS_SSL_MINOR_VERSION_2: {tls: TLSv1.1}
+    MBEDTLS_SSL_MINOR_VERSION_3: {tls: TLSv1.2}
+    MBEDTLS_SSL_MINOR_VERSION_4: {tls: TLSv1.3}
+    # The PSA Cryptography API
+    PSA_ALG_HMAC: {alg: HMAC, as: mac, arg: 0, quiet: true}
+    PSA_ALG_HKDF: {alg: HKDF, as: hkdf, arg: 0, quiet: true}
+    PSA_ALG_PBKDF2_HMAC: {alg: PBKDF2, as: pbkdf2, arg: 0, quiet: true}
+    # wolfCrypt
+    wc_HmacSetKey: {alg: HMAC, as: mac, arg: 1, quiet: true}
+    wc_MakeRsaKey: {alg: RSA, size: 1}
+    wc_InitSha: SHA-1
+    wc_InitSha_ex: SHA-1
+    wc_ShaHash: SHA-1
+    wc_InitRipeMd: RIPEMD-160
+    WC_HASH_TYPE_SHA: SHA-1
+    # GnuTLS
+    gnutls_pbkdf2: {alg: PBKDF2, as: pbkdf2, arg: 0, quiet: true}
+    gnutls_hkdf_extract: {alg: HKDF, as: hkdf, arg: 0, quiet: true}
+    gnutls_hkdf_expand: {alg: HKDF, as: hkdf, arg: 0, quiet: true}
+    GNUTLS_SSL3: {tls: SSLv3}
+    # Libgcrypt
+    gcry_md_map_name: {as: hash, arg: 0}
+    gcry_cipher_map_name: {as: cipher, arg: 0}
+    # GLib
+    g_hmac_new: {alg: HMAC, as: mac, arg: 0, quiet: true}
+    g_compute_hmac_for_data: {alg: HMAC, as: mac, arg: 0, quiet: true}
+    g_compute_hmac_for_string: {alg: HMAC, as: mac, arg: 0, quiet: true}
+    g_compute_hmac_for_bytes: {alg: HMAC, as: mac, arg: 0, quiet: true}
+    # Qt
+    QPasswordDigestor.deriveKeyPbkdf1: PBKDF1
+    QPasswordDigestor.deriveKeyPbkdf2: PBKDF2
+    # CommonCrypto
+    kCCPBKDF2: PBKDF2
+    # Windows
+    BCRYPT_RNG_DUAL_EC_ALGORITHM: Dual_EC_DRBG
+    BCRYPT_XTS_AES_ALG_HANDLE: AES-XTS
+    CALG_SHA: SHA-1
+    CALG_HMAC: HMAC
+    CALG_RSA_SIGN: RSASSA-PKCS1
+    CALG_RSA_KEYX: RSAES-PKCS1
+    CALG_DSS_SIGN: DSA
+    CALG_DH_SF: DH
+    CALG_DH_EPHEM: DH
+    CALG_ECDH_EPHEM: ECDH
+    CALG_ECMQV: MQV
+    CALG_3DES_112: 3DES-112
+    # liboqs
+    OQS_KEM_new: {as: any, arg: 0, quiet: true}
+    OQS_SIG_new: {as: any, arg: 0, quiet: true}
+    OQS_SIG_STFL_new: {as: any, arg: 0, quiet: true}
+    # Botan
+    HashFunction.create: {as: botan, arg: 0, quiet: true}
+    HashFunction.create_or_throw: {as: botan, arg: 0, quiet: true}
+    Cipher_Mode.create: {as: botan, arg: 0, quiet: true}
+    Cipher_Mode.create_or_throw: {as: botan, arg: 0, quiet: true}
+    AEAD_Mode.create: {as: botan, arg: 0, quiet: true}
+    AEAD_Mode.create_or_throw: {as: botan, arg: 0, quiet: true}
+    MessageAuthenticationCode.create: {as: botan, arg: 0, quiet: true}
+    MessageAuthenticationCode.create_or_throw: {as: botan, arg: 0, quiet: true}
+    BlockCipher.create: {as: botan, arg: 0, quiet: true}
+    BlockCipher.create_or_throw: {as: botan, arg: 0, quiet: true}
+    StreamCipher.create: {as: botan, arg: 0, quiet: true}
+    StreamCipher.create_or_throw: {as: botan, arg: 0, quiet: true}
+    XOF.create: {as: botan, arg: 0, quiet: true}
+    XOF.create_or_throw: {as: botan, arg: 0, quiet: true}
+    KDF.create: {as: botan, arg: 0, quiet: true}
+    KDF.create_or_throw: {as: botan, arg: 0, quiet: true}
+    PasswordHashFamily.create: {as: botan, arg: 0, quiet: true}
+    PasswordHashFamily.create_or_throw: {as: botan, arg: 0, quiet: true}
+    EC_Group.from_name: {as: curve, arg: 0, quiet: true}
+    Botan.EC_Group: {as: curve, arg: 0, quiet: true}
+    Botan.get_kdf: {as: botan, arg: 0, quiet: true}
+    Botan.PK_Signer: {as: botan, arg: 2, quiet: true}
+    Botan.PK_Verifier: {as: botan, arg: 1, quiet: true}
+    Botan.PK_Encryptor_EME: {as: botan, arg: 2, quiet: true}
+    Botan.PK_Decryptor_EME: {as: botan, arg: 2, quiet: true}
+    Botan.generate_bcrypt: bcrypt
+    Botan.check_bcrypt: bcrypt
+    botan_hash_init: {as: botan, arg: 1}
+    botan_mac_init: {as: botan, arg: 1}
+    botan_cipher_init: {as: botan, arg: 1}
+    botan_block_cipher_init: {as: botan, arg: 1}
+    botan_xof_init: {as: botan, arg: 1}
+    botan_kdf: {as: botan, arg: 0}
+    botan_pwdhash: {as: botan, arg: 0}
+    botan_pbkdf: {as: botan, arg: 0}
+    botan_privkey_create: {as: botan, arg: 1}
+    botan_ec_group_from_name: {as: curve, arg: 1}
+    botan_scrypt: scrypt
+    botan_bcrypt_generate: bcrypt
+    botan_bcrypt_is_valid: bcrypt
   patterns:
+    # OpenSSL, with BoringSSL, AWS-LC and the names of OpenSSL in wolfSSL
+    - {match: '^EVP_(?:aead|hpke)_(\w+?)(?:_randnonce|_tls1[23]|_bluetooth(?:_8)?|_matter|_sha\d+_tls(?:_implicit_iv)?)?$', as: const}
+    - {match: '^EVP_kem_(\w+)$', as: const}
     - {match: '^EVP_([a-z][a-z0-9_]+)$', as: cipher}
     - {match: '^EVP_([a-z][a-z0-9_]+)$', as: hash}
     - {match: '^NID_(?:X9_62_)?(\w+)$', as: curve}
+    - {match: '^DES_ecb[23]_encrypt$', alg: 3DES-ECB}
+    - {match: '^DES_(?:en|de)crypt3$', alg: 3DES}
+    - {match: '^(AES|BF|CAST|Camellia|DES|IDEA|RC2|RC5|SEED)(?:_32)?_[nx]?(ecb|cbc|cfb|ofb|ctr)\d*_encrypt$', as: cipher, name: '$1-$2'}
+    - {match: '^(AES|BF|CAST|Camellia|IDEA|RC2|RC5|SEED)(?:_32)?_(?:(?:bi_)?ige_)?(?:en|de)crypt$', as: cipher}
+    - {match: '^AES_(?:un)?wrap_key$', alg: AES-KW}
+    - {match: '^AES_(?:un)?wrap_key_padded$', alg: AES-KWP}
+    - {match: '^DES_ede[23]_(cbc|cfb|ofb)\d*_encrypt$', alg: 3DES-$1}
+    - {match: '^DES_(?:encrypt[12]|pcbc_encrypt|f?crypt|cbc_cksum|quad_cksum|key_sched|random_key|string_to_2?keys?)$', alg: DES}
+    - {match: '^(MD[245]|SHA\d+|RIPEMD160|WHIRLPOOL)_Transform$', as: hash}
+    - {match: '^(DSA)_(?:new|sign|verify|do_sign|do_verify|do_sign_ex|generate_\w+|dup_DH|SIG_new|sign_setup)$', as: key}
+    - {match: '^(DH)_(?:compute_key_padded|new_by_nid|KDF_X9_42|generate_parameters\w*|get_\d+_\d+)$', as: key}
+    - {match: '^(EC)_(?:GROUP|KEY|POINTs?)_(?:new|mul|add|dbl|oct2|key2|priv2|point2|hex2|bn2|precompute|generate|invert|make|can_sign)\w*$', as: key}
+    - {match: '^(ECDSA|ECDH)_(?:do_sign|sign|do_verify|verify|sign_setup|SIG_new|KDF_X9_62)(?:_ex)?$', as: key}
+    - {match: '^ECDSA_SIG$', alg: ECDSA, call: true}
+    - {match: '^EVP_PKEY_assign_(RSA|DSA|DH|EC)(?:_KEY)?$', as: key}
+    - {match: '^EVP_PKEY_(?:assign_)?(POLY1305|SIPHASH|SM2|SCRYPT|TLS1_PRF)$', as: any}
+    - {match: '^(?:EVP_PKEY|NID|EVP_pkey)_((?:ML_?KEM|ML_?DSA|ml_dsa|SLH_DSA)_\w+)$', as: const}
+    - {match: '^EVP_PBE_scrypt_ex$', alg: scrypt}
+    - {match: '^EVP_PKEY_CTX_(?:set1|add1)_hkdf_\w+$', alg: HKDF}
+    - {match: '^RSA_padding_(?:add|check)_PKCS1_OAEP(?:_mgf1)?$', alg: RSAES-OAEP}
+    - {match: '^RSA_(?:padding_add|verify)_PKCS1_PSS(?:_mgf1)?$', alg: RSASSA-PSS}
+    - {match: '^RSA_padding_(?:add|check)_PKCS1_type_2$', alg: RSAES-PKCS1}
+    - {match: '^RSA_(?:padding_(?:add|check)_PKCS1_type_1|(?:sign|verify)_ASN1_OCTET_STRING)$', alg: RSASSA-PKCS1}
+    - {match: '^RSA_(?:private_encrypt|public_decrypt|generate_multi_prime_key|X931_\w+|padding_(?:add|check)_(?:X931|none))$', alg: RSA}
+    - {match: '^(?:wolf)?TLSv1_(\d)(?:_client|_server)?_method(?:_ex)?$', tls: TLSv1.$1}
+    - {match: '^(?:wolf)?TLSv1(?:_client|_server)?_method(?:_ex)?$', tls: TLSv1}
+    - {match: '^(?:wolf)?SSLv3(?:_client|_server)?_method(?:_ex)?$', tls: SSLv3}
+    - {match: '^ML(KEM|DSA)(\d+)_(?:generate_key|private_key_from_seed|public_from_private|encap|decap|sign|verify)$', alg: ML-$1-$2}
+    - {match: '^SLHDSA_(SHA2|SHAKE)_(\w{4})_(?:generate_key|sign|verify|prehash_sign|prehash_verify)$', alg: SLH-DSA-$1-$2}
+    - {match: '^ED25519_(?:keypair\w*|\w+_prehashed)$', alg: Ed25519}
+    - {match: '^(?:SPAKE2|CPACE)_(?:CTX_new|generate_msg|process_msg)$', alg: X25519}
+    # libsodium and NaCl
+    - {match: '^(crypto_(?:secretbox|box|secretstream|aead_(?:x?chacha20|aes256gcm|aegis)|generichash|shorthash|pwhash|kx_|scalarmult|sign_(?:detached|keypair|seed_keypair|verify_detached|open|ed25519)|auth_hmac|onetimeauth|hash_sha|kdf_hkdf|kdf_derive|kem_|pqsign_|xof_)[a-z0-9_]*)$', as: sodium}
+    - {match: '^(crypto_[a-z0-9_]+)$', as: sodium, of: [sodium, nacl]}
+    # Mbed TLS
+    - {match: '^mbedtls_(md5|sha1|sha256|sha512|ripemd160)(?:_starts)?(?:_ret)?$', as: hash}
+    - {match: '^mbedtls_sha3(?:_starts)?$', alg: SHA-3}
+    - {match: '^mbedtls_(aes|aria|camellia|des|des3)_crypt_(ecb|cbc|cfb|ofb|ctr|xts)\d*$', as: cipher, name: '$1-$2'}
+    - {match: '^mbedtls_(aria|camellia|des|des3|chacha20|blowfish|xtea)_(?:set\dkey|setkey|starts|crypt|setup)(?:_enc|_dec)?$', as: cipher}
+    - {match: '^mbedtls_aes_xts_setkey_(?:enc|dec)$', alg: AES-XTS}
+    - {match: '^mbedtls_gcm_(?:crypt_and_tag|auth_decrypt|starts)$', alg: AES-GCM}
+    - {match: '^mbedtls_ccm_(?:star_)?(?:encrypt_and_tag|auth_decrypt)$', alg: AES-CCM}
+    - {match: '^mbedtls_nist_kw_(?:un)?wrap$', alg: AES-KW}
+    - {match: '^mbedtls_chachapoly_(?:starts|encrypt_and_tag|auth_decrypt)$', alg: ChaCha20-Poly1305}
+    - {match: '^mbedtls_rsa_(?:rsaes_)?pkcs1_(?:v15_)?(?:en|de)crypt$', alg: RSAES-PKCS1}
+    - {match: '^mbedtls_rsa_rsaes_oaep_(?:en|de)crypt$', alg: RSAES-OAEP}
+    - {match: '^mbedtls_rsa_rsassa_pss_(?:sign|verify)(?:_ext)?$', alg: RSASSA-PSS}
+    - {match: '^mbedtls_rsa_(?:rsassa_)?pkcs1_(?:v15_)?(?:sign|verify)$', alg: RSASSA-PKCS1}
+    - {match: '^mbedtls_ecdsa_(?:sign|verify|genkey|from_keypair|write_signature|read_signature)\w*$', alg: ECDSA}
+    - {match: '^mbedtls_ecdh_(?:gen_public|compute_shared|setup|make_params|make_public|calc_secret)$', alg: ECDH}
+    - {match: '^mbedtls_dhm_(?:set_group|make_params|make_public|read_params)$', alg: DH}
+    - {match: '^mbedtls_ecjpake_(?:setup|derive_secret|write_shared_key)$', alg: J-PAKE}
+    - {match: '^mbedtls_hkdf_(?:extract|expand)$', alg: HKDF}
+    - {match: '^mbedtls_pkcs5_pbes2(?:_ext)?$', alg: PBES2}
+    - {match: '^mbedtls_aes_cmac_prf_128$', alg: AES-CMAC}
+    - {match: '^mbedtls_rsa_(?:public|private)$', alg: RSA}
+    - {match: '^mbedtls_ecdh_read_(?:params|public)$', alg: ECDH}
+    - {match: '^mbedtls_lms_(?:verify|sign|import_public_key|generate_private_key|calculate_public_key)$', alg: LMS}
+    - {match: '^MBEDTLS_CIPHER_(?:ID_)?(\w+)$', as: cipher}
+    - {match: '^MBEDTLS_MD_(\w+)$', as: hash}
+    - {match: '^MBEDTLS_PK_(RSA|DSA|ECDSA)$', as: key}
+    - {match: '^MBEDTLS_PK_ECKEY(?:_DH)?$', alg: EC}
+    - {match: '^MBEDTLS_PK_(?:SIGALG_)?RSA(?:SSA)?_PSS$', alg: RSASSA-PSS}
+    - {match: '^MBEDTLS_ECP_DP_BP(\d+)R1$', alg: 'EC-brainpoolP${1}r1'}
+    - {match: '^MBEDTLS_ECP_DP_(\w+)$', as: curve}
+    - {match: '^MBEDTLS_(TLS_\w+_WITH_\w+)$', as: suite}
+    - {match: '^MBEDTLS_TLS1_3_((?:AES|CHACHA20)_\w+)_SHA\d+$', as: cipher}
+    - {match: '^MBEDTLS_SSL_VERSION_TLS1_(\d)$', tls: TLSv1.$1}
+    # The PSA Cryptography API: the cipher is in the type of the key
+    - {match: '^PSA_ALG_(\w+)$', as: hash}
+    - {match: '^PSA_ALG_(ECB|CBC|CTR|CFB|OFB|XTS|GCM|CCM)(?:_NO_PADDING|_PKCS7|_STAR_NO_TAG)?$', mode: $1, alg: AES-$1, of: [psa_key_type_aes]}
+    - {match: '^PSA_ALG_(ECB|CBC|CTR|CFB|OFB|GCM|CCM)(?:_NO_PADDING|_PKCS7|_STAR_NO_TAG)?$', mode: $1, alg: CAMELLIA-$1, of: [psa_key_type_camellia]}
+    - {match: '^PSA_ALG_(ECB|CBC|CTR|CFB|OFB|GCM|CCM)(?:_NO_PADDING|_PKCS7|_STAR_NO_TAG)?$', mode: $1, alg: ARIA-$1, of: [psa_key_type_aria]}
+    - {match: '^PSA_ALG_(?:(?:ECB|CBC)_\w+|CTR|CFB|OFB|XTS|GCM|CCM(?:_STAR_\w+)?|STREAM_CIPHER)$', run: cipher}
+    - {match: '^PSA_ALG_CBC_MAC$', run: mac}
+    - {match: '^PSA_ALG_(HKDF)_(?:EXTRACT|EXPAND)$', as: any}
+    - {match: '^PSA_ALG_PBKDF2_AES_CMAC_PRF_128$', alg: PBKDF2 AES-CMAC}
+    - {match: '^PSA_ALG_TLS12_\w+$', alg: TLS-PRF}
+    - {match: '^PSA_ALG_(?:DETERMINISTIC_)?ECDSA(?:_ANY)?$', alg: ECDSA}
+    - {match: '^PSA_ALG_(?:PURE_EDDSA|ED25519PH)$', alg: Ed25519}
+    - {match: '^PSA_ALG_ED448PH$', alg: Ed448}
+    - {match: '^PSA_ALG_FFDH$', alg: DH}
+    - {match: '^PSA_ALG_RSA_PKCS1V15_CRYPT$', alg: RSAES-PKCS1}
+    - {match: '^PSA_ALG_RSA_PKCS1V15_SIGN(?:_RAW)?$', alg: RSASSA-PKCS1}
+    - {match: '^PSA_ALG_RSA_PSS(?:_ANY_SALT)?$', alg: RSASSA-PSS}
+    - {match: '^PSA_ALG_JPAKE(?:_BASE)?$', alg: J-PAKE}
+    - {match: '^PSA_ALG_(CMAC|ECDH|RSA_OAEP|X?CHACHA20_POLY1305|SHAKE\w+|ML_DSA|ML_KEM|SLH_DSA|HASH_ML_DSA|LMS|HSS|XMSS|XMSS_MT|ASCON_\w+)$', as: const}
+    - {match: '^PSA_KEY_TYPE_(HMAC)$', alg: $1}
+    - {match: '^PSA_KEY_TYPE_(AES|ARIA|CAMELLIA|DES|SM4|X?CHACHA20)$', alg: $1}
+    - {match: '^PSA_KEY_TYPE_(RSA|DH)_(?:KEY_PAIR|PUBLIC_KEY)$', as: key}
+    - {match: '^PSA_KEY_TYPE_(?:ECC_(?:KEY_PAIR|PUBLIC_KEY))$|^PSA_ECC_FAMILY_\w+$', alg: EC}
+    - {match: '^PSA_DH_FAMILY_RFC7919$', alg: DH}
+    # wolfCrypt
+    - {match: '^(?:WC_HASH_TYPE_|WC_)(SHA\d\w*|SHAKE\d+|MD[245]|BLAKE2[BS]|SM3)$', as: const}
+    - {match: '^(?:WOLFSSL_)?ECC_(\w+)$', as: curve}
+    - {match: '^WOLFSSL_FFDHE_(\d+)$', alg: DH-$1}
+    - {match: '^WOLFSSL_((?:EXP_)?(?:ML_KEM|KYBER)_\w+)$', as: const}
+    - {match: '^WC_CIPHER_(\w+)$', as: cipher}
+    - {match: '^wc_Init(Md[245]|Sha\d\w*?|Shake\d+|Blake2[bs]|Sm3)(?:_ex|_WithKey)?$', as: const}
+    - {match: '^wc_(Md[245]|Sha\d\w*?|Shake\d+|Sm3)_?Hash(?:_ex)?$', as: const}
+    - {match: '^wc_(Aes|Camellia|Des3|Des|Rc2|Sm4)_?(Cbc|Ctr|Gcm|Ccm|Ecb|Cfb|Ofb|Xts|Siv|Eax)\d?_?(?:SetKey|Encrypt|Decrypt)\w*$', as: cipher, name: '$1-$2'}
+    - {match: '^wc_(Aes|Camellia|Des3|Des|Rc2|Sm4|Arc4|Chacha)_?SetKey\w*$', as: cipher}
+    - {match: '^wc_AesKey(?:Un)?Wrap(?:_ex)?$', alg: AES-KW}
+    - {match: '^wc_AesKey(?:Un)?Wrap_Pad(?:_ex)?$', alg: AES-KWP}
+    - {match: '^wc_Gmac(?:SetKey|Verify)?$', alg: AES-GMAC}
+    - {match: '^wc_(?:InitCmac\w*|AesCmac\w+)$', alg: AES-CMAC}
+    - {match: '^wc_Aes(?:Init|New|EncryptDirect|DecryptDirect)(?:_\w+)?$', alg: AES}
+    - {match: '^wc_Aes(Gcm|Xts|Eax)Init$', alg: AES-$1}
+    - {match: '^wc_AesGcmSiv(?:En|De)crypt$', alg: AES-GCM-SIV}
+    - {match: '^wc_Hmac(?:Init|Generate|Verify)(?:_\w+)?$', alg: HMAC}
+    - {match: '^wc_(?:InitKmac|Kmac)(128|256)\w*$', alg: KMAC$1}
+    - {match: '^wc_(?:InitCshake|Cshake)(128|256)$', alg: cSHAKE$1}
+    - {match: '^wc_Blake2([bs])Hmac(?:Init)?$', alg: HMAC-BLAKE2$1}
+    - {match: '^wc_X963_KDF$', alg: X9.63-KDF}
+    - {match: '^wc_Arc4(?:Init|Process)$', alg: RC4}
+    - {match: '^wc_Chacha_Process$', alg: ChaCha20}
+    - {match: '^wc_Des3Init$', alg: 3DES}
+    - {match: '^wc_KDA_KDF_\w+$', alg: ConcatKDF}
+    - {match: '^wc_Rsa(?:PublicEncrypt|PrivateDecrypt)(?:Inline)?_ex$', alg: RSA}
+    - {match: '^wc_(X?ChaCha20Poly1305)_(?:Encrypt|Decrypt|Init)\w*$', as: const}
+    - {match: '^wc_XChacha_SetKey$', alg: XChaCha20}
+    - {match: '^wc_Poly1305(?:SetKey|_MAC)$', alg: Poly1305}
+    - {match: '^wc_(?:Tls13_)?HKDF(?:_\w+)?$', alg: HKDF}
+    - {match: '^wc_(PBKDF[12]|scrypt)(?:_ex)?$', as: any}
+    - {match: '^wc_(?:Init)?SipHash$', alg: SipHash}
+    - {match: '^wc_(?:MakeRsaKey|InitRsaKey|NewRsaKey|RsaFunction|RsaDirect)\w*$', alg: RSA}
+    - {match: '^wc_RsaSSL_(?:Sign|Verify)\w*$', alg: RSASSA-PKCS1}
+    - {match: '^wc_RsaPSS_(?:Sign|Verify|CheckPadding)\w*$', alg: RSASSA-PSS}
+    - {match: '^wc_Rsa(?:PublicEncrypt|PrivateDecrypt)(?:Inline)?$', alg: RSAES-PKCS1}
+    - {match: '^WC_RSA_OAEP_PAD$', alg: RSAES-OAEP}
+    - {match: '^wc_ecc_(?:sign|verify)_hash\w*$', alg: ECDSA}
+    - {match: '^wc_ecc_shared_secret\w*$', alg: ECDH}
+    - {match: '^wc_ecc_(?:make_key|init|set_curve|import|mulmod)\w*$', alg: EC}
+    - {match: '^wc_curve(25519|448)_(?:make_|shared_secret|generic|init|new)\w*$', alg: X$1}
+    - {match: '^wc_ed(25519|448)(?:ctx|ph)?_(?:make_|sign_|verify_|init|new)\w*$', alg: Ed$1}
+    - {match: '^wc_(?:InitDhKey|DhGenerateKeyPair|DhGenerateP\w+|DhParamsLoad|DhAgree|DhSetKey|DhSetNamedKey)\w*$', alg: DH}
+    - {match: '^wc_(?:InitDsaKey|MakeDsa\w+|DsaSign|DsaVerify)\w*$', alg: DSA}
+    - {match: '^wc_(?:ecc_(?:encrypt|decrypt))\w*$', alg: ECIES}
+    - {match: '^wc_(?:MlKemKey|KyberKey)_(?:Init|New|MakeKey|Encapsulate|Decapsulate)\w*$', alg: ML-KEM}
+    - {match: '^wc_(?:MlDsaKey|dilithium)_(?:Init|init|New|MakeKey|make_key|Sign|sign|Verify|verify)\w*$', alg: ML-DSA}
+    - {match: '^wc_SlhDsaKey_(?:Init|MakeKey|Sign|Verify)\w*$', alg: SLH-DSA}
+    - {match: '^wc_falcon_(?:init|make_key|sign|verify)\w*$', alg: Falcon}
+    - {match: '^wc_(?:LmsKey|lms|hss)_(?:Init|init|MakeKey|make_key|Sign|sign|Verify|verify)\w*$', alg: LMS}
+    - {match: '^wc_(?:XmssKey|xmss|xmssmt)_(?:Init|init|MakeKey|keygen|Sign|sign|Verify|verify)\w*$', alg: XMSS}
+    - {match: '^wc_SrpInit(?:_ex)?$', alg: SRP}
+    # GnuTLS
+    - {match: '^GNUTLS_CIPHER_AES_(\d+)_SIV_GCM$', alg: AES-$1-GCM-SIV}
+    - {match: '^GNUTLS_(?:ECC_CURVE_GOST|GROUP_GC|KX_VKO_GOST)\w+$', alg: GOST3410}
+    - {match: '^GNUTLS_CIPHER_ARCFOUR_40$', alg: RC4}
+    - {match: '^GNUTLS_CIPHER_(\w+)_PGP_CFB$', as: cipher, name: '$1-cfb'}
+    - {match: '^GNUTLS_CIPHER_(GOST28147|KUZNYECHIK|MAGMA)_\w+$', as: cipher}
+    - {match: '^GNUTLS_CIPHER_(?:ESTREAM_)?SALSA20_256$', alg: Salsa20}
+    - {match: '^GNUTLS_CIPHER_(\w+)$', as: cipher}
+    - {match: '^GNUTLS_DIG_(\w+)$', as: hash}
+    - {match: '^GNUTLS_(?:DIG|MAC)_SHAKE_(\d+)$', alg: SHAKE$1}
+    - {match: '^GNUTLS_(?:DIG|MAC)_MD5_SHA1$', alg: MD5 SHA-1}
+    - {match: '^GNUTLS_MAC_AES_(CMAC|GMAC)_\d+$', alg: AES-$1}
+    - {match: '^GNUTLS_MAC_(UMAC)_\d+$', alg: $1}
+    - {match: '^GNUTLS_MAC_(\w+)$', as: mac}
+    - {match: '^GNUTLS_PK_(RSA|DSA|DH|ECDSA|ECC|EC|RSA_PSS)$', as: key}
+    - {match: '^GNUTLS_(?:PK|SIGN)_(?:EDDSA|ECDH)_(\w+)$', as: key}
+    - {match: '^GNUTLS_(?:PK|SIGN)_GOST_\w+$', alg: GOST3410}
+    - {match: '^GNUTLS_PK_(RSA_OAEP|MLKEM\d+|MLDSA\d+|EXP_KYBER768)$', as: const}
+    - {match: '^GNUTLS_SIGN_RSA_(SHA\d+|MD[25]|RMD160|SHA3_\d+)$', alg: RSASSA-PKCS1-$1}
+    - {match: '^GNUTLS_SIGN_RSA_PSS_(?:RSAE_)?(SHA\d+)$', alg: RSASSA-PSS-$1}
+    - {match: '^GNUTLS_SIGN_(ECDSA|DSA)_(SHA\d+|SHA3_\d+)$', alg: $1-$2}
+    - {match: '^GNUTLS_SIGN_ECDSA_(SECP\w+)_(SHA\d+)$', alg: ECDSA-$1-$2}
+    - {match: '^GNUTLS_SIGN_(MLDSA\d+)$', as: const}
+    - {match: '^GNUTLS_SIGN_RSA_RAW$', alg: RSASSA-PKCS1}
+    - {match: '^GNUTLS_KX_(?:ANON_)?ECDHE?(?:_\w+)?$', alg: ECDH}
+    - {match: '^GNUTLS_KX_(?:ANON_)?DHE?(?:_\w+)?$', alg: DH}
+    - {match: '^GNUTLS_KX_SRP(?:_\w+)?$', alg: SRP}
+    - {match: '^GNUTLS_KX_RSA(?:_\w+)?$', alg: RSAES-PKCS1}
+    - {match: '^GNUTLS_(?:ECC_CURVE|GROUP)_(\w+)$', as: curve}
+    - {match: '^GNUTLS_GROUP_FFDHE(\d+)$', alg: DH-$1}
+    - {match: '^GNUTLS_GROUP_EXP_(\w+)$', as: const}
+    - {match: '^GNUTLS_TLS1_(\d)$', tls: TLSv1.$1}
+    # Libgcrypt
+    - {match: '^GCRY_CIPHER_MODE_(ECB|CFB|CBC|OFB|CTR|CCM|GCM|OCB|CFB8|XTS|EAX|SIV|GCM_SIV)$', mode: $1}
+    - {match: '^GCRY_CIPHER_MODE_AESWRAP$', mode: KW}
+    - {match: '^GCRY_CIPHER_RFC2268_\d+$', alg: RC2}
+    - {match: '^GCRY_CIPHER_SALSA20\w*$', alg: Salsa20}
+    - {match: '^GCRY_CIPHER_GOST28147\w*$', alg: GOST28147}
     - {match: '^BCRYPT_(\w+?)_ALGORITHM$', as: any}
     - {match: '^GCRY_CIPHER_(\w+)$', as: cipher}
     - {match: '^GCRY_MD_(\w+)$', as: hash}
+    - {match: '^GCRY_MD_CSHAKE(\d+)$', alg: cSHAKE$1}
+    - {match: '^GCRY_PK_RSA(?:_[ES])?$', alg: RSA}
+    - {match: '^GCRY_PK_ELG(?:_E)?$', alg: ElGamal}
+    - {match: '^GCRY_PK_EDDSA$', alg: Ed25519}
+    - {match: '^GCRY_PK_ML(KEM|DSA)$', alg: ML-$1}
+    - {match: '^GCRY_PK_(\w+)$', as: key}
+    - {match: '^GCRY_MAC_(HMAC_\w+)$', as: mac}
+    - {match: '^GCRY_MAC_(CMAC|GMAC)_AES$', alg: AES-$1}
+    - {match: '^GCRY_MAC_POLY1305(?:_\w+)?$', alg: Poly1305}
+    - {match: '^GCRY_KDF_(PBKDF[12]|SCRYPT|ARGON2(?:I?D|I)?|BALLOON|HKDF)$', as: any}
+    - {match: '^GCRY_KDF_ONESTEP_KDF(?:_MAC)?$', alg: ConcatKDF}
+    - {match: '^GCRY_KDF_X963_KDF$', alg: X9.63-KDF}
+    - {match: '^GCRY_KEM_RAW_P256K1$', alg: ECDH-secp256k1}
+    - {match: '^GCRY_KEM_MLKEM(\d+)$', alg: ML-KEM-$1}
+    - {match: '^GCRY_KEM_SNTRUP761$', alg: sntrup761}
+    - {match: '^GCRY_KEM_CM\d+F$', alg: Classic-McEliece}
+    - {match: '^GCRY_KEM_(?:RAW_|DHKEM)X?(25519|448)$', alg: X$1}
+    - {match: '^GCRY_KEM_(?:RAW_|DHKEM)P(256|384|521)R1$', alg: ECDH-P-$1}
+    - {match: '^GCRY_KEM_RAW_BP(\d+)$', alg: 'ECDH-brainpoolP${1}r1'}
+    # Nettle: its names are short, and others have the same
+    - {match: '^(?:nettle_)?siv_gcm_aes(\d+)_(?:encrypt|decrypt)_message$', alg: AES-$1-GCM-SIV, of: [nettle]}
+    - {match: '^(?:nettle_)?siv_cmac_aes(\d+)_(?:set_key|encrypt_message|decrypt_message)$', alg: AES-$1-SIV, of: [nettle]}
+    - {match: '^(?:nettle_)?ecc_(ecdsa|gostdsa)_(?:sign|verify)$', alg: $1, of: [nettle]}
+    - {match: '^(?:nettle_)?drbg_ctr_aes256_init$|^(?:nettle_)?yarrow256_init$', alg: DRBG, of: [nettle]}
+    - {match: '^(?:nettle_)?(md[245]|sha\d+(?:_\d+)?|ripemd160|sm3|streebog\d+|gosthash94(?:cp)?)_init$', as: hash, of: [nettle]}
+    - {match: '^(?:nettle_)?sha3_(\d+)_(?:update|digest)$', alg: SHA3-$1, of: [nettle]}
+    - {match: '^(?:nettle_)?sha3_(\d+)_shake$', alg: SHAKE$1, of: [nettle]}
+    - {match: '^(?:nettle_)?hmac_(\w+?)_set_key$', as: mac, of: [nettle]}
+    - {match: '^(?:nettle_)?pbkdf2_hmac_(\w+)$', as: pbkdf2, of: [nettle]}
+    - {match: '^(?:nettle_)?(hkdf)_(?:extract|expand)$|^nettle_(pbkdf2)$|^(?:nettle_)?(balloon)(?:_sha\d+)?$', alg: $1$2$3, of: [nettle]}
+    - {match: '^(?:nettle_)?(cbc|cfb|ctr|gcm|ccm|eax|ocb|xts)_(aes|camellia|sm4)(\d*)_(?:set_key|set_encrypt_key|set_decrypt_key|encrypt\w*|decrypt\w*)$', as: cipher, name: '$2$3-$1', of: [nettle]}
+    - {match: '^(?:nettle_)?(aes|camellia|twofish|serpent)(\d*)_(?:set_encrypt_key|set_decrypt_key|set_key|encrypt|decrypt|crypt)$', as: cipher, name: '$1$2', of: [nettle]}
+    - {match: '^(?:nettle_)?(aes)(\d+)_key(?:un)?wrap$', alg: AES-$2-KW, of: [nettle]}
+    - {match: '^(?:nettle_)?(arcfour|blowfish|cast5|des3|des|chacha|sm4)\d*_(?:set_key|set_encrypt_key|set_decrypt_key|encrypt|decrypt|crypt|crypt32)$', alg: $1, of: [nettle]}
+    - {match: '^(?:nettle_)?arctwo\d*_(?:set_key\w*|encrypt|decrypt)$', alg: RC2, of: [nettle]}
+    - {match: '^(?:nettle_)?cast128_(?:set_key|encrypt|decrypt)$', alg: CAST5, of: [nettle]}
+    - {match: '^(?:nettle_)?blowfish_bcrypt_(?:hash|verify)$', alg: bcrypt, of: [nettle]}
+    - {match: '^(?:nettle_)?chacha_poly1305_(?:set_key|encrypt|decrypt)$', alg: ChaCha20-Poly1305, of: [nettle]}
+    - {match: '^(?:nettle_)?salsa20(?:r12)?(?:_\d+)?_(?:set_key|crypt)$', alg: Salsa20, of: [nettle]}
+    - {match: '^(?:nettle_)?cmac_aes\d+_(?:set_key|update|digest)$', alg: AES-CMAC, of: [nettle]}
+    - {match: '^(?:nettle_)?(poly1305|umac)_?\w*_set_key$|^(?:nettle_)?(umac)\d+_set_key$', alg: $1$2, of: [nettle]}
+    - {match: '^(?:nettle_)?rsa_pss_(sha\d+)_(?:sign|verify)_digest\w*$', alg: RSASSA-PSS-$1, of: [nettle]}
+    - {match: '^(?:nettle_)?rsa_oaep_(sha\d+)_(?:en|de)crypt$', alg: RSAES-OAEP-$1, of: [nettle]}
+    - {match: '^(?:nettle_)?rsa_(md5|sha\d+)_(?:sign|verify)\w*$', alg: RSASSA-PKCS1-$1, of: [nettle]}
+    - {match: '^(?:nettle_)?rsa_pkcs1_(?:sign|verify)\w*$', alg: RSASSA-PKCS1, of: [nettle]}
+    - {match: '^(?:nettle_)?rsa_(?:sec_)?(?:en|de)crypt(?:_tr)?$', alg: RSAES-PKCS1, of: [nettle]}
+    - {match: '^(?:nettle_)?(rsa|dsa|ecdsa)_(?:sign|verify|generate_keypair|generate_params)$', as: key, of: [nettle]}
+    - {match: '^(?:nettle_)?gostdsa_(?:sign|verify|vko)$', alg: GOST3410, of: [nettle]}
+    - {match: '^(?:nettle_)?ed(25519|448)_sha\w+$', alg: Ed$1, of: [nettle]}
+    - {match: '^(?:nettle_)?curve(25519|448)_mul(?:_g)?$', alg: X$1, of: [nettle]}
+    - {match: '^(?:nettle_)?slh_dsa_(shake|sha2)_(\w{4})_(?:generate_keypair|sign|verify)$', alg: SLH-DSA-$1-$2, of: [nettle]}
+    # PKCS #11 and NSS
+    - {match: '^(CK[MK]_\w+)$', as: pkcs11}
+    - {match: '^SEC_OID_PKCS1_(\w+)_WITH_RSA_ENCRYPTION$', alg: RSASSA-PKCS1-$1}
+    - {match: '^SEC_OID_PKCS1_RSA_ENCRYPTION$|^SEC_OID_X500_RSA_ENCRYPTION$', alg: RSA}
+    - {match: '^SEC_OID_PKCS1_RSA_OAEP_ENCRYPTION$', alg: RSAES-OAEP}
+    - {match: '^SEC_OID_PKCS1_RSA_PSS_SIGNATURE$', alg: RSASSA-PSS}
+    - {match: '^SEC_OID_ANSIX962_ECDSA_(SHA\d+)_SIGNATURE$', alg: ECDSA-$1}
+    - {match: '^SEC_OID_ANSIX9_DSA_SIGNATURE(?:_WITH_(SHA1)_DIGEST)?$|^SEC_OID_NIST_DSA_SIGNATURE_WITH_(SHA\d+)_DIGEST$', alg: DSA-$1$2}
+    - {match: '^SEC_OID_ANSIX962_EC_PUBLIC_KEY$', alg: EC}
+    - {match: '^SEC_OID_ISO_SHA1?_WITH_RSA_SIGNATURE$', alg: RSASSA-PKCS1-SHA-1}
+    - {match: '^SEC_OID_PKCS5_PBE_WITH_\w+$', alg: PBES1}
+    - {match: '^SEC_OID_CMS_3DES_KEY_WRAP$', alg: 3DES}
+    - {match: '^SEC_OID_CMS_RC2_KEY_WRAP$', alg: RC2}
+    - {match: '^SEC_OID_(?:DHSINGLEPASS_\w+|ECDH_KEA)$', alg: ECDH}
+    - {match: '^SEC_OID_((?:X25519|SECP\d+R1)?MLKEM\d+(?:X25519)?)$', as: const}
+    - {match: '^SEC_OID_(?:ANSIX962|SECG)_EC_(\w+)$', as: curve}
+    - {match: '^SEC_OID_AES_(\d+)_KEY_WRAP$', alg: AES-$1-KW}
+    - {match: '^SEC_OID_(HMAC_\w+)$', as: mac}
+    - {match: '^SEC_OID_PKCS5_(PBKDF2|PBES2)$', as: any}
+    - {match: '^SEC_OID_PKCS12(?:_V2)?_PBE_WITH_SHA1_AND_\w*(RC4|RC2|DES)(?:_CBC)?$', alg: PBES1}
+    - {match: '^SEC_OID_(X25519|CURVE25519|ED25519)(?:_\w+)?$', as: curve}
+    - {match: '^SEC_OID_ML_DSA_(\d+)$', alg: ML-DSA-$1}
+    - {match: '^SEC_OID_(\w+)$', as: cipher}
+    - {match: '^(?:SEC_OID_|HASH_Alg)(\w+)$', as: hash}
+    - {match: '^SSL_LIBRARY_VERSION_TLS_1_(\d)$', tls: TLSv1.$1}
+    - {match: '^SSL_LIBRARY_VERSION_3_0$', tls: SSLv3}
+    # Windows: CNG and CryptoAPI
+    - {match: '^[BN]CRYPT_RNG(?:_FIPS186_DSA)?_(?:ALGORITHM|ALG_HANDLE)$', alg: DRBG}
+    - {match: '^BCRYPT_TLS1_[12]_KDF_ALG_HANDLE$', alg: TLS-PRF}
+    - {match: '^CALG_HUGHES_MD5$', alg: MD5}
+    - {match: '^CALG_SSL3_SHAMD5$', alg: MD5 SHA-1}
+    - {match: '^[BN]CRYPT_(HMAC_\w+)_ALG_HANDLE$', as: mac}
+    - {match: '^[BN]CRYPT_(ECDSA|ECDH)_P(\d+)_(?:ALGORITHM|ALG_HANDLE)$', alg: $1-P-$2}
+    - {match: '^[BN]CRYPT_RSA(?:_SIGN)?_(?:ALGORITHM|ALG_HANDLE)$', alg: RSA}
+    - {match: '^[BN]CRYPT_3DES_112(?:_(CBC|ECB|CFB))?_(?:ALGORITHM|ALG_HANDLE)$', alg: 3DES-112-$1}
+    - {match: '^[BN]CRYPT_HKDF(?:_HASH)?_(?:ALGORITHM|ALG_HANDLE)$', alg: HKDF}
+    - {match: '^[BN]CRYPT_SP800108_\w+$', alg: SP800-108}
+    - {match: '^[BN]CRYPT_SP80056A_\w+$', alg: ConcatKDF}
+    - {match: '^[BN]CRYPT_CSHAKE(\d+)_ALG_HANDLE$', alg: cSHAKE$1}
+    - {match: '^[BN]CRYPT_(\w+?)_(?:ALGORITHM|ALG_HANDLE)$', as: any}
+    - {match: '^BCRYPT_CHAIN_MODE_(\w+)$', mode: $1}
+    - {match: '^CALG_(\w+)$', as: any}
+    # CommonCrypto
+    - {match: '^CC_(MD[245]|SHA\d+)(?:_Init)?$', as: hash, call: true}
+    - {match: '^kCCAlgorithm(AES|3DES|DES|CAST|RC4|RC2|Blowfish)(?:128)?$', alg: $1}
+    - {match: '^kCCOptionECBMode$|^kCCModeECB$', mode: ECB}
+    - {match: '^kCCMode(CBC|CFB|OFB|CTR)8?$', mode: $1}
+    - {match: '^kCCHmacAlg(\w+)$', as: mac}
+    - {match: '^kCCPRFHmacAlg(\w+)$', as: pbkdf2}
+    # GLib and Qt
+    - {match: '^G_CHECKSUM_(\w+)$', as: hash}
+    - {match: '^QCryptographicHash\.(?:Algorithm\.)?(?:Real)?(\w+)$', full: true, as: hash}
+    - {match: '^(QMessageAuthenticationCode)$', full: true, alg: HMAC}
+    - {match: '^QSsl\.(?:KeyAlgorithm\.)?(Rsa|Dsa|Ec|Dh)$', full: true, as: key}
+    - {match: '^QSsl\.(?:KeyAlgorithm\.)?MlDsa$', full: true, alg: ML-DSA}
+    - {match: '^QSsl\.(?:SslProtocol\.)?TlsV1_(\d)(?:OrLater)?$', full: true, tls: TLSv1.$1}
+    # liboqs and s2n
+    - {match: '^OQS_SIG_alg_slh_dsa_(?:pure|\w+_prehash)_(sha2|shake)_(\w{4})$', alg: SLH-DSA-$1-$2}
+    - {match: '^OQS_SIG_alg_(falcon|mayo|cross|uov|snova)_\w+$', alg: $1}
+    - {match: '^OQS_SIG_alg_qruov_\w+$', alg: QR-UOV}
+    - {match: '^OQS_SIG_STFL_alg_(lms|xmss)(?:mt)?_\w+$', alg: $1}
+    - {match: '^OQS_KEM_alg_ntruprime_(sntrup761)$', alg: $1}
+    - {match: '^OQS_KEM_alg_e?(bike|hqc|kyber|ntru|frodokem|classic_mceliece)_\w+$', alg: $1}
+    - {match: '^OQS_(?:KEM|SIG)_(?:alg_)?ml_(kem|dsa)_(\d+)(?:_extmu|_new|_keypair|_encaps|_decaps|_sign|_verify)?$', alg: ML-$1-$2}
+    - {match: '^S2N_TLS1([0-3])$', tls: TLSv1.$1}
+    - {match: '^S2N_SSLv3$', tls: SSLv3}
+    - {match: '^S2N_TLS_HASH_(\w+)$', as: hash}
+    - {match: '^S2N_TLS_SIGNATURE_RSA_PSS_\w+$', alg: RSASSA-PSS}
+    - {match: '^S2N_TLS_SIGNATURE_(RSA|ECDSA)$', as: key}
+    - {match: '^S2N_TLS_SIGNATURE_MLDSA$', alg: ML-DSA}
+    # Botan
+    - {match: '^(RSA|DSA|DH|ECDSA|ECDH|Ed25519|Ed448|X25519|X448|SM2)_(?:Private|Public)Key$', as: key, of: [botan]}
+    - {match: '^Curve25519_(?:Private|Public)Key$', alg: X25519, of: [botan]}
+    - {match: '^GOST_3410_(?:Private|Public)Key$', alg: GOST3410, of: [botan]}
+    - {match: '^HSS_LMS_(?:Private|Public)Key$', alg: LMS, of: [botan]}
+    - {match: '^SphincsPlus_(?:Private|Public)Key$', alg: SPHINCS+, of: [botan]}
+    - {match: '^(ElGamal|ML_KEM|ML_DSA|SLH_DSA|Kyber|Dilithium|FrodoKEM|Classic_McEliece|McEliece|XMSS)_(?:Private|Public)Key$', alg: $1, of: [botan]}
+    # Crypto++: the classes are the algorithms, and the modes are templates
+    - {match: '^(?:CryptoPP\.)?(ECB|CBC|CTR|CFB|OFB)_Mode$', full: true, mode: $1, of: &cryptopp [cryptopp, crypto++]}
+    - {match: '^(?:CryptoPP\.)?(GCM|CCM|EAX|XTS)$', full: true, mode: $1, of: *cryptopp}
+    - {match: '^(?:CryptoPP\.)?(MD[245]|SHA\d+|SHA3_\d+|SHAKE\d+|SM3|RIPEMD(?:128|160|256)|Whirlpool|Tiger|BLAKE2[bs])$', full: true, as: hash, of: *cryptopp}
+    - {match: '^(?:CryptoPP\.)?DES_EDE[23]$', full: true, alg: 3DES, of: *cryptopp}
+    - {match: '^(?:CryptoPP\.)?SHACAL2$', full: true, alg: SHACAL-2, of: *cryptopp}
+    - {match: '^(?:CryptoPP\.)?Keccak$', full: true, alg: SHA-3, of: *cryptopp}
+    - {match: '^(?:CryptoPP\.)?(ECDSA|DSA)_RFC6979$', full: true, alg: $1, of: *cryptopp}
+    - {match: '^(?:CryptoPP\.)?(?:F?H?MQV_Domain|ECF?H?MQV)$', full: true, alg: MQV, of: *cryptopp}
+    - {match: '^(?:CryptoPP\.)?(AES|Rijndael|DES|Blowfish|Twofish|Serpent|Camellia|ARIA|SEED|IDEA|CAST128|CAST256|RC2|RC5|RC6|SM4|SKIPJACK|X?TEA|GOST|MARS|LEA|HIGHT|SIMON|SPECK|Kalyna|Threefish)\d*$', full: true, as: any, of: *cryptopp}
+    - {match: '^(?:CryptoPP\.)?(X?ChaCha20(?:Poly1305)?|X?Salsa20|HC128|HC256|Rabbit|Sosemanuk|Poly1305|SipHash|HMAC|CMAC|HKDF|VMAC|Scrypt|ECIES|ElGamal|ESIGN)$', full: true, as: any, of: *cryptopp}
+    - {match: '^(?:CryptoPP\.)?ChaCha(?:TLS)?$', full: true, alg: ChaCha20, of: *cryptopp}
+    - {match: '^(?:CryptoPP\.)?PKCS5_PBKDF([12])(?:_HMAC)?$', full: true, alg: PBKDF$1, of: *cryptopp}
+    - {match: '^(?:CryptoPP\.)?(RSA|DSA|DH|DH2|ECDSA|ECDH|x25519)$', full: true, as: key, of: *cryptopp}
+    - {match: '^(?:CryptoPP\.)?ed25519(?:Signer|Verifier|PrivateKey|PublicKey)?$', full: true, alg: Ed25519, of: *cryptopp}
+    - {match: '^(?:CryptoPP\.)?RSAES_OAEP_SHA(?:256)?_(?:En|De)cryptor$', full: true, alg: RSAES-OAEP, of: *cryptopp}
+    - {match: '^(?:CryptoPP\.)?RSAES_PKCS1v15_(?:En|De)cryptor$', full: true, alg: RSAES-PKCS1, of: *cryptopp}
+    - {match: '^(?:CryptoPP\.)?RSASSA_PKCS1v15_(SHA\d*|MD[25])_(?:Signer|Verifier)$', full: true, alg: RSASSA-PKCS1-$1, of: *cryptopp}
+    - {match: '^(?:CryptoPP\.)?(?:RSASS|RSAES)$', full: true, alg: RSA, of: *cryptopp}
+  strings:
+    # The S-expressions of Libgcrypt
+    - {match: '\(genkey\s*\((rsa|dsa|ecc|ecdsa|dh)\b', as: key, of: [gcry_]}

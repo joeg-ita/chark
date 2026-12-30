@@ -32,11 +32,12 @@ chark reads the imports of each file, and recognizes the calls to the libraries 
 | Language | Libraries |
 |---|---|
 | Python, JavaScript, TypeScript | The main libraries, [listed below](#libraries) |
-| C# | `System.Security.Cryptography`, Bouncy Castle, Microsoft.IdentityModel, BCrypt.Net |
+| C# | `System.Security.Cryptography`, Bouncy Castle, Microsoft.IdentityModel, ASP.NET Core Identity and Data Protection, NSec, Sodium.Core, Geralt, NaCl.Core, jose-jwt, JWT.NET, BCrypt.Net, Argon2, Scrypt.NET, Blake2Fast, Blake3, Otp.NET, Pkcs11Interop, MimeKit, Certes, WebPush, Fido2, Azure Key Vault, AWS KMS, Google Cloud KMS |
 | Java, Kotlin, Scala, Go | The main libraries, [listed below](#libraries-java-go) |
-| PHP, Ruby | OpenSSL, `hash`, `Digest`, sodium, phpseclib, RbNaCl, JWT |
-| Rust | RustCrypto, ring, aws-lc-rs, dalek, openssl |
-| C, C++ | OpenSSL, Mbed TLS, libsodium, Libgcrypt, CNG, CommonCrypto |
+| PHP | OpenSSL, `hash`, sodium, `password_hash`, phpseclib, Firebase JWT, lcobucci/jwt, web-token, Defuse, Halite, PASETO, Laravel, Symfony, Laminas, CodeIgniter, CakePHP, Yii, OTPHP, Google2FA |
+| Ruby | OpenSSL, `Digest`, RbNaCl, bcrypt, Argon2, scrypt, JWT, json-jwt, JWE, PASETO, Rails and Active Record Encryption, Lockbox, Blind Index, attr_encrypted, symmetric-encryption, Fernet, Devise, Authlogic, ROTP, WebAuthn, net-ssh, SSHKey, ssh_data, GPGME, ruby-saml, Xmlenc, Web Push |
+| Rust | RustCrypto, dalek, ring, aws-lc-rs, openssl, boring, rustls, native-tls, rcgen, libcrux, orion, sodiumoxide, dryoc, cryptoxide, `crypto_box`, secp256k1, blst, snow, russh, ssh-key, sequoia-openpgp, rPGP, age, jsonwebtoken, jwt-simple, josekit, biscuit, openidconnect, pasetors, totp-rs, hpke, cryptoki, FIPS 203–205, pqcrypto, oqs |
+| C, C++ | OpenSSL, BoringSSL, AWS-LC, wolfSSL and wolfCrypt, Mbed TLS and PSA, GnuTLS, Nettle, Libgcrypt, libsodium, NSS, PKCS #11, Botan, Crypto++, liboqs, s2n-tls, Qt, GLib, CNG and CryptoAPI, CommonCrypto |
 
 - **A name chosen at run time** is reported as `Cipher chosen at run time`. If the same file has names that fit, as in a table of algorithms, they are reported too: the context of the evidence says `near … that takes the name at run time`. They are what the code can use, not what it certainly uses.
 - **The value of a variable** is looked for in the function of the call, in those around it and outside of any function. A parameter without a default is chosen at run time.

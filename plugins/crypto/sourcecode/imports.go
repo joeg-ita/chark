@@ -56,6 +56,11 @@ func parse(src, language string) *file {
 			end = f.golang(i)
 		case srclang.Rust, srclang.PHP:
 			end = f.use(i)
+			if f.language == srclang.Rust && f.is(i, "mod") && f.at(i+1).kind == ident { // a module of the project, not a crate
+				if name := f.at(i + 1).text; f.aliases[name] == "" {
+					f.aliases[name] = "self." + name
+				}
+			}
 			if f.is(i, "cfg") && f.is(i+2, "test") { // #[cfg(test)] mod tests { }
 				for end = i + 3; end < i+12 && !f.is(end, "{") && !f.is(end, ";"); end++ {
 				}

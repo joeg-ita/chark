@@ -46,6 +46,7 @@ type syntax struct {
 	triple     bool // """ and '''
 	backtick   bool // `
 	templates  bool // ${} in backticks
+	symbols    bool // :a and %w[a b] of Ruby
 	regex      bool // /a'b/
 	apostrophe byte // what ' begins: 's' a string, 'c' a character, 'r' as in Rust
 	verbatim   bool // @"" of C#
@@ -66,7 +67,7 @@ var syntaxes = map[string]syntax{
 	srclang.Rust:       {slashes: true, apostrophe: 'r', separators: []string{"::", "."}},
 	srclang.C:          {slashes: true, apostrophe: 'c', separators: []string{"::", ".", "->"}},
 	srclang.PHP:        {slashes: true, hash: true, apostrophe: 's', separators: []string{"::", "->", "\\"}, inserts: regexp.MustCompile(`\{\$[^}]*\}|\$\{[^}]*\}|\$\w+`)},
-	srclang.Ruby:       {hash: true, apostrophe: 's', separators: []string{"::", "&.", "."}, inserts: regexp.MustCompile(`#\{[^}]*\}`)},
+	srclang.Ruby:       {hash: true, symbols: true, apostrophe: 's', separators: []string{"::", "&.", "."}, inserts: regexp.MustCompile(`#\{[^}]*\}`)},
 }
 
 type lexer struct {
@@ -154,6 +155,8 @@ func (l *lexer) next() {
 			l.quoted('\'')
 			l.tokens = l.tokens[:len(l.tokens)-1]
 		}
+	case l.symbols && c == ':' && l.symbol():
+	case l.symbols && (l.has("%w") || l.has("%i")) && l.words():
 	case c == '`' && l.templates:
 		l.pos++
 		l.template()
@@ -200,6 +203,56 @@ func (l *lexer) next() {
 		l.pos += n
 		l.add(punct, string(r), line)
 	}
+}
+
+// symbol reads a symbol of Ruby, :RS256, which is a text for those that take it.
+func (l *lexer) symbol() bool {
+	if before, _ := utf8.DecodeLastRuneInString(l.src[:l.pos]); l.pos > 0 && (isWord(before) || strings.ContainsRune(`:"')]?!`, before)) {
+		return false // the end of a key, or of a ::
+	}
+	end := l.pos + 1
+	for end < len(l.src) {
+		r, n := utf8.DecodeRuneInString(l.src[end:])
+		if !isWord(r) {
+			break
+		}
+		end += n
+	}
+	if end == l.pos+1 || l.src[l.pos+1] >= '0' && l.src[l.pos+1] <= '9' {
+		return false
+	}
+	l.add(str, l.src[l.pos+1:end], l.line)
+	l.pos = end
+	return true
+}
+
+// words reads a list of texts of Ruby: %w[a b].
+func (l *lexer) words() bool {
+	rest := l.src[l.pos+2:]
+	if rest == "" {
+		return false
+	}
+	i := strings.IndexByte("[({<", rest[0])
+	if i < 0 {
+		return false
+	}
+	end := strings.IndexByte(rest, "])}>"[i])
+	if end < 0 {
+		return false
+	}
+	l.add(punct, "[", l.line)
+	for k, line := range strings.Split(rest[1:end], "\n") {
+		if k > 0 {
+			l.line++
+		}
+		for _, w := range strings.Fields(line) {
+			l.add(str, w, l.line)
+			l.add(punct, ",", l.line)
+		}
+	}
+	l.add(punct, "]", l.line)
+	l.pos += 2 + end + 1
+	return true
 }
 
 func (l *lexer) comment() {

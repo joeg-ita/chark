@@ -23,9 +23,24 @@ algorithms:
   - {name: SHA-3, family: SHA-3, primitive: hash}
   - {name: SHAKE128, family: SHA-3, primitive: xof, parameter: "128", levels: [128, 1], oids: [2.16.840.1.101.3.4.2.11]}
   - {name: SHAKE256, family: SHA-3, primitive: xof, parameter: "256", levels: [256, 5], oids: [2.16.840.1.101.3.4.2.12]}
+  - {name: Keccak-224, family: SHA-3, primitive: hash, parameter: "224", levels: [112, 0]}
   - {name: Keccak-256, family: SHA-3, primitive: hash, parameter: "256", levels: [128, 2]}
-  - {name: BLAKE2b, family: BLAKE2, primitive: hash, aliases: [BLAKE2b-512, BLAKE2b-256, BLAKE2b-160, BLAKE2b-384]}
-  - {name: BLAKE2s, family: BLAKE2, primitive: hash, aliases: [BLAKE2s-256, BLAKE2s-128]}
+  - {name: Keccak-384, family: SHA-3, primitive: hash, parameter: "384", levels: [192, 4]}
+  - {name: Keccak-512, family: SHA-3, primitive: hash, parameter: "512", levels: [256, 5]}
+  - {name: cSHAKE128, family: SHA-3, primitive: xof, parameter: "128", levels: [128, 1]}
+  - {name: cSHAKE256, family: SHA-3, primitive: xof, parameter: "256", levels: [256, 5]}
+  - {name: KT128, family: SHA-3, primitive: xof, parameter: "128", levels: [128, 1], aliases: [KangarooTwelve]}
+  - {name: KT256, family: SHA-3, primitive: xof, parameter: "256", levels: [256, 5]}
+  - {name: TurboSHAKE128, family: SHA-3, primitive: xof, parameter: "128", levels: [128, 1]}
+  - {name: TurboSHAKE256, family: SHA-3, primitive: xof, parameter: "256", levels: [256, 5]}
+  - {name: TupleHash128, family: SHA-3, primitive: hash, parameter: "128", levels: [128, 1]}
+  - {name: TupleHash256, family: SHA-3, primitive: hash, parameter: "256", levels: [256, 5]}
+  - {name: ParallelHash128, family: SHA-3, primitive: hash, parameter: "128", levels: [128, 1]}
+  - {name: ParallelHash256, family: SHA-3, primitive: hash, parameter: "256", levels: [256, 5]}
+  - {name: BLAKE, family: BLAKE, primitive: hash, aliases: [BLAKE-224, BLAKE-256, BLAKE-384, BLAKE-512]}
+  - {name: Groestl, family: Groestl, primitive: hash}
+  - {name: BLAKE2b, family: BLAKE2, primitive: hash, aliases: [BLAKE2b-512, BLAKE2b-256, BLAKE2b-160, BLAKE2b-384, BLAKE2b-224]}
+  - {name: BLAKE2s, family: BLAKE2, primitive: hash, aliases: [BLAKE2s-256, BLAKE2s-128, BLAKE2s-160, BLAKE2s-224]}
   - {name: BLAKE3, family: BLAKE3, primitive: hash, aliases: [BLAKE3-256]}
   - {name: RIPEMD-160, family: RIPEMD, primitive: hash, parameter: "160", levels: [80, 0], aliases: [RMD160], oids: [1.3.36.3.2.1]}
   - {name: RIPEMD-128, family: RIPEMD, primitive: hash, parameter: "128", levels: [64, 0]}
@@ -33,7 +48,10 @@ algorithms:
   - {name: Whirlpool, family: Whirlpool, primitive: hash}
   - {name: Tiger, family: Tiger, primitive: hash}
   - {name: SM3, family: SM3, primitive: hash, levels: [128, 2], oids: [1.2.156.10197.1.401]}
-  - {name: GOST3411, family: GOST, primitive: hash}
+  - {name: GOST3411, family: GOST, primitive: hash, aliases: [GOST3411-94, GOSTR3411-94, GOSTR-94, GOSTR3411-CP, gosthash94, gosthash94cp, GOSTR3411]}
+  - {name: Streebog, family: GOST, primitive: hash, aliases: [Streebog-256, Streebog-512, Stribog-256, Stribog-512]}
+  - {name: HAVAL, family: HAVAL, primitive: hash}
+  - {name: Skein, family: Skein, primitive: hash, aliases: [Skein-512]}
 
   - {name: Poly1305, family: Poly1305, primitive: mac}
   - {name: SipHash, family: SipHash, primitive: mac, aliases: [SipHash-2-4]}
@@ -42,6 +60,8 @@ algorithms:
   - {name: KMAC128, family: KMAC, primitive: mac, parameter: "128"}
   - {name: KMAC256, family: KMAC, primitive: mac, parameter: "256"}
   - {name: HMAC, family: HMAC, primitive: mac}
+  - {name: UMAC, family: UMAC, primitive: mac, aliases: [UMAC-32, UMAC-64, UMAC-96, UMAC-128]}
+  - {name: VMAC, family: VMAC, primitive: mac}
 
   - {name: HKDF, family: HKDF, primitive: kdf}
   - {name: PBKDF1, family: PBKDF1, primitive: kdf}
@@ -51,17 +71,24 @@ algorithms:
   - {name: bcrypt, family: bcrypt, primitive: kdf}
   - {name: scrypt, family: scrypt, primitive: kdf}
   - {name: Argon2, family: Argon2, primitive: kdf, aliases: [Argon2id, Argon2i, Argon2d]}
+  - {name: Balloon, family: Balloon, primitive: kdf}
   - {name: SP800-108, family: SP800-108, primitive: kdf, aliases: [KBKDF]}
   - {name: ConcatKDF, family: ConcatKDF, primitive: kdf}
   - {name: X9.63-KDF, family: ANSI-KDF, primitive: kdf}
   - {name: TLS-PRF, family: TLS-PRF, primitive: kdf}
 
   - {name: ChaCha20, family: ChaCha20, primitive: stream-cipher, parameter: "256", levels: [256, 5], aliases: [ChaCha, ChaCha7539]}
+  - {name: ChaCha8, family: ChaCha20, primitive: stream-cipher, parameter: "256"}
+  - {name: ChaCha12, family: ChaCha20, primitive: stream-cipher, parameter: "256"}
   - {name: XChaCha20, family: ChaCha20, primitive: stream-cipher, parameter: "256", levels: [256, 5]}
   - {name: ChaCha20-Poly1305, family: ChaCha20, primitive: ae, parameter: "256", levels: [256, 5], oids: [1.2.840.113549.1.9.16.3.18]}
   - {name: XChaCha20-Poly1305, family: ChaCha20, primitive: ae, parameter: "256", levels: [256, 5]}
   - {name: Salsa20, family: Salsa20, primitive: stream-cipher}
   - {name: XSalsa20, family: Salsa20, primitive: stream-cipher, parameter: "256", levels: [256, 5]}
+  - {name: HC-128, family: HC, primitive: stream-cipher, parameter: "128"}
+  - {name: HC-256, family: HC, primitive: stream-cipher, parameter: "256"}
+  - {name: Rabbit, family: RABBIT, primitive: stream-cipher, parameter: "128"}
+  - {name: Sosemanuk, family: Sosemanuk, primitive: stream-cipher}
   - {name: ZUC, family: ZUC, primitive: stream-cipher}
   - {name: XSalsa20-Poly1305, family: Salsa20, primitive: ae, parameter: "256", levels: [256, 5], aliases: [secretbox]}
   - {name: RC4, family: RC4, primitive: stream-cipher, levels: [0, 0], aliases: [ARCFOUR, ARC4, RC4-128, ARCFOUR128, ARCFOUR256], oids: [1.2.840.113549.3.4]}
@@ -70,14 +97,20 @@ algorithms:
   - {name: AEGIS-256, family: AEGIS, primitive: ae, parameter: "256", levels: [256, 5]}
 
   - {name: DRBG, family: DRBG, primitive: drbg}
+  - {name: Dual_EC_DRBG, family: DRBG, primitive: drbg, levels: [0, 0]}
   - {name: SHA1PRNG, family: SHA1PRNG, primitive: drbg}
 
   - {name: ECIES, family: ECIES, primitive: pke, levels: [~, 0]}
   - {name: ElGamal, family: ElGamal, primitive: pke, levels: [~, 0]}
   - {name: MQV, family: MQV, primitive: key-agree, levels: [~, 0], aliases: [ECMQV]}
+  - {name: GOST3410, family: GOST, primitive: signature, levels: [~, 0], aliases: [GOST3410-94, GOST3410-2001, GOST3410-2012-256, GOST3410-2012-512, gostdsa]}
+  - {name: SRP, family: SRP, primitive: key-agree, levels: [~, 0]}
+  - {name: J-PAKE, family: J-PAKE, primitive: key-agree, levels: [~, 0], aliases: [ECJPAKE]}
   - {name: SM2, family: SM2, primitive: other, curve: oscaa/SM2, levels: [128, 0], oids: [1.2.156.10197.1.301]}
   - {name: SM9, family: SM9, primitive: other, levels: [~, 0]}
   - {name: Schnorr, family: Schnorr, primitive: signature, levels: [~, 0], aliases: [BIP340, sr25519]}
+  - {name: ristretto255, family: ristretto255, primitive: key-agree, levels: [128, 0]}
+  - {name: decaf448, family: decaf448, primitive: key-agree, levels: [224, 0]}
   - {name: BLS, family: BLS, primitive: signature, levels: [~, 0]}
   - {name: HPKE, family: HPKE, primitive: pke}
 
@@ -114,6 +147,11 @@ algorithms:
   - {name: Classic-McEliece, family: McEliece, primitive: kem, aliases: [McEliece]}
   - {name: HQC, family: HQC, primitive: kem}
   - {name: BIKE, family: BIKE, primitive: kem}
+  - {name: MAYO, family: MAYO, primitive: signature}
+  - {name: CROSS, family: CROSS, primitive: signature}
+  - {name: UOV, family: UOV, primitive: signature}
+  - {name: SNOVA, family: SNOVA, primitive: signature}
+  - {name: QR-UOV, family: QR-UOV, primitive: signature}
 
 # Ciphers with a key size, a mode and a padding in the name. The levels are by key size.
 ciphers:
@@ -134,8 +172,21 @@ ciphers:
   - {name: CAST5, primitive: block-cipher, aliases: [CAST128, CAST]}
   - {name: CAST6, primitive: block-cipher}
   - {name: Skipjack, primitive: block-cipher, levels: [80, 0]}
+  - {name: DESX, primitive: block-cipher}
+  - {name: Threefish, primitive: block-cipher}
+  - {name: LEA, primitive: block-cipher, sizes: {128: [128, 1], 192: [192, 3], 256: [256, 5]}}
+  - {name: HIGHT, primitive: block-cipher, levels: [128, 1]}
+  - {name: SIMON, primitive: block-cipher}
+  - {name: SPECK, primitive: block-cipher}
+  - {name: MARS, primitive: block-cipher}
+  - {name: SAFER, primitive: block-cipher}
+  - {name: Kalyna, primitive: block-cipher}
+  - {name: SHACAL-2, primitive: block-cipher}
+  - {name: Noekeon, primitive: block-cipher}
+  - {name: Kuznyechik, family: GOST, primitive: block-cipher, aliases: [Grasshopper]}
+  - {name: Magma, family: GOST, primitive: block-cipher}
   - {name: TEA, primitive: block-cipher, aliases: [XTEA]}
-  - {name: GOST28147, family: GOST, primitive: block-cipher}
+  - {name: GOST28147, family: GOST, primitive: block-cipher, aliases: [GOST28147-89]}
 
 # Elliptic curves, with the names of CycloneDX and the classical strength. A quantum computer
 # breaks all of them.
@@ -149,6 +200,44 @@ curves:
   - {name: brainpool/brainpoolP256r1, strength: 128, aliases: [brainpoolP256r1tls13], oid: 1.3.36.3.3.2.8.1.1.7}
   - {name: brainpool/brainpoolP384r1, strength: 192, aliases: [brainpoolP384r1tls13], oid: 1.3.36.3.3.2.8.1.1.11}
   - {name: brainpool/brainpoolP512r1, strength: 256, aliases: [brainpoolP512r1tls13], oid: 1.3.36.3.3.2.8.1.1.13}
+  - {name: nist/K-163, strength: 80, aliases: [sect163k1], oid: 1.3.132.0.1}
+  - {name: secg/sect163r1, strength: 80, oid: 1.3.132.0.2}
+  - {name: secg/sect239k1, strength: 115, oid: 1.3.132.0.3}
+  - {name: secg/sect113r1, strength: 56, oid: 1.3.132.0.4}
+  - {name: secg/sect113r2, strength: 56, oid: 1.3.132.0.5}
+  - {name: secg/secp112r1, strength: 56, oid: 1.3.132.0.6}
+  - {name: secg/secp112r2, strength: 56, oid: 1.3.132.0.7}
+  - {name: secg/secp160r1, strength: 80, oid: 1.3.132.0.8}
+  - {name: secg/secp160k1, strength: 80, oid: 1.3.132.0.9}
+  - {name: nist/B-163, strength: 80, aliases: [sect163r2], oid: 1.3.132.0.15}
+  - {name: nist/K-283, strength: 128, aliases: [sect283k1], oid: 1.3.132.0.16}
+  - {name: nist/B-283, strength: 128, aliases: [sect283r1], oid: 1.3.132.0.17}
+  - {name: secg/sect131r1, strength: 64, oid: 1.3.132.0.22}
+  - {name: secg/sect131r2, strength: 64, oid: 1.3.132.0.23}
+  - {name: secg/sect193r1, strength: 96, oid: 1.3.132.0.24}
+  - {name: secg/sect193r2, strength: 96, oid: 1.3.132.0.25}
+  - {name: nist/K-233, strength: 112, aliases: [sect233k1], oid: 1.3.132.0.26}
+  - {name: nist/B-233, strength: 112, aliases: [sect233r1], oid: 1.3.132.0.27}
+  - {name: secg/secp128r1, strength: 64, oid: 1.3.132.0.28}
+  - {name: secg/secp128r2, strength: 64, oid: 1.3.132.0.29}
+  - {name: secg/secp160r2, strength: 80, oid: 1.3.132.0.30}
+  - {name: secg/secp192k1, strength: 96, oid: 1.3.132.0.31}
+  - {name: secg/secp224k1, strength: 112, oid: 1.3.132.0.32}
+  - {name: nist/K-409, strength: 192, aliases: [sect409k1], oid: 1.3.132.0.36}
+  - {name: nist/B-409, strength: 192, aliases: [sect409r1], oid: 1.3.132.0.37}
+  - {name: nist/K-571, strength: 256, aliases: [sect571k1], oid: 1.3.132.0.38}
+  - {name: nist/B-571, strength: 256, aliases: [sect571r1], oid: 1.3.132.0.39}
+  - {name: brainpool/brainpoolP160r1, strength: 80, oid: 1.3.36.3.3.2.8.1.1.1}
+  - {name: brainpool/brainpoolP160t1, strength: 80, oid: 1.3.36.3.3.2.8.1.1.2}
+  - {name: brainpool/brainpoolP192r1, strength: 96, oid: 1.3.36.3.3.2.8.1.1.3}
+  - {name: brainpool/brainpoolP192t1, strength: 96, oid: 1.3.36.3.3.2.8.1.1.4}
+  - {name: brainpool/brainpoolP224r1, strength: 112, oid: 1.3.36.3.3.2.8.1.1.5}
+  - {name: brainpool/brainpoolP224t1, strength: 112, oid: 1.3.36.3.3.2.8.1.1.6}
+  - {name: brainpool/brainpoolP256t1, strength: 128, oid: 1.3.36.3.3.2.8.1.1.8}
+  - {name: brainpool/brainpoolP320r1, strength: 160, oid: 1.3.36.3.3.2.8.1.1.9}
+  - {name: brainpool/brainpoolP320t1, strength: 160, oid: 1.3.36.3.3.2.8.1.1.10}
+  - {name: brainpool/brainpoolP384t1, strength: 192, oid: 1.3.36.3.3.2.8.1.1.12}
+  - {name: brainpool/brainpoolP512t1, strength: 256, oid: 1.3.36.3.3.2.8.1.1.14}
   - {name: oscaa/SM2, strength: 128, aliases: [sm2p256v1, curveSM2], oid: 1.2.156.10197.1.301}
   - {name: other/Curve25519, strength: 128, aliases: [X25519], oid: 1.3.101.110}
   - {name: other/Curve448, strength: 224, aliases: [X448], oid: 1.3.101.111}
@@ -416,6 +505,14 @@ java_classes:
   bouncycastle/crypto/digests/RIPEMD128Digest: RIPEMD-128
   bouncycastle/crypto/digests/RIPEMD256Digest: RIPEMD-256
   bouncycastle/crypto/digests/TigerDigest: Tiger
+  bouncycastle/crypto/digests/SkeinDigest: Skein
+  bouncycastle/crypto/macs/SkeinMac: Skein
+  bouncycastle/crypto/engines/ThreefishEngine: Threefish
+  bouncycastle/crypto/engines/GOST3412_2015Engine: Kuznyechik
+  bouncycastle/crypto/signers/GOST3410Signer: GOST3410
+  bouncycastle/crypto/signers/ECGOST3410Signer: GOST3410
+  bouncycastle/crypto/signers/ECGOST3410_2012Signer: GOST3410
+  bouncycastle/crypto/generators/GOST3410KeyPairGenerator: GOST3410
   bouncycastle/crypto/macs/GMac: AES-GMAC
   bouncycastle/crypto/macs/CMacWithIV: AES-CMAC
   bouncycastle/crypto/macs/SipHash: SipHash

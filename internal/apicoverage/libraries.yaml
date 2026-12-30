@@ -74,7 +74,7 @@
   skip:
     - {match: ' (?:_\w*|[A-Z]\w*_IV|\w*(?:Opts|_CURVE))$', why: internal}
     - {match: ' _?[A-Z][A-Za-z0-9]*$', why: class of the implementation}
-  min: 59.4
+  min: 97.1
 
 - id: noble-curves
   language: JavaScript
@@ -90,7 +90,7 @@
   skip:
     - {match: 'TORSION_SUBGROUP$', why: data of a curve}
     - {match: ' _\w*$', why: internal}
-  min: 48.8
+  min: 97.7
 
 - id: noble-ciphers
   language: JavaScript
@@ -106,7 +106,7 @@
   skip:
     - {match: ' (?:unsafe|utils)$', why: not an algorithm}
     - {match: ' _\w*$', why: internal}
-  min: 67.8
+  min: 92.8
 
 - id: node-crypto
   language: JavaScript
@@ -173,7 +173,7 @@
     - {match: '(?:Helper|Encoding|Address|Node|Oid|[SM]Signature|SSSignature|ReducedSignature|MTSignature|KCalculator|Context\w*|Sampling|OWCPA|IndCpa|WitnessExtension|Config|EngineBase|MatrixGenerator|BlindingFactorGenerator|CoreEngine|RandomGenerator|SignedPubKey|Curve)$| (?:Faest\w+|Falcon(?:Codec|Common|FFT|KeyGen|NIST|RNG|Sign|SmallPrime\w*|Vrfy)|SIG_\w+)$', why: internal}
     - {match: '(?:Parameters|Params|KeySize|Utils?|Packer|Properties|Spec|Table|Tables|Native\w*|Field|Constants|Exception)$', why: data of a key}
     - {match: ' (?:Abstract|Base)\w+', why: cannot be created}
-  min: 78.8
+  min: 82.3
 
 - id: jca
   language: Java
@@ -208,7 +208,7 @@
     - {match: '(?:SizeInBytes|\.Name|\.Mode|XmlFormat|SignatureFormat|KeyDerivationFunction|PublicKey| ECCurve)$', why: data of a key}
     - {match: '(?:Parameters|Exception|Formatter|Deformatter|Flags|Algorithm|Padding|PaddingMode)$', why: data of a key}
     - {match: '(?:HashAlgorithmName|CngAlgorithm)\.(?:Algorithm|Name|Provider)', why: not an algorithm}
-  min: 64.8
+  min: 98.6
 
 - id: go-crypto
   language: Go
@@ -271,7 +271,7 @@
   skip:
     - {match: '_OPS$', why: internal}
     - {match: '(?:_LEN|_MAX|_SIZE)$', why: a size}
-  min: 77.1
+  min: 100
 
 - id: rust-openssl
   language: Rust
@@ -287,7 +287,7 @@
   use: |
     use {module};
     fn f() { let x = {base}::{name}(); }
-  min: 32.5
+  min: 100
 
 - id: openssl
   language: C
@@ -304,7 +304,7 @@
     - {match: '_(?:SZ|WORD_LEN|SIZE|[LC]BLOCK|COUNTER|DIGEST_LENGTH)$| \w+_CTRL_|_resume$', why: not a function}
     - {match: '(?i)_(?:free|update|final\w*|up_ref|dup|it|new_null|print\w*|size|bits|security_bits|flags|(?:test|set|clear)_flags|get\w*|set\w*|copy|cleanup|options|check\w*|meth\w*|OpenSSL|engine\w*|cmp\w*|is\w*|i2d\w*|d2i\w*|pkey_ctx_ctrl|str2ctrl|hex2ctrl|b2i\w*|encode\w*|decode\w*|blinding\w*|param\w*|parameters\w*|method\w*)(?:\(|$)', why: data of a key}
     - {match: ' (?:ERR_|\w*_(?:F|R)_[A-Z])', why: an error}
-  min: 48.5
+  min: 97.6
 
 - id: psa
   language: C
@@ -320,7 +320,7 @@
   skip:
     - {match: '(?:_BASE|_MASK|_FLAG|_IS_\w*|_GET_\w*|_LENGTH)$', why: only for the header}
     - {match: '_IS_|_GET_|_FROM_', why: a question}
-  min: 0
+  min: 98
 
 - id: libsodium
   language: C
@@ -361,7 +361,170 @@
     - sodium.h crypto_kem_enc
   skip:
     - {match: '_(?:\w*bytes\w*|primitive|update|final|\w+_update|\w+_final|\w*_afternm|beforenm|is_available|statebytes|\w+_(?:min|max)|\w*limit\w*|is_available|keygen)$|_core_|_verify_\d', why: a size}
-  min: 10.7
+  min: 96.9
+
+- id: gnutls
+  language: C
+  package: GnuTLS 3.8.14
+  sources:
+    - {url: "https://gitlab.com/gnutls/gnutls/-/raw/3.8.14/lib/includes/gnutls/gnutls.h.in", sha256: e87d67aafe7c2717f08cda9fc95b374e34ba04ea072475579a1b3ec58badc4bd}
+  names:
+    - {files: 'gnutls', module: gnutls/gnutls.h, match: '^\s*(GNUTLS_(?:CIPHER|MAC|DIG|PK|SIGN|KX|ECC_CURVE|GROUP)_\w+)\s*[=,]'}
+  file: x.c
+  use: |
+    #include <{module}>
+    void f(void) { g({name}); }
+  min: 96.7
+
+- id: libgcrypt
+  language: C
+  package: Libgcrypt 1.12.5
+  sources:
+    - {url: "https://www.gnupg.org/ftp/gcrypt/libgcrypt/libgcrypt-1.12.5.tar.gz", sha256: 1a9af7c568e18f4f46df3b3888feb39fc9cc9ecd9d69e37125070cdf127b8168}
+  names:
+    - {files: '/src/gcrypt\.h\.in$', module: gcrypt.h, match: '^\s+(GCRY_(?:CIPHER|MD|MAC|PK|KDF|KEM)_\w+)\s*='}
+  file: x.c
+  use: |
+    #include <{module}>
+    void f(void) { g({name}); }
+  min: 80
+
+- id: nettle
+  language: C
+  package: Nettle 4.0
+  sources:
+    - {url: "https://ftp.gnu.org/gnu/nettle/nettle-4.0.tar.gz", sha256: 3addbc00da01846b232fb3bc453538ea5468da43033f21bb345cb1e9073f5094}
+  names:
+    - {files: '^nettle-[0-9.]+/([a-z0-9-]+)\.h$', module: 'nettle/$1.h', match: '^#define (\w+) nettle_\w+'}
+  file: x.c
+  use: |
+    #include <{module}>
+    void f(void) { x = {name}(a, b); }
+  skip:
+    - {match: '_(?:update|digest|set_nonce|set_iv|invert_key|compress|random|init_\w+|clear|prepare|itch|sexp\w*|iterator|from_der|alist|encode|encode_digest|parity|set_counter\d*|root|root_tr)$', why: "data of a key, or a part of what starts elsewhere"}
+  min: 91.7
+
+- id: wolfssl
+  language: C
+  package: wolfCrypt 5.9.6
+  sources:
+    - {url: "https://github.com/wolfSSL/wolfssl/archive/refs/tags/v5.9.6-stable.tar.gz", sha256: e22c032dd03c637f27907b56284d5f17cd3d811ec149fe25cefc6909179a56a2}
+  names:
+    - {files: '/wolfssl/wolfcrypt/(aes|arc4|blake2|camellia|chacha|chacha20_poly1305|cmac|curve25519|curve448|des3|dh|dsa|ecc|ed25519|ed448|falcon|hmac|hash|kdf|md2|md4|md5|poly1305|pwdbased|rc2|ripemd|rsa|sha|sha256|sha3|sha512|siphash|sm3|sm4|wc_mlkem|wc_mldsa|wc_slhdsa|wc_lms|wc_xmss)\.h$', module: 'wolfssl/wolfcrypt/$1.h', match: '^\s*(?:WOLFSSL_API|WOLFSSL_ABI)[\w \*\n]*?\b(wc_\w+)\s*\('}
+  file: x.c
+  use: |
+    #include <{module}>
+    void f(void) { x = {name}(a, b); }
+  skip:
+    - {match: '(?i)_?(?:free|delete|update\w*|final\w*|copy|reset|(?:get|set|is|clear|export|import|del|cmp|check|encode|decode)_?[a-z]\w*|(?:get|set)\w*|size\w*|flags|todert?|decode\w*|\w*toder|raw|transform|grow|(?:pub|priv)_size|copy\w*|(?:pub|priv|sig)len|sigsleft|parmtostr|genmu|\w*size|cmpnamedkey|nonblock|reload|setprecompa|setwritecb|pad|encodesizes\d*|enable|disable|enabled)(?:_ex\d?|_h|_id|_label)?$', why: "data of a key, or a part of what starts elsewhere"}
+  min: 93.4
+
+- id: mbedtls
+  language: C
+  package: Mbed TLS 3.6.8
+  sources:
+    - {url: "https://github.com/Mbed-TLS/mbedtls/archive/refs/tags/v3.6.8.tar.gz", sha256: c598679966bb634caa89714fb1b67dc355e99514457f989e0770fd79d2939474}
+  names:
+    - {files: '/include/mbedtls/(aes|aria|camellia|chacha20|chachapoly|cmac|ccm|gcm|des|dhm|ecdh|ecdsa|ecjpake|hkdf|lms|md5|nist_kw|pkcs5|poly1305|ripemd160|rsa|sha1|sha256|sha3|sha512)\.h$', module: 'mbedtls/$1.h', match: '^\w[\w \*]*?\b(mbedtls_\w+)\('}
+    - {files: '/include/mbedtls/(cipher|md|pk|ecp)\.h$', module: 'mbedtls/$1.h', match: '^\s+(MBEDTLS_(?:CIPHER|MD|PK|ECP_DP)_\w+)[=, ]'}
+  file: x.c
+  use: |
+    #include <{module}>
+    void f(void) { x = {name}(a, b); }
+  skip:
+    - {match: '_(?:init|free|self_test|clone|update\w*|finish|get\w*|set_(?:nonce|lengths|padding)|export\w*|import\w*|complete|check\w*|copy|key_parity|set_key_parity|weak\w*|round\w*|check|process|can_do|calc_public|check_ready|password_get\w*|write_round\w*|read_round\w*|reset)$', why: "data of a key, or a part of what starts elsewhere"}
+    - {match: '_internal_|_reset_|_get_|_parse_|_info_|_key_parity', why: "data of a key, or a part of what starts elsewhere"}
+  min: 98.2
+
+- id: cryptopp
+  language: C
+  package: Crypto++ 8.9.0
+  sources:
+    - {url: "https://github.com/weidai11/cryptopp/releases/download/CRYPTOPP_8_9_0/cryptopp890.zip", sha256: 4cc0ccc324625b80b695fcd3dee63a66f1a460d3e51b71640cdbfc4cd1a3779c}
+  names:
+    - {files: '^([a-z0-9_]+)\.h$', module: 'cryptopp/$1.h', match: '^(?:class|struct)(?: CRYPTOPP_\w+)? (\w+) ?(?::|\n)'}
+  file: x.cpp
+  use: |
+    #include <{module}>
+    void f() { CryptoPP::{name} x; }
+  skip:
+    - {match: '(?:_Info|Info|_Policy|Policy|_Base|_Final|Base|Function|_Impl|TLS)$|DL_|EMSA|GroupParameters|Invertible|_DRBG', why: the inside of the library}
+  min: 73.5
+
+- id: nss
+  language: C
+  package: NSS 3.120
+  sources:
+    - {url: "https://hg-edge.mozilla.org/projects/nss/raw-file/NSS_3_120_RTM/lib/util/secoidt.h", sha256: 7d1f2e045bcc85d68f5dda60bcff9aa2defd4eabd67caafe05deb6f53007d044}
+    - {url: "https://hg-edge.mozilla.org/projects/nss/raw-file/NSS_3_120_RTM/lib/util/hasht.h", sha256: bff7a757ce9e8fc98832a522fccb2dabd8a62bd4c07f10fe17beb65cdf89eca7}
+  names:
+    - {files: '^(secoidt|hasht)', module: '$1.h', match: '^\s+(SEC_OID_\w+|HASH_Alg\w+)\s*[=,]'}
+  file: x.c
+  use: |
+    #include <{module}>
+    void f(void) { g({name}); }
+  skip:
+    - {match: 'SEC_OID_(?:TLS|MISSI|PKCS12)_|_DIFFIE_HELMAN|_PRIME(?:192V[23]|239)|_C2|_EC_SEC[PT]\d+\w\d+TLS', why: "the policy for the suites, and curves that nobody uses"}
+  min: 86.6
+
+- id: pkcs11
+  language: C
+  package: "PKCS #11 3.2"
+  sources:
+    - {url: "https://raw.githubusercontent.com/latchset/pkcs11-headers/d3e4988848cf33f865ee00e60a392fd93f78c252/public-domain/3.2/pkcs11.h", sha256: f700fb2b26363cd7ae77dfb94172f9baadc6d9798fb13563323451d8ac27b66f}
+  names:
+    - {files: 'pkcs11', module: pkcs11.h, match: '^#define (CK[MK]_\w+)'}
+  file: x.c
+  use: |
+    #include <{module}>
+    void f(void) { g({name}); }
+  min: 90.9
+
+- id: liboqs
+  language: C
+  package: liboqs 0.17.0
+  sources:
+    - {url: "https://github.com/open-quantum-safe/liboqs/archive/refs/tags/0.17.0.tar.gz", sha256: 1f80061524a1db057e18197492cb5dc7aeea6210d24050fb314e2c94c22e11e7}
+  names:
+    - {files: '/src/(?:kem|sig|sig_stfl)/(?:kem|sig|sig_stfl)\.h$', module: oqs/oqs.h, match: '^#define (OQS_\w+_alg_\w+)'}
+  file: x.c
+  use: |
+    #include <{module}>
+    void f(void) { g({name}); }
+  skip:
+    - {match: '_length_|_count$', why: not an algorithm}
+  min: 87.6
+
+- id: windows
+  language: C
+  package: CNG and CryptoAPI (mingw-w64 14.0.0)
+  sources:
+    - {url: "https://raw.githubusercontent.com/mingw-w64/mingw-w64/v14.0.0/mingw-w64-headers/include/bcrypt.h", sha256: 6f120b951a60bddea2f1a9d39d968b2b3b7a8d3f4f35d2be5a2b7e0609078fd4}
+    - {url: "https://raw.githubusercontent.com/mingw-w64/mingw-w64/v14.0.0/mingw-w64-headers/include/wincrypt.h", sha256: bddf1b4f0134cbb90f75a21e9f8ef3436659e0ec9db9bdad45d5b0e650df870f}
+  names:
+    - {files: '^(bcrypt|wincrypt)', module: '$1.h', match: '^#define (BCRYPT_\w+_(?:ALGORITHM|ALG_HANDLE)|CALG_\w+)'}
+  file: x.c
+  use: |
+    #include <{module}>
+    void f(void) { g({name}); }
+  min: 88.6
+
+- id: commoncrypto
+  language: C
+  package: CommonCrypto 600035
+  sources:
+    - {url: "https://raw.githubusercontent.com/apple-oss-distributions/CommonCrypto/CommonCrypto-600035/include/CommonCryptor.h", sha256: 2574c3a96ad3619f723823a24056678d2a7785cd30c7992481cbca0d134066a9}
+    - {url: "https://raw.githubusercontent.com/apple-oss-distributions/CommonCrypto/CommonCrypto-600035/include/CommonDigest.h", sha256: 83a9705bbc8d44f27ee61801064ee99288496a038d623f152aa30db6819e9ca6}
+    - {url: "https://raw.githubusercontent.com/apple-oss-distributions/CommonCrypto/CommonCrypto-600035/include/CommonHMAC.h", sha256: 52384fdb358ceb01a224f4961dfb1330a146168e4b385b78f0ade884a9e33f7e}
+  names:
+    - {files: '^(\w+)\.h', module: 'CommonCrypto/$1.h', match: '\b(CC_\w+|kCC(?:Algorithm|Hmac)\w+)\b'}
+  file: x.c
+  use: |
+    #include <{module}>
+    void f(void) { x = {name}(a, b); }
+  skip:
+    - {match: '_(?:Update|Final|CTX|LONG|LONG64|\w*(?:LENGTH|BYTES|state_st))$', why: data}
+  min: 96.2
 
 - id: php
   language: PHP
@@ -403,7 +566,7 @@
   skip:
     - {match: ' hash_hmac_algos$', why: a list}
     - {match: '_keygen$|_bytes$|_update$|_final$|_is_available$|_core_', why: not the choice of an algorithm}
-  min: 43.6
+  min: 96.8
 
 - id: phpseclib
   language: PHP
@@ -417,7 +580,7 @@
     <?php
     use {module}\{name};
     $x = new {name}($a);
-  min: 92.8
+  min: 100
 
 - id: ruby-openssl
   language: Ruby
@@ -435,4 +598,4 @@
     y = {module}.{name}(a)
   skip:
     - {match: 'Error$', why: an error}
-  min: 86.6
+  min: 100

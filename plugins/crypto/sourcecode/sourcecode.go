@@ -36,10 +36,13 @@ var rulesYAML []byte
 
 // rule says what a name of a library means. In the file, a string is the algorithm.
 type rule struct {
-	Alg  string // also more than one, with spaces between
-	TLS  string // a version of TLS
-	Mode string // of the cipher beside it
-	None bool   // nothing: it only looks like the others
+	Alg  string   // also more than one, with spaces between
+	TLS  string   // a version of TLS
+	Mode string   // of the cipher beside it
+	Run  string   // the kind of what is chosen without its name, if there is no algorithm
+	None bool     // nothing: it only looks like the others
+	Of   []string // the file must have one of these texts, in lower case
+	Join bool     // the arguments are the rest of the name of the cipher: AES.new(256, :CBC)
 	// The algorithm is named by an argument: the position, or the names it can have. As is
 	// one of the kinds of kb.API, or "java:" and a service of the Java API.
 	As      string
@@ -89,14 +92,44 @@ type pattern struct {
 	As    string
 	Name  string   // what As reads, with the groups of the expression; if missing, the first
 	Of    []string // the file must have one of these texts, in lower case
-	re    *regexp.Regexp
+	// Instead of As: the same as in a rule, with the groups of the expression in the names.
+	Alg, TLS, Mode string
+	Size           *int
+	// Run is the kind of what the name chooses without saying it all: a mode without the cipher.
+	Run  string
+	Call bool
+	// Generic is set for a class that is followed by its types: PasswordHasher<User>.
+	Generic bool
+	re      *regexp.Regexp
+}
+
+// expand returns the rule of a name for a pattern without As.
+func (p *pattern) expand(name string, m []int) (rule, bool) {
+	fill := func(s string) string { return string(p.re.ExpandString(nil, s, name, m)) }
+	r := rule{TLS: fill(p.TLS), Mode: strings.ToUpper(strings.ReplaceAll(fill(p.Mode), "_", "-")), Size: p.Size, Run: p.Run}
+	for _, n := range strings.Fields(fill(p.Alg)) {
+		a, ok := kb.Find(strings.Trim(strings.ReplaceAll(n, "_", "-"), "-"))
+		if !ok {
+			return rule{}, false
+		}
+		r.found = append(r.found, a)
+	}
+	if r.TLS != "" {
+		if _, ok := kb.TLS(r.TLS); !ok {
+			return rule{}, false
+		}
+	}
+	return r, true
 }
 
 // read returns the rule of a name.
-func (p *pattern) read(name string) (rule, bool) {
+func (p *pattern) read(name string, call bool) (rule, bool) {
 	m := p.re.FindStringSubmatchIndex(name)
-	if m == nil {
+	if m == nil || p.Call && !call {
 		return rule{}, false
+	}
+	if p.As == "" {
+		return p.expand(name, m)
 	}
 	text := p.Name
 	if text == "" {
@@ -312,7 +345,7 @@ func (m *matcher) run() {
 		t := m.tokens[i]
 		if t.kind == str && !t.dynamic && !m.skip[i] {
 			for _, p := range m.strings {
-				if r, ok := p.read(t.text); ok {
+				if r, ok := p.read(t.text, false); ok {
 					m.used[token{text: t.text, line: t.line}] = true
 					for _, a := range r.found {
 						m.add(a.Asset(), t.line, fmt.Sprintf("%q", t.text))
@@ -371,8 +404,11 @@ func (m *matcher) rule(i int) (string, rule, bool) {
 			}
 		}
 		for _, p := range m.patterns {
+			if p.Generic && !m.is(t.end, "<") {
+				continue
+			}
 			for name := main; p.Full && name != ""; name = cut(name) {
-				if r, ok := p.read(name); ok {
+				if r, ok := p.read(name, m.is(t.end, "(")); ok {
 					return full, r, true
 				}
 			}
@@ -382,16 +418,19 @@ func (m *matcher) rule(i int) (string, rule, bool) {
 	if full := m.resolve(name); len(full) == 1 && strings.HasPrefix(full[0], webCrypto) {
 		name = full[0]
 	}
+	if m.language == srclang.C {
+		name = strings.TrimPrefix(name, "wolfSSL_") // the rest is a name of OpenSSL
+	}
 	member := strings.HasPrefix(name, ".")
 	parts := strings.Split(strings.TrimPrefix(name, "."), ".")
-	call := m.is(t.end, "(") || m.is(t.end, "?.") && m.is(t.end+1, "(")
+	call := m.is(t.end, "(") || m.is(t.end, "?.") && m.is(t.end+1, "(") || m.macro(i)
 	for from := range parts {
 		for to := len(parts); to > from; to-- {
 			name := strings.Join(parts[from:to], ".")
 			if to-from == 1 && (member || from > 0 && m.language != srclang.CSharp && m.language != srclang.Java || to == len(parts) && !call && name != strings.ToUpper(name) || to < len(parts) && m.language == srclang.PHP) {
 				continue // a name alone means something only if it is called, or a constant
 			}
-			if r, ok := m.rules.Suffixes[name]; ok && (call || !r.Call) {
+			if r, ok := m.rules.Suffixes[name]; ok && (call || !r.Call) && m.has(r.Of) {
 				return name, r, true
 			}
 		}
@@ -403,7 +442,7 @@ func (m *matcher) rule(i int) (string, rule, bool) {
 		}
 	}
 	for _, p := range m.patterns {
-		if r, ok := p.read(last); ok && !p.Full {
+		if r, ok := p.read(last, call); ok && !p.Full && (!p.Generic || m.is(t.end, "<")) {
 			return last, r, true
 		}
 	}
@@ -421,6 +460,13 @@ func (m *matcher) rule(i int) (string, rule, bool) {
 		}
 	}
 	return "", rule{}, false
+}
+
+// macro reports whether the name at i is called without brackets, in the way of what adds
+// something to a class of Ruby: encrypts :email.
+func (m *matcher) macro(i int) bool {
+	next := m.at(m.tokens[i].end)
+	return m.language == srclang.Ruby && m.first(i) && next.kind == str && next.line == m.tokens[i].line
 }
 
 // label reports whether the constant at i is there only to give it a name, in a map of Go:
@@ -459,6 +505,17 @@ func (m *matcher) apply(i int, api string, r rule) (pend []pending) {
 	if r.Constants != nil {
 		r = m.constant(i, r)
 	}
+	if r.Join {
+		name := r.Alg
+		for _, a := range m.arguments(i) {
+			for _, v := range m.value(a) {
+				name += "-" + v.text
+			}
+		}
+		if a, ok := kb.API(kb.APICipher, name); ok {
+			r.Alg, r.found = "", []kb.Algorithm{a}
+		}
+	}
 	if m.inTable(i) {
 		api += ", in a table"
 	}
@@ -466,6 +523,9 @@ func (m *matcher) apply(i int, api string, r rule) (pend []pending) {
 		if a, ok := kb.TLS(r.TLS); ok {
 			m.add(a, line, api)
 		}
+	}
+	if r.Run != "" {
+		m.add(kb.Unresolved(kb.Service(r.Run), model.Evidence{}), line, api)
 	}
 	if r.As != "" {
 		found, open := m.named(i, api, r)
@@ -682,6 +742,16 @@ var modeName = regexp.MustCompile(`^MODE_([A-Z]+)$`)
 // mode returns the mode of operation of the cipher at i: that in its arguments, or beside it
 // in the same brackets, as in Cipher(AES(key), CBC(iv)).
 func (m *matcher) mode(i int) string {
+	if (m.language == srclang.C || m.language == srclang.Rust) && m.is(i-1, "<") { // GCM<AES>
+		for k := i - 2; k >= max(0, i-4); k-- { // also CTR_Mode<ns::AES>
+			if m.tokens[k].path != "" {
+				if _, r, ok := m.rule(k); ok && r.Mode != "" {
+					return r.Mode
+				}
+				break
+			}
+		}
+	}
 	start := m.tokens[i].end
 	end := len(m.tokens)
 	for depth, k := 0, start; k < min(start+80, len(m.tokens)); k++ {

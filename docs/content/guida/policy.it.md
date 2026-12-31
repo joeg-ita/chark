@@ -70,7 +70,7 @@ chark policy list                                    # quelle del progetto e del
 !!! warning "Vale dal controllo successivo"
     Una nuova policy del server può fermare le pipeline di tutti. Comincia con `warn`, e passa a `deny` quando i progetti sono pronti.
 
-I progetti decidono comunque cosa scansionare (`--exclude`, `--disable-plugin`) e scrivono i [documenti VEX](vex.md), che cambiano ciò che una policy vede. Entrambe le cose sono nell'audit.
+I progetti decidono comunque cosa scansionare (`--exclude`, `--disable-plugin`) e scrivono i [documenti VEX](vex.md) e quelli sulla [loro crittografia](contesto.md), che cambiano ciò che una policy vede. È tutto nell'audit. Una policy che non guarda `harmless` ignora i secondi.
 
 ## Eccezioni
 

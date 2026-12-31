@@ -14,11 +14,11 @@ The project is given with `-p`, `CHARK_PROJECT` or `chark.yml`. With an API key,
 
 | Can | `project-admin` | `scanner` | `viewer` |
 |---|:-:|:-:|:-:|
-| Read targets, scans, reports, policies and VEX documents | ✅ | ✅ | ✅ |
+| Read targets, scans, reports, policies, VEX and [context](contesto.md) documents | ✅ | ✅ | ✅ |
 | Start scans, and cancel their own | ✅ | ✅ | |
 | Change targets | ✅ | only added by a scan | |
 | Cancel and delete any scan | ✅ | | |
-| Change settings, policies and VEX documents | ✅ | | |
+| Change settings, policies, VEX and context documents | ✅ | | |
 | Manage members, keys, git credentials and [webhooks](notifiche.md) | ✅ | | |
 
 ## Administrative roles

@@ -117,7 +117,7 @@ Ctrl-C annulla la scansione, anche sul server.
 | `chark webhook deliveries NAME` | Gli ultimi messaggi, e com'è andata. |
 | `chark webhook remove NAME` | Lo elimina. |
 
-## Policy e documenti VEX { #policies }
+## Policy, documenti VEX e di contesto { #policies }
 
 | Comando | Cosa fa |
 |---|---|
@@ -133,6 +133,10 @@ Ctrl-C annulla la scansione, anche sul server.
 | `chark vex show NAME` | Ne scrive uno. |
 | `chark vex set NAME FILE` | Lo aggiunge o lo sostituisce; `-` è stdin. |
 | `chark vex remove NAME` | Lo toglie. |
+| `chark context list` | I documenti che dicono [che cosa protegge la crittografia](contesto.md), con quante dichiarazioni sono scadute. |
+| `chark context show NAME` | Ne scrive uno, in YAML. |
+| `chark context set NAME FILE` | Lo aggiunge o lo sostituisce, da YAML o JSON; `-` è stdin. |
+| `chark context remove NAME` | Lo toglie. |
 
 ## Server e client { #server }
 

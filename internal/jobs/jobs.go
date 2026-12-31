@@ -31,6 +31,7 @@ import (
 	"github.com/joeg-ita/chark/internal/image"
 	"github.com/joeg-ita/chark/internal/metrics"
 	"github.com/joeg-ita/chark/internal/policy"
+	pqcrules "github.com/joeg-ita/chark/internal/pqc"
 	"github.com/joeg-ita/chark/internal/secrets"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/internal/vex"
@@ -562,8 +563,27 @@ func decode(result []byte) (*model.Scan, error) {
 	return native.Read(gz)
 }
 
+// Declared reads what a project says about the cryptography of a target, by its slug.
+func (s *Service) Declared(ctx context.Context, projectID, target string) (pqcrules.Context, error) {
+	out := pqcrules.Context{Target: target}
+	docs, err := s.store.ListCryptoContexts(ctx, projectID)
+	if err != nil {
+		return out, err
+	}
+	for _, d := range docs {
+		var c api.CryptoContext
+		if err := json.Unmarshal(d.Data, &c); err != nil {
+			return out, fmt.Errorf("document %s about the cryptography: %w", d.Name, err)
+		}
+		for _, st := range c.Statements {
+			out.Statements = append(out.Statements, pqcrules.Statement{Document: d.Name, CryptoStatement: st})
+		}
+	}
+	return out, nil
+}
+
 // Diff compares the results of two scans.
-func (s *Service) Diff(from, to []byte, disabled []string) (*api.ScanDiff, error) {
+func (s *Service) Diff(from, to []byte, disabled []string, declared [2]pqcrules.Context) (*api.ScanDiff, error) {
 	reg, err := registry(s.Engine, disabled, s.logger)
 	if err != nil {
 		return nil, err
@@ -574,7 +594,7 @@ func (s *Service) Diff(from, to []byte, disabled []string) (*api.ScanDiff, error
 		if scans[i], err = decode(b); err != nil {
 			return nil, err
 		}
-		if err := s.assess(reg, scans[i], nil); err != nil {
+		if err := s.assess(reg, scans[i], declared[i], nil); err != nil {
 			return nil, err
 		}
 	}
@@ -582,7 +602,7 @@ func (s *Service) Diff(from, to []byte, disabled []string) (*api.ScanDiff, error
 }
 
 // Evaluate applies some policies to the result of a scan.
-func (s *Service) Evaluate(ctx context.Context, result []byte, disabled []string, policies []policy.Policy) ([]policy.Violation, error) {
+func (s *Service) Evaluate(ctx context.Context, result []byte, disabled []string, declared pqcrules.Context, policies []policy.Policy) ([]policy.Violation, error) {
 	scan, err := decode(result)
 	if err != nil {
 		return nil, err
@@ -592,7 +612,7 @@ func (s *Service) Evaluate(ctx context.Context, result []byte, disabled []string
 		return nil, err
 	}
 	defer reg.Close()
-	if err := s.assess(reg, scan, nil); err != nil {
+	if err := s.assess(reg, scan, declared, nil); err != nil {
 		return nil, err
 	}
 	return policy.Evaluate(ctx, scan, policies, s.now())
@@ -612,8 +632,9 @@ func (s *Service) readiness(disabled []string) (*plugin.Registry, error) {
 // assess applies the profiles for post-quantum cryptography that were asked for, or those of the
 // scan. What was allowed on the day of the scan may not be today: the statuses are those of
 // today, unless the scan was asked for a day of the past. The result that is stored does not
-// change. A scan made before there were any profiles gets the default ones.
-func (s *Service) assess(reg *plugin.Registry, scan *model.Scan, profiles []string) error {
+// change. A scan made before there were any profiles gets the default ones. What the project
+// declares counts from when it is saved, also for the scans of before.
+func (s *Service) assess(reg *plugin.Registry, scan *model.Scan, declared pqcrules.Context, profiles []string) error {
 	day, asked := s.now(), len(profiles) > 0
 	if v := scan.Metadata.VulnDB; v != nil && v.AsOf != nil {
 		day = scan.Metadata.StartedAt
@@ -625,10 +646,13 @@ func (s *Service) assess(reg *plugin.Registry, scan *model.Scan, profiles []stri
 	}
 	for _, a := range plugin.Of[plugin.Analyzer](reg) {
 		if p, ok := a.(interface {
-			Assess(s *model.Scan, profiles []string, day time.Time) error
+			Assess(s *model.Scan, profiles []string, day time.Time, declared pqcrules.Context) error
 		}); ok {
-			err := p.Assess(scan, profiles, day)
+			err := p.Assess(scan, profiles, day, declared)
 			if err != nil && !asked && scan.PQC != nil {
+				if len(declared.Statements) > 0 {
+					scan.Warn(pqc.Name, "", "the server has no longer a profile of this scan: what the project declares about its cryptography does not count")
+				}
 				return nil // the server has no longer a profile: the assessment of the scan has its own date
 			}
 			if err != nil {
@@ -645,7 +669,7 @@ func (s *Service) assess(reg *plugin.Registry, scan *model.Scan, profiles []stri
 
 // Report converts the result of a scan to a format. The profiles for post-quantum cryptography
 // replace those of the scan, if there are any.
-func (s *Service) Report(ctx context.Context, result []byte, disabled []string, format string, profiles ...string) ([]byte, error) {
+func (s *Service) Report(ctx context.Context, result []byte, disabled []string, declared pqcrules.Context, format string, profiles ...string) ([]byte, error) {
 	reg, err := registry(s.Engine, disabled, s.logger)
 	if err != nil {
 		return nil, err
@@ -659,7 +683,7 @@ func (s *Service) Report(ctx context.Context, result []byte, disabled []string, 
 		if err != nil {
 			return nil, err
 		}
-		if err := s.assess(reg, scan, profiles); err != nil {
+		if err := s.assess(reg, scan, declared, profiles); err != nil {
 			return nil, err
 		}
 		var buf bytes.Buffer

@@ -139,7 +139,7 @@ func crypto(s *model.Scan, w io.Writer) error {
 	}
 	vulnerable := 0
 	for _, a := range s.PQC.Assets {
-		if a.Quantum == model.QuantumVulnerable && !a.Linked {
+		if a.Quantum == model.QuantumVulnerable && !a.Linked && !a.Harmless {
 			vulnerable++
 		}
 	}

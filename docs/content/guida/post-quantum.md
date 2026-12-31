@@ -32,6 +32,10 @@ The plan is also in the `html` format. In CycloneDX the verdicts are properties 
 | `resistant` | Post-quantum, or symmetric with enough bits. |
 | `unknown` | It is chosen at run time or negotiated. It does not mean safe. |
 
+## What only you know
+
+A profile gives the same verdict to an MD5 that names files in a cache and to one that checks a signature. Say [what the cryptography protects](contesto.md), and for how long, and the plan puts first what is urgent.
+
 ## A profile of your own
 
 The rules are data. A server can add its own, or replace one, and choose the default ones:

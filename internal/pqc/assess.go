@@ -88,7 +88,19 @@ func Assess(s *model.Scan, profiles []*Profile) *model.PQC {
 // AssessAt returns the readiness of a scan at another day: the statuses change with time, also
 // if nothing else does.
 func AssessAt(s *model.Scan, profiles []*Profile, day time.Time) *model.PQC {
-	as := &assessor{scan: s, profiles: profiles, out: &model.PQC{AsOf: day.UTC().Format(time.DateOnly)}, hybrid: map[model.Evidence]bool{}}
+	return AssessWith(s, profiles, day, Context{})
+}
+
+// Context is what a project declares, and the target that the scan is of.
+type Context struct {
+	Target     string // slug
+	Statements []Statement
+}
+
+// AssessWith is AssessAt with what the project declares about its cryptography.
+func AssessWith(s *model.Scan, profiles []*Profile, day time.Time, c Context) *model.PQC {
+	as := &assessor{scan: s, profiles: profiles, out: &model.PQC{AsOf: day.UTC().Format(time.DateOnly)}, hybrid: map[model.Evidence]bool{}, target: c.Target}
+	as.context(c.Statements, day)
 	for _, p := range profiles {
 		as.out.Profiles = append(as.out.Profiles, model.PQCProfile{ID: p.ID, Title: p.Title, Source: p.Source, Edition: p.Edition})
 	}
@@ -107,7 +119,9 @@ func AssessAt(s *model.Scan, profiles []*Profile, day time.Time) *model.PQC {
 	}
 	for _, a := range s.CryptoAssets {
 		if len(a.Evidence) > 0 { // otherwise it is only offered by a library, or part of a certificate
-			as.out.Assets = append(as.out.Assets, as.asset(a))
+			x := as.asset(a)
+			as.apply(a, &x)
+			as.out.Assets = append(as.out.Assets, x)
 		}
 	}
 	slices.SortStableFunc(as.out.Assets, func(a, b model.PQCAsset) int { return model.ComparePQC(a.Status, a.Deadline, b.Status, b.Deadline) })
@@ -121,6 +135,10 @@ type assessor struct {
 	profiles []*Profile
 	out      *model.PQC
 	hybrid   map[model.Evidence]bool
+
+	target     string
+	statements []Statement
+	declared   map[string][]declared // of each evidence, by asset
 }
 
 func (as *assessor) asset(a *model.CryptoAsset) model.PQCAsset {
@@ -320,16 +338,21 @@ func (as *assessor) plan() {
 			if as.scan.Component(u) == nil {
 				continue // a certificate or a key, which has a step of its own
 			}
-			for module, evidence := range as.modules(a, u, users[x.Asset]) {
-				key := fmt.Sprint(u, "|", module, "|", kind, "|", x.Linked)
+			for in, evidence := range as.modules(a, u, users[x.Asset], x.Harmless) {
+				key := fmt.Sprint(u, "|", in.module, "|", kind, "|", x.Linked, "|", in.harmless)
 				st := steps[key]
 				if st == nil {
-					st = &model.PQCStep{Component: u, Module: module, Kind: kind, Linked: x.Linked, Status: x.Status,
+					st = &model.PQCStep{Component: u, Module: in.module, Kind: kind, Linked: x.Linked, Harmless: in.harmless, Status: x.Status,
 						Classical: slices.Contains([]string{useCipher, useHash, useMAC, useKDF, useOther}, kind)}
 					steps[key] = st
 				}
 				st.Assets = append(st.Assets, x.Asset)
-				for _, e := range evidence {
+				if evidence == nil { // which use is of this component is not known
+					st.ActBy = earlier(st.ActBy, x.ActBy)
+				}
+				for _, i := range evidence {
+					e, d := a.Evidence[i], as.said(a, i)
+					st.ActBy, st.Exposure = earlier(st.ActBy, actBy(a, &x, d)), worst(st.Exposure, d.exposure)
 					if e.Library != "" && as.scan.Component(e.Library) != nil {
 						st.Libraries = append(st.Libraries, e.Library)
 					}
@@ -363,30 +386,33 @@ func (as *assessor) plan() {
 		return 0
 	}
 	slices.SortStableFunc(as.out.Plan, func(a, b model.PQCStep) int {
-		// First what is surely used, and there what a quantum computer breaks.
-		if c := cmp.Or(last(a.Linked)-last(b.Linked), last(a.Classical)-last(b.Classical)); c != 0 {
-			return c
-		}
-		return model.ComparePQC(a.Status, a.Deadline, b.Status, b.Deadline)
+		// First what protects something and is surely used, and there what a quantum computer breaks.
+		return cmp.Or(last(a.Harmless)-last(b.Harmless), last(a.Linked)-last(b.Linked), last(a.Classical)-last(b.Classical), as.urgency(a, b))
 	})
 }
 
-// modules returns the evidence that a component uses an asset, by module. Only the target has
-// modules: an archive is what someone built.
-func (as *assessor) modules(a *model.CryptoAsset, user string, users []string) map[string][]model.Evidence {
-	out := map[string][]model.Evidence{}
-	for _, e := range a.Evidence {
+// part is a module, with the uses that are declared harmless apart from the others.
+type part struct {
+	module   string
+	harmless bool
+}
+
+// modules returns the evidence that a component uses an asset, by module, as indexes. Only the
+// target has modules: an archive is what someone built.
+func (as *assessor) modules(a *model.CryptoAsset, user string, users []string, harmless bool) map[part][]int {
+	out := map[part][]int{}
+	for i, e := range a.Evidence {
 		if as.user(e, users) != user {
 			continue
 		}
-		module := ""
+		in := part{harmless: as.said(a, i).harmless}
 		if user == as.scan.Metadata.Target.Root {
-			module = srclang.Module(as.scan.Metadata.Modules, e.Location)
+			in.module = srclang.Module(as.scan.Metadata.Modules, e.Location)
 		}
-		out[module] = append(out[module], e)
+		out[in] = append(out[in], i)
 	}
 	if len(out) == 0 {
-		out[""] = nil
+		out[part{harmless: harmless}] = nil
 	}
 	return out
 }

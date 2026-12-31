@@ -140,6 +140,14 @@ func (c *CLI) addCommands(p *flags.Parser) {
 			"chark report SCAN_ID -f openvex-json writes a document to start from.", &vexSetCmd{cli: c})
 	add(g, "remove", "Remove a document", "", &named{run: c.vexRemove})
 
+	g = group("context", "What the code cannot say of its cryptography: what it is for, how long the data must stay secret")
+	add(g, "list", "List the documents", "", &command{c.contextList})
+	add(g, "show", "Write a document", "", &named{run: c.contextShow})
+	add(g, "set", "Add or replace a document",
+		"A YAML document with a list of statements: asset, paths, reason and expires, with either purpose (it protects nothing) or lifetime and exposure.\n"+
+			"It counts from now in the reports and in the policies, also for the scans already made. It never changes what a profile allows.", &contextSetCmd{cli: c})
+	add(g, "remove", "Remove a document", "", &named{run: c.contextRemove})
+
 	g = group("user", "Users of the server")
 	add(g, "list", "List the users", "", &command{c.userList})
 	add(g, "create", "Create a user; the password is read from the terminal or stdin, unless --oidc or --ldap", "", &userCreateCmd{cli: c})

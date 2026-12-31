@@ -30,7 +30,7 @@ chark diff $OLD $NEW --fail-on kev       # nuove, o da poco note come sfruttate
 chark diff $OLD $NEW --fail-on crypto    # nuovi usi di crittografia debole o vulnerabile al quantum
 ```
 
-Esce con `1` se c'è qualcosa di nuovo, con `2` se una delle scansioni non ha verificato le vulnerabilità, o se la seconda ha più componenti che [non si sono potuti controllare](vulnerabilita.md#unchecked). Le dipendenze di sviluppo non contano.
+Esce con `1` se c'è qualcosa di nuovo, con `2` se una delle scansioni non ha verificato le vulnerabilità, o se la seconda ha più componenti che [non si sono potuti controllare](vulnerabilita.md#unchecked). Non contano le dipendenze di sviluppo, né la crittografia [dichiarata innocua](contesto.md).
 
 !!! tip "Stesso nome, stessa applicazione"
     L'applicazione stessa è un componente, con il nome del suo file. Se le due scansioni sono di `shop-1.4.war` e `shop-1.5.war`, risulta tolta e aggiunta, insieme alla crittografia che usa. Nella pipeline, scansiona un file con un nome costante.

@@ -33,6 +33,7 @@ import (
 	"github.com/joeg-ita/chark/internal/image/imagetest"
 	"github.com/joeg-ita/chark/internal/metrics"
 	"github.com/joeg-ita/chark/internal/policy"
+	"github.com/joeg-ita/chark/internal/pqc"
 	"github.com/joeg-ita/chark/internal/secrets"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/internal/store/pgtest"
@@ -153,7 +154,7 @@ func (f *fixture) result(id string) *model.Scan {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	out, err := f.svc.Report(context.Background(), b, nil, "chark-json")
+	out, err := f.svc.Report(context.Background(), b, nil, pqc.Context{}, "chark-json")
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -272,7 +273,7 @@ func TestReadinessToday(t *testing.T) {
 	rules := []policy.Policy{{Name: "p", Rego: "package chark\ndeny contains a.asset if { some a in input.pqc.assets; a.status == \"disallowed\" }"}}
 	count := func(svc *Service, raw []byte, disabled ...string) int {
 		t.Helper()
-		vs, err := svc.Evaluate(ctx, raw, disabled, rules)
+		vs, err := svc.Evaluate(ctx, raw, disabled, pqc.Context{}, rules)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -286,7 +287,7 @@ func TestReadinessToday(t *testing.T) {
 	if n := count(&later, raw, "pqc"); n != 0 {
 		t.Errorf("without the plugin the assessment is that of the scan: %d", n)
 	}
-	if b, err := later.Report(ctx, raw, nil, "pqc"); err != nil || !bytes.Contains(b, []byte("on 2036-01-01")) || !bytes.Contains(b, []byte("eu-pqc-roadmap")) {
+	if b, err := later.Report(ctx, raw, nil, pqc.Context{}, "pqc"); err != nil || !bytes.Contains(b, []byte("on 2036-01-01")) || !bytes.Contains(b, []byte("eu-pqc-roadmap")) {
 		t.Errorf("report: %s, %v", b, err)
 	}
 
@@ -330,42 +331,42 @@ func TestFileAndReports(t *testing.T) {
 	}
 	ctx := context.Background()
 	for _, format := range []string{"cyclonedx-json", "spdx-json", "table"} {
-		b, err := f.svc.Report(ctx, raw, nil, format)
+		b, err := f.svc.Report(ctx, raw, nil, pqc.Context{}, format)
 		if err != nil || !bytes.Contains(b, []byte("golang.org/x/mod")) || bytes.Contains(b, []byte(f.svc.DataDir)) {
 			t.Errorf("%s: %v\n%s", format, err, b)
 		}
 	}
-	if _, err := f.svc.Report(ctx, raw, nil, "nope"); !errors.Is(err, ErrFormat) {
+	if _, err := f.svc.Report(ctx, raw, nil, pqc.Context{}, "nope"); !errors.Is(err, ErrFormat) {
 		t.Errorf("unknown format: %v", err)
 	}
-	if b, err := f.svc.Report(ctx, raw, nil, "pqc", "cnsa2"); err != nil || !bytes.Contains(b, []byte("cnsa2")) || bytes.Contains(b, []byte("nist-ir8547")) {
+	if b, err := f.svc.Report(ctx, raw, nil, pqc.Context{}, "pqc", "cnsa2"); err != nil || !bytes.Contains(b, []byte("cnsa2")) || bytes.Contains(b, []byte("nist-ir8547")) {
 		t.Errorf("profile: %s, %v", b, err)
 	}
-	if _, err := f.svc.Report(ctx, raw, nil, "pqc", "nope"); !errors.Is(err, ErrProfile) {
+	if _, err := f.svc.Report(ctx, raw, nil, pqc.Context{}, "pqc", "nope"); !errors.Is(err, ErrProfile) {
 		t.Errorf("unknown profile: %v", err)
 	}
-	if _, err := f.svc.Report(ctx, raw, []string{"pqc"}, "table", "cnsa2"); !errors.Is(err, ErrProfile) {
+	if _, err := f.svc.Report(ctx, raw, []string{"pqc"}, pqc.Context{}, "table", "cnsa2"); !errors.Is(err, ErrProfile) {
 		t.Errorf("profile without the plugin: %v", err)
 	}
-	if _, err := f.svc.Report(ctx, raw, []string{"pqc"}, "html"); err != nil {
+	if _, err := f.svc.Report(ctx, raw, []string{"pqc"}, pqc.Context{}, "html"); err != nil {
 		t.Errorf("without the plugin: %v", err)
 	}
-	if _, err := f.svc.Report(ctx, raw, []string{"table"}, "table"); !errors.Is(err, ErrFormat) {
+	if _, err := f.svc.Report(ctx, raw, []string{"table"}, pqc.Context{}, "table"); !errors.Is(err, ErrFormat) {
 		t.Errorf("format of a disabled plugin: %v", err)
 	}
-	if d, err := f.svc.Diff(raw, raw, nil); err != nil || len(d.Components) != 0 || len(d.Unchecked) == 0 {
+	if d, err := f.svc.Diff(raw, raw, nil, [2]pqc.Context{}); err != nil || len(d.Components) != 0 || len(d.Unchecked) == 0 {
 		t.Errorf("diff: %+v, %v", d, err)
 	}
-	if vs, err := f.svc.Evaluate(ctx, raw, nil, []policy.Policy{{Name: "p", Rego: "package chark\ndeny contains input.metadata.target.name if true"}}); err != nil || len(vs) != 1 {
+	if vs, err := f.svc.Evaluate(ctx, raw, nil, pqc.Context{}, []policy.Policy{{Name: "p", Rego: "package chark\ndeny contains input.metadata.target.name if true"}}); err != nil || len(vs) != 1 {
 		t.Errorf("policy: %+v, %v", vs, err)
 	}
-	if _, err := f.svc.Evaluate(ctx, []byte("x"), nil, nil); err == nil {
+	if _, err := f.svc.Evaluate(ctx, []byte("x"), nil, pqc.Context{}, nil); err == nil {
 		t.Error("policy on something that is not a result")
 	}
-	if _, err := f.svc.Diff(raw, []byte("x"), nil); err == nil {
+	if _, err := f.svc.Diff(raw, []byte("x"), nil, [2]pqc.Context{}); err == nil {
 		t.Error("diff with something that is not a result")
 	}
-	if _, err := f.svc.Report(ctx, []byte("x"), nil, "table"); err == nil {
+	if _, err := f.svc.Report(ctx, []byte("x"), nil, pqc.Context{}, "table"); err == nil {
 		t.Error("damaged result accepted")
 	}
 }
@@ -461,7 +462,7 @@ func TestImage(t *testing.T) {
 		t.Fatal(err)
 	}
 	for format, want := range map[string]string{"cyclonedx-json": `"type": "container"`, "spdx-json": `"primaryPackagePurpose": "CONTAINER"`} {
-		if out, err := f.svc.Report(context.Background(), b, nil, format); err != nil || !strings.Contains(string(out), want) {
+		if out, err := f.svc.Report(context.Background(), b, nil, pqc.Context{}, format); err != nil || !strings.Contains(string(out), want) {
 			t.Errorf("%s: %v\n%.600s", format, err, out)
 		}
 	}
@@ -745,5 +746,64 @@ func TestRetentionAndMetrics(t *testing.T) {
 		if !strings.Contains(w.Body.String(), l) {
 			t.Errorf("no %q in:\n%s", l, w.Body)
 		}
+	}
+}
+
+// What the project declares counts at once, also for a scan already made, and is not in the result.
+func TestDeclared(t *testing.T) {
+	f, ctx := setup(t, nil), context.Background()
+	sc := f.upload(store.KindDirectory, "app", targz(t, map[string]string{"cache/a.py": "import hashlib\nhashlib.md5(b'x')\n"}), "{}")
+	f.start(f.svc)
+	sc = f.finished(sc.ID, store.Succeeded)
+	raw, err := f.st.ScanResult(ctx, sc.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := func(data string) {
+		t.Helper()
+		if err := f.st.SetCryptoContext(ctx, store.CryptoContext{ProjectID: f.project.ID, Name: "main", Data: []byte(data), UpdatedAt: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rules := []policy.Policy{{Name: "p", Rego: "package chark\ndeny contains a.status if { some a in input.pqc.assets; a.quantum == \"weak\"; not a.harmless }"}}
+	violations := func(raw []byte) int {
+		t.Helper()
+		c, err := f.svc.Declared(ctx, f.project.ID, sc.Target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		vs, err := f.svc.Evaluate(ctx, raw, nil, c, rules)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(vs)
+	}
+	if n := violations(raw); n != 1 {
+		t.Fatalf("%d violations", n)
+	}
+	set(`{"statements":[{"asset":"MD5","target":"` + sc.Target + `","paths":["cache/**"],"purpose":"identifier","reason":"x","expires":"9999-12-31"}]}`)
+	if n := violations(raw); n != 0 {
+		t.Errorf("declared, but %d violations", n)
+	}
+	// The assessment of the scan stays if the server lost its profile: nothing is hidden, and it is said.
+	scan, err := decode(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scan.PQC.Profiles[0].ID = "gone"
+	old, err := encode(scan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := violations(old); n != 1 {
+		t.Errorf("without the profile: %d violations", n)
+	}
+	c, _ := f.svc.Declared(ctx, f.project.ID, sc.Target)
+	if b, err := f.svc.Report(ctx, old, nil, c, "chark-json"); err != nil || !bytes.Contains(b, []byte("declares about its cryptography does not count")) {
+		t.Errorf("no warning: %v", err)
+	}
+	set(`{"statements":1}`)
+	if _, err := f.svc.Declared(ctx, f.project.ID, sc.Target); err == nil {
+		t.Error("a damaged document is ignored")
 	}
 }

@@ -133,7 +133,7 @@ func (s *Server) testPolicy(q *request) (any, error) {
 }
 
 func (s *Server) evaluate(q *request, ps []policy.Policy, exceptions []store.Exception) (any, error) {
-	result, err := s.result(q, q.PathValue("scan"))
+	result, declared, err := s.result(q, q.PathValue("scan"))
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +141,7 @@ func (s *Server) evaluate(q *request, ps []policy.Policy, exceptions []store.Exc
 	if err != nil {
 		return nil, err
 	}
-	vs, err := s.Jobs.Evaluate(q.Context(), result, pr.Settings.DisabledPlugins, ps)
+	vs, err := s.Jobs.Evaluate(q.Context(), result, pr.Settings.DisabledPlugins, declared, ps)
 	if errors.Is(err, policy.ErrInvalid) {
 		return nil, invalid("%v", err)
 	}

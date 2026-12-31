@@ -395,6 +395,35 @@ func TestVEXDocuments(t *testing.T) {
 	}
 }
 
+func TestCryptoContexts(t *testing.T) {
+	f, ctx := scans(t), context.Background()
+	u, err := f.CreateUser(ctx, store.User{Username: "ada", PasswordHash: "x", CreatedAt: f.now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := store.CryptoContext{ProjectID: f.project.ID, Name: "main", Data: []byte(`{"a":1}`), CreatedBy: u.ID, UpdatedAt: f.now}
+	for _, change := range []func(){func() {}, func() { d.Data = []byte(`{"a":2}`) }, func() { d.Name = "Another" }} {
+		change()
+		if err := f.SetCryptoContext(ctx, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := f.CryptoContext(ctx, f.project.ID, "main"); err != nil || string(got.Data) != `{"a":2}` || got.CreatedByName != "ada" {
+		t.Errorf("%+v, %v", got, err)
+	}
+	if l, err := f.ListCryptoContexts(ctx, f.project.ID); err != nil || len(l) != 2 || l[0].Name != "Another" {
+		t.Errorf("%+v, %v", l, err)
+	}
+	for _, want := range []error{nil, store.ErrNotFound} {
+		if err := f.DeleteCryptoContext(ctx, f.project.ID, "main"); !errors.Is(err, want) {
+			t.Errorf("%v, want %v", err, want)
+		}
+	}
+	if _, err := f.CryptoContext(ctx, f.project.ID, "main"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("deleted: %v", err)
+	}
+}
+
 func TestPolicies(t *testing.T) {
 	f := scans(t)
 	ctx := context.Background()

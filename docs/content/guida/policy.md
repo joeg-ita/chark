@@ -70,7 +70,7 @@ chark policy list                                    # those of the project and 
 !!! warning "It counts from the next check"
     A new policy of the server can stop the pipelines of everybody. Begin with `warn`, and change it to `deny` when the projects are ready.
 
-The projects still decide what is scanned (`--exclude`, `--disable-plugin`) and write the [VEX documents](vex.md), which change what a policy sees. Both are in the audit log.
+The projects still decide what is scanned (`--exclude`, `--disable-plugin`) and write the [VEX documents](vex.md) and those about [their cryptography](contesto.md), which change what a policy sees. All of it is in the audit log. A policy that does not look at `harmless` ignores the second ones.
 
 ## Exceptions
 

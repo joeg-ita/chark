@@ -102,6 +102,10 @@ They look in every project that the caller can see. See [Searching across projec
 | `GET` | `…/vex/{name}` | One, in OpenVEX. | `viewer` |
 | `PUT` | `…/vex/{name}` | Adds or replaces one. | `project-admin` |
 | `DELETE` | `…/vex/{name}` | Removes one. | `project-admin` |
+| `GET` | `…/context` | The documents that say [what the cryptography protects](contesto.md). | `viewer` |
+| `GET` | `…/context/{name}` | One, with its statements. | `viewer` |
+| `PUT` | `…/context/{name}` | Adds or replaces one. | `project-admin` |
+| `DELETE` | `…/context/{name}` | Removes one. | `project-admin` |
 
 ### Access to a project
 

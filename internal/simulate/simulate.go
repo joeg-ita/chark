@@ -362,7 +362,9 @@ func needed(s *model.Scan, g *group) string {
 }
 
 // depends reports whether a step waits for a library: what is used, and that a quantum computer breaks.
-func depends(st model.PQCStep) bool { return !st.Linked && !st.Classical && st.Kind != "protocol" }
+func depends(st model.PQCStep) bool {
+	return !st.Linked && !st.Classical && !st.Harmless && st.Kind != "protocol"
+}
 
 // propose adds the versions that are later than the one there is, and not earlier than what the plan needs.
 func (w *wanted) propose(vs ...string) {

@@ -17,11 +17,11 @@ You log in with the same password, or that of the [directory](../integrazioni/ld
 
 ![The login page](../assets/ui/login.png)
 
-With a git repository or a container image a scan can start from here. Files and directories are sent with [`chark scan`](scansioni.md). The API keys, the VEX documents, the webhooks and the git credentials are managed with the command line.
+With a git repository or a container image a scan can start from here. Files and directories are sent with [`chark scan`](scansioni.md). The API keys, the VEX and [context](contesto.md) documents, the webhooks and the git credentials are managed with the command line.
 
 ## The post-quantum plan
 
-In a scan, **Post-quantum** says what to migrate, until when and to what. The dates come from the [profiles](post-quantum.md).
+In a scan, **Post-quantum** says what to migrate, until when and to what. The dates come from the [profiles](post-quantum.md). The column **Declared** is what the project says of [its cryptography](contesto.md); after a change, reload the page.
 
 **Upgrades** shows what would change with [other versions](simulazione.md) of the components, and suggests which.
 

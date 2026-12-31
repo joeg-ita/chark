@@ -13,6 +13,8 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 - In `chark-json` a step of the post-quantum plan has `ready`, the libraries that have already what it asks for, and `upgrades`, the versions that would.
 - `chark trust`, `GET /trust` and the page Trust: which targets of any project share a key, which certificates a key signed, and in which order to replace those that a quantum computer breaks without breaking who relies on them. See the [guide](docs/content/guida/fiducia.md). The new version migrates the database and reads the results again. Scan again to have the keys of the certificates.
 - In `chark-json` a certificate has `keyFingerprint`, `keyId`, `issuerKeyId`, and `proof`, what it takes to check who signed it.
+- `chark context`, `…/context` in the API: a project says what its cryptography protects, with a reason and a day on which the statement expires. A hash that only names files goes to the end of the plan, and is no longer a regression for `chark diff`; an exchange of keys for data that must stay secret beyond the deadline comes first, as late. The verdicts of the profiles do not change. See the [guide](docs/content/guida/contesto.md). The new version migrates the database.
+- In `chark-json` the assets and the steps of the post-quantum plan have `harmless` and `actBy`, the steps `exposure`, and `pqc.context` is what the project declares. A policy can read them: the example `release.rego` no longer warns of what is `harmless`.
 
 ## 0.3.0 (2026-12-30)
 

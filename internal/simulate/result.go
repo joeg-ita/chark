@@ -19,7 +19,9 @@ func (p *Plan) Result(before, after *model.Scan) *api.Simulation {
 	ready := map[string]bool{}
 	if before.PQC != nil {
 		for _, st := range before.PQC.Plan {
-			ready[stepKey(st)] = len(st.Ready) > 0
+			if depends(st) {
+				ready[stepKey(st)] = len(st.Ready) > 0
+			}
 		}
 	}
 	enabled := map[string]int{} // by component

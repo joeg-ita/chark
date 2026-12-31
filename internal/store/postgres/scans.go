@@ -56,6 +56,27 @@ func (q queries) DeleteVEX(ctx context.Context, projectID, name string) error {
 	return q.exec(ctx, `DELETE FROM vex_documents WHERE project_id = $1 AND name = $2`, projectID, name)
 }
 
+const contextCols = `project_id::text, name, data, coalesce(created_by::text, '') AS created_by,
+	coalesce((SELECT username FROM users WHERE users.id = created_by), '') AS created_by_name, updated_at`
+
+func (q queries) SetCryptoContext(ctx context.Context, c store.CryptoContext) error {
+	return q.exec(ctx, `INSERT INTO crypto_contexts (project_id, name, data, created_by, updated_at) VALUES ($1, $2, $3, nullif($4, '')::uuid, $5)
+		ON CONFLICT (project_id, name) DO UPDATE SET data = excluded.data, created_by = excluded.created_by, updated_at = excluded.updated_at`,
+		c.ProjectID, c.Name, c.Data, c.CreatedBy, c.UpdatedAt)
+}
+
+func (q queries) CryptoContext(ctx context.Context, projectID, name string) (store.CryptoContext, error) {
+	return one[store.CryptoContext](ctx, q, `SELECT `+contextCols+` FROM crypto_contexts WHERE project_id = $1 AND name = $2`, projectID, name)
+}
+
+func (q queries) ListCryptoContexts(ctx context.Context, projectID string) ([]store.CryptoContext, error) {
+	return many[store.CryptoContext](ctx, q, `SELECT `+contextCols+` FROM crypto_contexts WHERE project_id = $1 ORDER BY name COLLATE "C"`, projectID)
+}
+
+func (q queries) DeleteCryptoContext(ctx context.Context, projectID, name string) error {
+	return q.exec(ctx, `DELETE FROM crypto_contexts WHERE project_id = $1 AND name = $2`, projectID, name)
+}
+
 const scanCols = `id::text, seq, project_id::text, created_by_kind, created_by_id, created_by_name, created_at, target_id::text,
 	(SELECT slug FROM targets WHERE targets.id = scans.target_id) AS target, name, kind,
 	upload, sha256, size, git_url, git_ref, git_commit, image_ref, image_digest, options, status, error, started_at, finished_at, attempts, lease,

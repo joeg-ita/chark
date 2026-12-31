@@ -18,6 +18,7 @@ import (
 	"github.com/joeg-ita/chark/internal/gitfetch"
 	"github.com/joeg-ita/chark/internal/image"
 	"github.com/joeg-ita/chark/internal/jobs"
+	"github.com/joeg-ita/chark/internal/pqc"
 	"github.com/joeg-ita/chark/internal/simulate"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/pkg/api"
@@ -330,19 +331,25 @@ func (s *Server) deleteScan(q *request) (any, error) {
 	})
 }
 
-// result reads what a scan of the project found.
-func (s *Server) result(q *request, id string) ([]byte, error) {
+// result reads what a scan of the project found, and what the project declares about it.
+func (s *Server) result(q *request, id string) ([]byte, pqc.Context, error) {
+	var none pqc.Context
 	sc, err := s.Store.Scan(q.Context(), q.project.ID, id)
 	if err != nil {
-		return nil, err
+		return nil, none, err
 	}
 	if !sc.Status.Finished() {
-		return nil, store.ErrActive
+		return nil, none, store.ErrActive
 	}
 	if sc.Status != store.Succeeded {
-		return nil, fail(http.StatusConflict, api.CodeNoResult, "the scan did not succeed: it has no reports")
+		return nil, none, fail(http.StatusConflict, api.CodeNoResult, "the scan did not succeed: it has no reports")
 	}
-	return s.Store.ScanResult(q.Context(), sc.ID)
+	declared, err := s.Jobs.Declared(q.Context(), q.project.ID, sc.Target)
+	if err != nil {
+		return nil, none, err
+	}
+	b, err := s.Store.ScanResult(q.Context(), sc.ID)
+	return b, declared, err
 }
 
 func (s *Server) diffScans(q *request) (any, error) {
@@ -351,15 +358,15 @@ func (s *Server) diffScans(q *request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	a, err := s.result(q, from)
+	a, of, err := s.result(q, from)
 	if err != nil {
 		return nil, err
 	}
-	b, err := s.result(q, to)
+	b, and, err := s.result(q, to)
 	if err != nil {
 		return nil, err
 	}
-	d, err := s.Jobs.Diff(a, b, pr.Settings.DisabledPlugins)
+	d, err := s.Jobs.Diff(a, b, pr.Settings.DisabledPlugins, [2]pqc.Context{of, and})
 	if err != nil {
 		return nil, err
 	}
@@ -389,7 +396,7 @@ func (s *Server) simulateScan(q *request) (any, error) {
 		}
 	}
 	id := q.PathValue("scan")
-	result, err := s.result(q, id)
+	result, declared, err := s.result(q, id)
 	if err != nil {
 		return nil, err
 	}
@@ -397,7 +404,7 @@ func (s *Server) simulateScan(q *request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.Jobs.Simulate(q.Context(), q.project.ID, result, pr.Settings.DisabledPlugins, in)
+	out, err := s.Jobs.Simulate(q.Context(), q.project.ID, result, pr.Settings.DisabledPlugins, declared, in)
 	if errors.Is(err, simulate.ErrRequest) {
 		return nil, invalid("%v", err)
 	}
@@ -410,7 +417,7 @@ func (s *Server) simulateScan(q *request) (any, error) {
 
 func (s *Server) getReport(q *request) (any, error) {
 	id := q.PathValue("scan")
-	result, err := s.result(q, id)
+	result, declared, err := s.result(q, id)
 	if err != nil {
 		return nil, err
 	}
@@ -423,7 +430,7 @@ func (s *Server) getReport(q *request) (any, error) {
 	if p := q.URL.Query().Get("profile"); p != "" {
 		profiles = strings.Split(p, ",")
 	}
-	b, err := s.Jobs.Report(q.Context(), result, pr.Settings.DisabledPlugins, format, profiles...)
+	b, err := s.Jobs.Report(q.Context(), result, pr.Settings.DisabledPlugins, declared, format, profiles...)
 	if errors.Is(err, jobs.ErrProfile) {
 		return nil, fail(http.StatusBadRequest, api.CodeInvalidRequest, err.Error())
 	}

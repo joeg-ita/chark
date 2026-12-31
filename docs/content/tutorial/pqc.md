@@ -40,6 +40,8 @@ hash: Replace the hash functions with SHA-256
 3. **Libraries.** The table at the end of the plan lists the upgrades. They are worth doing also when nothing uses the new algorithms yet. `chark simulate SCAN_ID` says [what each one gives](../guida/simulazione.md).
 4. **Certificates and signatures.** They depend on your authority and your clients. A certificate that expires before the deadline will be replaced anyway. [`chark trust`](../guida/fiducia.md) says who must accept the new ones first.
 
+Then write down what only you know: which hashes protect nothing, and for how long what you encrypt must stay secret. The plan [puts first what is urgent](../guida/contesto.md).
+
 ## 4. Other rules, same scan
 
 A supplier of the US government follows CNSA 2.0, which starts in 2027. No need to scan again:

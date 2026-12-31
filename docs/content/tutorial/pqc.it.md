@@ -40,6 +40,8 @@ hash: Replace the hash functions with SHA-256
 3. **Le librerie.** La tabella in fondo al piano elenca gli aggiornamenti. Conviene farli anche se nulla usa ancora i nuovi algoritmi. `chark simulate SCAN_ID` dice [che cosa dà ciascuno](../guida/simulazione.md).
 4. **Certificati e firme.** Dipendono dalla tua autorità e dai tuoi client. Un certificato che scade prima del termine verrà sostituito comunque. [`chark trust`](../guida/fiducia.md) dice chi deve accettare per primo quelli nuovi.
 
+Poi scrivi ciò che sai solo tu: quali hash non proteggono nulla, e per quanto tempo ciò che cifri deve restare segreto. Il piano [mette per primo ciò che è urgente](../guida/contesto.md).
+
 ## 4. Altre regole, stessa scansione
 
 Un fornitore del governo degli Stati Uniti segue CNSA 2.0, che parte nel 2027. Non serve scansionare di nuovo:

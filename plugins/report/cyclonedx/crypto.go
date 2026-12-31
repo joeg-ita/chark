@@ -122,6 +122,10 @@ func asset(a *model.CryptoAsset, q *model.PQCAsset) cdx.Component {
 	}
 	if q != nil { // CycloneDX has no place for it
 		prop("chark:pqc:quantum", q.Quantum)
+		prop("chark:pqc:act-by", q.ActBy)
+		if q.Harmless {
+			prop("chark:pqc:declared-harmless", "true")
+		}
 		for _, v := range q.Verdicts {
 			prop("chark:pqc:"+v.Profile+":status", v.Status)
 			prop("chark:pqc:"+v.Profile+":deprecated-after", v.Deprecated)

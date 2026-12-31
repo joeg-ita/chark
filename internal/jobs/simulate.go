@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/joeg-ita/chark/internal/pqc"
 	"github.com/joeg-ita/chark/internal/simulate"
 	"github.com/joeg-ita/chark/internal/vulndb"
 	"github.com/joeg-ita/chark/pkg/api"
@@ -13,7 +14,7 @@ import (
 // Simulate says what would change in the result of a scan with other versions of its components.
 // Nothing is saved. Both sides are looked at with the data of today, or with that of the day the
 // scan was asked for: otherwise what is new in the data would look like an effect of the upgrades.
-func (s *Service) Simulate(ctx context.Context, projectID string, result []byte, disabled []string, req api.SimulationRequest) (*api.Simulation, error) {
+func (s *Service) Simulate(ctx context.Context, projectID string, result []byte, disabled []string, declared pqc.Context, req api.SimulationRequest) (*api.Simulation, error) {
 	var scans [3]*model.Scan
 	for i := range scans {
 		var err error
@@ -48,7 +49,7 @@ func (s *Service) Simulate(ctx context.Context, projectID string, result []byte,
 	if err := look(stored, before); err != nil {
 		return nil, err
 	}
-	if err := s.assess(reg, before, nil); err != nil {
+	if err := s.assess(reg, before, declared, nil); err != nil {
 		return nil, err
 	}
 	plan, err := simulate.Make(ctx, before, req, match)
@@ -59,7 +60,7 @@ func (s *Service) Simulate(ctx context.Context, projectID string, result []byte,
 	if err := look(before, after); err != nil {
 		return nil, err
 	}
-	if err := s.assess(reg, after, nil); err != nil {
+	if err := s.assess(reg, after, declared, nil); err != nil {
 		return nil, err
 	}
 	out := plan.Result(before, after)

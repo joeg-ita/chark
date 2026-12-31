@@ -43,6 +43,8 @@ func (*Analyzer) Write(_ context.Context, s *model.Scan, _ string, w io.Writer) 
 	for _, g := range Groups(s) {
 		t := "MIGRATION PLAN"
 		switch {
+		case g.Harmless:
+			t = "DECLARED TO PROTECT NOTHING (it is still not what the profiles ask for)"
 		case g.Linked:
 			t = "LINKED IN BINARIES (the code is there; whether it runs is not known)"
 		case g.Classical:
@@ -62,7 +64,20 @@ func (*Analyzer) Write(_ context.Context, s *model.Scan, _ string, w io.Writer) 
 			if x.Count > 1 {
 				name += fmt.Sprintf(" (x%d)", x.Count)
 			}
-			fmt.Fprintf(tw, "    %s\t%s\t%s\n", name, When(x.Status, x.Deprecated, x.Deadline), printable(list(x.Assets, 8)))
+			fmt.Fprintf(tw, "    %s\t%s\t%s", name, When(x.Status, x.Deprecated, x.Deadline), printable(list(x.Assets, 8)))
+			if x.Urgency != "" {
+				fmt.Fprint(tw, "\t", x.Urgency)
+			}
+			fmt.Fprintln(tw)
+		}
+		_ = tw.Flush() // to memory
+	}
+	if len(p.Context) > 0 {
+		fmt.Fprintln(b, "\nDECLARED BY THE PROJECT")
+		tw := tabwriter.NewWriter(b, 0, 0, 2, ' ', 0)
+		fmt.Fprintln(tw, "DOCUMENT\tASSET\tPATHS\tWHAT\tEXPIRES\tSTATE\tREASON")
+		for _, c := range p.Context {
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", c.Document, printable(c.Asset), printable(list(c.Paths, 3)), Declared(c), c.Expires, State(c), printable(c.Reason))
 		}
 		_ = tw.Flush() // to memory
 	}
@@ -89,6 +104,9 @@ func (*Analyzer) Write(_ context.Context, s *model.Scan, _ string, w io.Writer) 
 		note := x.Note
 		if x.Linked {
 			note = strings.TrimPrefix(note+"; linked only", "; ")
+		}
+		if x.Harmless {
+			note = strings.TrimPrefix(note+"; declared to protect nothing", "; ")
 		}
 		fmt.Fprintf(tw, "\t%s\n", cmp.Or(note, "-"))
 	}
@@ -120,6 +138,7 @@ type Group struct {
 	Kind, Action      string
 	How               []string
 	Linked, Classical bool
+	Harmless          bool // declared to protect nothing
 	Components        []GroupComponent
 }
 
@@ -129,6 +148,7 @@ type GroupComponent struct {
 	Count                        int
 	Assets                       []string // names
 	Status, Deprecated, Deadline string
+	Urgency                      string // from what the project declares
 }
 
 // Groups gathers the steps of the plan to be read by people. The order is that of the plan.
@@ -143,14 +163,14 @@ func Groups(s *model.Scan) []*Group {
 	var out []*Group
 	index := map[string]*Group{}
 	for _, st := range s.PQC.Plan {
-		key := fmt.Sprint(st.Linked, st.Kind, st.Action, st.How)
+		key := fmt.Sprint(st.Harmless, st.Linked, st.Kind, st.Action, st.How)
 		g := index[key]
 		if g == nil {
-			g = &Group{Kind: st.Kind, Action: st.Action, How: st.How, Linked: st.Linked, Classical: st.Classical}
+			g = &Group{Kind: st.Kind, Action: st.Action, How: st.How, Linked: st.Linked, Classical: st.Classical, Harmless: st.Harmless}
 			index[key] = g
 			out = append(out, g)
 		}
-		c := GroupComponent{Name: names[st.Component], Count: 1, Status: st.Status, Deprecated: st.Deprecated, Deadline: st.Deadline}
+		c := GroupComponent{Name: names[st.Component], Count: 1, Status: st.Status, Deprecated: st.Deprecated, Deadline: st.Deadline, Urgency: Urgency(st, s.PQC.AsOf)}
 		if st.Module != "" {
 			c.Name += ", in " + printable(st.Module)
 		}
@@ -159,7 +179,9 @@ func Groups(s *model.Scan) []*Group {
 		}
 		slices.Sort(c.Assets)
 		c.Assets = slices.Compact(c.Assets)
-		if i := slices.IndexFunc(g.Components, func(o GroupComponent) bool { return o.Name == c.Name && slices.Equal(o.Assets, c.Assets) }); i >= 0 {
+		if i := slices.IndexFunc(g.Components, func(o GroupComponent) bool {
+			return o.Name == c.Name && o.Urgency == c.Urgency && slices.Equal(o.Assets, c.Assets)
+		}); i >= 0 {
 			g.Components[i].Count++
 			continue
 		}
@@ -170,6 +192,7 @@ func Groups(s *model.Scan) []*Group {
 
 // Summary counts the assets by what a quantum computer means for them.
 func Summary(p *model.PQC) string {
+	harmless, late := 0, 0
 	count := map[string]int{}
 	first, risk := "", ""
 	for _, a := range p.Assets {
@@ -178,6 +201,13 @@ func Summary(p *model.PQC) string {
 			continue
 		}
 		count[a.Quantum]++
+		if a.Harmless {
+			harmless++
+			continue
+		}
+		if a.ActBy != "" && a.ActBy < p.AsOf {
+			late++
+		}
 		if a.Quantum == model.QuantumVulnerable && a.Deadline != "" && (first == "" || a.Deadline < first) {
 			first = a.Deadline
 		}
@@ -189,6 +219,12 @@ func Summary(p *model.PQC) string {
 		count[model.QuantumVulnerable], count[model.QuantumHybrid], count[model.QuantumResistant], count[model.QuantumWeak], count[model.QuantumUnknown])
 	if n := count["linked"]; n > 0 {
 		out += fmt.Sprintf("; %d more only linked in binaries", n)
+	}
+	if harmless > 0 {
+		out += fmt.Sprintf("; %d of these declared to protect nothing", harmless)
+	}
+	if late > 0 {
+		out += fmt.Sprintf("; %d protect data that must stay secret beyond the deadline", late)
 	}
 	if first != "" {
 		out += "; first deadline " + first
@@ -245,4 +281,50 @@ func printable(s string) string {
 		}
 		return r
 	}, s)
+}
+
+// Urgency says when to act by the lifetime of the data, and who can reach it.
+func Urgency(st model.PQCStep, today string) string {
+	var out []string
+	switch {
+	case st.ActBy != "" && st.ActBy < today:
+		out = append(out, "late: what it protects today must stay secret beyond the deadline")
+	case st.ActBy != "":
+		out = append(out, "change it by "+st.ActBy+", by the lifetime of the data")
+	}
+	if st.Exposure != "" {
+		out = append(out, "exposed: "+st.Exposure)
+	}
+	return strings.Join(out, "; ")
+}
+
+// Declared says in short what a declaration is.
+func Declared(c model.PQCContext) string {
+	if c.Purpose != "" {
+		return c.Purpose
+	}
+	var out []string
+	if c.Lifetime != "" {
+		out = append(out, "secret for "+c.Lifetime)
+	}
+	if c.Exposure != "" {
+		out = append(out, c.Exposure)
+	}
+	return strings.Join(out, ", ")
+}
+
+// State says whether a declaration counts.
+func State(c model.PQCContext) string {
+	switch c.State {
+	case model.ContextApplied:
+		if c.Places == 1 {
+			return "applied to 1 use"
+		}
+		return fmt.Sprintf("applied to %d uses", c.Places)
+	case model.ContextUnmatched:
+		return "matches nothing"
+	case model.ContextInapplicable:
+		return "not for this asset: only a hash function can have this purpose"
+	}
+	return c.State
 }

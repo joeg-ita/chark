@@ -64,6 +64,9 @@ func (c *CLI) showDiff(d api.ScanDiff) error {
 		if x.Linked {
 			by += " (linked only)"
 		}
+		if x.Harmless {
+			by += " (declared to protect nothing)"
+		}
 		crypto = append(crypto, []string{change, x.Asset, x.Type, x.Quantum, by})
 	}
 	for _, s := range []struct {

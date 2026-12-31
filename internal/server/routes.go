@@ -20,6 +20,7 @@ func (s *Server) table() []route {
 		key        = project + "/keys/{key}"
 		cred       = project + "/git-credentials/{host}"
 		vexDoc     = project + "/vex/{name}"
+		cryptoDoc  = project + "/context/{name}"
 		globalRule = v1 + "/policies/{name}"
 		policyPath = project + "/policies/{name}"
 		hook       = project + "/webhooks/{name}"
@@ -85,6 +86,11 @@ func (s *Server) table() []route {
 		{method: "GET", path: vexDoc, access: accessProject, perm: authz.VEXRead, summary: "Read a VEX document, in the OpenVEX format", out: map[string]any{}, handle: s.getVEX},
 		{method: "PUT", path: vexDoc, access: accessProject, perm: authz.VEXWrite, summary: "Add or replace a VEX document (OpenVEX 0.2.0); it applies to the scans that start later", in: map[string]any{}, out: api.VEXDocument{}, handle: s.setVEX},
 		{method: "DELETE", path: vexDoc, access: accessProject, perm: authz.VEXWrite, summary: "Remove a VEX document", status: empty, handle: s.removeVEX},
+
+		{method: "GET", path: project + "/context", access: accessProject, perm: authz.ContextRead, summary: "List the documents with what the project declares about its cryptography", out: api.CryptoContextList{}, handle: s.listContexts},
+		{method: "GET", path: cryptoDoc, access: accessProject, perm: authz.ContextRead, summary: "Read a document about the cryptography", out: api.CryptoContext{}, handle: s.getContext},
+		{method: "PUT", path: cryptoDoc, access: accessProject, perm: authz.ContextWrite, summary: "Add or replace a document about the cryptography: what it is for, for how long the data must stay secret, who can reach it. It counts at once, also for the scans already made", in: api.CryptoContext{}, out: api.CryptoContextInfo{}, handle: s.setContext},
+		{method: "DELETE", path: cryptoDoc, access: accessProject, perm: authz.ContextWrite, summary: "Remove a document about the cryptography", status: empty, handle: s.removeContext},
 
 		{method: "GET", path: v1 + "/policies", access: accessAny, summary: "List the policies of the server, that every project must respect", out: api.PolicyList{}, handle: s.listGlobalPolicies},
 		{method: "PUT", path: globalRule, access: accessServer, perm: authz.GlobalPoliciesWrite, summary: "Add or replace a policy of the server, in Rego", in: api.SetPolicyRequest{}, out: api.Policy{}, handle: s.setPolicy},

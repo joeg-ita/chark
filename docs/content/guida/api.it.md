@@ -102,6 +102,10 @@ Cercano in ogni progetto che il chiamante può vedere. Vedi [Cercare tra i proge
 | `GET` | `…/vex/{name}` | Uno, in OpenVEX. | `viewer` |
 | `PUT` | `…/vex/{name}` | Ne aggiunge o sostituisce uno. | `project-admin` |
 | `DELETE` | `…/vex/{name}` | Ne toglie uno. | `project-admin` |
+| `GET` | `…/context` | I documenti che dicono [che cosa protegge la crittografia](contesto.md). | `viewer` |
+| `GET` | `…/context/{name}` | Uno, con le sue dichiarazioni. | `viewer` |
+| `PUT` | `…/context/{name}` | Ne aggiunge o sostituisce uno. | `project-admin` |
+| `DELETE` | `…/context/{name}` | Ne toglie uno. | `project-admin` |
 
 ### Accesso a un progetto
 

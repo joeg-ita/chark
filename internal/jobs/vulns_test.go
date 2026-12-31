@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/joeg-ita/chark/internal/pqc"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/internal/store/postgres"
 	"github.com/joeg-ita/chark/internal/testutil"
@@ -59,7 +60,7 @@ func TestVulnerabilities(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out, err := f.svc.Report(context.Background(), b, nil, "sarif"); err != nil || !strings.Contains(string(out), "CVE-2021-44228") {
+	if out, err := f.svc.Report(context.Background(), b, nil, pqc.Context{}, "sarif"); err != nil || !strings.Contains(string(out), "CVE-2021-44228") {
 		t.Errorf("SARIF: %v", err)
 	}
 }

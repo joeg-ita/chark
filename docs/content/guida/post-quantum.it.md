@@ -32,6 +32,10 @@ Il piano è anche nel formato `html`. In CycloneDX i verdetti sono proprietà de
 | `resistant` | Post-quantum, o simmetrico con abbastanza bit. |
 | `unknown` | È scelto a runtime o negoziato. Non vuol dire sicuro. |
 
+## Ciò che sai solo tu
+
+Un profilo dà lo stesso verdetto a un MD5 che dà il nome ai file di una cache e a uno che controlla una firma. Di' [che cosa protegge la crittografia](contesto.md), e per quanto tempo, e il piano mette per primo ciò che è urgente.
+
 ## Un profilo tuo
 
 Le regole sono dati. Un server può aggiungerne, o sostituirne una, e scegliere quelle predefinite:

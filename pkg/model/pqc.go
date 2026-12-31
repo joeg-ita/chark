@@ -39,6 +39,30 @@ type PQC struct {
 	// Libraries that offer algorithms that a quantum computer breaks.
 	Libraries []PQCLibrary `json:"libraries,omitempty"`
 	Plan      []PQCStep    `json:"plan,omitempty"`
+	// Context is what the project declares about its cryptography, and whether it counts here.
+	Context []PQCContext `json:"context,omitempty"`
+}
+
+// States of a declaration.
+const (
+	ContextApplied      = "applied"
+	ContextExpired      = "expired"
+	ContextUnmatched    = "unmatched"    // nothing in the target corresponds
+	ContextInapplicable = "inapplicable" // the purpose is not one that the asset can have
+)
+
+// PQCContext is a declaration of the project about some uses of its cryptography.
+type PQCContext struct {
+	Document string   `json:"document"`
+	Asset    string   `json:"asset"`
+	Paths    []string `json:"paths"`
+	Purpose  string   `json:"purpose,omitempty"`
+	Lifetime string   `json:"lifetime,omitempty"`
+	Exposure string   `json:"exposure,omitempty"`
+	Reason   string   `json:"reason"`
+	Expires  string   `json:"expires"`
+	State    string   `json:"state"`
+	Places   int      `json:"places,omitempty"` // how many uses it is about
 }
 
 // PQCProfile is a set of rules with its origin.
@@ -54,7 +78,13 @@ type PQCAsset struct {
 	Asset   string `json:"asset"` // ID
 	Quantum string `json:"quantum"`
 	// Linked is set if the only evidence is that the code is in a binary.
-	Linked   bool   `json:"linked,omitempty"`
+	Linked bool `json:"linked,omitempty"`
+	// Harmless is set if the project declares that every use of it protects nothing. The status
+	// stays what it is.
+	Harmless bool `json:"harmless,omitempty"`
+	// ActBy is the day after which what it protects would have to stay secret beyond Deadline,
+	// by the lifetime that the project declares. It can be in the past.
+	ActBy    string `json:"actBy,omitempty"`
 	Status   string `json:"status,omitempty"`   // the worst of the verdicts, if any
 	Deadline string `json:"deadline,omitempty"` // the first of the verdicts
 	// Deprecated is the last day before the first profile deprecates it.
@@ -99,10 +129,15 @@ type PQCStep struct {
 	Deadline   string   `json:"deadline,omitempty"`
 	Deprecated string   `json:"deprecated,omitempty"`
 	// Classical is set for what is weak or disallowed regardless of quantum computers.
-	Classical bool     `json:"classical,omitempty"`
-	Linked    bool     `json:"linked,omitempty"`
-	Action    string   `json:"action"`
-	How       []string `json:"how,omitempty"`
+	Classical bool `json:"classical,omitempty"`
+	Linked    bool `json:"linked,omitempty"`
+	// Harmless, ActBy and Exposure come from what the project declares: see PQCAsset. A step has
+	// either only harmless uses or none.
+	Harmless bool     `json:"harmless,omitempty"`
+	ActBy    string   `json:"actBy,omitempty"`
+	Exposure string   `json:"exposure,omitempty"`
+	Action   string   `json:"action"`
+	How      []string `json:"how,omitempty"`
 	// Ready are the IDs of the libraries that have what the step asks for: only the code is to
 	// change. Upgrades are the versions of the others that would.
 	Ready    []string         `json:"ready,omitempty"`

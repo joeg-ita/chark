@@ -492,6 +492,48 @@ type VEXDocumentList struct {
 	Items []VEXDocument `json:"items"`
 }
 
+// CryptoContext says what the code cannot say of the cryptography of a project: what it is for,
+// for how long the data must stay secret, who can reach it. It changes the priorities and never
+// what a profile allows.
+type CryptoContext struct {
+	Statements []CryptoStatement `json:"statements" yaml:"statements"`
+}
+
+// CryptoStatement is about the uses of an asset in some files. It says either that they protect
+// nothing (purpose) or how much they protect (lifetime, exposure).
+type CryptoStatement struct {
+	// Asset is the name of an algorithm, a protocol, a certificate or a key, or the family of its
+	// algorithm. * is a wildcard.
+	Asset  string `json:"asset" yaml:"asset"`
+	Target string `json:"target,omitempty" yaml:"target,omitempty"` // slug; without it, every target
+	// Paths are patterns like those that exclude files from a scan: internal/cache/**, *.py; **
+	// is every file.
+	Paths []string `json:"paths" yaml:"paths"`
+	// Purpose is checksum (against errors, not attacks) or identifier (a name for some data), both
+	// only for hash functions; unused (nothing runs it) or test (it never sees real data).
+	Purpose string `json:"purpose,omitempty" yaml:"purpose,omitempty" enum:"checksum,identifier,unused,test"`
+	// Lifetime is for how long the data must stay secret: 15y, 18m.
+	Lifetime string `json:"lifetime,omitempty" yaml:"lifetime,omitempty"`
+	// Exposure is who can record the traffic or take the data.
+	Exposure string `json:"exposure,omitempty" yaml:"exposure,omitempty" enum:"internet,internal,offline"`
+	Reason   string `json:"reason" yaml:"reason"`
+	Expires  string `json:"expires" yaml:"expires"` // the last day on which it counts: 2027-12-31
+}
+
+// CryptoContextInfo describes a document of a project with statements about its cryptography.
+type CryptoContextInfo struct {
+	Name       string    `json:"name"`
+	Statements int       `json:"statements"`
+	Expired    int       `json:"expired"` // of Statements
+	CreatedBy  string    `json:"createdBy,omitempty"`
+	UpdatedAt  time.Time `json:"updatedAt"`
+}
+
+// CryptoContextList lists the documents of a project.
+type CryptoContextList struct {
+	Items []CryptoContextInfo `json:"items"`
+}
+
 // SetGitCredentialRequest adds or replaces a credential. Most servers ignore the username of
 // a token; the default is "git".
 type SetGitCredentialRequest struct {
@@ -965,6 +1007,8 @@ type CryptoChange struct {
 	Component string `json:"component,omitempty"`
 	Target    bool   `json:"target,omitempty"` // used by the target itself, not by a component
 	Linked    bool   `json:"linked,omitempty"` // only linked in a binary
+	// Harmless: the project declares that every use of it protects nothing.
+	Harmless bool `json:"harmless,omitempty"`
 	// Regression: something weak, or that a quantum computer breaks, was not used before.
 	Regression bool `json:"regression,omitempty"`
 }

@@ -19,10 +19,10 @@ func TestPermissionMatrix(t *testing.T) {
 	}
 	everyServer := []Permission{"users:read", "users:write", "users:role", "projects:manage", "audit:read", "global-policies:write"}
 	everyProject := []Permission{"project:read", "project:write", "targets:write", "members:read", "members:write", "keys:read", "keys:write",
-		"keys:revoke", "git-credentials:read", "git-credentials:write", "vex:read", "vex:write", "policies:read", "policies:write", "policies:try", "exceptions:read", "exceptions:write", "webhooks:read", "webhooks:write", "scans:read", "scans:create", "scans:manage"}
-	readAll := []Permission{"project:read", "vex:read", "policies:read", "exceptions:read", "scans:read", "members:read", "keys:read", "git-credentials:read", "webhooks:read"}
-	view := []Permission{"project:read", "vex:read", "policies:read", "exceptions:read", "scans:read"}
-	scan := []Permission{"project:read", "vex:read", "policies:read", "exceptions:read", "scans:read", "scans:create"}
+		"keys:revoke", "git-credentials:read", "git-credentials:write", "vex:read", "vex:write", "context:read", "context:write", "policies:read", "policies:write", "policies:try", "exceptions:read", "exceptions:write", "webhooks:read", "webhooks:write", "scans:read", "scans:create", "scans:manage"}
+	readAll := []Permission{"project:read", "vex:read", "context:read", "policies:read", "exceptions:read", "scans:read", "members:read", "keys:read", "git-credentials:read", "webhooks:read"}
+	view := []Permission{"project:read", "vex:read", "context:read", "policies:read", "exceptions:read", "scans:read"}
+	scan := []Permission{"project:read", "vex:read", "context:read", "policies:read", "exceptions:read", "scans:read", "scans:create"}
 
 	cases := []struct {
 		name                          string

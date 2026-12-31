@@ -43,10 +43,12 @@ func (reporter) Formats() []string { return []string{Format} }
 var page string
 
 var tmpl = template.Must(template.New("report").Funcs(template.FuncMap{
-	"join":  strings.Join,
-	"when":  pqcplugin.When,
-	"date":  func(t time.Time) string { return t.UTC().Format(time.DateOnly) },
-	"words": func(s string) string { return strings.ReplaceAll(s, "-", " ") },
+	"join":     strings.Join,
+	"when":     pqcplugin.When,
+	"declared": pqcplugin.Declared,
+	"state":    pqcplugin.State,
+	"date":     func(t time.Time) string { return t.UTC().Format(time.DateOnly) },
+	"words":    func(s string) string { return strings.ReplaceAll(s, "-", " ") },
 }).Parse(page))
 
 type asset struct {
@@ -72,15 +74,15 @@ type library struct {
 
 type view struct {
 	*model.Scan
-	Summary            string
-	Used, Weak, Linked []*pqcplugin.Group
-	Assets             []asset
-	Offered            int
-	Libraries          []library
-	Vulns              []vulnerability
-	Dismissed          int
-	Severities         []count
-	Components         []*model.Component
+	Summary                      string
+	Used, Weak, Linked, Harmless []*pqcplugin.Group
+	Assets                       []asset
+	Offered                      int
+	Libraries                    []library
+	Vulns                        []vulnerability
+	Dismissed                    int
+	Severities                   []count
+	Components                   []*model.Component
 }
 
 type count struct {
@@ -147,6 +149,8 @@ func build(s *model.Scan) *view {
 	if p := s.PQC; p != nil {
 		for _, g := range pqcplugin.Groups(s) {
 			switch {
+			case g.Harmless:
+				v.Harmless = append(v.Harmless, g)
 			case g.Linked:
 				v.Linked = append(v.Linked, g)
 			case g.Classical:

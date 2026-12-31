@@ -190,6 +190,16 @@ type VEXDocument struct {
 	UpdatedAt     time.Time `db:"updated_at"`
 }
 
+// CryptoContext is what a project says about its cryptography: an api.CryptoContext in JSON.
+type CryptoContext struct {
+	ProjectID     string    `db:"project_id"`
+	Name          string    `db:"name"`
+	Data          []byte    `db:"data"`
+	CreatedBy     string    `db:"created_by"`      // user ID, "" if the user no longer exists
+	CreatedByName string    `db:"created_by_name"` // filled when reading
+	UpdatedAt     time.Time `db:"updated_at"`
+}
+
 // Policy is a rule in Rego that the scans of a project must respect.
 type Policy struct {
 	ProjectID     string    `db:"project_id"` // "" for a policy of the server, that is of every project
@@ -470,6 +480,12 @@ type Store interface {
 	VEX(ctx context.Context, projectID, name string) (VEXDocument, error)
 	ListVEX(ctx context.Context, projectID string) ([]VEXDocument, error)
 	DeleteVEX(ctx context.Context, projectID, name string) error
+
+	// SetCryptoContext adds or replaces a document.
+	SetCryptoContext(ctx context.Context, c CryptoContext) error
+	CryptoContext(ctx context.Context, projectID, name string) (CryptoContext, error)
+	ListCryptoContexts(ctx context.Context, projectID string) ([]CryptoContext, error)
+	DeleteCryptoContext(ctx context.Context, projectID, name string) error
 
 	// SetPolicy adds or replaces a policy. Without a project they are those of the server.
 	SetPolicy(ctx context.Context, p Policy) error

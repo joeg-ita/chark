@@ -71,12 +71,12 @@ func (*Analyzer) Provides() []string { return []string{"pqc"} }
 
 // Analyze implements plugin.Analyzer.
 func (a *Analyzer) Analyze(_ context.Context, s *model.Scan) error {
-	return a.Assess(s, nil, s.Metadata.StartedAt)
+	return a.Assess(s, nil, s.Metadata.StartedAt, pqc.Context{})
 }
 
 // Assess replaces the assessment of a scan, also of an old one, with that of the profiles
 // given, or of the default ones, at a day.
-func (a *Analyzer) Assess(s *model.Scan, profiles []string, day time.Time) error {
+func (a *Analyzer) Assess(s *model.Scan, profiles []string, day time.Time, context pqc.Context) error {
 	list := a.defaults
 	if len(profiles) > 0 {
 		var err error
@@ -84,7 +84,7 @@ func (a *Analyzer) Assess(s *model.Scan, profiles []string, day time.Time) error
 			return err
 		}
 	}
-	s.PQC = pqc.AssessAt(s, list, day)
+	s.PQC = pqc.AssessWith(s, list, day, context)
 	return nil
 }
 

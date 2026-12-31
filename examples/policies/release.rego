@@ -49,5 +49,6 @@ warn contains msg if {
 	some asset in input.pqc.assets
 	not asset.linked
 	asset.status == "disallowed"
+	not asset.harmless # as the project declares: chark context
 	msg := sprintf("%s is not allowed any more", [names[asset.asset]])
 }

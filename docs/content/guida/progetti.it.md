@@ -14,11 +14,11 @@ Il progetto si indica con `-p`, `CHARK_PROJECT` o `chark.yml`. Con una API key, 
 
 | Può | `project-admin` | `scanner` | `viewer` |
 |---|:-:|:-:|:-:|
-| Leggere target, scansioni, report, policy e documenti VEX | ✅ | ✅ | ✅ |
+| Leggere target, scansioni, report, policy, documenti VEX e di [contesto](contesto.md) | ✅ | ✅ | ✅ |
 | Avviare scansioni, e annullare le proprie | ✅ | ✅ | |
 | Modificare i target | ✅ | solo aggiunti da una scansione | |
 | Annullare ed eliminare qualsiasi scansione | ✅ | | |
-| Modificare impostazioni, policy e documenti VEX | ✅ | | |
+| Modificare impostazioni, policy, documenti VEX e di contesto | ✅ | | |
 | Gestire membri, chiavi, credenziali git e [webhook](notifiche.md) | ✅ | | |
 
 ## Ruoli amministrativi

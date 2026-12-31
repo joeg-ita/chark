@@ -86,6 +86,13 @@ func TestWeb(t *testing.T) {
 	b.See("MD5", evil)
 	b.Press("Post-quantum")
 	b.See("What to do", "RSA-2048")
+	ok(t, "", "-p", "web", "context", "set", "main", write(t, "context.yml", `statements:
+  - {asset: MD5, paths: ["**"], purpose: checksum, reason: only against errors, expires: 2099-12-31}
+  - {asset: RSA, paths: ["**"], lifetime: 15y, exposure: internet, reason: the invoices, expires: 2099-12-31}
+`))
+	b.Eval("location.reload()") // the page keeps the last result that it read
+	b.See("late", "protects nothing", "Declared by the project", "only against errors")
+	ok(t, "", "-p", "web", "context", "remove", "main")
 	b.Press("Upgrades")
 	b.See("django", "3.2.0", "3.2.5", "CVE-2021-35042", "blocked", "Nothing is saved.")
 	b.Fill("component", "django")

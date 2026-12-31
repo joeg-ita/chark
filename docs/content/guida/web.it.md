@@ -17,11 +17,11 @@ Accedi con la stessa password, o con quella della [directory](../integrazioni/ld
 
 ![La pagina di accesso](../assets/ui/login.png)
 
-Con un repository git o un'immagine container la scansione può partire da qui. File e directory si inviano con [`chark scan`](scansioni.md). Chiavi API, documenti VEX, webhook e credenziali git si gestiscono dalla riga di comando.
+Con un repository git o un'immagine container la scansione può partire da qui. File e directory si inviano con [`chark scan`](scansioni.md). Chiavi API, documenti VEX e di [contesto](contesto.md), webhook e credenziali git si gestiscono dalla riga di comando.
 
 ## Il piano post-quantum
 
-In una scansione, **Post-quantum** dice cosa migrare, entro quando e verso cosa. Le date vengono dai [profili](post-quantum.md).
+In una scansione, **Post-quantum** dice cosa migrare, entro quando e verso cosa. Le date vengono dai [profili](post-quantum.md). La colonna **Declared** è ciò che il progetto dice della [sua crittografia](contesto.md); dopo una modifica, ricarica la pagina.
 
 **Upgrades** mostra che cosa cambierebbe con [altre versioni](simulazione.md) dei componenti, e propone quali.
 

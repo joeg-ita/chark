@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/joeg-ita/chark/internal/pqc"
 	"github.com/joeg-ita/chark/internal/simulate"
 	"github.com/joeg-ita/chark/internal/store"
 	"github.com/joeg-ita/chark/internal/store/postgres"
@@ -29,7 +30,7 @@ func TestSimulate(t *testing.T) {
 	}
 	run := func(req api.SimulationRequest, disabled ...string) *api.Simulation {
 		t.Helper()
-		out, err := f.svc.Simulate(ctx, f.project.ID, raw, disabled, req)
+		out, err := f.svc.Simulate(ctx, f.project.ID, raw, disabled, pqc.Context{}, req)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -74,10 +75,10 @@ func TestSimulate(t *testing.T) {
 	if u := r.Upgrades[0]; u.Resolves == 0 || r.After.Critical == 0 {
 		t.Errorf("not enough: %+v, %+v", u, r.After)
 	}
-	if _, err := f.svc.Simulate(ctx, f.project.ID, raw, nil, api.SimulationRequest{Upgrades: []api.Upgrade{{Component: "none", Version: "1"}}}); !errors.Is(err, simulate.ErrRequest) {
+	if _, err := f.svc.Simulate(ctx, f.project.ID, raw, nil, pqc.Context{}, api.SimulationRequest{Upgrades: []api.Upgrade{{Component: "none", Version: "1"}}}); !errors.Is(err, simulate.ErrRequest) {
 		t.Errorf("%v", err)
 	}
-	if _, err := f.svc.Simulate(ctx, f.project.ID, []byte("x"), nil, all); err == nil {
+	if _, err := f.svc.Simulate(ctx, f.project.ID, []byte("x"), nil, pqc.Context{}, all); err == nil {
 		t.Error("damaged result accepted")
 	}
 	// Nothing was saved.

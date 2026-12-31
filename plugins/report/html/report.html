@@ -40,7 +40,7 @@ code { font-size: .85em; overflow-wrap: anywhere; }
 <p>{{.Action}}.</p>
 {{if .How}}<ul>{{range .How}}<li>{{.}}</li>{{end}}</ul>{{end}}
 <div class="scroll"><table><tr><th>Component</th><th>Until when</th><th>What it uses</th></tr>
-{{range .Components}}<tr><td>{{.Name}}{{if gt .Count 1}} <small>({{.Count}} copies)</small>{{end}}</td><td><span class="{{.Status}}">{{when .Status .Deprecated .Deadline}}</span></td><td>{{join .Assets ", "}}</td></tr>
+{{range .Components}}<tr><td>{{.Name}}{{if gt .Count 1}} <small>({{.Count}} copies)</small>{{end}}</td><td><span class="{{.Status}}">{{when .Status .Deprecated .Deadline}}</span>{{with .Urgency}}<br><small>{{.}}</small>{{end}}</td><td>{{join .Assets ", "}}</td></tr>
 {{end}}</table></div>
 </section>
 {{end}}{{end}}
@@ -54,6 +54,13 @@ code { font-size: .85em; overflow-wrap: anywhere; }
 {{if $.Linked}}<details><summary>Linked in binaries: {{len $.Linked}} kinds of work</summary>
 <p class="muted">The code of these algorithms is in a binary; whether it runs is not known.</p>
 {{template "steps" $.Linked}}</details>{{end}}
+{{if $.Harmless}}<details><summary>Declared to protect nothing: {{len $.Harmless}} kinds of work</summary>
+<p class="muted">It is still not what the profiles ask for.</p>
+{{template "steps" $.Harmless}}</details>{{end}}
+{{if .Context}}<h3>Declared by the project</h3>
+<div class="scroll"><table><tr><th>Document</th><th>Asset</th><th>Paths</th><th>What</th><th>Expires</th><th>State</th><th>Reason</th></tr>
+{{range .Context}}<tr><td>{{.Document}}</td><td>{{.Asset}}</td><td>{{range .Paths}}<code>{{.}}</code><br>{{end}}</td><td>{{declared .}}</td><td>{{.Expires}}</td><td>{{state .}}</td><td>{{.Reason}}</td></tr>
+{{end}}</table></div>{{end}}
 {{if $.Libraries}}<h3>Libraries</h3>
 <div class="scroll"><table><tr><th>Library</th><th>Post-quantum now</th><th>With an upgrade</th></tr>
 {{range $.Libraries}}<tr><td>{{.Name}}</td><td>{{if .Offers}}{{join .Offers ", "}}{{else}}no{{end}}</td><td>{{range .Upgrades}}{{.Version}}: {{join .Algorithms ", "}}<br>{{else}}none known{{end}}</td></tr>
@@ -62,7 +69,7 @@ code { font-size: .85em; overflow-wrap: anywhere; }
 <h2 id="crypto">Cryptography</h2>
 {{if .Assets}}<div class="scroll"><table><tr><th>Asset</th><th>Type</th>{{if .PQC}}<th>Quantum</th>{{range .PQC.Profiles}}<th>{{.ID}}</th>{{end}}{{end}}<th>Used by</th><th>Where</th></tr>
 {{range .Assets}}<tr><td>{{.Name}}{{with .Certificate}}<br><small>expires {{date .NotAfter}}</small>{{end}}{{with .PQC}}{{if .Note}}<br><small>{{.Note}}</small>{{end}}{{end}}</td><td>{{words .AssetType}}</td>
-{{- if $.PQC}}<td>{{with .PQC}}<span class="{{.Quantum}}">{{.Quantum}}</span>{{if .Linked}}<br><small>linked only</small>{{end}}{{end}}</td>{{range .Verdicts}}<td>{{if .}}<span class="{{.Status}}">{{when .Status .Deprecated .Deadline}}</span>{{if .Note}}<br><small>{{.Note}}</small>{{end}}{{else}}-{{end}}</td>{{end}}{{end -}}
+{{- if $.PQC}}<td>{{with .PQC}}<span class="{{.Quantum}}">{{.Quantum}}</span>{{if .Linked}}<br><small>linked only</small>{{end}}{{if .Harmless}}<br><small>declared to protect nothing</small>{{end}}{{end}}</td>{{range .Verdicts}}<td>{{if .}}<span class="{{.Status}}">{{when .Status .Deprecated .Deadline}}</span>{{if .Note}}<br><small>{{.Note}}</small>{{end}}{{else}}-{{end}}</td>{{end}}{{end -}}
 <td>{{join .Users ", "}}</td><td>{{range $i, $e := .Evidence}}{{if lt $i 3}}<code>{{.Location}}{{if .Symbol}} {{.Symbol}}{{end}}{{if .Line}}:{{.Line}}{{end}}</code><br>{{end}}{{end}}{{if gt (len .Evidence) 3}}<small>{{len .Evidence}} places in all</small>{{end}}</td></tr>
 {{end}}</table></div>{{else}}<p>No use of cryptography was found.</p>{{end}}
 {{if .Offered}}<p class="muted">{{.Offered}} more algorithms are offered by libraries or belong to certificates: their use was not seen.</p>{{end}}

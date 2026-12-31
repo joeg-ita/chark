@@ -288,19 +288,24 @@ func vulnerabilities(a, b *side, ignore []string) []api.VulnerabilityChange {
 // same: the quantum class is part of what tells an asset from another.
 type use struct{ assetType, name, quantum, key string }
 
-// uses returns the uses, true if they are only of code linked in a binary.
-func (s *side) uses() map[use]bool {
+// quiet is a use that is not to worry about: of code that is only linked in a binary, or that
+// the project declares to protect nothing.
+type quiet struct{ linked, harmless bool }
+
+func (q quiet) yes() bool { return q.linked || q.harmless }
+
+func (s *side) uses() map[use]quiet {
 	type class struct {
 		quantum string
-		linked  bool
+		quiet
 	}
 	classes := map[string]class{}
 	if s.scan.PQC != nil {
 		for _, a := range s.scan.PQC.Assets {
-			classes[a.Asset] = class{a.Quantum, a.Linked}
+			classes[a.Asset] = class{a.Quantum, quiet{a.Linked, a.Harmless}}
 		}
 	}
-	out := map[use]bool{}
+	out := map[use]quiet{}
 	for _, r := range s.scan.Relationships {
 		key, ok := s.keys[r.From]
 		a := s.scan.Asset(r.To)
@@ -309,8 +314,8 @@ func (s *side) uses() map[use]bool {
 		}
 		c := classes[a.ID]
 		u := use{a.AssetType, a.Name, c.quantum, key}
-		linked, seen := out[u]
-		out[u] = c.linked && (linked || !seen)
+		old, seen := out[u]
+		out[u] = quiet{c.linked && (old.linked || !seen), c.harmless && (old.harmless || !seen)}
 	}
 	return out
 }
@@ -318,22 +323,22 @@ func (s *side) uses() map[use]bool {
 func cryptography(a, b *side) []api.CryptoChange {
 	was, is := a.uses(), b.uses()
 	var out []api.CryptoChange
-	add := func(change string, u use, linked bool) {
-		c := api.CryptoChange{Change: change, Asset: u.name, Type: u.assetType, Quantum: u.quantum, Linked: linked, Target: u.key == rootKey}
+	add := func(change string, u use, q quiet) {
+		c := api.CryptoChange{Change: change, Asset: u.name, Type: u.assetType, Quantum: u.quantum, Linked: q.linked, Harmless: q.harmless, Target: u.key == rootKey}
 		if o := cmp.Or(b.by[u.key], a.by[u.key]); o != nil {
 			c.Component = o.name
 		}
-		c.Regression = change == "added" && !linked && (u.quantum == model.QuantumWeak || u.quantum == model.QuantumVulnerable)
+		c.Regression = change == "added" && !q.yes() && (u.quantum == model.QuantumWeak || u.quantum == model.QuantumVulnerable)
 		out = append(out, c)
 	}
-	for u, linked := range is {
-		if old, ok := was[u]; !ok || old && !linked {
-			add("added", u, linked)
+	for u, q := range is {
+		if old, ok := was[u]; !ok || old.yes() && !q.yes() {
+			add("added", u, q)
 		}
 	}
-	for u, linked := range was {
+	for u, q := range was {
 		if _, ok := is[u]; !ok {
-			add("removed", u, linked)
+			add("removed", u, q)
 		}
 	}
 	first := func(yes bool) int {

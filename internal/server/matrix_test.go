@@ -132,10 +132,14 @@ var matrix = map[string]struct {
 	"PUT /api/v1/projects/{project}/policies/{name}":    {"/api/v1/projects/web/policies/new", regoPolicy, []string{systemAdmin, admin}},
 	"DELETE /api/v1/projects/{project}/policies/{name}": {"/api/v1/projects/web/policies/release", "", []string{systemAdmin, admin}},
 
-	"GET /api/v1/projects/{project}/vex":           {"/api/v1/projects/web/vex", "", insiders},
-	"GET /api/v1/projects/{project}/vex/{name}":    {"/api/v1/projects/web/vex/triage", "", insiders},
-	"PUT /api/v1/projects/{project}/vex/{name}":    {"/api/v1/projects/web/vex/new", vexDocument, []string{systemAdmin, admin}},
-	"DELETE /api/v1/projects/{project}/vex/{name}": {"/api/v1/projects/web/vex/triage", "", []string{systemAdmin, admin}},
+	"GET /api/v1/projects/{project}/vex":               {"/api/v1/projects/web/vex", "", insiders},
+	"GET /api/v1/projects/{project}/vex/{name}":        {"/api/v1/projects/web/vex/triage", "", insiders},
+	"PUT /api/v1/projects/{project}/vex/{name}":        {"/api/v1/projects/web/vex/new", vexDocument, []string{systemAdmin, admin}},
+	"GET /api/v1/projects/{project}/context":           {"/api/v1/projects/web/context", "", insiders},
+	"GET /api/v1/projects/{project}/context/{name}":    {"/api/v1/projects/web/context/main", "", insiders},
+	"PUT /api/v1/projects/{project}/context/{name}":    {"/api/v1/projects/web/context/new", contextDocument, []string{systemAdmin, admin}},
+	"DELETE /api/v1/projects/{project}/context/{name}": {"/api/v1/projects/web/context/main", "", []string{systemAdmin, admin}},
+	"DELETE /api/v1/projects/{project}/vex/{name}":     {"/api/v1/projects/web/vex/triage", "", []string{systemAdmin, admin}},
 
 	"GET /api/v1/projects/{project}/scans":        {"/api/v1/projects/web/scans", "", insiders},
 	"POST /api/v1/projects/{project}/scans":       {"/api/v1/projects/web/scans", gitScan, []string{systemAdmin, admin, scanner, scannerKey}},
@@ -228,6 +232,9 @@ func TestAuthorizationMatrix(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := f.store.SetVEX(ctx, store.VEXDocument{ProjectID: web.ID, Name: "triage", Data: []byte(vexDocument), Statements: 1, UpdatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.SetCryptoContext(ctx, store.CryptoContext{ProjectID: web.ID, Name: "main", Data: []byte(contextDocument), UpdatedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	x, err := f.store.CreateTarget(ctx, store.Target{ProjectID: web.ID, Slug: "x", Name: "X", RepoURL: "https://github.com/a/x", RepoKey: "github.com/a/x", CreatedAt: time.Now()})

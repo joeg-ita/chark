@@ -153,6 +153,23 @@ func TestCryptography(t *testing.T) {
 	if d := Compare(linked, b).Cryptography; len(d) != 2 || !d[0].Regression || !d[1].Regression {
 		t.Errorf("%+v", d)
 	}
+	// Declared to protect nothing is not a regression; used where nobody declared it is.
+	md5.Evidence = []model.Evidence{{Location: "cache/a"}}
+	declared := pqc.Context{Statements: []pqc.Statement{{CryptoStatement: api.CryptoStatement{Asset: "MD5", Paths: []string{"cache/**"}, Purpose: "checksum", Expires: "9999-12-31"}}}}
+	quiet, loud := sample(), sample()
+	inCache, everywhere := md5, md5
+	everywhere.Evidence = append(everywhere.Evidence, model.Evidence{Location: "auth/b"})
+	for s, asset := range map[*model.Scan]*model.CryptoAsset{quiet: &inCache, loud: &everywhere} {
+		s.CryptoAssets = append(s.CryptoAssets, asset)
+		s.Relationships = append(s.Relationships, model.Relationship{From: "root", To: "k-md5-used", Type: model.RelUses})
+		s.PQC = pqc.AssessWith(s, pqc.Builtin(), s.Metadata.StartedAt, declared)
+	}
+	if d := Compare(a, quiet).Cryptography; len(d) != 1 || d[0].Regression || !d[0].Harmless {
+		t.Errorf("%+v", d)
+	}
+	if d := Compare(quiet, loud).Cryptography; len(d) != 1 || !d[0].Regression || d[0].Harmless {
+		t.Errorf("%+v", d)
+	}
 	// A renewed certificate is the same.
 	b = sample()
 	for _, x := range b.CryptoAssets {

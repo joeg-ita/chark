@@ -84,7 +84,10 @@ async function quantum(o) {
   if (!r.pqc) return h("p", null, "This scan has no plan for post-quantum cryptography.");
   return [h("p", { class: "lead" }, "Profiles: " + r.pqc.profiles.map((p) => p.title).join(", ") + ". Statuses of " + r.pqc.asOf + "."),
     table([["Status", (p) => (p.status ? badge(p.status) : "–")], ["Until", (p) => p.deadline ?? "–"], ["Component", (p) => label(comps.get(p.component))], ["Kind", (p) => p.kind], ["Uses", (p) => p.assets.map((a) => names.get(a) ?? a).join(", ")],
-      ["What to do", (p) => [p.action, p.how?.map((x) => h("small", null, x))]]], r.pqc.plan ?? [], { empty: "Nothing to migrate." })];
+      ["What to do", (p) => [p.action, p.how?.map((x) => h("small", null, x))]],
+      ...(!r.pqc.context ? [] : [["Declared", (p) => [p.harmless ? badge("protects nothing", "accepted") : p.actBy && (p.actBy < r.pqc.asOf ? badge("late", "vulnerable") : "by " + p.actBy), p.exposure && h("small", null, p.exposure)]]])], r.pqc.plan ?? [], { empty: "Nothing to migrate." }),
+    r.pqc.context && [h("h2", null, "Declared by the project"), table([["Asset", (c) => c.asset], ["Paths", (c) => c.paths.map((p) => h("div", null, h("code", null, p)))], ["What", (c) => c.purpose || [c.lifetime && "secret for " + c.lifetime, c.exposure].filter(Boolean).join(", ")],
+      ["Until", (c) => c.expires], ["State", (c) => [badge(c.state, c.state === "applied" ? "accepted" : "warn"), c.places && ` ${c.places} ${c.places === 1 ? 'use' : 'uses'}`]], ["Reason", (c) => c.reason], ["Document", (c) => c.document]], r.pqc.context)]];
 }
 
 async function simulate(o) {

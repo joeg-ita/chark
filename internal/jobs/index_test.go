@@ -83,6 +83,29 @@ func TestIndexOfCryptography(t *testing.T) {
 	}
 }
 
+func TestIndexOfTrust(t *testing.T) {
+	s := testutil.AddCrypto(testutil.SampleScan())
+	const sum, place = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "app.ear!/web.war!/WEB-INF/classes/A.class"
+	cert := s.Asset("k-cert")
+	cert.Certificate.KeyFingerprint, cert.Certificate.KeyID, cert.Certificate.IssuerKeyID, cert.Certificate.CA = "AB", "01", "02", true
+	cert.Certificate.Proof = &model.CertificateProof{Key: make([]byte, 5000), Scheme: "ECDSA", Hash: "SHA-256", Digest: []byte{1}, Signature: []byte{2}}
+	cert.Properties = map[string]string{model.PropTest: "true"}
+	s.CryptoAssets = append(s.CryptoAssets, &model.CryptoAsset{ID: "k-secret", AssetType: model.AssetMaterial, Material: &model.Material{Type: model.MaterialSecretKey}, Evidence: cert.Evidence},
+		&model.CryptoAsset{ID: "k-public", AssetType: model.AssetMaterial, Material: &model.Material{Type: model.MaterialPublicKey, Fingerprint: "cd"}, Evidence: append(cert.Evidence, cert.Evidence...)},
+		&model.CryptoAsset{ID: "k-nowhere", AssetType: model.AssetMaterial, Material: &model.Material{Type: model.MaterialPublicKey, Fingerprint: "cd"}})
+	got := indexOf(s).Trust
+	want := []store.IndexedTrust{
+		{Asset: "k-cert", Role: store.TrustCertificate, Key: "ab", Certificate: sum, Name: "example.org", Algorithm: "EC-P-256", Quantum: "vulnerable", Subject: "CN=example.org", Issuer: "CN=ca",
+			KeyID: "01", IssuerKeyID: "02", CA: true, NotAfter: &cert.Certificate.NotAfter, Location: place, Places: 1, Development: true,
+			Proof: model.CertificateProof{Key: make([]byte, 4096), Scheme: "ECDSA", Hash: "SHA-256", Digest: []byte{1}, Signature: []byte{2}}},
+		{Asset: "k-key", Role: store.TrustPrivate, Key: sum, Name: "EC-P-256 private key", Algorithm: "EC-P-256", Quantum: "vulnerable", Location: place, Places: 1, Encrypted: true},
+		{Asset: "k-public", Role: store.TrustPublic, Key: "cd", Quantum: "unknown", Location: place, Places: 2},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("%+v", got)
+	}
+}
+
 // The service indexes by itself, and a result that cannot be read does not stop it.
 func TestIndexLoop(t *testing.T) {
 	f := setup(t, nil)

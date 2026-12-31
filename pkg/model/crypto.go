@@ -70,6 +70,24 @@ type Certificate struct {
 	// IDs of the algorithms of the signature and of the key.
 	Signature string `json:"signature,omitempty"`
 	PublicKey string `json:"publicKey,omitempty"`
+	// KeyFingerprint is the SHA-256 of the public key, the same as Material.Fingerprint.
+	KeyFingerprint string `json:"keyFingerprint,omitempty"`
+	// KeyID and IssuerKeyID are the names that the certificate gives to its key and to the one
+	// that signed it, in hexadecimal. They are a hint, not a proof.
+	KeyID       string            `json:"keyId,omitempty"`
+	IssuerKeyID string            `json:"issuerKeyId,omitempty"`
+	Proof       *CertificateProof `json:"proof,omitempty"`
+}
+
+// CertificateProof is what it takes to check who signed a certificate without the certificate:
+// Digest and Signature with the Key of another one. All of it is public. It is missing if the
+// algorithm needs more than a digest, such as Ed25519.
+type CertificateProof struct {
+	Key       []byte `json:"key"`              // SubjectPublicKeyInfo of the certificate
+	Scheme    string `json:"scheme,omitempty"` // RSASSA-PKCS1, RSASSA-PSS or ECDSA
+	Hash      string `json:"hash,omitempty"`
+	Digest    []byte `json:"digest,omitempty"`
+	Signature []byte `json:"signature,omitempty"`
 }
 
 // Material is a key, or a container of keys that could not be read. Its value is never kept.

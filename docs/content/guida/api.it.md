@@ -69,6 +69,7 @@ Cercano in ogni progetto che il chiamante può vedere. Vedi [Cercare tra i proge
 | `GET` | `/search/components` | Chi usa un componente: `?name=`, `version`, `ecosystem`. | chiunque, per i suoi progetti |
 | `GET` | `/search/vulnerabilities` | Chi ha una vulnerabilità: `?id=`, `severity`, `exploited=true`. | chiunque, per i suoi progetti |
 | `GET` | `/search/crypto` | Chi usa un algoritmo, un certificato o una chiave: `?name=`, `type`, `quantum`, `fingerprint`, `library`. | chiunque, per i suoi progetti |
+| `GET` | `/trust` | [Chi si fida di chi](fiducia.md): chiavi condivise, chi ha firmato che cosa, in quale ordine sostituirle. `?project=`, `fingerprint`, `all=true`. | chiunque, per i suoi progetti |
 
 ### Progetti
 

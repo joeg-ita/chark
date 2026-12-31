@@ -10,6 +10,7 @@ import (
 
 	"github.com/joeg-ita/chark/internal/authz"
 	"github.com/joeg-ita/chark/internal/store"
+	"github.com/joeg-ita/chark/pkg/model"
 )
 
 func TestSearch(t *testing.T) {
@@ -228,5 +229,52 @@ func TestSearchCrypto(t *testing.T) {
 	}
 	if ms, err := f.SearchCrypto(ctx, all, store.CryptoQuery{Name: "RSA"}, nil, 10); err != nil || len(ms) != 0 {
 		t.Errorf("%+v, %v", ms, err)
+	}
+}
+
+func TestTrust(t *testing.T) {
+	f, ctx := scans(t), context.Background()
+	end := time.Date(2030, 1, 2, 0, 0, 0, 0, time.UTC)
+	cert := store.IndexedTrust{Asset: "k-1", Role: store.TrustCertificate, Key: "aa", Certificate: "cc", Name: "ca", Algorithm: "RSA-2048", Quantum: "vulnerable", Subject: "CN=ca", Issuer: "CN=ca",
+		KeyID: "01", IssuerKeyID: "02", CA: true, NotAfter: &end, Location: "ca.pem", Places: 2, Development: true}
+	withProof := cert
+	withProof.Proof = model.CertificateProof{Key: []byte{1}, Scheme: "ECDSA", Hash: "SHA-256", Digest: []byte{2}, Signature: []byte{3}}
+	key := store.IndexedTrust{Asset: "k-2", Role: store.TrustPrivate, Location: "a.key", Places: 1, Encrypted: true}
+	x := store.ScanIndex{Format: 1, Readable: true, Trust: []store.IndexedTrust{key, withProof}}
+	sc := f.add("x")
+	f.claim("l")
+	if err := f.FinishScan(ctx, "l", store.ScanOutcome{Status: store.Succeeded, Result: []byte("r")}, f.now); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SetIndex(ctx, sc, x); err != nil {
+		t.Fatal(err)
+	}
+	all := store.Scope{All: true}
+	rows, err := f.Trust(ctx, all, 10)
+	if err != nil || len(rows) != 2 || rows[0].ScanID != sc.ID || !rows[0].NotAfter.Equal(end) {
+		t.Fatalf("%+v, %v", rows, err)
+	}
+	rows[0].NotAfter = &end
+	if !reflect.DeepEqual(rows[0].IndexedTrust, cert) || !reflect.DeepEqual(rows[1].IndexedTrust, key) {
+		t.Errorf("%+v", rows)
+	}
+	if rows, err := f.Trust(ctx, all, 1); err != nil || len(rows) != 1 {
+		t.Errorf("%+v, %v", rows, err)
+	}
+	if ps, err := f.TrustProofs(ctx, all, []string{"cc", "dd", ""}); err != nil || len(ps) != 1 || !reflect.DeepEqual(ps["cc"], withProof.Proof) {
+		t.Errorf("%+v, %v", ps, err)
+	}
+	// Who cannot see the project sees neither.
+	if rows, err := f.Trust(ctx, store.Scope{}, 10); err != nil || len(rows) != 0 {
+		t.Errorf("%+v, %v", rows, err)
+	}
+	if ps, err := f.TrustProofs(ctx, store.Scope{}, []string{"cc"}); err != nil || len(ps) != 0 {
+		t.Errorf("%+v, %v", ps, err)
+	}
+	if err := f.SetIndex(ctx, sc, store.ScanIndex{Format: 1, Readable: true}); err != nil {
+		t.Fatal(err)
+	}
+	if rows, err := f.Trust(ctx, all, 10); err != nil || len(rows) != 0 {
+		t.Errorf("what is no longer there: %+v, %v", rows, err)
 	}
 }

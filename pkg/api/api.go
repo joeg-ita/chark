@@ -810,6 +810,89 @@ type CryptoMatch struct {
 	Development    bool   `json:"development,omitempty"`
 }
 
+// TrustMap says which targets share a key, which certificates are signed by which key, and in
+// what order the targets can change them.
+type TrustMap struct {
+	Groups []TrustGroup `json:"groups"`
+	// Hidden counts the groups left out because there is nothing to coordinate: the keys of a
+	// single target, and the public authorities whose certificates are in more than one.
+	Hidden int `json:"hidden,omitempty"`
+	// More counts the groups left out because they are too many.
+	More int `json:"more,omitempty"`
+	// UnknownKeys counts the private keys that could be any: encrypted ones do not say which is
+	// their public key.
+	UnknownKeys int `json:"unknownKeys,omitempty"`
+	// ScanAgain counts the targets with certificates of which the key is not known, because an
+	// older version made the scan.
+	ScanAgain int `json:"scanAgain,omitempty"`
+	// Unchecked counts the certificates of which nobody looked for the signer, because too many
+	// have the same names.
+	Unchecked int `json:"unchecked,omitempty"`
+	// EveryProject is false if there may be projects that the caller cannot see.
+	EveryProject bool           `json:"everyProject"`
+	Coverage     SearchCoverage `json:"coverage"`
+}
+
+// TrustGroup is a set of keys that depend on each other: those that sign and what they sign.
+type TrustGroup struct {
+	Keys  []TrustKey  `json:"keys"`
+	Links []TrustLink `json:"links,omitempty"`
+	// Order is how to replace the keys that a quantum computer breaks, or that are weak. It is
+	// missing if there are none.
+	Order []TrustStep `json:"order,omitempty"`
+}
+
+// TrustKey is a public key, with who has it.
+type TrustKey struct {
+	Fingerprint  string             `json:"fingerprint"` // SHA-256 of the public key
+	Name         string             `json:"name"`
+	Algorithm    string             `json:"algorithm,omitempty"`
+	Quantum      string             `json:"quantum" enum:"vulnerable,hybrid,resistant,weak,unknown"`
+	Certificates []TrustCertificate `json:"certificates,omitempty"`
+	Holders      []TrustHolder      `json:"holders"`
+	// Shared is set if the private key is in more than one target.
+	Shared bool `json:"shared,omitempty"`
+}
+
+// TrustCertificate is a certificate of a key.
+type TrustCertificate struct {
+	Fingerprint string     `json:"fingerprint"` // SHA-256
+	Subject     string     `json:"subject"`
+	Issuer      string     `json:"issuer"`
+	NotAfter    *time.Time `json:"notAfter,omitempty"`
+	CA          bool       `json:"ca,omitempty"`
+}
+
+// TrustHolder is a target that has a key.
+type TrustHolder struct {
+	SearchPlace
+	Private     bool   `json:"private,omitempty"`   // it has also the private key
+	Encrypted   bool   `json:"encrypted,omitempty"` // the private key is
+	Location    string `json:"location"`            // the first; of the private key, if there is one
+	Places      int    `json:"places"`              // how many
+	Development bool   `json:"development,omitempty"`
+}
+
+// TrustLink says that a key signed a certificate of another one.
+type TrustLink struct {
+	Issuer      string `json:"issuer"`      // fingerprint of the key
+	Subject     string `json:"subject"`     // fingerprint of the key
+	Certificate string `json:"certificate"` // fingerprint of the certificate
+	// Verified is set if the signature was checked. Otherwise only the names correspond.
+	Verified bool `json:"verified"`
+}
+
+// TrustStep is something to do before the steps that follow.
+type TrustStep struct {
+	// Action is accept (trust also the new keys, next to the old ones), replace (start using the
+	// new key and its certificate, which can be made before) or retire (stop trusting the old keys).
+	Action string        `json:"action" enum:"accept,replace,retire"`
+	Keys   []string      `json:"keys"` // fingerprints
+	Places []SearchPlace `json:"places,omitempty"`
+	// Missing are the keys to replace of which no target has the private key.
+	Missing []string `json:"missing,omitempty"`
+}
+
 // CryptoMatchList is a page of matches, by project and target.
 type CryptoMatchList struct {
 	Items      []CryptoMatch  `json:"items"`

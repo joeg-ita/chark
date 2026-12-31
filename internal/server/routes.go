@@ -125,6 +125,8 @@ func (s *Server) table() []route {
 		{method: "GET", path: v1 + "/search/crypto", access: accessAny, summary: "Look for the cryptography in use: by name (of an algorithm, a family, a certificate; * is a wildcard), type, what a quantum computer means for it, SHA-256 fingerprint of a certificate or a public key, or library that the code calls", query: append(page, "name", "type", "quantum", "fingerprint", "library"), out: api.CryptoMatchList{}, handle: s.searchCrypto},
 		{method: "GET", path: v1 + "/search/vulnerabilities", access: accessAny, summary: "Look for a vulnerability, by one of its names, or for those at least of a severity or exploited", query: append(page, "id", "severity", "exploited"), out: api.VulnerabilityMatchList{}, handle: s.searchVulnerabilities},
 
+		{method: "GET", path: v1 + "/trust", access: accessAny, summary: "Who trusts whom, in the last result of every target that the caller can see: the targets that share a key, the certificates that a key signed, and the order in which to replace them. fingerprint is the SHA-256 of a certificate or of a public key; all=true gives also what is of a single target and what is only for the tests", query: []string{"project", "fingerprint", "all"}, out: api.TrustMap{}, handle: s.trustMap},
+
 		{method: "GET", path: v1 + "/audit", access: accessServer, perm: authz.AuditRead, summary: "Audit events, the newest first", query: append(page, "project"), out: api.AuditList{}, handle: s.listAudit},
 	}
 }

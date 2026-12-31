@@ -19,7 +19,7 @@ const link = (text, ...parts) => h("a", { href: "#/" + parts.map(encodeURICompon
 function header(section) {
   const box = document.getElementById("header");
   if (!me) return show(box);
-  const items = [["projects", "Projects"], ["search", "Search"], ["policies", "Policies"],
+  const items = [["projects", "Projects"], ["search", "Search"], ["trust", "Trust"], ["policies", "Policies"],
     is("system-admin", "user-admin", "auditor") && ["users", "Users"], is("system-admin", "user-admin", "auditor") && ["groups", "Groups"],
     is("system-admin", "auditor") && ["audit", "Audit"]].filter(Boolean);
   show(box,
@@ -63,6 +63,7 @@ const routes = {
     return [top, await parts[tab](slug, !!project.archivedAt)];
   },
   search: searchPage,
+  trust: trustPage,
   async policies() {
     return [heading("Policies of the server"), h("p", { class: "lead" }, "Every project must respect them, besides its own."), await policyEditor()];
   },
@@ -98,6 +99,7 @@ async function targets(slug, archived) {
     ["Last scan", (t) => t.lastScan ? [link(when(t.lastScan.createdAt), "projects", slug, "scans", t.lastScan.id), " ", badge(t.lastScan.status)] : "–"],
     ["", (t) => can && t.repository && h("button", { onclick: () => start({ target: t.slug }).catch((e) => notice(e.message, true)) }, "Scan now")]],
   await all("projects", slug, "targets"), { filter: (t) => t.name + " " + t.slug, empty: "No targets yet: the first scan adds one." }),
+  h("p", null, link("Shared keys and certificates", "trust", slug)),
   can && h("details", null, h("summary", null, "New scan"), h("p", null, "Files and directories are sent with the command chark scan."),
     form([["What", select("kind", [["git", "Git repository (https)"], ["image", "Container image"]])], ["Address", input("ref", { required: true, placeholder: "https://github.com/acme/shop or alpine:3.20" })], ["Branch, tag or commit (optional)", input("commit")]], "Scan",
       (v) => start(v.kind === "git" ? { git: { url: v.ref.trim(), ref: v.commit || undefined } } : { image: { ref: v.ref.trim() } })))];
@@ -178,6 +180,32 @@ async function searchPage(kind = "components", ...terms) {
     form(kind === "components" ? [["Name, * is a wildcard", input("name", { required: true, value: name })], ["Version (optional), like >=2.0,<2.15", input("version", { value: version })]]
       : kind === "crypto" ? [["Name, like RSA, MD5 or AES-*, or the SHA-256 of a certificate or a public key", input("name", { required: true, value: name })]]
       : [["Name, like CVE-2021-44228", input("name", { required: true, value: name })]], "Search", async (v) => go(v)), box];
+}
+
+const actions = { accept: "Trust also the new keys", replace: "Start using the new key and certificate", retire: "Stop trusting the old keys" };
+
+async function trustPage(project = "") {
+  const m = await call("GET", path("trust") + (project ? "?project=" + encodeURIComponent(project) : ""));
+  const at = (p) => link(p.projectName + " / " + p.targetName, "projects", p.project, "scans", p.scan);
+  const places = (l) => (l.length ? h("ul", { class: "plain" }, l.slice(0, 20).map((p) => h("li", null, at(p), p.development && " (dev)")), l.length > 20 && h("li", null, `and ${l.length - 20} more`)) : "–");
+  const notes = [[m.coverage.notIndexed, "targets have a last result that could not be read, or not yet."], [m.coverage.noCryptography, "targets were not searched for certificates and keys."],
+    [m.scanAgain, "targets must be scanned again: an older version did not say the key of their certificates."], [m.unknownKeys, "private keys could be any: they are encrypted and do not say their public key."],
+    [m.unchecked, "certificates have a signer that was not checked: too many have the same names."], [m.more, "more groups are not shown."], [m.hidden, "groups have nothing to coordinate and are not shown: chark trust --all lists them."]].filter(([n]) => n > 0);
+  return [heading("Trust"), h("p", { class: "lead" }, "The targets that share a key, the certificates that a key signed, and in which order to replace those that a quantum computer breaks."),
+    project && h("p", null, "Only what concerns " + project + ". ", link("Show all", "trust")),
+    m.groups.map((g) => {
+      const names = new Map(g.keys.map((k) => [k.fingerprint, k.name + " " + k.fingerprint.slice(0, 8)]));
+      const signers = (k) => [...new Set((g.links ?? []).filter((l) => l.subject === k.fingerprint).map((l) => names.get(l.issuer) + (l.verified ? "" : " (by name)")))].join(", ") || "–";
+      return h("section", null, h("h2", null, g.keys[0].name, " ", g.keys.some((k) => k.shared) && badge("private key in more targets", "vulnerable")),
+        table([["Key", (k) => [k.name, h("small", null, k.fingerprint.slice(0, 8))]], ["Algorithm", (k) => k.algorithm ?? "–"], ["Quantum computers", (k) => badge(k.quantum)],
+          ["Expires", (k) => day((k.certificates ?? []).map((c) => c.notAfter ?? "").sort().at(-1)) || "–"], ["Signed by", signers],
+          ["Private key in", (k) => places(k.holders.filter((x) => x.private))], ["Also in", (k) => places(k.holders.filter((x) => !x.private))]], g.keys),
+        g.order && [h("h3", null, "In this order"), h("ol", null, g.order.map((s) => h("li", null, h("strong", null, actions[s.action]), ": ", s.keys.map((k) => names.get(k)).join(", "),
+          places(s.places ?? []), s.missing && h("p", null, "Nobody here has the private key of ", s.missing.map((k) => names.get(k)).join(", "), "."))))]);
+    }),
+    m.groups.length === 0 && h("p", null, "Nothing to coordinate was found."),
+    h("p", { class: "lead" }, `Looked in the last result of ${m.coverage.targets} targets.`, !m.everyProject && " Only the projects that you can see: others may have the same keys."),
+    notes.length > 0 && h("ul", null, notes.map(([n, text]) => h("li", null, `${n} ${text}`)))];
 }
 
 async function usersPage() {

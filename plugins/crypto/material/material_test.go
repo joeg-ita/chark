@@ -171,6 +171,48 @@ func TestCertificate(t *testing.T) {
 	}
 }
 
+// What a certificate says of its key and of who signed it.
+func TestCertificateTrust(t *testing.T) {
+	root := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "root"}, IsCA: true, BasicConstraintsValid: true, SubjectKeyId: []byte{1, 2}, NotAfter: time.Now()}
+	for name, c := range map[string]struct {
+		alg          x509.SignatureAlgorithm
+		by           crypto.Signer
+		scheme, hash string
+	}{
+		"rsa":     {x509.SHA256WithRSA, rsaKey, "RSASSA-PKCS1", "SHA-256"},
+		"pss":     {x509.SHA384WithRSAPSS, rsaKey, "RSASSA-PSS", "SHA-384"},
+		"ecdsa":   {x509.ECDSAWithSHA512, ecKey, "ECDSA", "SHA-512"},
+		"ed25519": {x509.PureEd25519, edKey, "", ""}, // a digest is not enough
+	} {
+		leaf := &x509.Certificate{SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "leaf"}, NotAfter: time.Now(), SubjectKeyId: []byte{3}, AuthorityKeyId: []byte{1, 2}, SignatureAlgorithm: c.alg}
+		der := must(x509.CreateCertificate(rand.Reader, leaf, root, ecKey.Public(), c.by))
+		p, err := detect(t, "a.pem", []byte(block("CERTIFICATE", der)+block("PRIVATE KEY", must(x509.MarshalPKCS8PrivateKey(ecKey)))), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got *model.Certificate
+		private := ""
+		for _, a := range p.CryptoAssets {
+			if a.Certificate != nil {
+				got = a.Certificate
+			}
+			if a.Material != nil {
+				private = a.Material.Fingerprint
+			}
+		}
+		if got.KeyFingerprint == "" || got.KeyFingerprint != private || got.KeyID != "03" || got.IssuerKeyID != "0102" {
+			t.Errorf("%s: %+v, key %s", name, got, private)
+		}
+		x, pr := must(x509.ParseCertificate(der)), got.Proof
+		if pr == nil || !bytes.Equal(pr.Key, x.RawSubjectPublicKeyInfo) || pr.Scheme != c.scheme || pr.Hash != c.hash || c.scheme != "" && !bytes.Equal(pr.Signature, x.Signature) {
+			t.Errorf("%s: %+v", name, pr)
+		}
+	}
+	if keyID(make([]byte, 65)) != "" || proof(nil, make([]byte, 5000), nil, "", asn1.BitString{}) != nil {
+		t.Error("no limits")
+	}
+}
+
 // The same key in two places, or in two formats, is one asset; a file goes on after a damaged block.
 func TestSeveralBlocks(t *testing.T) {
 	in := block("RSA PRIVATE KEY", x509.MarshalPKCS1PrivateKey(rsaKey)) + block("PRIVATE KEY", []byte("bad")) + block("PRIVATE KEY", must(x509.MarshalPKCS8PrivateKey(rsaKey)))

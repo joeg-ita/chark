@@ -78,6 +78,7 @@ Ctrl-C cancels the scan, also on the server.
 | `chark search component NAME` | Which targets use a component, in [any project](ricerca.md). `--version`, `--ecosystem`, `-n`. |
 | `chark search vulnerability ID` | Which targets have a vulnerability. `--severity`, `--exploited`, `-n`. |
 | `chark search crypto NAME` | Which targets use an algorithm, a certificate or a key. `--type`, `--quantum`, `--fingerprint`, `--library`, `-n`. |
+| `chark trust [PROJECT]` | [Who trusts whom](fiducia.md): shared keys, who signed what, in which order to replace them. `--fingerprint`, `--all`. |
 
 ## Projects { #projects }
 

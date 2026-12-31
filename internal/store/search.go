@@ -1,5 +1,11 @@
 package store
 
+import (
+	"time"
+
+	"github.com/joeg-ita/chark/pkg/model"
+)
+
 // ScanIndex is what a result contains, to look for it across the projects.
 type ScanIndex struct {
 	Format          int
@@ -9,6 +15,7 @@ type ScanIndex struct {
 	Components      []IndexedComponent
 	Vulnerabilities []IndexedVulnerability
 	Crypto          []IndexedCrypto
+	Trust           []IndexedTrust
 }
 
 // IndexedComponent is a component of the last result of a target.
@@ -40,6 +47,46 @@ type IndexedCrypto struct {
 	Library, LibraryVersion string // "" if it is not known
 	Places                  int
 	Linked, Development     bool
+}
+
+// What a target has of a key.
+const (
+	TrustPrivate     = "private"
+	TrustPublic      = "public"
+	TrustCertificate = "certificate"
+)
+
+// IndexedTrust is a certificate or a key that is in a target.
+type IndexedTrust struct {
+	Asset       string     `db:"asset"` // ID
+	Role        string     `db:"role"`
+	Key         string     `db:"key"`         // SHA-256 of the public key, "" if it is not known
+	Certificate string     `db:"certificate"` // SHA-256
+	Name        string     `db:"name"`
+	Algorithm   string     `db:"algorithm"` // of the key
+	Quantum     string     `db:"quantum"`
+	Subject     string     `db:"subject"`
+	Issuer      string     `db:"issuer"`
+	KeyID       string     `db:"key_id"`
+	IssuerKeyID string     `db:"issuer_key_id"`
+	CA          bool       `db:"ca"`
+	NotAfter    *time.Time `db:"not_after"`
+	Location    string     `db:"location"` // the first of Places
+	Places      int        `db:"places"`
+	Encrypted   bool       `db:"encrypted"`
+	Development bool       `db:"development"`
+	// Proof is not read by Trust: see TrustProofs.
+	Proof model.CertificateProof `db:"-"`
+}
+
+// TrustMatch is a certificate or a key, and the target that has it.
+type TrustMatch struct {
+	Project     string `db:"project"` // slug
+	ProjectName string `db:"project_name"`
+	Target      string `db:"target"` // slug
+	TargetName  string `db:"target_name"`
+	ScanID      string `db:"scan_id"`
+	IndexedTrust
 }
 
 // Scope is where to search: every project, or some. The archived ones are always left out.

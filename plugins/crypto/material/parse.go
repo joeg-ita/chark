@@ -1,6 +1,9 @@
 package material
 
 import (
+	"bytes"
+	"cmp"
+	"crypto"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"crypto/x509"
@@ -83,8 +86,23 @@ func parseCertificate(der []byte) (*certificate, error) {
 	out.Serial = c.TBS.Serial.Text(16)
 	out.NotBefore, out.NotAfter = c.TBS.Validity.NotBefore.UTC(), c.TBS.Validity.NotAfter.UTC()
 	out.SHA256 = hex.EncodeToString(sum[:])
+	out.KeyFingerprint = key.fingerprint
+	out.Proof = proof(c.TBS.Raw, c.TBS.PublicKey.Raw, c.Algorithm.Algorithm, out.signature.Hash, c.Signature)
 	for _, e := range c.TBS.Extensions {
-		if e.Id.Equal(asn1.ObjectIdentifier{2, 5, 29, 19}) {
+		switch {
+		case e.Id.Equal(asn1.ObjectIdentifier{2, 5, 29, 14}):
+			var id []byte
+			if _, err := asn1.Unmarshal(e.Value, &id); err == nil {
+				out.KeyID = keyID(id)
+			}
+		case e.Id.Equal(asn1.ObjectIdentifier{2, 5, 29, 35}):
+			var a struct {
+				ID []byte `asn1:"optional,tag:0"`
+			}
+			if _, err := asn1.Unmarshal(e.Value, &a); err == nil {
+				out.IssuerKeyID = keyID(a.ID)
+			}
+		case e.Id.Equal(asn1.ObjectIdentifier{2, 5, 29, 19}):
 			var bc struct {
 				CA   bool `asn1:"optional"`
 				Path int  `asn1:"optional"`
@@ -95,6 +113,46 @@ func parseCertificate(der []byte) (*certificate, error) {
 		}
 	}
 	return out, nil
+}
+
+func keyID(b []byte) string {
+	if len(b) > 64 { // it is a hash: a long one is made on purpose
+		return ""
+	}
+	return hex.EncodeToString(b)
+}
+
+// The signatures that can be checked with a digest. MD5 is left out: it proves nothing.
+var schemes = map[string]struct{ scheme, hash string }{
+	"1.2.840.113549.1.1.5":  {"RSASSA-PKCS1", "SHA-1"},
+	"1.2.840.113549.1.1.10": {"RSASSA-PSS", ""}, // the hash is in the parameters
+	"1.2.840.113549.1.1.11": {"RSASSA-PKCS1", "SHA-256"},
+	"1.2.840.113549.1.1.12": {"RSASSA-PKCS1", "SHA-384"},
+	"1.2.840.113549.1.1.13": {"RSASSA-PKCS1", "SHA-512"},
+	"1.2.840.10045.4.1":     {"ECDSA", "SHA-1"},
+	"1.2.840.10045.4.3.2":   {"ECDSA", "SHA-256"},
+	"1.2.840.10045.4.3.3":   {"ECDSA", "SHA-384"},
+	"1.2.840.10045.4.3.4":   {"ECDSA", "SHA-512"},
+}
+
+var hashes = map[string]crypto.Hash{"SHA-1": crypto.SHA1, "SHA-256": crypto.SHA256, "SHA-384": crypto.SHA384, "SHA-512": crypto.SHA512}
+
+// proof keeps what later tells who signed a certificate. The keys that are too long to be used
+// are left out.
+func proof(signed, key []byte, alg asn1.ObjectIdentifier, hash string, signature asn1.BitString) *model.CertificateProof {
+	const most = 2100 // RSA-16384
+	if len(key) > most {
+		return nil
+	}
+	p := &model.CertificateProof{Key: bytes.Clone(key)}
+	s, ok := schemes[alg.String()]
+	s.hash = cmp.Or(s.hash, hash)
+	if h := hashes[s.hash]; ok && h != 0 && len(signature.Bytes) <= most {
+		d := h.New()
+		d.Write(signed)
+		p.Scheme, p.Hash, p.Digest, p.Signature = s.scheme, s.hash, d.Sum(nil), bytes.Clone(signature.Bytes)
+	}
+	return p
 }
 
 func name(raw asn1.RawValue) (full, commonName string, err error) {

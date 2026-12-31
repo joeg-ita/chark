@@ -38,7 +38,7 @@ hash: Replace the hash functions with SHA-256
 1. **What is already weak.** MD5, SHA-1, DES and short keys are a problem today.
 2. **Key exchange.** Traffic recorded now can be decrypted later. TLS 1.3 with `X25519MLKEM768` often needs only a newer platform.
 3. **Libraries.** The table at the end of the plan lists the upgrades. They are worth doing also when nothing uses the new algorithms yet. `chark simulate SCAN_ID` says [what each one gives](../guida/simulazione.md).
-4. **Certificates and signatures.** They depend on your authority and your clients. A certificate that expires before the deadline will be replaced anyway.
+4. **Certificates and signatures.** They depend on your authority and your clients. A certificate that expires before the deadline will be replaced anyway. [`chark trust`](../guida/fiducia.md) says who must accept the new ones first.
 
 ## 4. Other rules, same scan
 

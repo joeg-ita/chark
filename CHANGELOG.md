@@ -11,6 +11,8 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 - `chark search crypto`, `GET /search/crypto` and the page Search: which targets of any project use an algorithm, a certificate or a key, by name, by what a quantum computer means for it, by the library that the code calls, or by fingerprint. The new version migrates the database and reads the results again: some minutes.
 - `chark simulate`, `POST …/scans/{scan}/simulate` and the page Upgrades of a scan: what would change with other versions of the components, in the vulnerabilities and in the post-quantum plan. Without versions it suggests, for each component, the lowest one known to solve its vulnerabilities or to have the algorithms that the plan needs. See the [guide](docs/content/guida/simulazione.md).
 - In `chark-json` a step of the post-quantum plan has `ready`, the libraries that have already what it asks for, and `upgrades`, the versions that would.
+- `chark trust`, `GET /trust` and the page Trust: which targets of any project share a key, which certificates a key signed, and in which order to replace those that a quantum computer breaks without breaking who relies on them. See the [guide](docs/content/guida/fiducia.md). The new version migrates the database and reads the results again. Scan again to have the keys of the certificates.
+- In `chark-json` a certificate has `keyFingerprint`, `keyId`, `issuerKeyId`, and `proof`, what it takes to check who signed it.
 
 ## 0.3.0 (2026-12-30)
 

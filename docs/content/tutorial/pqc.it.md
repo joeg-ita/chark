@@ -38,7 +38,7 @@ hash: Replace the hash functions with SHA-256
 1. **Ciò che è già debole.** MD5, SHA-1, DES e le chiavi corte sono un problema oggi.
 2. **Lo scambio delle chiavi.** Il traffico registrato adesso si può decifrare in futuro. Per TLS 1.3 con `X25519MLKEM768` spesso basta una piattaforma più recente.
 3. **Le librerie.** La tabella in fondo al piano elenca gli aggiornamenti. Conviene farli anche se nulla usa ancora i nuovi algoritmi. `chark simulate SCAN_ID` dice [che cosa dà ciascuno](../guida/simulazione.md).
-4. **Certificati e firme.** Dipendono dalla tua autorità e dai tuoi client. Un certificato che scade prima del termine verrà sostituito comunque.
+4. **Certificati e firme.** Dipendono dalla tua autorità e dai tuoi client. Un certificato che scade prima del termine verrà sostituito comunque. [`chark trust`](../guida/fiducia.md) dice chi deve accettare per primo quelli nuovi.
 
 ## 4. Altre regole, stessa scansione
 

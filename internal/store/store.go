@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/joeg-ita/chark/internal/authz"
+	"github.com/joeg-ita/chark/pkg/model"
 )
 
 // Errors returned by a Store, to test with errors.Is.
@@ -581,6 +582,10 @@ type Store interface {
 	SearchComponents(ctx context.Context, in Scope, q ComponentQuery, after []string, limit int) ([]ComponentMatch, error)
 	SearchVulnerabilities(ctx context.Context, in Scope, q VulnerabilityQuery, after []string, limit int) ([]VulnerabilityMatch, error)
 	SearchCrypto(ctx context.Context, in Scope, q CryptoQuery, after []string, limit int) ([]CryptoMatch, error)
+	// Trust returns the certificates and the keys, always in the same order.
+	Trust(ctx context.Context, in Scope, limit int) ([]TrustMatch, error)
+	// TrustProofs returns what it takes to check the signatures of some certificates, by SHA-256.
+	TrustProofs(ctx context.Context, in Scope, certificates []string) (map[string]model.CertificateProof, error)
 
 	AppendAudit(ctx context.Context, e AuditEvent) error
 	// ListAudit returns the newest events first, optionally of one project; with before > 0

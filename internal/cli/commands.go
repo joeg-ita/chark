@@ -65,6 +65,10 @@ func (c *CLI) addCommands(p *flags.Parser) {
 	add(g, "crypto", "Which targets use an algorithm, a certificate or a key",
 		"By name, or by one of the options. The option --project does not count. Quote * for the shell.", &searchCryptoCmd{cli: c})
 
+	add(p.Command, "trust", "Show who trusts whom: shared keys, certificates and who signed them",
+		"Joins the certificates and the keys in the last result of every target that you can see, in any project, and says in which\n"+
+			"order to replace those that a quantum computer breaks, without breaking who relies on them. The option --project does not count.", &trustCmd{cli: c})
+
 	g = group("scans", "Scans of the project")
 	add(g, "list", "List the scans, the newest first", "", &scansListCmd{cli: c})
 	add(g, "show", "Show a scan", "", &named{run: c.scansShow})

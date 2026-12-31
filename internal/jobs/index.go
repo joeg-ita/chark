@@ -14,7 +14,7 @@ import (
 )
 
 // IndexFormat changes when what is taken from the results does: they are all read again.
-const IndexFormat = 2
+const IndexFormat = 3
 
 // index makes the last result of each target searchable. It covers also the results made before
 // there was an index, and those that become the last one because a scan was deleted.
@@ -59,7 +59,7 @@ func indexOf(scan *model.Scan) store.ScanIndex {
 	out := store.ScanIndex{Format: IndexFormat, Readable: true, Unchecked: db == nil || len(db.Unchecked) > 0}
 	// Several copies of a component, or places of a vulnerability, are one row.
 	type key [4]string
-	out.Crypto = cryptoOf(scan)
+	out.Crypto, out.Trust = cryptoOf(scan), trustOf(scan)
 	out.NoCryptography = !slices.ContainsFunc(scan.Metadata.Plugins, func(p model.PluginInfo) bool { return slices.Contains(p.Kinds, plugin.KindCryptoDetector) })
 	components := map[key]int{}
 	entry := func(c *model.Component) store.IndexedComponent {
@@ -198,4 +198,43 @@ func family(a *model.Algorithm) string {
 		return ""
 	}
 	return clean(a.Family, 100)
+}
+
+// trustOf returns the certificates and the keys of a result, without the secret ones: of those
+// that are symmetric nobody has the other half.
+func trustOf(scan *model.Scan) (out []store.IndexedTrust) {
+	hexadecimal := func(s string) string { return strings.ToLower(clean(s, 200)) }
+	bytes := func(b []byte) []byte { return b[:min(len(b), 4096)] }
+	for _, a := range scan.CryptoAssets {
+		if len(a.Evidence) == 0 {
+			continue
+		}
+		t := store.IndexedTrust{Asset: clean(a.ID, 100), Name: clean(a.Name, 300), Location: clean(a.Evidence[0].Location, 1000), Places: len(a.Evidence),
+			Development: a.Properties[model.PropTest] != ""}
+		algorithm := ""
+		switch c, m := a.Certificate, a.Material; {
+		case c != nil:
+			t.Role, t.Key, t.Certificate, algorithm = store.TrustCertificate, hexadecimal(c.KeyFingerprint), hexadecimal(c.SHA256), c.PublicKey
+			t.Subject, t.Issuer, t.KeyID, t.IssuerKeyID, t.CA = clean(c.Subject, 1000), clean(c.Issuer, 1000), hexadecimal(c.KeyID), hexadecimal(c.IssuerKeyID), c.CA
+			if !c.NotAfter.IsZero() {
+				t.NotAfter = &c.NotAfter
+			}
+			if p := c.Proof; p != nil {
+				t.Proof = model.CertificateProof{Key: bytes(p.Key), Scheme: clean(p.Scheme, 50), Hash: clean(p.Hash, 50), Digest: bytes(p.Digest), Signature: bytes(p.Signature)}
+			}
+		case m != nil && (m.Type == model.MaterialPrivateKey || m.Type == model.MaterialPublicKey):
+			t.Role, t.Key, t.Encrypted, algorithm = store.TrustPublic, hexadecimal(m.Fingerprint), m.Encrypted, m.Algorithm
+			if m.Type == model.MaterialPrivateKey {
+				t.Role = store.TrustPrivate
+			}
+		default:
+			continue
+		}
+		t.Quantum = model.QuantumUnknown
+		if k := scan.Asset(algorithm); k != nil {
+			t.Algorithm, t.Quantum = clean(k.Name, 100), pqc.Quantum(k)
+		}
+		out = append(out, t)
+	}
+	return out
 }

@@ -7,7 +7,9 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/joeg-ita/chark/internal/config"
 	"github.com/joeg-ita/chark/internal/oidc/oidctest"
@@ -127,6 +129,17 @@ func TestWeb(t *testing.T) {
 	b.See("django 3.2.0", "critical")
 	b.Eval("location.hash = '#/search/crypto/RSA*'")
 	b.See("RSA-2048", "vulnerable", "Looked in the last result of 1 targets.")
+	b.Eval("location.hash = '#/trust'")
+	b.See("Nothing to coordinate was found.")
+	trustFiles(t)
+	for _, d := range []string{"authority", "service", "client"} {
+		ok(t, "", "scan", d, "-p", "web")
+	}
+	for i := 0; i < 200 && !strings.Contains(ok(t, "", "trust", "web"), "GROUP 1"); i++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	b.Eval("location.hash = '#/trust/web'")
+	b.See("Acme Root", "private key in more targets", "shop.acme.example", "In this order", "Trust also the new keys", "Stop trusting the old keys", "Only what concerns web")
 	b.Press("Users")
 	b.Press("New user")
 	b.Fill("username", "ada")

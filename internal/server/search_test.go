@@ -107,3 +107,54 @@ func TestSearch(t *testing.T) {
 		f.refused(root, "GET", at+bad, "", 400, "invalid_request")
 	}
 }
+
+func TestTrustMap(t *testing.T) {
+	f := setup(t)
+	f.user("root", authz.SystemAdmin)
+	ada := f.user("ada", "")
+	for _, slug := range []string{"a", "b", "c"} {
+		p := f.project(slug)
+		if slug != "a" {
+			if err := f.store.SetMember(ctx, p.ID, ada.ID, authz.Viewer); err != nil {
+				t.Fatal(err)
+			}
+		}
+		x, err := f.store.CreateTarget(ctx, store.Target{ProjectID: p.ID, Slug: "x", Name: "X", CreatedAt: time.Now()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.store.CreateScan(ctx, store.Scan{ProjectID: p.ID, CreatedByKind: authz.KindUser, CreatedAt: time.Now(), TargetID: x.ID, Name: "x", Kind: store.KindGit, GitURL: "https://github.com/a/x"}, store.Quota{Queue: 10}); err != nil {
+			t.Fatal(err)
+		}
+		finish(t, f.store, true)
+		sc, err := f.store.ClaimIndex(ctx, jobs.IndexFormat)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := f.store.SetIndex(ctx, sc, store.ScanIndex{Format: jobs.IndexFormat, Readable: true, Trust: []store.IndexedTrust{
+			{Asset: "k", Role: store.TrustPrivate, Key: strings.Repeat("0a", 32), Algorithm: "RSA-2048", Quantum: "vulnerable", Location: "a.key", Places: 1}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	get := func(token, query string) api.TrustMap {
+		t.Helper()
+		return call[api.TrustMap](f, token, "GET", "/api/v1/trust"+query, "", 200)
+	}
+	root := f.login("root")
+	if m := get(root, ""); len(m.Groups) != 1 || len(m.Groups[0].Keys[0].Holders) != 3 || !m.Groups[0].Keys[0].Shared || !m.EveryProject || m.Coverage.Targets != 3 {
+		t.Errorf("%+v", m)
+	}
+	if m := get(root, "?project=b&all=true&fingerprint="+strings.ToUpper(strings.Repeat("0a", 32))); len(m.Groups) != 1 {
+		t.Errorf("%+v", m)
+	}
+	// Who cannot see a project does not know that it has the key too.
+	token := f.login("ada")
+	if m := get(token, ""); len(m.Groups) != 1 || len(m.Groups[0].Keys[0].Holders) != 2 || m.EveryProject || m.Coverage.Targets != 2 {
+		t.Errorf("%+v", m)
+	}
+	f.refused(token, "GET", "/api/v1/trust?project=a", "", 404, "not_found")
+	f.refused(token, "GET", "/api/v1/trust?project=zz", "", 404, "not_found")
+	for _, bad := range []string{"all=1", "fingerprint=0a", "project=%00"} {
+		f.refused(root, "GET", "/api/v1/trust?"+bad, "", 400, "invalid_request")
+	}
+}

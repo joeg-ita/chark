@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/joeg-ita/chark/internal/store"
+	"github.com/joeg-ita/chark/pkg/model"
 )
 
 // current joins each target t with its last result.
@@ -28,7 +29,7 @@ func (q queries) SetIndex(ctx context.Context, sc store.Scan, x store.ScanIndex)
 			sc.TargetID, sc.ID, x.Format, x.Readable, x.Unchecked, x.NoCryptography); err != nil {
 			return err
 		}
-		for _, t := range []string{"index_components", "index_vulnerabilities", "index_crypto"} {
+		for _, t := range []string{"index_components", "index_vulnerabilities", "index_crypto", "index_trust"} {
 			if _, err := q.db.Exec(ctx, `DELETE FROM `+t+` WHERE target_id = $1`, sc.TargetID); err != nil {
 				return translate(err)
 			}
@@ -53,6 +54,15 @@ func (q queries) SetIndex(ctx context.Context, sc store.Scan, x store.ScanIndex)
 			})); err != nil {
 			return translate(err)
 		}
+		if _, err := q.db.CopyFrom(ctx, pgx.Identifier{"index_trust"},
+			append([]string{"target_id"}, append(strings.Split(trustCols, ", "), "spki", "scheme", "hash", "digest", "signature")...),
+			pgx.CopyFromSlice(len(x.Trust), func(i int) ([]any, error) {
+				t := x.Trust[i]
+				return []any{id, t.Asset, t.Role, t.Key, t.Certificate, t.Name, t.Algorithm, t.Quantum, t.Subject, t.Issuer, t.KeyID, t.IssuerKeyID, t.CA, t.NotAfter,
+					t.Location, t.Places, t.Encrypted, t.Development, blob(t.Proof.Key), t.Proof.Scheme, t.Proof.Hash, blob(t.Proof.Digest), blob(t.Proof.Signature)}, nil
+			})); err != nil {
+			return translate(err)
+		}
 		_, err := q.db.CopyFrom(ctx, pgx.Identifier{"index_vulnerabilities"},
 			[]string{"target_id", "id", "ecosystem", "component", "version", "names", "severity", "exploited", "fixed", "development", "status"},
 			pgx.CopyFromSlice(len(x.Vulnerabilities), func(i int) ([]any, error) {
@@ -73,6 +83,8 @@ func (q queries) SearchCoverage(ctx context.Context, in store.Scope, format int)
 		FROM projects p JOIN targets t ON t.project_id = p.id`+current+` LEFT JOIN scan_index x ON x.target_id = t.id WHERE`+visible,
 		in.All, list(in.Projects), format)
 }
+
+func blob(b []byte) []byte { return append([]byte{}, b...) } // not NULL
 
 func list(s []string) []string { return append([]string{}, s...) } // not NULL
 
@@ -121,4 +133,29 @@ func (q queries) SearchCrypto(ctx context.Context, in store.Scope, c store.Crypt
 		AND ($6 = '' OR c.fingerprint = $6) AND ($7 = '' OR lower(c.library) LIKE $7 OR lower(c.library) LIKE '%:' || $7)
 		AND (cardinality($8::text[]) = 0 OR `+key+` > $8) ORDER BY `+key+` LIMIT $9`,
 		in.All, list(in.Projects), like(c.Name), c.Type, c.Quantum, strings.ToLower(c.Fingerprint), like(c.Library), list(after), store.Page{Limit: limit}.Size())
+}
+
+const trustCols = "asset, role, key, certificate, name, algorithm, quantum, subject, issuer, key_id, issuer_key_id, ca, not_after, location, places, encrypted, development"
+
+func (q queries) Trust(ctx context.Context, in store.Scope, limit int) ([]store.TrustMatch, error) {
+	return many[store.TrustMatch](ctx, q, `SELECT `+matchCols+`c.`+strings.ReplaceAll(trustCols, ", ", ", c.")+` FROM index_trust c`+indexed+`
+		ORDER BY p.slug COLLATE "C", t.slug COLLATE "C", c.asset COLLATE "C" LIMIT $3`, in.All, list(in.Projects), limit)
+}
+
+func (q queries) TrustProofs(ctx context.Context, in store.Scope, certificates []string) (map[string]model.CertificateProof, error) {
+	type row struct {
+		Certificate string `db:"certificate"`
+		Key         []byte `db:"spki"`
+		Scheme      string `db:"scheme"`
+		Hash        string `db:"hash"`
+		Digest      []byte `db:"digest"`
+		Signature   []byte `db:"signature"`
+	}
+	rows, err := many[row](ctx, q, `SELECT DISTINCT ON (c.certificate) c.certificate, c.spki, c.scheme, c.hash, c.digest, c.signature FROM index_trust c`+indexed+`
+		AND c.certificate = ANY($3::text[]) AND c.certificate <> '' AND length(c.spki) > 0 ORDER BY c.certificate, c.target_id`, in.All, list(in.Projects), list(certificates))
+	out := make(map[string]model.CertificateProof, len(rows))
+	for _, r := range rows {
+		out[r.Certificate] = model.CertificateProof{Key: r.Key, Scheme: r.Scheme, Hash: r.Hash, Digest: r.Digest, Signature: r.Signature}
+	}
+	return out, err
 }

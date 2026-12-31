@@ -120,6 +120,7 @@ plugins:
             Cryptography: Crittografia
             Post-quantum readiness: Readiness post-quantum
             Simulating upgrades: Simulare gli aggiornamenti
+            Who trusts whom: Chi si fida di chi
             Projects, roles and keys: Progetti, ruoli e chiavi
             Web interface: Interfaccia web
             Policies in Rego: Policy in Rego
@@ -191,6 +192,7 @@ nav:
           - Cryptography: guida/crittografia.md
           - Post-quantum readiness: guida/post-quantum.md
           - Simulating upgrades: guida/simulazione.md
+          - Who trusts whom: guida/fiducia.md
       - Web interface: guida/web.md
       - Governance:
           - Projects, roles and keys: guida/progetti.md

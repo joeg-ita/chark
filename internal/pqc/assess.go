@@ -26,6 +26,14 @@ type algorithm struct {
 var resistant = []string{"AES", "Argon2", "Ascon", "BLAKE2", "BLAKE3", "CMAC", "ChaCha20", "DRBG", "HKDF", "HMAC", "KMAC", "ML-DSA", "ML-KEM", "SLH-DSA", "LMS", "XMSS",
 	"FN-DSA", "FrodoKEM", "HQC", "BIKE", "NTRU-Prime", "Kyber", "Dilithium", "SPHINCS+", "PBKDF2", "Poly1305", "SHA-2", "SHA-3", "Salsa20", "TLS-PRF", "bcrypt", "scrypt"}
 
+// Quantum says what a quantum computer means for an algorithm, wherever it is used.
+func Quantum(a *model.CryptoAsset) string {
+	if a == nil || a.Algorithm == nil {
+		return model.QuantumUnknown
+	}
+	return describe(a.Name, a.Algorithm).quantum
+}
+
 func describe(name string, m *model.Algorithm) *algorithm {
 	a := &algorithm{Algorithm: *m, name: name}
 	switch m.Primitive {

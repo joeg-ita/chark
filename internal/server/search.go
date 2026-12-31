@@ -163,6 +163,15 @@ var (
 	quantumClasses = []string{model.QuantumVulnerable, model.QuantumHybrid, model.QuantumResistant, model.QuantumWeak, model.QuantumUnknown}
 )
 
+// fingerprint reads one as openssl writes it, 0A:1B:..., or without the colons.
+func fingerprint(v string) (string, error) {
+	v = strings.ToLower(strings.ReplaceAll(v, ":", ""))
+	if b, err := hex.DecodeString(v); v != "" && (err != nil || len(b) != sha256.Size) {
+		return "", invalid("fingerprint must be a SHA-256, 64 hexadecimal digits")
+	}
+	return v, nil
+}
+
 func (s *Server) searchCrypto(q *request) (any, error) {
 	in, err := s.search(q, 11)
 	if err != nil {
@@ -180,11 +189,8 @@ func (s *Server) searchCrypto(q *request) (any, error) {
 	if c.Quantum != "" && !slices.Contains(quantumClasses, c.Quantum) {
 		return nil, invalid("quantum must be one of: %s", strings.Join(quantumClasses, ", "))
 	}
-	if c.Fingerprint != "" { // openssl writes 0A:1B:...
-		c.Fingerprint = strings.ToLower(strings.ReplaceAll(c.Fingerprint, ":", ""))
-		if b, err := hex.DecodeString(c.Fingerprint); err != nil || len(b) != sha256.Size {
-			return nil, invalid("fingerprint must be a SHA-256, 64 hexadecimal digits")
-		}
+	if c.Fingerprint, err = fingerprint(c.Fingerprint); err != nil {
+		return nil, err
 	}
 	if strings.Trim(c.Name, "*") == "" && c.Type == "" && c.Quantum == "" && c.Fingerprint == "" && strings.Trim(c.Library, "*") == "" {
 		return nil, invalid("name, type, quantum, fingerprint or library is required")

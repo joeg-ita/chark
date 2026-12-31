@@ -92,6 +92,7 @@ var matrix = map[string]struct {
 	"GET /api/v1/search/components":                     {"/api/v1/search/components?name=x", "", signedIn},
 	"GET /api/v1/search/crypto":                         {"/api/v1/search/crypto?name=x", "", signedIn},
 	"GET /api/v1/search/vulnerabilities":                {"/api/v1/search/vulnerabilities?id=x", "", signedIn},
+	"GET /api/v1/trust":                                 {"/api/v1/trust", "", signedIn},
 	"GET /api/v1/audit":                                 {"/api/v1/audit", "", []string{systemAdmin, auditor}},
 	"POST /api/v1/projects/{project}/archive":           {"/api/v1/projects/web/archive", "", []string{systemAdmin}},
 	"POST /api/v1/projects/{project}/unarchive":         {"/api/v1/projects/web/unarchive", "", []string{systemAdmin}},

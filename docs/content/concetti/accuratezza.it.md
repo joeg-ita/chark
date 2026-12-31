@@ -74,6 +74,8 @@ Il trattino indica un linguaggio che la versione di CBOMkit usata qui non legge.
 
 **La versione di chark** è quella precedente alle correzioni suggerite da questo confronto. Con quelle trova 132 famiglie.
 
+Che cosa legge ogni strumento e quale scegliere: [Strumenti CBOM a confronto](../howto/cbom-tools.md).
+
 ### Cosa manca a chark { #crypto-missed }
 
 - **rclone**: Whirlpool, di una libreria che non era nota (ora lo è), e SRP, che il progetto implementa da sé.

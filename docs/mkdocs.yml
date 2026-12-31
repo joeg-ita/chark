@@ -116,6 +116,11 @@ plugins:
             Accuracy: Accuratezza
             Glossary: Glossario
             Guides: Guide
+            How to: Come fare
+            Generate a CBOM from a jar: Generare un CBOM da un jar
+            Find RSA in a Java application: Trovare RSA in un'applicazione Java
+            Post-quantum deadlines: Scadenze post-quantum
+            CBOM tools compared: Strumenti CBOM a confronto
             Scanning: Scansionare
             What can be scanned: Cosa si può scansionare
             Reports: Report
@@ -190,6 +195,11 @@ nav:
       - Accuracy: concetti/accuratezza.md
       - Glossary: concetti/glossario.md
   - Guides:
+      - How to:
+          - Generate a CBOM from a jar: howto/cbom-from-jar.md
+          - Find RSA in a Java application: howto/find-rsa-java.md
+          - Post-quantum deadlines: howto/pqc-deadlines.md
+          - CBOM tools compared: howto/cbom-tools.md
       - Scanning:
           - What can be scanned: guida/scansioni.md
           - Reports: guida/report.md

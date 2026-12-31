@@ -27,6 +27,8 @@ The plan is also in the `html` format. In CycloneDX the verdicts are properties 
 !!! warning "A reading, not legal advice"
     The profiles are chark's reading of the documents, each with its source and the day it was checked. `cnsa2` was checked on extracts and secondary sources, because the document of the NSA could not be downloaded. There is no ANSSI profile for the same reason.
 
+All the dates side by side, with those of Chrome and of the US agencies: [Post-quantum deadlines](../howto/pqc-deadlines.md).
+
 ## Verdicts { #verdicts }
 
 | `QUANTUM` | Meaning |

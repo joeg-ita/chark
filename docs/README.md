@@ -38,6 +38,7 @@ La build è `--strict`: un link interno rotto, un'ancora inesistente o una pagin
 ## Motori di ricerca
 
 - Ogni pagina comincia con `title` (20–60 caratteri) e `description` (70–165), diversi da quelli di ogni altra pagina: sono ciò che si legge nei risultati di una ricerca. Li controlla `TestDocsDescriptions`.
+- Le pagine di `content/howto` rispondono a una domanda che le persone cercano, con comandi che chiunque può ripetere su un artefatto pubblico; i dettagli restano nelle guide. `pqc-deadlines` e `cbom-tools` dicono la data in cui le fonti sono state lette: chi le cambia rilegge le fonti e aggiorna la data. Le date devono coincidere con i profili di `internal/pqc/profiles`.
 - Il titolo usa le parole che una persona cerca (per esempio "Generate a CBOM"), la descrizione dice che cosa si trova nella pagina e non promette nulla che la pagina non dica. Il nome nel menu resta quello di `nav`.
 - Google verifica la proprietà del sito con `content/google773c7e45fb9f8326.html`: non va tolto né modificato, nemmeno dopo la verifica. Il codice di Bing va in `extra.verification` di `mkdocs.yml`.
 - Se cambia `social.html`, rifare l'immagine dalla radice del repository con Chrome: `google-chrome --headless --hide-scrollbars --window-size=1200,630 --screenshot=docs/content/assets/social.png "file://$PWD/docs/social.html"`.

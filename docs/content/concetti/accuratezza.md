@@ -74,6 +74,8 @@ A dash is a language that the version of CBOMkit used here does not read.
 
 **The version of chark** is the one before the corrections that this comparison suggested. With them it finds 132 families.
 
+What each tool reads, and which one to choose: [CBOM tools compared](../howto/cbom-tools.md).
+
 ### What chark misses { #crypto-missed }
 
 - **rclone**: Whirlpool, from a library that was not known (now it is), and SRP, that the project implements by itself.

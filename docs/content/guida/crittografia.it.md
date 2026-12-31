@@ -153,7 +153,7 @@ plugins:
   key-material: {keystore_passwords: [s3cret]}
 ```
 
-## Limiti
+## Limiti { #limits }
 
 - Un programma Go con `crypto/tls` contiene quasi tutti gli algoritmi della standard library, anche quelli vecchi: collegato non significa eseguito.
 - Per Java e Go l'artefatto compilato dice più del sorgente: contiene anche le dipendenze. Nel codice sorgente una libreria fuori dalla tabella non è vista, e nemmeno un algoritmo che il progetto implementa da sé, come Diffie-Hellman con `pow()`. In C, C++, C#, Java, Kotlin, Swift e Dart lo è se la funzione o la classe ne ha il nome: `blowfish_encrypt`, `class RC4`, `CSHA1::Write`. In Swift e Dart si vedono solo i tipi. Altri linguaggi, come Erlang e Perl, non vengono letti: un avviso ne conta i file. Come chark si [confronta con altri strumenti](../concetti/accuratezza.md#cryptography).

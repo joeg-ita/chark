@@ -27,6 +27,8 @@ Il piano è anche nel formato `html`. In CycloneDX i verdetti sono proprietà de
 !!! warning "Una lettura, non un parere legale"
     I profili sono la lettura che chark dà dei documenti, ciascuno con la fonte e il giorno in cui è stato verificato. `cnsa2` è stato verificato su estratti e fonti secondarie, perché il documento della NSA non si è potuto scaricare. Per lo stesso motivo manca un profilo ANSSI.
 
+Tutte le date a confronto, con quelle di Chrome e delle agenzie USA: [Scadenze post-quantum](../howto/pqc-deadlines.md).
+
 ## Verdetti { #verdicts }
 
 | `QUANTUM` | Significato |

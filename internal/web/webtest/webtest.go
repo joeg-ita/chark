@@ -21,6 +21,7 @@ type Browser struct {
 	t       testing.TB
 	out     io.Writer
 	session string
+	wait    time.Duration // for an answer
 
 	mu       sync.Mutex
 	next     int
@@ -71,7 +72,7 @@ func New(t testing.TB) *Browser {
 	}
 	inR.Close()
 	outW.Close()
-	b := &Browser{t: t, out: inW, waiting: map[int]chan answer{}}
+	b := &Browser{t: t, out: inW, wait: 2 * time.Minute, waiting: map[int]chan answer{}}
 	t.Cleanup(func() {
 		inW.Close() // Chrome ends when the pipe is closed
 		done := make(chan struct{})
@@ -95,6 +96,7 @@ func New(t testing.TB) *Browser {
 		TargetID string `json:"targetId"`
 	}
 	b.call("Target.createTarget", map[string]any{"url": "about:blank"}, &target)
+	b.wait = 30 * time.Second // the first answer has to wait for Chrome to start, slow on a busy machine
 	var s struct {
 		SessionID string `json:"sessionId"`
 	}
@@ -179,7 +181,7 @@ func (b *Browser) call(method string, params map[string]any, out any) {
 				b.t.Fatal(err)
 			}
 		}
-	case <-time.After(30 * time.Second):
+	case <-time.After(b.wait):
 		b.t.Fatalf("%s: Chrome does not answer", method)
 	}
 }

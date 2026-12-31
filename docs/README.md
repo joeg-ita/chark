@@ -39,7 +39,7 @@ La build è `--strict`: un link interno rotto, un'ancora inesistente o una pagin
 
 - Ogni pagina comincia con `title` (20–60 caratteri) e `description` (70–165), diversi da quelli di ogni altra pagina: sono ciò che si legge nei risultati di una ricerca. Li controlla `TestDocsDescriptions`.
 - Il titolo usa le parole che una persona cerca (per esempio "Generate a CBOM"), la descrizione dice che cosa si trova nella pagina e non promette nulla che la pagina non dica. Il nome nel menu resta quello di `nav`.
-- I codici che provano la proprietà del sito a Google e a Bing vanno in `extra.verification` di `mkdocs.yml`.
+- Google verifica la proprietà del sito con `content/google773c7e45fb9f8326.html`: non va tolto né modificato, nemmeno dopo la verifica. Il codice di Bing va in `extra.verification` di `mkdocs.yml`.
 - Se cambia `social.html`, rifare l'immagine dalla radice del repository con Chrome: `google-chrome --headless --hide-scrollbars --window-size=1200,630 --screenshot=docs/content/assets/social.png "file://$PWD/docs/social.html"`.
 
 ## Scrivere

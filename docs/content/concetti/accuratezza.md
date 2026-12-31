@@ -90,6 +90,8 @@ A dash is a language that the version of CBOMkit used here does not read.
 - A family counts once for each project, however many calls there are. The table does not say if the mode, the size of the key or the line are right.
 - In a private project, with libraries that few people use, expect less.
 
+The [next measure](https://github.com/joeg-ita/chark/tree/master/benchmark) is ready to begin, with rules that remove these weaknesses: the projects are drawn, what a tool reports by mistake counts too, and the reference is written by somebody who does not work on any of the tools. That person is still missing: is it you?
+
 ## What the comparison corrected { #corrections }
 
 These defects of chark were found by this work, and each has now a test:

@@ -90,6 +90,8 @@ Il trattino indica un linguaggio che la versione di CBOMkit usata qui non legge.
 - Una famiglia conta una volta per progetto, qualunque sia il numero di chiamate. La tabella non dice se modo, dimensione della chiave e riga sono giusti.
 - In un progetto privato, con librerie usate da pochi, aspettati di meno.
 
+La [prossima misura](https://github.com/joeg-ita/chark/tree/master/benchmark) è pronta per cominciare, con regole che tolgono queste debolezze: i progetti sono estratti a sorte, conta anche ciò che uno strumento segnala per errore, e il riferimento lo scrive chi non lavora a nessuno degli strumenti. Quella persona manca ancora: sei tu?
+
 ## Cosa ha corretto il confronto { #corrections }
 
 Questi difetti di chark sono emersi da questo lavoro, e ora ognuno ha un test:

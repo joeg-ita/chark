@@ -4,22 +4,34 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 
 ## Unreleased
 
-- Cryptography: the evidence of a use says which library the code calls. In `chark-json` it has `api` and `library`, the ID of the component. Scan again to have them.
-- `chark pqc`: the plan of a repository says how to do each step, which was missing: the version of the libraries to upgrade to, first of those that the code calls, or that no known version is enough. In `chark-json` a step has `libraries`.
-- `chark pqc` and the `html` format: the plan of a repository with more modules has a step for each of them, with the libraries that it can use. A module is a directory with a manifest, such as `package.json` or `pom.xml`, or with a lock file. In `chark-json` a step has `module`, and `metadata.modules` is the list. Scan again to have them.
-- The reports, the comparisons and the policies say what is allowed today for post-quantum cryptography, no longer on the day of the scan: a deadline that has passed counts also without a new scan, so a policy can begin to fail. The profiles are those of the scan, as this version of the server has them. The results that are stored do not change.
-- `chark search crypto`, `GET /search/crypto` and the page Search: which targets of any project use an algorithm, a certificate or a key, by name, by what a quantum computer means for it, by the library that the code calls, or by fingerprint. The new version migrates the database and reads the results again: some minutes.
-- `chark simulate`, `POST …/scans/{scan}/simulate` and the page Upgrades of a scan: what would change with other versions of the components, in the vulnerabilities and in the post-quantum plan. Without versions it suggests, for each component, the lowest one known to solve its vulnerabilities or to have the algorithms that the plan needs. See the [guide](docs/content/guida/simulazione.md).
-- In `chark-json` a step of the post-quantum plan has `ready`, the libraries that have already what it asks for, and `upgrades`, the versions that would.
-- `chark trust`, `GET /trust` and the page Trust: which targets of any project share a key, which certificates a key signed, and in which order to replace those that a quantum computer breaks without breaking who relies on them. See the [guide](docs/content/guida/fiducia.md). The new version migrates the database and reads the results again. Scan again to have the keys of the certificates.
-- In `chark-json` a certificate has `keyFingerprint`, `keyId`, `issuerKeyId`, and `proof`, what it takes to check who signed it.
-- `chark context`, `…/context` in the API: a project says what its cryptography protects, with a reason and a day on which the statement expires. A hash that only names files goes to the end of the plan, and is no longer a regression for `chark diff`; an exchange of keys for data that must stay secret beyond the deadline comes first, as late. The verdicts of the profiles do not change. See the [guide](docs/content/guida/contesto.md). The new version migrates the database.
-- In `chark-json` the assets and the steps of the post-quantum plan have `harmless` and `actBy`, the steps `exposure`, and `pqc.context` is what the project declares. A policy can read them: the example `release.rego` no longer warns of what is `harmless`.
+## 0.4.0 (2026-12-31)
+
+From the inventory to the migration: which library to upgrade and what it changes, which keys to replace first, and what is urgent for you. And a way to try chark with one command, without a server.
+
+To upgrade:
+
+- The server migrates the database when it starts, and then reads the results again for the new searches: some minutes, while it works. Make a [backup](docs/content/operazioni/esercizio.md) first: version 0.3.0 does not open a database that was migrated.
+- Scan again to know which library the code calls, the modules of a repository and the keys of the certificates. The earlier results do not have them.
+- A policy about post-quantum cryptography can begin to fail when a deadline passes, also without a new scan. CNSA 2.0 has one on 31 December 2026.
+
+What is new:
+
 - `chark-server try PATH` scans once and writes the reports, without a database, an account or a server. With `--vulns` it downloads only the public data about the ecosystems found, and keeps nothing. See the [guide](docs/content/guida/prova.md).
+- `chark simulate`, `POST …/scans/{scan}/simulate` and the page Upgrades of a scan: what would change with other versions of the components, in the vulnerabilities and in the post-quantum plan. Without versions it suggests, for each component, the lowest one known to solve its vulnerabilities or to have the algorithms that the plan needs. See the [guide](docs/content/guida/simulazione.md).
+- `chark trust`, `GET /trust` and the page Trust: which targets of any project share a key, which certificates a key signed, and in which order to replace those that a quantum computer breaks without breaking who relies on them. See the [guide](docs/content/guida/fiducia.md).
+- `chark context`, `…/context` in the API: a project says what its cryptography protects, with a reason and a day on which the statement expires. A hash that only names files goes to the end of the plan, and is no longer a regression for `chark diff`; an exchange of keys for data that must stay secret beyond the deadline comes first, as late. The verdicts of the profiles do not change. See the [guide](docs/content/guida/contesto.md).
+- `chark search crypto`, `GET /search/crypto` and the page Search: which targets of any project use an algorithm, a certificate or a key, by name, by what a quantum computer means for it, by the library that the code calls, or by fingerprint.
+- `chark pqc`: the plan of a repository says how to do each step, which was missing: the version of the libraries to upgrade to, first of those that the code calls, or that no known version is enough. In `chark-json` a step has `libraries`.
+- `chark pqc` and the `html` format: the plan of a repository with more modules has a step for each of them, with the libraries that it can use. A module is a directory with a manifest, such as `package.json` or `pom.xml`, or with a lock file. In `chark-json` a step has `module`, and `metadata.modules` is the list.
+- The reports, the comparisons and the policies say what is allowed today for post-quantum cryptography, no longer on the day of the scan: a deadline that has passed counts also without a new scan, so a policy can begin to fail. The profiles are those of the scan, as this version of the server has them. The results that are stored do not change.
+- Cryptography: the evidence of a use says which library the code calls. In `chark-json` it has `api` and `library`, the ID of the component.
+- In `chark-json` a step of the post-quantum plan has `ready`, the libraries that have already what it asks for, and `upgrades`, the versions that would.
+- In `chark-json` a certificate has `keyFingerprint`, `keyId`, `issuerKeyId`, and `proof`, what it takes to check who signed it.
+- In `chark-json` the assets and the steps of the post-quantum plan have `harmless` and `actBy`, the steps `exposure`, and `pqc.context` is what the project declares. A policy can read them: the example `release.rego` no longer warns of what is `harmless`.
 
 ## 0.3.0 (2026-12-30)
 
-Mostly cryptography in the source code: four more languages, many more libraries, and a [comparison](docs/content/concetti/accuratezza.md#cryptography) with two other tools on 19 projects. The database is not migrated.
+Mostly cryptography in the source code: four more languages, many more libraries, and a [measure](docs/content/concetti/accuratezza.md#cryptography) on 19 projects. The database is not migrated.
 
 - **Breaking**: if `vulndb.ecosystems` is in your configuration file, add `hex` and `swift`. Then run `chark-server vulndb update`: until then what is found there is not checked.
 - New ecosystems: Swift (`Package.resolved` of the Swift Package Manager and of Xcode), Elixir and Erlang (`mix.lock`, `rebar.lock`), compared with the advisories of OSV.

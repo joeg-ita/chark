@@ -22,8 +22,7 @@ docker run --rm -v "$PWD:/src:ro" ghcr.io/joeg-ita/chark-server try /src
 docker run --rm -v "$PWD:/src:ro" ghcr.io/joeg-ita/chark-server try /src -f html > report.html
 ```
 
-!!! note "From the next release"
-    `try` is not in version 0.3.0. Until the next one, build it from the sources.
+`try` is in chark from version 0.4.0.
 
 For a directory or a file nothing leaves your machine: `docker run --network none` works too. A repository and an image are downloaded from where they are.
 

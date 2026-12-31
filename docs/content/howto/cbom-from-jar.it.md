@@ -18,8 +18,7 @@ chark-server try wiremock-standalone-3.9.1.jar -f cbom-json=cbom.json
 
 Bastano pochi secondi e nulla esce dalla tua macchina. [Procurati il programma](../guida/prova.md), oppure usa Docker.
 
-!!! note "Dalla prossima release"
-    `try` non è nella versione 0.3.0: fino alla prossima, compilalo dai sorgenti. Con un [server](../avvio-rapido.md) il comando è `chark cbom FILE > cbom.json`.
+`try` c'è in chark dalla versione 0.4.0. Con un [server](../avvio-rapido.md) il comando è `chark cbom FILE > cbom.json`.
 
 ## Che cosa contiene
 

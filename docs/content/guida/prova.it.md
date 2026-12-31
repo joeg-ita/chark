@@ -22,8 +22,7 @@ docker run --rm -v "$PWD:/src:ro" ghcr.io/joeg-ita/chark-server try /src
 docker run --rm -v "$PWD:/src:ro" ghcr.io/joeg-ita/chark-server try /src -f html > report.html
 ```
 
-!!! note "Dalla prossima release"
-    `try` non è nella versione 0.3.0. Fino alla prossima, compilalo dai sorgenti.
+`try` c'è in chark dalla versione 0.4.0.
 
 Per una directory o un file nulla lascia la tua macchina: funziona anche `docker run --network none`. Un repository e un'immagine si scaricano da dove sono.
 

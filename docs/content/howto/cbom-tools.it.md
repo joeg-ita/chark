@@ -47,7 +47,7 @@ Leggi questi numeri con cautela:
 - Le versioni erano `cbomkit-action` 2.4.0 e cdxgen 13.12.0. La versione 3 di CBOMkit, ora in beta, non è stata provata.
 - Certificati, chiavi e impostazioni non sono stati misurati: lì gli altri possono fare meglio.
 
-Ogni progetto, la regola che li ha scelti e ciò che chark non ha trovato sono in [Accuratezza](../concetti/accuratezza.md#cryptography).
+Gli strumenti sono stati eseguiti senza rete, tranne cdxgen sui progetti Go, e con circa 5 GB di memoria. I progetti, la regola che li ha scelti e ciò che chark non ha trovato sono in [Accuratezza](../concetti/accuratezza.md#cryptography).
 
 ## Provarli sul proprio codice
 

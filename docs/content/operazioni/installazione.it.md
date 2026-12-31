@@ -14,7 +14,7 @@ Le [release](https://github.com/joeg-ita/chark/releases) contengono client e ser
 Ogni release esce dal workflow del repository, che firma con la propria identità ciò che costruisce: nessuna chiave da custodire o da perdere. Con il [client di GitHub](https://cli.github.com/) controllala prima di installarla:
 
 ```sh
-version=0.3.0
+version=0.4.0
 sha256sum --ignore-missing -c SHA256SUMS
 gh attestation verify chark_${version}_linux_amd64.tar.gz --repo joeg-ita/chark \
   --signer-workflow joeg-ita/chark/.github/workflows/release.yml
@@ -27,7 +27,7 @@ gh attestation verify oci://ghcr.io/joeg-ita/chark-server:$version --repo joeg-i
 | `chark_….cdx.json`, `chark_….spdx.json` | Lo SBOM degli archivi, scritto da chark stesso. |
 | `provenance.sigstore.json` | La firma, per controllare gli archivi senza interrogare GitHub. |
 
-Gli archivi sono riproducibili: `scripts/release.sh v0.3.0` sullo stesso commit, con la versione di Go in `go.mod`, dà gli stessi byte. Le licenze delle librerie sono in `THIRD_PARTY_LICENSES`.
+Gli archivi sono riproducibili: `scripts/release.sh v0.4.0` sullo stesso commit, con la versione di Go in `go.mod`, dà gli stessi byte. Le licenze delle librerie sono in `THIRD_PARTY_LICENSES`.
 
 ## Con Docker Compose
 

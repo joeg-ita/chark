@@ -47,7 +47,7 @@ Read these numbers with care:
 - The versions were `cbomkit-action` 2.4.0 and cdxgen 13.12.0. The version 3 of CBOMkit, now in beta, was not tried.
 - Certificates, keys and settings were not measured: there the others may do better.
 
-Every project, the rule that chose them and what chark missed are in [Accuracy](../concetti/accuratezza.md#cryptography).
+The tools ran without the network, but for the Go projects with cdxgen, and with about 5 GB of memory. The projects, the rule that chose them and what chark missed are in [Accuracy](../concetti/accuratezza.md#cryptography).
 
 ## Try them on your own code
 

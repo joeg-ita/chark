@@ -36,6 +36,7 @@ func TestOnceLikeTheDatabase(t *testing.T) {
 		t.Errorf("%d vulnerabilities", len(got.Vulnerabilities))
 	}
 	ids := func(s *model.Scan) (out []string) {
+		s.Normalize() // the matcher leaves the order to the engine, that does this after it
 		for _, v := range s.Vulnerabilities {
 			out = append(out, fmt.Sprintf("%s %s %v %v %d", v.ID, v.Severity, v.Exploited != nil, v.EPSS != nil, len(v.Affects)))
 		}

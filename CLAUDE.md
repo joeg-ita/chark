@@ -61,7 +61,7 @@ Flusso: `cli` → API → `jobs` → `app.Activate` (plugin da default, `chark-s
   - **Contesto dichiarato** (`context.go`): i documenti di un progetto (`chark context`, tabella `crypto_contexts`) dicono che cosa protegge un uso. Si applicano quando si legge un risultato, quindi non sono mai in quelli salvati: `jobs.Declared` li legge e ogni lettura (report, confronti, policy, simulazioni) li passa ad `AssessWith`. Non cambiano mai stato né verdetto, solo `Harmless`, `ActBy` e l'ordine del piano. Ogni dichiarazione ha motivo e scadenza, e i report le elencano tutte con il loro stato. Tra due che si contraddicono vale quella che dice che qualcosa è protetto.
   - Nel piano un passo del target è di un modulo (`PQCStep.Module`): la directory con un manifest più vicina (`srclang.Manifest`, `Metadata.Modules`). `srclang.Scope` dice quali file vedono una libreria.
   - Un profilo che non tratta un algoritmo non dà alcun verdetto; "sconosciuto" non va mai presentato come sicuro. Ciò che è solo collegato in un binario (`EvidenceLinked`) resta separato.
-- I report su file sono scritti dal client su un nome temporaneo e poi rinominati (`writeFile`); al massimo un formato va su stdout.
+- I report su file sono scritti dal client su un nome temporaneo e poi rinominati (`output.WriteFile`); al massimo un formato va su stdout.
 
 ## Client (S4)
 
@@ -98,6 +98,8 @@ Flusso: `cli` → API → `jobs` → `app.Activate` (plugin da default, `chark-s
 - `internal/unpack`: unico modo di scrivere file non fidati (tar, cloni). `internal/secrets`: AES-256-GCM legato a progetto e host.
 - `internal/web`: pagine per il browser in `/ui/`, file statici senza dipendenze né passaggi di build. Il testo si inserisce solo con `h` di `dom.js` (mai HTML) e la CSP non va allentata. La sessione è nel cookie `__Host-chark-session`, accettato solo da richieste dello stesso sito (`request.credential`). I permessi li decide il server: le pagine nascondono soltanto. Una pagina nuova va provata in `TestWeb` (`internal/cli/web_test.go`), che usa Chrome vero: senza Chrome si salta in locale, non in CI. Se cambia l'aspetto, `make screenshots` rifà le immagini della documentazione: riguardarle prima del commit.
 - `internal/servercli`: comandi di `chark-server`; configurazione in `internal/config/server.go`.
+- `chark-server try` (`try.go`): una scansione senza database, con `jobs.Once` e un servizio senza `store`. Non legge mai `./chark-server.yml`, che può appartenere a ciò che si scansiona e avviare programmi: solo `-c` o la variabile. Con `--vulns` usa `vulndb.Updater.Once`, che tiene in memoria solo i pacchetti della scansione e deve dare lo stesso risultato del database (`TestOnceLikeTheDatabase`). Non è un gate: niente `--fail-on` né policy.
+- `internal/output`: `--format` e scrittura dei report su file, comune a client e server.
 
 ## Vincoli del server
 

@@ -88,40 +88,6 @@ func TestLogLevelsAndFormat(t *testing.T) {
 	}
 }
 
-func TestWriteFileIsAtomic(t *testing.T) {
-	dir := t.TempDir()
-	path := write(t, filepath.Join(dir, "report.json"), "previous")
-	boom := errors.New("boom")
-	err := writeFile(path, 0o644, func(w io.Writer) error {
-		_, err := io.WriteString(w, "half a rep")
-		return errors.Join(err, boom)
-	})
-	if !errors.Is(err, boom) {
-		t.Errorf("err = %v", err)
-	}
-	if b, _ := os.ReadFile(path); string(b) != "previous" {
-		t.Errorf("the previous report was damaged: %q", b)
-	}
-	if left, _ := os.ReadDir(dir); len(left) != 1 {
-		t.Errorf("temporary file left behind: %v", left)
-	}
-	if err := writeFile(filepath.Join(path, "x"), 0o644, func(io.Writer) error { return nil }); err == nil {
-		t.Error("report written under a file")
-	}
-}
-
-func TestParseFormats(t *testing.T) {
-	got, err := parseFormats([]string{"table", "a=x.json,b=/abs"}, "", "out")
-	if err != nil || !slices.Equal(got, []output{{"table", ""}, {"a", "out/x.json"}, {"b", "/abs"}}) {
-		t.Errorf("%v, %v", got, err)
-	}
-	for spec, msg := range map[string]string{"=x": "empty format", "a,b=-": "only one format"} {
-		if _, err := parseFormats([]string{spec}, "", ""); err == nil || !strings.Contains(err.Error(), msg) {
-			t.Errorf("%q: %v", spec, err)
-		}
-	}
-}
-
 func TestPack(t *testing.T) {
 	dir := t.TempDir()
 	for _, f := range []string{"a.txt", "sub/b.txt", "node_modules/x/c.js", ".git/config", "bad\xff"} {

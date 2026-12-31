@@ -30,6 +30,7 @@ import (
 type task struct {
 	Kind, Name, Input, SHA256 string
 	Upload                    string // path of the file
+	InPlace                   bool   // Upload is a directory, to read where it is
 	Work                      string // directory of its own
 	DataDir                   string // hidden in the errors
 	GitURL, GitRef            string
@@ -157,6 +158,9 @@ func (t *task) prepare(ctx context.Context, out *findings) (target, source strin
 		return t.tree(), dir.Name, res.Warnings, nil
 
 	case store.KindDirectory:
+		if t.InPlace {
+			return t.Upload, dir.Name, nil, nil
+		}
 		f, err := os.Open(t.Upload)
 		if err != nil {
 			return "", "", nil, errNoUpload

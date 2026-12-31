@@ -15,6 +15,7 @@ The versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a m
 - In `chark-json` a certificate has `keyFingerprint`, `keyId`, `issuerKeyId`, and `proof`, what it takes to check who signed it.
 - `chark context`, `…/context` in the API: a project says what its cryptography protects, with a reason and a day on which the statement expires. A hash that only names files goes to the end of the plan, and is no longer a regression for `chark diff`; an exchange of keys for data that must stay secret beyond the deadline comes first, as late. The verdicts of the profiles do not change. See the [guide](docs/content/guida/contesto.md). The new version migrates the database.
 - In `chark-json` the assets and the steps of the post-quantum plan have `harmless` and `actBy`, the steps `exposure`, and `pqc.context` is what the project declares. A policy can read them: the example `release.rego` no longer warns of what is `harmless`.
+- `chark-server try PATH` scans once and writes the reports, without a database, an account or a server. With `--vulns` it downloads only the public data about the ecosystems found, and keeps nothing. See the [guide](docs/content/guida/prova.md).
 
 ## 0.3.0 (2026-12-30)
 

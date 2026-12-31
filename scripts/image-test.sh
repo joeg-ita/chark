@@ -28,6 +28,8 @@ bin/chark scan go.mod | grep -q jackc/pgx
 docker save chark-server -o "$tmp/server.tar"
 bin/chark sbom "$tmp/server.tar" | grep -q jackc/pgx
 [ "$(docker inspect -f '{{.Config.User}}' chark-server)" = 65532:65532 ]
+# Without a database, a configuration and /tmp.
+docker run --rm --network none -v "$PWD:/src:ro" chark-server try /src/go.mod | grep -q jackc/pgx
 docker cp -q "$(compose ps -q server)":/licenses/THIRD_PARTY_LICENSES - | grep -aq jackc/pgx
 compose stop server
 [ "$(docker inspect -f '{{.State.ExitCode}}' "$(compose ps -aq server)")" = 0 ]

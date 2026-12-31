@@ -7,6 +7,7 @@ chark-server [-c FILE] COMANDO
 | Comando | Cosa fa |
 |---|---|
 | `serve` | Avvia API e worker. |
+| [`try PERCORSO`](../guida/prova.md) | Scansiona una volta e scrive i report, senza database né server. |
 | `admin create UTENTE` | Crea un `system-admin`. Chiede la password, o la legge da stdin. |
 | `admin reset-password UTENTE` | Dà una password nuova a un utente qualsiasi, anche a chi entra con OIDC o LDAP. |
 | `config init [FILE]` | Scrive la configurazione commentata. |

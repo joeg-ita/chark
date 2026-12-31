@@ -19,6 +19,7 @@ import (
 
 	"github.com/joeg-ita/chark/internal/client"
 	"github.com/joeg-ita/chark/internal/glob"
+	"github.com/joeg-ita/chark/internal/output"
 	"github.com/joeg-ita/chark/pkg/api"
 )
 
@@ -76,7 +77,7 @@ func parseAsOf(s string, now time.Time) (*time.Time, error) {
 // Execute implements flags.Commander.
 func (s *scanCmd) Execute([]string) error {
 	c := s.cli
-	outs, err := parseFormats(s.Format, s.defaultFormat, s.Output)
+	outs, err := output.Parse(s.Format, s.defaultFormat, s.Output)
 	if err != nil {
 		return err
 	}
@@ -474,7 +475,7 @@ type reportCmd struct {
 // Execute implements flags.Commander.
 func (r *reportCmd) Execute([]string) error {
 	c := r.cli
-	outs, err := parseFormats(r.Format, "table", r.Output)
+	outs, err := output.Parse(r.Format, "table", r.Output)
 	if err != nil {
 		return err
 	}
@@ -506,38 +507,8 @@ func reportPath(project, id, format string) string {
 	return client.Path("projects", project, "scans", id, "reports", format)
 }
 
-type output struct{ format, path string }
-
-// parseFormats reads "-f fmt" and "-f fmt=file". At most one format can go to stdout.
-func parseFormats(specs []string, def, dir string) ([]output, error) {
-	if len(specs) == 0 {
-		specs = []string{def}
-	}
-	var outs []output
-	stdout := 0
-	for _, s := range specs {
-		for _, part := range strings.Split(s, ",") {
-			f, p, _ := strings.Cut(strings.TrimSpace(part), "=")
-			if f == "" {
-				return nil, fmt.Errorf("empty format in %q", s)
-			}
-			if p == "" || p == "-" {
-				stdout++
-				p = ""
-			} else if dir != "" && !filepath.IsAbs(p) {
-				p = filepath.Join(dir, p)
-			}
-			outs = append(outs, output{format: f, path: p})
-		}
-	}
-	if stdout > 1 {
-		return nil, errors.New("only one format can be written to stdout: give the others a file (-f FORMAT=FILE)")
-	}
-	return outs, nil
-}
-
 // checkFormats fails before the scan if the server does not write a format.
-func (c *CLI) checkFormats(cl *client.Client, outs []output) error {
+func (c *CLI) checkFormats(cl *client.Client, outs []output.Output) error {
 	var l api.PluginList
 	if err := cl.Do(c.ctx, "GET", client.Path("plugins"), nil, &l); err != nil {
 		return err
@@ -548,50 +519,26 @@ func (c *CLI) checkFormats(cl *client.Client, outs []output) error {
 			all = append(all, p.Formats...)
 		}
 	}
-	slices.Sort(all)
-	for _, o := range outs {
-		if !slices.Contains(all, o.format) {
-			return fmt.Errorf("unknown format %q (available: %s)", o.format, strings.Join(all, ", "))
-		}
-	}
-	return nil
+	return output.Check(outs, all)
 }
 
-func (c *CLI) writeReports(cl *client.Client, project, id string, outs []output, profiles []string) error {
+func (c *CLI) writeReports(cl *client.Client, project, id string, outs []output.Output, profiles []string) error {
 	query := ""
 	if len(profiles) > 0 {
 		query = "?profile=" + url.QueryEscape(strings.Join(profiles, ","))
 	}
 	for _, o := range outs {
-		get := func(w io.Writer) error { return cl.Download(c.ctx, reportPath(project, id, o.format)+query, w) }
-		if o.path == "" {
+		get := func(w io.Writer) error { return cl.Download(c.ctx, reportPath(project, id, o.Format)+query, w) }
+		if o.Path == "" {
 			if err := get(c.Stdout); err != nil {
-				return fmt.Errorf("format %s: %w", o.format, err)
+				return fmt.Errorf("format %s: %w", o.Format, err)
 			}
 			continue
 		}
-		if err := writeFile(o.path, 0o644, get); err != nil {
-			return fmt.Errorf("format %s: %w", o.format, err)
+		if err := output.WriteFile(o.Path, 0o644, get); err != nil {
+			return fmt.Errorf("format %s: %w", o.Format, err)
 		}
-		c.logger.Info("report written", "format", o.format, "path", o.path)
+		c.logger.Info("report written", "format", o.Format, "path", o.Path)
 	}
 	return nil
-}
-
-// writeFile writes to a temporary name and then renames, so a failure never leaves a
-// truncated file.
-func writeFile(path string, mode fs.FileMode, fn func(io.Writer) error) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, ".chark-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if err := errors.Join(fn(tmp), tmp.Chmod(mode), tmp.Close()); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
 }

@@ -7,6 +7,7 @@ chark-server [-c FILE] COMMAND
 | Command | What it does |
 |---|---|
 | `serve` | Starts the API and the workers. |
+| [`try PATH`](../guida/prova.md) | Scans once and writes the reports, without a database or a server. |
 | `admin create USER` | Creates a `system-admin`. Asks for the password, or reads it from stdin. |
 | `admin reset-password USER` | Gives a new password to any user, also to one who logs in with OIDC or LDAP. |
 | `config init [FILE]` | Writes the commented configuration. |

@@ -14,7 +14,15 @@ Most scanners do either software composition (Trivy, Grype, OSV-Scanner) or cryp
 
 ## Quick start
 
-The server needs PostgreSQL 16 or later:
+To see what it finds, without a server, a database or an account ([more](docs/content/guida/prova.md)):
+
+```sh
+make build
+bin/chark-server try app.war                             # nothing leaves this machine
+bin/chark-server try . --vulns -f html=report.html       # downloads the public advisories it needs
+```
+
+To use it every day there is the server, which needs PostgreSQL 16 or later:
 
 ```sh
 make build

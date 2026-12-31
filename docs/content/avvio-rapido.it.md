@@ -1,6 +1,6 @@
 # Avvio rapido
 
-Da zero al primo report, su una sola macchina.
+Da zero al primo report, su una sola macchina. Per vedere prima che cosa trova, senza server né database: [Provarlo senza installare](guida/prova.md).
 
 ## Requisiti
 

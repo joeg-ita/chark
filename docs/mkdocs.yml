@@ -99,6 +99,7 @@ plugins:
                   name: Tema scuro
           nav_translations:
             Get started: Inizia
+            Try it without installing: Provarlo senza installare
             Quick start: Avvio rapido
             1. Scan in the pipeline: 1. Scansione nella pipeline
             2. Triage of the vulnerabilities: 2. Triage delle vulnerabilità
@@ -172,6 +173,7 @@ markdown_extensions:
 nav:
   - Home: index.md
   - Get started:
+      - Try it without installing: guida/prova.md
       - Quick start: avvio-rapido.md
       - 1. Scan in the pipeline: tutorial/ci.md
       - 2. Triage of the vulnerabilities: tutorial/triage.md

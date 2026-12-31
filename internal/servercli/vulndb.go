@@ -13,7 +13,7 @@ import (
 	"github.com/joeg-ita/chark/internal/vulndb"
 )
 
-func (c *CLI) updater(cfg *config.Server, st *postgres.Store) *vulndb.Updater {
+func (c *CLI) updater(cfg *config.Server, st vulndb.DB) *vulndb.Updater {
 	v := cfg.VulnDB
 	return &vulndb.Updater{DB: st, Dir: filepath.Join(cfg.DataDir, "vulndb"), Logger: c.logger.With(slog.String("component", "vulndb")),
 		Client: vulndb.NewClient(), Pause: 5 * time.Second, Now: time.Now,

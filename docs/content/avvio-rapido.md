@@ -1,6 +1,6 @@
 # Quick start
 
-From zero to the first report, on one machine.
+From zero to the first report, on one machine. To see first what it finds, without a server or a database: [Try it without installing](guida/prova.md).
 
 ## Requirements
 

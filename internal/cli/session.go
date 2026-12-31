@@ -15,6 +15,7 @@ import (
 
 	"github.com/joeg-ita/chark/internal/client"
 	"github.com/joeg-ita/chark/internal/config"
+	"github.com/joeg-ita/chark/internal/output"
 	"github.com/joeg-ita/chark/internal/prompt"
 	"github.com/joeg-ita/chark/pkg/api"
 )
@@ -71,7 +72,7 @@ func saveSession(server string, s *session) error {
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return err
 	}
-	return writeFile(p, 0o600, func(w io.Writer) error { return json.NewEncoder(w).Encode(all) })
+	return output.WriteFile(p, 0o600, func(w io.Writer) error { return json.NewEncoder(w).Encode(all) })
 }
 
 // server returns the configuration and the address of the server.

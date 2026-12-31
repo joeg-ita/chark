@@ -100,6 +100,7 @@ func (c *CLI) Run(ctx context.Context, args []string) int {
 		return pc
 	}
 	add(p.Command, "serve", "Run the server", &command{c.serve})
+	add(p.Command, "try", "Scan once and write the reports, without a database or a server", &tryCmd{cli: c})
 	add(p.Command, "migrate", "Bring the database schema up to date", &command{c.migrate})
 	admin := add(p.Command, "admin", "System administrators", &struct{}{})
 	add(admin, "create", "Create a system-admin; the password is read from the terminal or stdin", &userArgs{run: c.adminCreate})
@@ -219,12 +220,8 @@ func (c *CLI) serve() error {
 	}
 	m := metrics.New(st.CountQueued)
 	jc.Metrics, jc.Vulns = m, st
-	if cfg.Scan.Isolate {
-		exe, err := os.Executable()
-		if err != nil {
-			return err
-		}
-		jc.Isolate = []string{exe, jobs.WorkerCommand}
+	if err := isolate(cfg, &jc); err != nil {
+		return err
 	}
 	js, err := jobs.New(st, jc, c.logger)
 	if err != nil {
@@ -271,6 +268,16 @@ func (c *CLI) serve() error {
 	err = c.listen(ln, h, cfg)
 	stop()
 	<-done
+	return err
+}
+
+// isolate has the scans done by other processes of this program, if the configuration says so.
+func isolate(cfg *config.Server, jc *jobs.Config) error {
+	if !cfg.Scan.Isolate {
+		return nil
+	}
+	exe, err := os.Executable()
+	jc.Isolate = []string{exe, jobs.WorkerCommand}
 	return err
 }
 

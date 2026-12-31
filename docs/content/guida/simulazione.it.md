@@ -1,3 +1,8 @@
+---
+title: "Simulare gli aggiornamenti delle dipendenze prima di farli"
+description: "Scopri quali vulnerabilità un aggiornamento risolve o introduce e quali algoritmi post-quantum offre, prima di toccare il codice e senza scansionare."
+---
+
 # Simulare gli aggiornamenti
 
 `chark simulate` risponde a «e se»: se questi componenti avessero un'altra versione, quali vulnerabilità sparirebbero, quali arriverebbero, e quali passi del [piano post-quantum](post-quantum.md) diventerebbero possibili? Lavora su una scansione già fatta e non salva nulla.

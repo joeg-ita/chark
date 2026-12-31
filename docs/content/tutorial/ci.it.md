@@ -1,3 +1,8 @@
+---
+title: "Tutorial: SBOM e blocco delle vulnerabilità in pipeline"
+description: "Scansiona ogni build, conserva la SBOM con l'artefatto e ferma la release se compare una vulnerabilità grave. Passo per passo, con una API key."
+---
+
 # 1. Scansione nella pipeline
 
 Alla fine di questo tutorial ogni build di `shop` viene scansionata, la sua SBOM resta insieme all'artefatto e una vulnerabilità grave ferma il rilascio.

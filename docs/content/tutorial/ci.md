@@ -1,3 +1,8 @@
+---
+title: "Tutorial: SBOM and vulnerability gate in the CI pipeline"
+description: "Scan every build, keep the SBOM with the artifact and stop the release when a serious vulnerability appears. Step by step, with an API key for the pipeline."
+---
+
 # 1. Scan in the pipeline
 
 At the end of this tutorial every build of `shop` is scanned, its SBOM is kept with the artifact, and a serious vulnerability stops the release.

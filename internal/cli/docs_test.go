@@ -6,8 +6,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/jessevdk/go-flags"
+	"gopkg.in/yaml.v3"
 )
 
 // Every command must be in the reference of the documentation, in both languages, and every
@@ -70,5 +72,48 @@ func TestDocsLanguages(t *testing.T) {
 	})
 	if err != nil || pages == 0 {
 		t.Errorf("%d pages, %v", pages, err)
+	}
+}
+
+// Search engines show the title and the description of a page: each page has its own, of a length
+// that they do not cut.
+func TestDocsDescriptions(t *testing.T) {
+	const root = "../../docs/content"
+	seen := map[string]string{}
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".md") {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		var front struct{ Title, Description string }
+		rest, ok := strings.CutPrefix(string(b), "---\n")
+		head, _, closed := strings.Cut(rest, "\n---\n")
+		if !ok || !closed {
+			t.Errorf("%s does not begin with a title and a description", p)
+			return nil
+		}
+		if err := yaml.Unmarshal([]byte(head), &front); err != nil {
+			t.Errorf("%s: %v", p, err)
+			return nil
+		}
+		for _, f := range []struct {
+			name, text string
+			min, max   int
+		}{{"title", front.Title, 20, 60}, {"description", front.Description, 70, 165}} {
+			if n := utf8.RuneCountInString(f.text); n < f.min || n > f.max {
+				t.Errorf("%s: the %s has %d characters, not from %d to %d", p, f.name, n, f.min, f.max)
+			}
+			if other := seen[f.text]; other != "" {
+				t.Errorf("%s and %s have the same %s", p, other, f.name)
+			}
+			seen[f.text] = p
+		}
+		return nil
+	})
+	if err != nil || len(seen) == 0 {
+		t.Errorf("%d texts, %v", len(seen), err)
 	}
 }

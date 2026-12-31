@@ -1,3 +1,8 @@
+---
+title: "Esercizio del server chark: metriche, backup, dimensioni"
+description: "Metriche Prometheus, backup e ripristino, conservazione delle scansioni, aggiornamenti e dimensionamento misurato di un server chark in produzione."
+---
+
 # Esercizio del server
 
 ## Stato e metriche

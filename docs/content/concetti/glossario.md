@@ -1,3 +1,8 @@
+---
+title: "Glossary: SBOM, CBOM, VEX, PURL, KEV, EPSS and more"
+description: "Short definitions of the terms of software supply chain security and post-quantum cryptography used in this documentation: SBOM, CBOM, VEX, KEV, EPSS."
+---
+
 # Glossary
 
 **API key**

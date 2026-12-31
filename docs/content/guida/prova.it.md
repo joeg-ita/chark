@@ -1,3 +1,8 @@
+---
+title: "Generare SBOM e CBOM senza installare un server"
+description: "Scansiona un jar, un repository o un'immagine container con un comando o con Docker: SBOM, CBOM e piano post-quantum, senza database né account."
+---
+
 # Provarlo senza installare
 
 `chark-server try` scansiona una volta e scrive i report. Non gli servono database, account né server, e non lascia nulla tranne i file che chiedi.

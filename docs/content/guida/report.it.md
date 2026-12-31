@@ -1,3 +1,8 @@
+---
+title: "Report SBOM: CycloneDX, SPDX, SARIF, OpenVEX e HTML"
+description: "Scrivi il risultato di una scansione in CycloneDX 1.7, SPDX 2.3, SARIF, OpenVEX o HTML, anche in seguito e senza scansionare di nuovo."
+---
+
 # Report
 
 `-f FORMATO` scrive su stdout, `-f FORMATO=FILE` su un file, e si può ripetere. `-o DIR` è la directory dei file relativi.

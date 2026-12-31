@@ -1,3 +1,8 @@
+---
+title: "Generare un CBOM: inventario crittografico di codice e jar"
+description: "Crea un cryptographic bill of materials da bytecode Java, sorgenti, binari Go, keystore, certificati e configurazioni TLS, in formato CycloneDX."
+---
+
 # Crittografia
 
 Ogni scansione fa un inventario della crittografia. È nei report CycloneDX insieme ai componenti, e da solo nei formati `cbom-json` e `cbom-xml`.

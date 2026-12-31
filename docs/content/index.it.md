@@ -1,5 +1,6 @@
 ---
-title: chark
+title: "Scanner SBOM, CBOM e post-quantum per artefatti compilati"
+description: "Scanner open source che trova componenti, crittografia e vulnerabilità in jar, wheel, binari Go e immagini container, e pianifica la migrazione post-quantum."
 hide:
   - navigation
   - toc

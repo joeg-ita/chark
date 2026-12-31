@@ -1,3 +1,8 @@
+---
+title: "Architecture of an SBOM and CBOM scanner in Go"
+description: "How the chark server and client work together, what happens during a scan, and how plugins, isolated processes and PostgreSQL fit in."
+---
+
 # Architecture
 
 Two programs, built from the same module.

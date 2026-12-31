@@ -1,3 +1,8 @@
+---
+title: "Tutorial: triage delle vulnerabilità con VEX e policy"
+description: "Da 34 vulnerabilità a un gate pulito: correggi ciò che un aggiornamento risolve, scrivi in VEX perché una non conta e la regola per le prossime release."
+---
+
 # 2. Triage delle vulnerabilità
 
 La scansione di `shop` trova 34 vulnerabilità. In questo tutorial correggi quelle che un aggiornamento risolve, registri perché una non conta e scrivi la regola che le prossime release devono rispettare.

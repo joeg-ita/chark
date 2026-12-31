@@ -1,3 +1,8 @@
+---
+title: "Write a chark plugin in Go"
+description: "Write a cataloger, a crypto detector, an analyzer or a report format for chark in Go, and test it without starting the scan engine."
+---
+
 # Writing a plugin
 
 A plugin is a Go value with a name that implements one or more interfaces of `pkg/plugin`. It depends only on `pkg/plugin` and `pkg/model`.

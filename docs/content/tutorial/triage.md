@@ -1,3 +1,8 @@
+---
+title: "Tutorial: vulnerability triage with VEX and policies"
+description: "From 34 vulnerabilities to a clean gate: fix what an upgrade solves, record in VEX why one does not matter, and write the rule for the next releases."
+---
+
 # 2. Triage of the vulnerabilities
 
 The scan of `shop` finds 34 vulnerabilities. In this tutorial you fix those that an upgrade solves, record why one does not matter, and write the rule that the next releases must respect.

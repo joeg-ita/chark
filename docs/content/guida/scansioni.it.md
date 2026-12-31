@@ -1,3 +1,8 @@
+---
+title: "Scansionare jar, wheel, binari Go, repository e immagini"
+description: "Quali file, linguaggi, lock file, archivi e immagini container legge chark, come scansionarli e che cosa fare se qualcosa non si può identificare."
+---
+
 # Cosa si può scansionare
 
 ```sh

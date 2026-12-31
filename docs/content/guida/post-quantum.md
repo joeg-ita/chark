@@ -1,3 +1,8 @@
+---
+title: "PQC migration plan with NIST, CNSA 2.0 and EU deadlines"
+description: "Find the RSA, DH and elliptic curves that a quantum computer breaks, and get a migration plan with the NIST IR 8547, CNSA 2.0, BSI and EU deadlines."
+---
+
 # Post-quantum readiness
 
 `chark pqc` turns the inventory of the cryptography into a plan: what a quantum computer breaks, until when it is allowed, what replaces it, and which upgrade offers the replacement.

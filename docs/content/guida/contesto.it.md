@@ -1,3 +1,8 @@
+---
+title: "Priorità della migrazione: harvest now, decrypt later"
+description: "Dichiara per quanto i dati devono restare segreti e quali hash non proteggono nulla: il piano post-quantum mette per primo ciò che è già in ritardo."
+---
+
 # Che cosa protegge la tua crittografia
 
 chark vede che il codice calcola un MD5. Non può sapere se quell'MD5 dà il nome ai file di una cache o controlla una firma, né per quanti anni ciò che cifri deve restare segreto. Lo dici una volta, con un motivo e una scadenza, e il piano comincia da ciò che è urgente.

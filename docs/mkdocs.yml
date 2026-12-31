@@ -17,6 +17,7 @@ validation:
 
 theme:
   name: material
+  custom_dir: overrides # what search engines and the previews of a link read
   language: en
   logo: assets/logo.svg
   favicon: assets/favicon.svg
@@ -60,6 +61,10 @@ extra_css:
 
 extra:
   generator: false
+  # The codes of the search engines that prove who owns the site.
+  verification:
+    google-site-verification: ""
+    msvalidate.01: ""
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/joeg-ita/chark

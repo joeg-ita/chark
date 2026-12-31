@@ -1,3 +1,8 @@
+---
+title: "Generate a CBOM: cryptography inventory of code and jars"
+description: "Make a cryptographic bill of materials from Java bytecode, source code, Go binaries, keystores, certificates and TLS configurations, in CycloneDX."
+---
+
 # Cryptography
 
 Every scan makes an inventory of the cryptography. It is in the CycloneDX reports with the components, and alone in the `cbom-json` and `cbom-xml` formats.

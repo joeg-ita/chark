@@ -1,3 +1,8 @@
+---
+title: "Avvio rapido: server SBOM e CBOM in quattro passi"
+description: "Compila chark, avvia il server con PostgreSQL, carica i dati sulle vulnerabilità e scansiona il primo jar, repository o immagine container su una macchina."
+---
+
 # Avvio rapido
 
 Da zero al primo report, su una sola macchina. Per vedere prima che cosa trova, senza server né database: [Provarlo senza installare](guida/prova.md).

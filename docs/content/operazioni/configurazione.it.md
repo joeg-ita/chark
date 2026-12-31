@@ -1,3 +1,8 @@
+---
+title: "Riferimento della configurazione: chark-server.yml"
+description: "Ogni chiave di chark-server.yml e chark.yml con il valore predefinito: limiti, coda, autenticazione, git, immagini, dati sulle vulnerabilità e plugin."
+---
+
 # Configurazione
 
 Una chiave sconosciuta è sempre un errore, in entrambi i file.

@@ -1,3 +1,8 @@
+---
+title: "Vulnerability scanning with OSV, KEV, EPSS, NVD and EUVD"
+description: "How chark matches components with OSV, CISA KEV, EPSS, NVD and EUVD, stops a pipeline with --fail-on, and declares what it could not check."
+---
+
 # Vulnerabilities
 
 The scans compare the components with a copy of the public databases, kept in the database of the server. How to load and update it is in [Vulnerability database](../operazioni/vulndb.md).

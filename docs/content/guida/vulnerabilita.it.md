@@ -1,3 +1,8 @@
+---
+title: "Scansione delle vulnerabilità con OSV, KEV, EPSS e NVD"
+description: "Come chark confronta i componenti con OSV, CISA KEV, EPSS, NVD ed EUVD, ferma una pipeline con --fail-on e dichiara ciò che non ha potuto controllare."
+---
+
 # Vulnerabilità
 
 Le scansioni confrontano i componenti con una copia dei database pubblici, conservata nel database del server. Come caricarla e aggiornarla è in [Database delle vulnerabilità](../operazioni/vulndb.md).

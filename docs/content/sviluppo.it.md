@@ -1,3 +1,8 @@
+---
+title: "Sviluppo: compilare, provare e contribuire a chark"
+description: "Compila chark dai sorgenti, esegui i test con PostgreSQL in un container e scopri le regole per modificare lo scanner o la documentazione."
+---
+
 # Sviluppo
 
 ## Requisiti

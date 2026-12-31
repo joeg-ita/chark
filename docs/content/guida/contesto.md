@@ -1,3 +1,8 @@
+---
+title: "Prioritize crypto migration: harvest now, decrypt later"
+description: "Declare how long data must stay secret, and which hashes protect nothing: the post-quantum plan puts first what is already late, with a reason and an expiry."
+---
+
 # What your cryptography protects
 
 chark sees that the code computes an MD5. It cannot know whether that MD5 names the files of a cache or checks a signature, or for how many years what you encrypt must stay secret. You say it once, with a reason and an expiry, and the plan begins with what is urgent.

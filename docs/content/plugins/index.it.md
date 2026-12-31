@@ -1,3 +1,8 @@
+---
+title: "Plugin incorporati: ecosistemi, crittografia, formati"
+description: "I plugin di chark, uno per ogni ecosistema, detector crittografico, analizzatore e formato di report, con le opzioni e quelli attivi in partenza."
+---
+
 # Plugin incorporati
 
 Ogni ecosistema, detector e formato è un plugin. `chark plugin list` mostra quelli del tuo server e se sono attivi.

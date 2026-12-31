@@ -1,3 +1,8 @@
+---
+title: "Configuration reference: chark-server.yml and chark.yml"
+description: "Every key of chark-server.yml and chark.yml with its default: limits, queue, authentication, git, images, vulnerability data and plugins."
+---
+
 # Configuration
 
 An unknown key is always an error, in both files.

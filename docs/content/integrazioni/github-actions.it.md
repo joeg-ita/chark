@@ -1,3 +1,8 @@
+---
+title: "SBOM e scansione delle vulnerabilità in GitHub Actions"
+description: "Scansiona ogni push con GitHub Actions, mostra le vulnerabilità nella scheda Security con SARIF e ferma il merge se una policy lo nega."
+---
+
 # GitHub Actions
 
 Scansiona ogni push, mostra le vulnerabilità nella scheda *Security* e ferma il merge quando una regola dice di no.

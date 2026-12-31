@@ -1,3 +1,8 @@
+---
+title: "Piano di migrazione PQC con scadenze NIST, CNSA 2.0, UE"
+description: "Trova RSA, DH e curve ellittiche che un computer quantistico rompe e ottieni un piano di migrazione con le scadenze NIST IR 8547, CNSA 2.0, BSI e UE."
+---
+
 # Readiness post-quantum
 
 `chark pqc` trasforma l'inventario della crittografia in un piano: cosa rompe un computer quantistico, fino a quando è ammesso, cosa lo sostituisce e quale aggiornamento offre il sostituto.

@@ -1,3 +1,8 @@
+---
+title: "Compare two SBOMs: new vulnerabilities and crypto changes"
+description: "Compare two releases: which components changed, which vulnerabilities are new and why, and which weak or quantum-vulnerable cryptography was added."
+---
+
 # Comparing scans
 
 `chark diff OLD NEW` compares two scans of the same project: components, their vulnerabilities and the cryptography they use.

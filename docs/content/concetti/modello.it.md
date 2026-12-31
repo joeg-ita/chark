@@ -1,3 +1,8 @@
+---
+title: "Modello dei dati: componenti, asset crittografici, legami"
+description: "Il grafo di una scansione: componenti, asset crittografici, vulnerabilità e le relazioni contains, uses e provides, con prove e confidenza per ciascuno."
+---
+
 # Modello dei dati
 
 Il risultato di una scansione è un grafo. Il formato `chark-json` è il grafo stesso: gli altri formati ne sono viste.

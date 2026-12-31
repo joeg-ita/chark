@@ -1,3 +1,8 @@
+---
+title: "What chark is: SBOM, CBOM and vulnerabilities in one graph"
+description: "What chark does and does not do: one graph of components, cryptography and vulnerabilities of the artifact that you ship, and the principles behind it."
+---
+
 # Overview
 
 chark looks at the artifact that goes to production and answers four questions: which components are inside, which cryptography it uses, which vulnerabilities affect it, and how far it is from post-quantum cryptography. The answers come from one graph, so they never contradict each other.

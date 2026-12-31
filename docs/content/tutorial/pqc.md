@@ -1,3 +1,8 @@
+---
+title: "Tutorial: post-quantum migration plan for a Java app"
+description: "Find the RSA and elliptic curves of a Java application, read the NIST and EU deadlines, and decide which library, key or certificate to change first."
+---
+
 # 3. Post-quantum migration
 
 A quantum computer large enough would break RSA and elliptic curves. The authorities have set the dates by which to leave them. In this tutorial you get the plan of `shop` and decide where to begin.

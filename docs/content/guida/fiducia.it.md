@@ -1,3 +1,8 @@
+---
+title: "Inventario di certificati e chiavi: chi si fida di chi"
+description: "Mappa i certificati e le chiavi condivisi dalle tue applicazioni, trova le chiavi private in più posti e ottieni l'ordine in cui sostituirle."
+---
+
 # Chi si fida di chi
 
 Una chiave non si può sostituire da soli: chi verifica le sue firme deve prima conoscere quella nuova. `chark trust` unisce i certificati e le chiavi dell'ultimo risultato di ogni target che puoi vedere, e dice quali target dipendono l'uno dall'altro e in quale ordine cambiarli. Non scansiona nulla.

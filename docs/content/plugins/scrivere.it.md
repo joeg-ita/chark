@@ -1,3 +1,8 @@
+---
+title: "Scrivere un plugin di chark in Go"
+description: "Scrivi in Go un cataloger, un detector crittografico, un analizzatore o un formato di report per chark, e provalo senza avviare il motore."
+---
+
 # Scrivere un plugin
 
 Un plugin è un valore Go con un nome, che implementa una o più interfacce di `pkg/plugin`. Dipende solo da `pkg/plugin` e `pkg/model`.

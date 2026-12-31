@@ -1,3 +1,8 @@
+---
+title: "SBOM and vulnerability scan in GitHub Actions"
+description: "Scan every push with GitHub Actions, show the vulnerabilities in the Security tab with SARIF, and stop the merge when a policy denies it."
+---
+
 # GitHub Actions
 
 Scan every push, show the vulnerabilities in the *Security* tab, and stop the merge when a rule says no.

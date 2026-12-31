@@ -1,3 +1,8 @@
+---
+title: "Accesso a chark con LDAP e Active Directory"
+description: "Collega chark a OpenLDAP o Active Directory: le persone entrano con la loro password e i gruppi della directory assegnano i ruoli."
+---
+
 # Directory LDAP
 
 Le persone possono entrare con username e password che hanno in una directory, come OpenLDAP o Active Directory, e ricevere i ruoli dai suoi gruppi.

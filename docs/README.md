@@ -6,6 +6,8 @@ Sorgenti del sito <https://joeg-ita.github.io/chark/>, generato con [MkDocs](htt
 docs/
 ├── mkdocs.yml        # configurazione del sito e menu di navigazione
 ├── requirements.txt  # versioni di MkDocs, del tema e del plugin i18n
+├── overrides/        # metadati per i motori di ricerca e per le anteprime dei link
+├── social.html       # sorgente dell'immagine di anteprima (content/assets/social.png)
 ├── content/          # pagine in Markdown: pagina.md (inglese) e pagina.it.md (italiano)
 └── site/             # sito generato (non versionato)
 ```
@@ -32,6 +34,13 @@ La build è `--strict`: un link interno rotto, un'ancora inesistente o una pagin
 - I link tra pagine sono uguali nelle due lingue e puntano al file `.md` senza lingua.
 - Un titolo a cui punta un link con ancora ha un id esplicito, uguale nelle due lingue: `## Limits { #limits }`.
 - L'output dei comandi resta quello reale del programma, in inglese.
+
+## Motori di ricerca
+
+- Ogni pagina comincia con `title` (20–60 caratteri) e `description` (70–165), diversi da quelli di ogni altra pagina: sono ciò che si legge nei risultati di una ricerca. Li controlla `TestDocsDescriptions`.
+- Il titolo usa le parole che una persona cerca (per esempio "Generate a CBOM"), la descrizione dice che cosa si trova nella pagina e non promette nulla che la pagina non dica. Il nome nel menu resta quello di `nav`.
+- I codici che provano la proprietà del sito a Google e a Bing vanno in `extra.verification` di `mkdocs.yml`.
+- Se cambia `social.html`, rifare l'immagine dalla radice del repository con Chrome: `google-chrome --headless --hide-scrollbars --window-size=1200,630 --screenshot=docs/content/assets/social.png "file://$PWD/docs/social.html"`.
 
 ## Scrivere
 

@@ -1,3 +1,8 @@
+---
+title: "Policy di release in Rego per SBOM e vulnerabilità"
+description: "Scrivi regole Rego che accettano o rifiutano una release in base a componenti, vulnerabilità, licenze e crittografia, con eccezioni che scadono."
+---
+
 # Policy in Rego
 
 Una policy dice quando una scansione è accettabile. È scritta in [Rego](https://www.openpolicyagent.org/docs/policy-language), appartiene al progetto e la valuta il server.

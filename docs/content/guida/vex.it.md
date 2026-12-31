@@ -1,3 +1,8 @@
+---
+title: "OpenVEX e reachability delle vulnerabilità nei binari Go"
+description: "Scarta le vulnerabilità che non ti riguardano: chark cerca le funzioni vulnerabili nei binari Go e applica i documenti OpenVEX del tuo team."
+---
+
 # Reachability e VEX
 
 Una libreria vulnerabile nell'artefatto non significa sempre un'applicazione vulnerabile. chark prende i motivi da due parti: il binario, e le persone che conoscono il codice.

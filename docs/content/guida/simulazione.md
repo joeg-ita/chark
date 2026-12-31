@@ -1,3 +1,8 @@
+---
+title: "Simulate dependency upgrades before you make them"
+description: "See which vulnerabilities an upgrade solves or introduces, and which post-quantum algorithms it offers, before touching the code. No new scan needed."
+---
+
 # Simulating upgrades
 
 `chark simulate` answers "what if": if these components had another version, which vulnerabilities would go away, which would come, and which steps of the [post-quantum plan](post-quantum.md) would become possible? It works on a scan that is already there, and saves nothing.

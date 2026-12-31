@@ -1,3 +1,8 @@
+---
+title: "Avvisi sulle vulnerabilità via webhook, anche su Slack"
+description: "Ricevi un messaggio in Slack o un webhook firmato quando una vulnerabilità è nuova, sfruttata o più grave in una release già scansionata."
+---
+
 # Notifiche
 
 Un webhook avvisa una chat o un altro programma quando un target peggiora: una vulnerabilità è nuova, è ora usata negli attacchi, o la sua severità è salita. Insieme al [ricontrollo](vulnerabilita.md#recheck), lo sai senza andare a guardare.

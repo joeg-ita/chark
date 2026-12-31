@@ -1,3 +1,8 @@
+---
+title: "Built-in plugins: ecosystems, crypto detectors, formats"
+description: "The plugins of chark, one for each ecosystem, crypto detector, analyzer and report format, with their options and which ones are on by default."
+---
+
 # Built-in plugins
 
 Every ecosystem, detector and format is a plugin. `chark plugin list` shows those of your server and whether they are active.

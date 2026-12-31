@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{#- What search engines and the previews of a link read. The title and the description of a page
+    are in its front matter: TestDocsDescriptions wants them. -#}
+{% block extrahead %}
+  {%- set title = page.meta.title if page and page.meta and page.meta.title else config.site_name %}
+  {%- set description = page.meta.description if page and page.meta and page.meta.description else config.site_description %}
+  {%- set root = "https://joeg-ita.github.io/chark/" %}
+  {%- set language = config.theme.language %}
+  {%- for name, code in (config.extra.verification or {}).items() if code %}
+  <meta name="{{ name }}" content="{{ code }}">
+  {%- endfor %}
+  {%- if page and page.canonical_url %}
+  <meta property="og:type" content="{{ 'website' if page.is_homepage else 'article' }}">
+  <meta property="og:site_name" content="{{ config.site_name }}">
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:url" content="{{ page.canonical_url }}">
+  <meta property="og:locale" content="{{ 'it_IT' if language == 'it' else 'en_US' }}">
+  <meta property="og:image" content="{{ root }}assets/social.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="chark: SBOM, CBOM, vulnerabilities and post-quantum plan of the artifact that you ship">
+  <meta name="twitter:card" content="summary_large_image">
+  {%- if page.is_homepage %}
+  {%- set data = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "chark",
+    "description": description,
+    "url": page.canonical_url,
+    "image": root ~ "assets/social.png",
+    "applicationCategory": "SecurityApplication",
+    "operatingSystem": "Linux, macOS, Windows",
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "isAccessibleForFree": true,
+    "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
+    "sameAs": [config.repo_url],
+    "inLanguage": language
+  } %}
+  {%- else %}
+  {%- set data = {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": title,
+    "description": description,
+    "url": page.canonical_url,
+    "image": root ~ "assets/social.png",
+    "inLanguage": language,
+    "isPartOf": {"@type": "WebSite", "name": "chark", "url": root},
+    "about": {"@type": "SoftwareApplication", "name": "chark", "url": root,
+              "applicationCategory": "SecurityApplication"}
+  } %}
+  {%- endif %}
+  <script type="application/ld+json">{{ data | tojson }}</script>
+  {%- endif %}
+{% endblock %}

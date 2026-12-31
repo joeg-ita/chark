@@ -1,3 +1,8 @@
+---
+title: "chark CLI reference: commands, options and exit codes"
+description: "All the commands of the chark client with their options: scans, SBOM and CBOM, reports, comparisons, policies, projects, users and exit codes."
+---
+
 # CLI: `chark`
 
 ```sh

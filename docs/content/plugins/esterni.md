@@ -1,3 +1,8 @@
+---
+title: "External plugins over gRPC"
+description: "Run a chark plugin as a separate program over gRPC, with the same code as a built-in one, and set its digest and its limits on the server."
+---
+
 # External plugins
 
 A plugin can be a program of its own, written with the same interfaces. The server starts it and talks to it over gRPC.

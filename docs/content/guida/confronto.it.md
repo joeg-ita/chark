@@ -1,3 +1,8 @@
+---
+title: "Confrontare due SBOM: vulnerabilità e crittografia nuove"
+description: "Confronta due release: quali componenti sono cambiati, quali vulnerabilità sono nuove e perché, quale crittografia debole o vulnerabile è stata aggiunta."
+---
+
 # Confrontare le scansioni
 
 `chark diff VECCHIA NUOVA` confronta due scansioni dello stesso progetto: componenti, vulnerabilità e crittografia usata.

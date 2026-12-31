@@ -1,3 +1,8 @@
+---
+title: "Release policies in Rego for SBOM and vulnerabilities"
+description: "Write Rego rules that accept or refuse a release by its components, vulnerabilities, licenses and cryptography, with exceptions that expire."
+---
+
 # Policies in Rego
 
 A policy says when a scan is acceptable. It is written in [Rego](https://www.openpolicyagent.org/docs/policy-language), belongs to a project or to the whole server, and is evaluated by the server.

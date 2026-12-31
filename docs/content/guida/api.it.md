@@ -1,3 +1,8 @@
+---
+title: "Riferimento dell'API HTTP: scansioni, report e OpenAPI 3.1"
+description: "Scansiona con curl e consulta ogni rotta del server chark: progetti, scansioni, report, policy e ricerca, con i ruoli richiesti e il documento OpenAPI."
+---
+
 # API HTTP
 
 Il client usa solo questa API: tutto ciò che fa, può farlo anche uno script. Il server la descrive in OpenAPI 3.1, sempre aggiornata, su `/api/v1/openapi.json`.

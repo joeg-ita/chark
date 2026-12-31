@@ -1,3 +1,8 @@
+---
+title: "Plugin esterni via gRPC"
+description: "Esegui un plugin di chark come programma separato via gRPC, con lo stesso codice di uno incorporato, e configuralo sul server."
+---
+
 # Plugin esterni
 
 Un plugin può essere un programma a sé, scritto con le stesse interfacce. Il server lo avvia e ci parla via gRPC.

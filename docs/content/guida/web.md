@@ -1,3 +1,8 @@
+---
+title: "Web interface for SBOM, vulnerabilities and crypto"
+description: "Read scans, vulnerabilities, the post-quantum plan and policy results in the browser, search all projects and accept exceptions, without the command line."
+---
+
 # Web interface
 
 The server has pages for the browser at `/ui/`: `https://chark.example.com/ui/`. They show the results to who does not use the command line.

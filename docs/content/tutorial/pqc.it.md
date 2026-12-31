@@ -1,3 +1,8 @@
+---
+title: "Tutorial: piano di migrazione post-quantum di un'app Java"
+description: "Trova RSA e curve ellittiche di un'applicazione Java, leggi le scadenze NIST ed europee e decidi quale libreria, chiave o certificato cambiare per primo."
+---
+
 # 3. Migrazione post-quantum
 
 Un computer quantistico abbastanza grande romperebbe RSA e le curve ellittiche. Le autorità hanno fissato le date entro cui abbandonarle. In questo tutorial ottieni il piano di `shop` e decidi da dove cominciare.

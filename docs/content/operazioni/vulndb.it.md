@@ -1,3 +1,8 @@
+---
+title: "Database delle vulnerabilità offline: OSV, NVD, KEV, EPSS"
+description: "Tieni una copia locale di OSV, NVD, KEV, EPSS ed EUVD in PostgreSQL, aggiornala ogni giorno e portala con snapshot firmati in una rete senza Internet."
+---
+
 # Database delle vulnerabilità
 
 Le scansioni non chiedono mai a un servizio dei tuoi componenti: usano una copia dei database pubblici, nel PostgreSQL del server. [Vulnerabilità](../guida/vulnerabilita.md) spiega come vengono usate le fonti.

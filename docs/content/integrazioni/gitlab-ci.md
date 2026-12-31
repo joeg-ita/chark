@@ -1,3 +1,8 @@
+---
+title: "SBOM and vulnerability scan in GitLab CI"
+description: "Add chark to a GitLab pipeline: scan the artifact, keep the CycloneDX SBOM and stop the release when a vulnerability or a policy says so."
+---
+
 # GitLab CI
 
 !!! abstract "What you need"

@@ -1,3 +1,8 @@
+---
+title: "Quick start: SBOM and CBOM server in four steps"
+description: "Build chark, start the server with PostgreSQL, load the vulnerability data and scan your first jar, repository or container image on one machine."
+---
+
 # Quick start
 
 From zero to the first report, on one machine. To see first what it finds, without a server or a database: [Try it without installing](guida/prova.md).

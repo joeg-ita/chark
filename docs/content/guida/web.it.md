@@ -1,3 +1,8 @@
+---
+title: "Interfaccia web per SBOM, vulnerabilità e crittografia"
+description: "Leggi scansioni, vulnerabilità, piano post-quantum ed esiti delle policy nel browser, cerca in tutti i progetti e accetta eccezioni, senza riga di comando."
+---
+
 # Interfaccia web
 
 Il server ha delle pagine per il browser in `/ui/`: `https://chark.example.com/ui/`. Mostrano i risultati a chi non usa la riga di comando. I testi delle pagine sono in inglese.

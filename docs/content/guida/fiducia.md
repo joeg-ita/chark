@@ -1,3 +1,8 @@
+---
+title: "Certificate and key inventory: who trusts whom"
+description: "Map the certificates and keys shared by your applications, find private keys in more than one place, and get the order in which to replace them."
+---
+
 # Who trusts whom
 
 A key cannot be replaced by one team alone: who checks its signatures must know the new one first. `chark trust` joins the certificates and the keys in the last result of every target that you can see, and says which targets depend on each other and in which order to change them. It does not scan anything.

@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- The image that a link to the site shows, 1200 x 630. docs/README.md says how to make it again. -->
+<meta charset="utf-8">
+<style>
+  body { margin: 0; width: 1200px; height: 630px; box-sizing: border-box; padding: 76px 84px; position: relative;
+    overflow: hidden; color: #e2e8f0; background: #0a0e17; font-family: "Space Grotesk", Inter, "Helvetica Neue", Arial, sans-serif; }
+  body::before { content: ""; position: absolute; left: 0; top: 0; width: 1200px; height: 12px;
+    background: linear-gradient(90deg, #22d3ee, #a78bfa); }
+  img.back { position: absolute; right: -90px; top: 90px; width: 540px; opacity: .2; }
+  .name { display: flex; align-items: center; gap: 24px; font-size: 60px; font-weight: 700; }
+  .name img { width: 88px; }
+  h1 { font-size: 80px; line-height: 1.08; margin: 52px 0 30px; max-width: 900px; letter-spacing: -1px; }
+  p { font-size: 35px; line-height: 1.35; margin: 0; color: #a9b6c9; max-width: 940px; }
+</style>
+<img class="back" src="content/assets/logo.svg" alt="">
+<div class="name"><img src="content/assets/logo.svg" alt="">chark</div>
+<h1>Know what you actually ship.</h1>
+<p>SBOM, CBOM, vulnerabilities and post-quantum plan of jars, wheels, Go binaries and container images</p>

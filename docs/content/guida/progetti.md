@@ -1,3 +1,8 @@
+---
+title: "Projects, roles and API keys of an SBOM server"
+description: "Give each team a project, choose who can read, scan or administer it, create API keys for the pipelines, and read the audit log."
+---
+
 # Projects, roles and keys
 
 A project contains the applications of a team, with who can see them and the rules they follow.

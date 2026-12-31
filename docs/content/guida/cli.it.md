@@ -1,3 +1,8 @@
+---
+title: "Riferimento della CLI chark: comandi, opzioni, uscita"
+description: "Tutti i comandi del client chark con le opzioni: scansioni, SBOM e CBOM, report, confronti, policy, progetti, utenti e codici di uscita."
+---
+
 # CLI: `chark`
 
 ```sh

@@ -1,3 +1,8 @@
+---
+title: "Scan jars, wheels, Go binaries, repositories and images"
+description: "Which files, languages, lock files, archives and container images chark reads, how to scan them, and what to do when something cannot be identified."
+---
+
 # What can be scanned
 
 ```sh

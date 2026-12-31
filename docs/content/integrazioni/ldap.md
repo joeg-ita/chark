@@ -1,3 +1,8 @@
+---
+title: "LDAP and Active Directory login for chark"
+description: "Connect chark to OpenLDAP or Active Directory: people log in with their usual password, and the groups of the directory give the roles."
+---
+
 # LDAP directories
 
 People can log in with the username and password that they have in a directory, such as OpenLDAP or Active Directory, and get their roles from its groups.

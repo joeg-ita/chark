@@ -1,3 +1,8 @@
+---
+title: "Development: build, test and contribute to chark"
+description: "Build chark from the sources, run the tests with PostgreSQL in a container, and learn the rules for a change to the scanner or the documentation."
+---
+
 # Development
 
 ## Requirements

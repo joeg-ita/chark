@@ -1,3 +1,8 @@
+---
+title: "Find which applications use log4j, a CVE, RSA or a key"
+description: "Search all projects at once for a component, a CVE, an algorithm, a certificate or a private key, and know what the search could not see."
+---
+
 # Searching across projects
 
 Where is log4j used? Who has this CVE? Who still uses MD5, or this private key? The server answers at once, without scanning: it looks in the last result of every target of the projects that you can see.

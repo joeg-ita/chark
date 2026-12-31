@@ -1,3 +1,8 @@
+---
+title: "Offline vulnerability database: OSV, NVD, KEV and EPSS"
+description: "Keep a local copy of OSV, NVD, KEV, EPSS and EUVD in PostgreSQL, update it every day, and move it with signed snapshots to a network without Internet."
+---
+
 # Vulnerability database
 
 The scans never ask a service about your components: they use a copy of the public databases, in the PostgreSQL of the server. [Vulnerabilities](../guida/vulnerabilita.md) explains how the sources are used.

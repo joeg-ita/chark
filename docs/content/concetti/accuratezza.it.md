@@ -1,3 +1,8 @@
+---
+title: "Accuratezza: chark a confronto con Syft, CBOMkit e cdxgen"
+description: "Accuratezza della SBOM misurata contro Syft, e crittografia trovata in 19 progetti open source a confronto con CBOMkit e cdxgen, errori e limiti compresi."
+---
+
 # Accuratezza
 
 Quanto bene chark trova ciò che c'è in un artefatto, misurato rispetto a [Syft](https://github.com/anchore/syft), il generatore di SBOM open source più usato. Uno scanner dovrebbe mostrare i suoi numeri, compresi quelli che non sono buoni.

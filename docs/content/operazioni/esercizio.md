@@ -1,3 +1,8 @@
+---
+title: "Run the chark server: metrics, backup, retention, sizing"
+description: "Prometheus metrics, backup and restore, retention of the scans, upgrades and measured sizing for a chark server in production."
+---
+
 # Running the server
 
 ## Health and metrics

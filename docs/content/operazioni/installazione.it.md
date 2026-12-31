@@ -1,3 +1,8 @@
+---
+title: "Installare chark con Docker Compose, Kubernetes o systemd"
+description: "Installa il server chark con Docker Compose, con il chart Helm su Kubernetes o come programma, e verifica la firma di ogni release."
+---
+
 # Installazione
 
 Al server servono PostgreSQL 16 o successivo e una directory. Può girare in container o come programma su una macchina.

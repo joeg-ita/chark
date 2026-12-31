@@ -1,3 +1,8 @@
+---
+title: "Progetti, ruoli e chiavi API di un server SBOM"
+description: "Dai a ogni team un progetto, scegli chi può leggerlo, scansionare o amministrarlo, crea le API key per le pipeline e consulta l'audit."
+---
+
 # Progetti, ruoli e chiavi
 
 Un progetto contiene le applicazioni di un team, con chi può vederle e le regole che seguono.

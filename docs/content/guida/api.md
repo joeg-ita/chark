@@ -1,3 +1,8 @@
+---
+title: "HTTP API reference: scans, reports and OpenAPI 3.1"
+description: "Scan with curl and read every route of the chark server: projects, scans, reports, policies and search, with the roles required and the OpenAPI document."
+---
+
 # HTTP API
 
 The client uses only this API: whatever it does, a script can do too. The server describes it in OpenAPI 3.1, always up to date, at `/api/v1/openapi.json`.

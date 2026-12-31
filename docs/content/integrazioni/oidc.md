@@ -1,3 +1,8 @@
+---
+title: "OIDC single sign-on for chark with an identity provider"
+description: "Let people log in to chark with the identity provider of the company, map its groups to roles, and keep API keys for the pipelines."
+---
+
 # OIDC identity providers
 
 People can log in with the identity provider of the company instead of a password kept by chark. The pipelines keep using API keys.

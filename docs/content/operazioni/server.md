@@ -1,3 +1,8 @@
+---
+title: "chark-server command reference"
+description: "The commands and environment variables of chark-server: serve, try, admin, configuration, migrations and the vulnerability database."
+---
+
 # `chark-server`
 
 ```sh

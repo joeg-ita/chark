@@ -1,3 +1,8 @@
+---
+title: "Architettura di uno scanner SBOM e CBOM in Go"
+description: "Come lavorano insieme server e client di chark, che cosa succede durante una scansione e che ruolo hanno plugin, processi isolati e PostgreSQL."
+---
+
 # Architettura
 
 Due programmi, compilati dallo stesso modulo.

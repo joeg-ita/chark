@@ -1,3 +1,8 @@
+---
+title: "Data model: components, crypto assets and their links"
+description: "The graph of a scan: components, crypto assets, vulnerabilities and the relations contains, uses and provides, with evidence and confidence for each."
+---
+
 # Data model
 
 The result of a scan is a graph. The format `chark-json` is the graph itself: the other formats are views of it.

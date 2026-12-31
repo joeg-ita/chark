@@ -1,3 +1,8 @@
+---
+title: "Single sign-on OIDC per chark con l'identity provider"
+description: "Fai accedere le persone a chark con l'identity provider dell'azienda, collega i gruppi ai ruoli e conserva le API key per le pipeline."
+---
+
 # Identity provider OIDC
 
 Le persone possono entrare con l'identity provider dell'azienda invece che con una password conservata da chark. Le pipeline continuano a usare le API key.

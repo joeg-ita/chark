@@ -1,3 +1,8 @@
+---
+title: "Modello di sicurezza del server chark, e i suoi limiti"
+description: "Come chark apre file non fidati, isola le scansioni, protegge chiavi e token e previene le SSRF, e che cosa queste difese non coprono."
+---
+
 # Modello di sicurezza
 
 chark apre file che nessuno ha controllato e custodisce le credenziali delle pipeline. Queste sono le sue difese, e ciò che non coprono.

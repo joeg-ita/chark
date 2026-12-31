@@ -1,3 +1,8 @@
+---
+title: "Security model of the chark server, and its limits"
+description: "How chark opens untrusted files, isolates the scans, protects keys and tokens and prevents SSRF, and what these defences do not cover."
+---
+
 # Security model
 
 chark opens files that nobody has checked and holds the credentials of the pipelines. These are its defences, and what they do not cover.

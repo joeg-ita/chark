@@ -1,3 +1,8 @@
+---
+title: "SBOM e scansione delle vulnerabilità in GitLab CI"
+description: "Aggiungi chark a una pipeline GitLab: scansiona l'artefatto, conserva la SBOM CycloneDX e ferma la release se una vulnerabilità o una policy lo chiede."
+---
+
 # GitLab CI
 
 !!! abstract "Cosa serve"

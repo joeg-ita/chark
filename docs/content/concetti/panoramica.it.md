@@ -1,3 +1,8 @@
+---
+title: "Che cos'è chark: SBOM, CBOM e vulnerabilità in un grafo"
+description: "Che cosa fa chark e che cosa no: un solo grafo di componenti, crittografia e vulnerabilità dell'artefatto che rilasci, e i principi su cui si basa."
+---
+
 # Panoramica
 
 chark guarda l'artefatto che va in produzione e risponde a quattro domande: quali componenti contiene, quale crittografia usa, quali vulnerabilità lo riguardano e quanto è lontano dalla crittografia post-quantum. Le risposte vengono da un solo grafo, quindi non si contraddicono mai.

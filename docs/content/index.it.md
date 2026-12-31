@@ -19,8 +19,8 @@ hide:
 
 <div class="ch-hero__actions">
 <a class="md-button md-button--primary" href="avvio-rapido/">Avvio rapido →</a>
+<a class="md-button" href="guida/prova/">Provalo con un comando</a>
 <a class="md-button" href="concetti/panoramica/">Come funziona</a>
-<a class="md-button" href="guida/cli/">CLI</a>
 </div>
 
 </div>
@@ -45,7 +45,7 @@ post-quantum: 2 of these must be migrated
 <div class="ch-stats">
 <div class="ch-stat"><b>Compilato</b><span>ciò che gira, non solo ciò che è dichiarato</span></div>
 <div class="ch-stat"><b>Collegato</b><span>componente · algoritmo · cve</span></div>
-<div class="ch-stat"><b>Offline</b><span>nessuna chiamata a servizi di vulnerabilità</span></div>
+<div class="ch-stat"><b>Offline</b><span>nessuna scansione invia i tuoi componenti a un servizio</span></div>
 <div class="ch-stat"><b>Onesto</b><span>ciò che non è stato verificato è detto</span></div>
 </div>
 
@@ -54,6 +54,46 @@ chark è composto da un server API, `chark-server`, che esegue le scansioni e ge
 ```sh
 chark scan shop.war -f cyclonedx-json=bom.json -f sarif=chark.sarif --policy
 ```
+
+## Dall'inventario alla migrazione
+
+Un elenco di algoritmi non dice che cosa cambiare, né in quale ordine. chark risponde alle domande che vengono dopo:
+
+<div class="grid cards" markdown>
+
+-   :material-test-tube:{ .lg .middle } **E se aggiorno?**
+
+    ---
+
+    `chark simulate` dice quali vulnerabilità spariscono con altre versioni, quali arrivano e quali passi del piano post-quantum diventano possibili. Senza versioni propone le più basse che bastano.
+
+    [:octicons-arrow-right-24: Simulare gli aggiornamenti](guida/simulazione.md)
+
+-   :material-graph-outline:{ .lg .middle } **Chi si rompe se cambio questa chiave?**
+
+    ---
+
+    `chark trust` unisce i certificati e le chiavi di tutte le tue applicazioni: chi condivide una chiave privata, chi si fida di chi e in quale ordine sostituirle.
+
+    [:octicons-arrow-right-24: Chi si fida di chi](guida/fiducia.md)
+
+-   :material-timer-sand:{ .lg .middle } **Che cosa è urgente?**
+
+    ---
+
+    Di' una volta che un MD5 dà solo il nome ai file, o che certi dati devono restare segreti per 15 anni: il piano comincia da ciò che è già in ritardo. I verdetti non cambiano, e ogni dichiarazione scade.
+
+    [:octicons-arrow-right-24: Che cosa protegge la crittografia](guida/contesto.md)
+
+-   :material-magnify:{ .lg .middle } **Dove usiamo RSA?**
+
+    ---
+
+    Una sola ricerca in tutti i progetti, per algoritmo, per libreria o per impronta di una chiave o di un certificato.
+
+    [:octicons-arrow-right-24: Cercare tra i progetti](guida/ricerca.md#crypto)
+
+</div>
 
 ## Cosa offre
 
@@ -157,6 +197,12 @@ flowchart LR
 ## Da dove iniziare
 
 <div class="grid cards" markdown>
+
+-   :material-play-circle-outline:{ .lg .middle } **[Provarlo senza installare](guida/prova.md)**
+
+    ---
+
+    Un comando su un file, un repository o un'immagine, senza database né account.
 
 -   :material-rocket-launch-outline:{ .lg .middle } **[Avvio rapido](avvio-rapido.md)**
 

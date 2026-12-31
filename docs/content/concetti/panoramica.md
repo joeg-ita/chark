@@ -19,15 +19,16 @@ flowchart LR
 |---|---|
 | A scanner of compiled artifacts, and of the manifests of repositories. | A static analyzer of source code: it does not look for bugs. Of your sources it reads only the [calls to cryptographic libraries](../guida/crittografia.md#source). |
 | An inventory of cryptography linked to the components that use or provide it. | A network scanner: it does not connect to your TLS or SSH servers. |
-| A gate for the pipeline, with your rules. | A platform that watches your applications over time: it writes the standard formats that such platforms read. |
-| A server with a client. | A command that works alone: the client has no engine, so everybody gets the same results. |
+| A gate for the pipeline, with your rules. | A monitor of what is running: it [checks the last scans again](../guida/notifiche.md) when the vulnerability data change, not your machines. |
+| A server with a client, so that everybody gets the same results. | Only a command: [`chark-server try`](../guida/prova.md) scans once without a server, but it keeps nothing and is not a gate. |
 
 ## Principles
 
 - **The artifact counts.** What is declared and what is packaged can differ. chark opens the file that you ship, nested archives included.
 - **Evidence before statements.** Every result says where it was found and how sure it is. A VEX statement does not overrule a vulnerable function found in the binary.
 - **"Not checked" is not "fine".** A component without an exact version, an ecosystem without data, an algorithm chosen at run time are always reported. A gate that cannot decide exits with an error.
-- **Scans do not depend on services.** The vulnerability data are in your database. The network is used only to clone a repository, or by a plugin that the administrator turned on.
+- **Scans do not depend on services.** The vulnerability data are in your database. The network is used only to download a repository or an image, or by a plugin that the administrator turned on.
+- **An inventory is not a plan.** What to change first depends on [how long the data must stay secret](../guida/contesto.md), on [who relies on a key](../guida/fiducia.md) and on [which version offers the replacement](../guida/simulazione.md).
 - **The result stays.** The server keeps the graph: new formats, profiles and policies apply to old scans, without the artifact.
 
 ## The model

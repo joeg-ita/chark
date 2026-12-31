@@ -12,6 +12,15 @@ It is made of an API server, `chark-server`, that runs the scans and manages pro
 
 Most scanners do either software composition (Trivy, Grype, OSV-Scanner) or cryptographic inventory (CBOMkit and the new CNSA 2.0 scanners). chark aims to do both in one pass on the compiled artifact, linking each algorithm to the library that provides it and to that library's vulnerabilities, and telling you which upgrade enables post-quantum algorithms.
 
+An inventory is only the beginning. chark also answers what comes next:
+
+| | |
+|---|---|
+| What changes if I upgrade? Which is the lowest version that is enough? | [`chark simulate`](https://joeg-ita.github.io/chark/guida/simulazione/) |
+| Which applications share this key, and in which order do I replace it? | [`chark trust`](https://joeg-ita.github.io/chark/guida/fiducia/) |
+| What is urgent, knowing how long my data must stay secret? | [`chark context`](https://joeg-ita.github.io/chark/guida/contesto/) |
+| Where do we use RSA, in all the projects? | [`chark search crypto`](https://joeg-ita.github.io/chark/guida/ricerca/#crypto) |
+
 ## Quick start
 
 To see what it finds, without a server, a database or an account ([more](docs/content/guida/prova.md)):

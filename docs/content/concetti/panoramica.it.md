@@ -19,15 +19,16 @@ flowchart LR
 |---|---|
 | Uno scanner di artefatti compilati, e dei manifest dei repository. | Un analizzatore statico dei sorgenti: non cerca bug. Dei tuoi sorgenti legge solo le [chiamate alle librerie crittografiche](../guida/crittografia.md#source). |
 | Un inventario della crittografia, collegata ai componenti che la usano o la forniscono. | Uno scanner di rete: non si collega ai tuoi server TLS o SSH. |
-| Un gate per la pipeline, con le tue regole. | Una piattaforma che sorveglia le applicazioni nel tempo: scrive i formati standard che quelle piattaforme leggono. |
-| Un server con un client. | Un comando che funziona da solo: il client non contiene il motore, quindi tutti ottengono gli stessi risultati. |
+| Un gate per la pipeline, con le tue regole. | Un controllo di ciò che è in esecuzione: [ricontrolla le ultime scansioni](../guida/notifiche.md) quando cambiano i dati sulle vulnerabilità, non le tue macchine. |
+| Un server con un client, così tutti ottengono gli stessi risultati. | Solo un comando: [`chark-server try`](../guida/prova.md) scansiona una volta senza server, ma non conserva nulla e non è un gate. |
 
 ## Principi
 
 - **Conta l'artefatto.** Ciò che è dichiarato e ciò che è impacchettato possono essere diversi. chark apre il file che rilasci, archivi annidati compresi.
 - **Le prove prima delle dichiarazioni.** Ogni risultato dice dove è stato trovato e quanto è sicuro. Una dichiarazione VEX non prevale su una funzione vulnerabile trovata nel binario.
 - **"Non verificato" non è "a posto".** Un componente senza versione esatta, un ecosistema senza dati, un algoritmo scelto a runtime vengono sempre segnalati. Un gate che non può decidere esce con un errore.
-- **Le scansioni non dipendono da servizi.** I dati sulle vulnerabilità sono nel tuo database. La rete serve solo a clonare un repository, o a un plugin attivato dall'amministratore.
+- **Le scansioni non dipendono da servizi.** I dati sulle vulnerabilità sono nel tuo database. La rete serve solo a scaricare un repository o un'immagine, o a un plugin attivato dall'amministratore.
+- **Un inventario non è un piano.** Che cosa cambiare per primo dipende da [quanto devono restare segreti i dati](../guida/contesto.md), da [chi si fida di una chiave](../guida/fiducia.md) e da [quale versione offre il sostituto](../guida/simulazione.md).
 - **Il risultato resta.** Il server conserva il grafo: formati, profili e policy nuovi si applicano alle scansioni vecchie, senza l'artefatto.
 
 ## Il modello

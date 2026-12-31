@@ -19,8 +19,8 @@ hide:
 
 <div class="ch-hero__actions">
 <a class="md-button md-button--primary" href="avvio-rapido/">Quick start →</a>
+<a class="md-button" href="guida/prova/">Try it in one command</a>
 <a class="md-button" href="concetti/panoramica/">How it works</a>
-<a class="md-button" href="guida/cli/">CLI</a>
 </div>
 
 </div>
@@ -45,7 +45,7 @@ post-quantum: 2 of these must be migrated
 <div class="ch-stats">
 <div class="ch-stat"><b>Compiled</b><span>what runs, not only what is declared</span></div>
 <div class="ch-stat"><b>Linked</b><span>component · algorithm · cve</span></div>
-<div class="ch-stat"><b>Offline</b><span>scans never call a vulnerability service</span></div>
+<div class="ch-stat"><b>Offline</b><span>no scan sends your components to a service</span></div>
 <div class="ch-stat"><b>Honest</b><span>what was not checked is said</span></div>
 </div>
 
@@ -54,6 +54,46 @@ chark is made of an API server, `chark-server`, that runs the scans and manages 
 ```sh
 chark scan shop.war -f cyclonedx-json=bom.json -f sarif=chark.sarif --policy
 ```
+
+## From the inventory to the migration
+
+A list of algorithms does not say what to change, nor in which order. chark answers the questions that come next:
+
+<div class="grid cards" markdown>
+
+-   :material-test-tube:{ .lg .middle } **What if I upgrade?**
+
+    ---
+
+    `chark simulate` says which vulnerabilities go away with other versions, which come, and which steps of the post-quantum plan become possible. Without versions it proposes the lowest ones that are enough.
+
+    [:octicons-arrow-right-24: Simulating upgrades](guida/simulazione.md)
+
+-   :material-graph-outline:{ .lg .middle } **Who breaks if I change this key?**
+
+    ---
+
+    `chark trust` joins the certificates and the keys of all your applications: who shares a private key, who relies on whom, and in which order to replace them.
+
+    [:octicons-arrow-right-24: Who trusts whom](guida/fiducia.md)
+
+-   :material-timer-sand:{ .lg .middle } **What is urgent?**
+
+    ---
+
+    Say once that an MD5 only names files, or that some data must stay secret for 15 years: the plan begins with what is late already. The verdicts do not change, and every statement expires.
+
+    [:octicons-arrow-right-24: What cryptography protects](guida/contesto.md)
+
+-   :material-magnify:{ .lg .middle } **Where do we use RSA?**
+
+    ---
+
+    One search across all the projects, by algorithm, by library, or by the fingerprint of a key or a certificate.
+
+    [:octicons-arrow-right-24: Searching across projects](guida/ricerca.md#crypto)
+
+</div>
 
 ## What it offers
 
@@ -157,6 +197,12 @@ flowchart LR
 ## Where to start
 
 <div class="grid cards" markdown>
+
+-   :material-play-circle-outline:{ .lg .middle } **[Try it without installing](guida/prova.md)**
+
+    ---
+
+    One command on a file, a repository or an image, without a database or an account.
 
 -   :material-rocket-launch-outline:{ .lg .middle } **[Quick start](avvio-rapido.md)**
 
